@@ -36,7 +36,10 @@ const TOOL_KINDS = {
 
 type MappedTool = keyof typeof TOOL_KINDS;
 
-const KINDS = Object.values(TOOL_KINDS) as TimelineKind[];
+/** An applied change on a client mount is a `storage.remount` event, not a generic change. */
+const MOUNT_APPLIED_KIND = "storage.remount" as const satisfies TimelineKind;
+
+const KINDS = [...new Set([...Object.values(TOOL_KINDS), MOUNT_APPLIED_KIND])] as TimelineKind[];
 
 /** Outcomes the store is asked for; each tool then accepts only its own (see `outcomeOf`). */
 const WANTED_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
@@ -57,6 +60,8 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   "vm.disk.grow": "disk grow",
   "workload.restart": "restart",
   "workload.stop": "stop",
+  "storage.remount": "remount",
+  "host.patch": "patch",
 };
 
 const oneLine = (s: string): string => {
@@ -87,6 +92,13 @@ const workloadEntityOf = (entry: AuditEntry): EntityKey | null => {
   if (stack !== null) return parseEntityKey(`stack:${host}/${stack}`);
   const id = str(entry.target?.workloadId);
   return id === null ? null : parseEntityKey(`workload:${host}/${id}`);
+};
+
+/** The entity of a mount plan target (spec 060): the share it mounts. */
+const mountEntityOf = (entry: AuditEntry): EntityKey | null => {
+  if (entry.target?.kind !== "mount") return null;
+  const share = str(entry.target.share);
+  return share === null ? null : parseEntityKey(`share:${share}`);
 };
 
 const eventId = (recordId: string): string => `audit:${parseId(recordId)?.uuid ?? recordId}`;
@@ -128,13 +140,15 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
   const vmid = vmidOf(entry);
   const vmKey: EntityKey | null = vmid === null ? null : entityKeyOfVm(vmid);
   const workloadKey = workloadEntityOf(entry);
+  const mountKey = mountEntityOf(entry);
   const name =
     str(entry.target?.name) ??
     str(entry.target?.workloadName) ??
     vmKey ??
     str(entry.target?.workloadId) ??
     null;
-  let entity: EntityKey | null = workloadKey ?? vmKey;
+  let entity: EntityKey | null = mountKey ?? workloadKey ?? vmKey;
+  let kind: TimelineKind = TOOL_KINDS[tool];
   let link: string | null = planLink(entry.planId);
   let summary: string;
 
@@ -169,7 +183,12 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
       summary = name ? `Rejected plan for ${name}` : "Rejected a plan";
       break;
     case "apply_change.outcome":
-      summary = `Applied change on ${name ?? "a VM"}: ${outcome}`;
+      if (mountKey !== null) {
+        kind = MOUNT_APPLIED_KIND;
+        summary = `Remounted ${str(entry.target?.mountPoint) ?? "a mount"} on ${str(entry.target?.host) ?? "a host"}: ${outcome}`;
+      } else {
+        summary = `Applied change on ${name ?? "a VM"}: ${outcome}`;
+      }
       break;
     case "backups.record_proof": {
       const key = str(entry.target?.key);
@@ -199,7 +218,7 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
   return {
     id: eventId(entry.id),
     at: isoOf(entry.at),
-    kind: TOOL_KINDS[tool],
+    kind,
     actor: entry.actor,
     via: (entry as { via?: unknown }).via === "assistant" ? "assistant" : null,
     summary: oneLine(summary),
@@ -216,7 +235,10 @@ export const createAuditEventSource = (store: RecordStorePort): EventSource => (
 
   async list(q: SourceQuery): Promise<SourceResult> {
     const tools = (Object.keys(TOOL_KINDS) as MappedTool[]).filter(
-      (t) => q.kinds === undefined || q.kinds.includes(TOOL_KINDS[t]),
+      (t) =>
+        q.kinds === undefined ||
+        q.kinds.includes(TOOL_KINDS[t]) ||
+        (t === "apply_change.outcome" && q.kinds.includes(MOUNT_APPLIED_KIND)),
     );
     if (tools.length === 0) return { events: [] };
 
@@ -248,6 +270,7 @@ export const createAuditEventSource = (store: RecordStorePort): EventSource => (
       for (const entry of res.items) {
         const e = mapEntry(entry);
         if (!e) continue;
+        if (q.kinds !== undefined && !q.kinds.includes(e.kind)) continue;
         if (q.entity !== undefined && e.entity !== q.entity) continue;
         if (q.before && !isBefore(e, q.before)) continue;
         events.push(e);

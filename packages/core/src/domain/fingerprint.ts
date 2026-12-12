@@ -3,6 +3,7 @@
 // Both captures MUST come from HypervisorPort.getVm: list reads may omit fields (for example a
 // null configDigest), and mixing the two reads would make every plan look drifted.
 import type { Vm, VmStatus } from "../ports/hypervisor.js";
+import type { MountState, ProbedMount } from "../ports/mount-probe.js";
 import type { Workload } from "../ports/workload-runtime.js";
 
 export interface Fingerprint {
@@ -60,6 +61,48 @@ export interface WorkloadFingerprint {
   readonly targetCounter: number;
 }
 
+/** Fingerprint of a target client mount (spec 060, `storage.remount`). */
+export interface MountFingerprint {
+  readonly host: string;
+  readonly mountPoint: string;
+  readonly share: string;
+  /** The mount's source as the probe read it, for example `nas.example.internal:/volume1/media`. */
+  readonly source: string | null;
+  /** Recorded for the operator; a state change is a precheck matter, never drift. */
+  readonly state: MountState;
+  readonly targetCounter: number;
+}
+
+export const MOUNT_DRIFT_FIELDS = [
+  "host",
+  "mountPoint",
+  "share",
+  "source",
+  "targetCounter",
+] as const satisfies readonly (keyof MountFingerprint)[];
+
+/** Names of the drift fields that differ; a mount that is no longer declared (null) is ["missing"]. */
+export const mountDriftFields = (
+  planned: MountFingerprint,
+  current: MountFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return MOUNT_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+export const captureMountFingerprint = (
+  m: { readonly host: string; readonly mountPoint: string; readonly share: string },
+  probed: ProbedMount,
+  targetCounter: number,
+): MountFingerprint => ({
+  host: m.host,
+  mountPoint: m.mountPoint,
+  share: m.share,
+  source: probed.source,
+  state: probed.state,
+  targetCounter,
+});
+
 /**
  * Fingerprint of a drill plan (spec 049): the backup to restore and whether it still exists.
  * Drift means the backup was pruned. A clean-up plan holds a null backup and `false`.
@@ -70,8 +113,67 @@ export interface DrillFingerprint {
   readonly targetCounter: number;
 }
 
+/**
+ * Fingerprint of a `host.patch` plan (spec 063): a hash of the pending set in scope, and how many
+ * packages it holds. Drift means the set changed between plan and apply.
+ */
+export interface HostPatchFingerprint {
+  readonly pendingHash: string;
+  readonly pending: number;
+  readonly targetCounter: number;
+}
+
+/**
+ * Fingerprint of a stack plan (spec 058, R5): the revision the source declared at plan time and the
+ * sorted image refs the stack's workloads ran. Drift on either, or a claim on the stack since,
+ * refuses the apply.
+ */
+export interface StackFingerprint {
+  readonly host: string;
+  readonly stack: string;
+  readonly revision: string;
+  readonly images: readonly string[];
+  readonly targetCounter: number;
+}
+
 /** What a plan's fingerprint can be. */
-export type PlanFingerprint = Fingerprint | WorkloadFingerprint | DrillFingerprint;
+export type PlanFingerprint =
+  | Fingerprint
+  | WorkloadFingerprint
+  | MountFingerprint
+  | DrillFingerprint
+  | HostPatchFingerprint
+  | StackFingerprint;
+
+export const HOST_PATCH_DRIFT_FIELDS = [
+  "pendingHash",
+  "pending",
+  "targetCounter",
+] as const satisfies readonly (keyof HostPatchFingerprint)[];
+
+/** Names of the drift fields that differ; a host with no readable state (null) is ["missing"]. */
+export const hostPatchDriftFields = (
+  planned: HostPatchFingerprint,
+  current: HostPatchFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return HOST_PATCH_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+export const STACK_DRIFT_FIELDS = ["revision", "images", "targetCounter"] as const;
+
+/** Names of the drift fields that differ; a stack the source no longer declares (null) is ["missing"]. */
+export const stackDriftFields = (
+  planned: StackFingerprint,
+  current: StackFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return STACK_DRIFT_FIELDS.filter((f) =>
+    f === "images"
+      ? planned.images.join("\n") !== current.images.join("\n")
+      : planned[f] !== current[f],
+  );
+};
 
 export const DRILL_DRIFT_FIELDS = [
   "backupId",

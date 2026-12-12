@@ -9,7 +9,7 @@
 //      only when the entity has something to show there. The frame hides ids that are missing.
 // Nothing in the shell, the header or the frame changes.
 
-export type EntityKind = "node" | "vm" | "stack" | "service";
+export type EntityKind = "node" | "vm" | "stack" | "service" | "share";
 
 export interface EntityTab {
   id: string;
@@ -23,6 +23,8 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "overview", label: "Overview", path: "" },
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
+    // Spec 061: only when a log store is configured.
+    { id: "logs", label: "Logs", path: "logs" },
   ],
   vm: [
     { id: "overview", label: "Overview", path: "" },
@@ -32,6 +34,8 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "resources", label: "Resources", path: "resources" },
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
+    // Spec 061: only when a log store is configured.
+    { id: "logs", label: "Logs", path: "logs" },
   ],
   // SPEC 7.2: Overview, Health, Changes (the timeline filtered to the stack), then Logs.
   stack: [
@@ -39,6 +43,7 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
     { id: "dependencies", label: "Dependencies", path: "dependencies" },
+    { id: "secrets", label: "Secrets", path: "secrets" },
     { id: "logs", label: "Logs", path: "logs" },
   ],
   // SPEC 7.2 (spec 046): Overview, Backups, Health, Changes, Logs, Docs; each only with content.
@@ -48,8 +53,16 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
     { id: "dependencies", label: "Dependencies", path: "dependencies" },
+    { id: "secrets", label: "Secrets", path: "secrets" },
     { id: "logs", label: "Logs", path: "logs" },
     { id: "docs", label: "Docs", path: "docs" },
+  ],
+  // Spec 060: Overview, Health, Dependencies (TASK-47 fills it), Changes.
+  share: [
+    { id: "overview", label: "Overview", path: "" },
+    { id: "health", label: "Health", path: "health" },
+    { id: "dependencies", label: "Dependencies", path: "dependencies" },
+    { id: "changes", label: "Changes", path: "changes" },
   ],
 };
 

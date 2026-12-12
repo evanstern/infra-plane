@@ -3,6 +3,7 @@
 // the host's hygiene itself, so a tab that has none shows nothing until the read comes back.
 import type { HygieneEntityView } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Button } from "@infra-plane/ui/components/ui/button";
 import {
   Table,
   TableBody,
@@ -13,9 +14,10 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { getHygieneEntity } from "~/lib/api";
 import { HOST_ERROR_TEXT, hygienePill } from "~/lib/hygiene";
+import { arrivalScope, useHostPatchPlan } from "./patch-links";
 
 const heading = <h2 className="text-lg font-semibold">Host hygiene</h2>;
 
@@ -37,6 +39,61 @@ export function HygieneSection({ entity, nowMs }: { entity: string; nowMs: numbe
   }, [entity]);
   if (view === null) return null;
   return <HygieneView view={view} nowMs={nowMs} />;
+}
+
+const PATCH_DOCS = "docs/host-hygiene.md#5-patching";
+
+/**
+ * The patch actions of the Updates block (spec 063 D6): a VM with a patch account offers the
+ * two plans, a VM without one says patching is not set up, and a node says to patch by hand.
+ */
+function PatchActions({ view }: { view: HygieneEntityView }) {
+  const [params] = useSearchParams();
+  const updates = view.facts?.updates ?? null;
+  const isVm = view.entity.startsWith("vm:");
+  const vmid = isVm ? Number(view.entity.slice(3)) : null;
+  const security = updates?.security ?? 0;
+  const pending = updates?.pending ?? 0;
+  const patchable = isVm && view.patchable === true;
+  const scope = arrivalScope(params);
+  // An arrival link plans once, and only what the host could plan by hand: a scope with updates.
+  const arrive = patchable && scope !== null && (scope === "security" ? security > 0 : pending > 0);
+  const { busy, error, plan } = useHostPatchPlan(vmid, arrive);
+  if (!isVm) {
+    return <p className="text-sm text-muted-foreground">Patch nodes by hand.</p>;
+  }
+  if (!patchable) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Patching is not set up for this host (see{" "}
+        <a href={PATCH_DOCS} className="underline underline-offset-2">
+          {PATCH_DOCS}
+        </a>
+        ).
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-2">
+        {security > 0 ? (
+          <Button type="button" disabled={busy} onClick={() => void plan("security")}>
+            Plan security updates
+          </Button>
+        ) : null}
+        {pending > 0 ? (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void plan("all")}>
+            Plan all updates
+          </Button>
+        ) : null}
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function HygieneView({ view, nowMs }: { view: HygieneEntityView; nowMs: number }) {
@@ -122,6 +179,7 @@ export function HygieneView({ view, nowMs }: { view: HygieneEntityView; nowMs: n
             ) : null}
           </>
         )}
+        <PatchActions view={view} />
       </section>
 
       <section aria-label="Reboot" className="space-y-1">

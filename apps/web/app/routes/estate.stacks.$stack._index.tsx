@@ -9,6 +9,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { formatDuration, formatTime } from "@infra-plane/ui/lib/format";
 import { useOutletContext } from "react-router";
+import { DeployHint } from "~/components/deploy/deploy-hint";
 import { Pill } from "~/components/pill";
 import { WorkloadActions } from "~/components/workload-actions";
 import { uptimeSec, workloadHealthPill, workloadStatePill } from "~/lib/runtime";
@@ -20,7 +21,7 @@ export function meta() {
 }
 
 export default function StackOverview() {
-  const { host, detail } = useOutletContext<StackLayoutData>();
+  const { host, detail, deploys } = useOutletContext<StackLayoutData>();
   const names = new Map(detail.workloads.map((w) => [w.id, w.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
   // A single-workload stack's actions sit in the page header only (spec 044, US3; D40), so the
@@ -38,6 +39,8 @@ export default function StackOverview() {
           {detail.error ? ` (${detail.error})` : ""}. Changes are disabled until it responds.
         </p>
       )}
+
+      {deploys && deploys.runner === null ? <DeployHint /> : null}
 
       <Card>
         <CardHeader>

@@ -77,7 +77,9 @@ export const checkSourceContract = (
       expect(found?.name).toBe(f.name);
       expect(found?.group).toBe(f.group);
       if (f.kind) expect(found?.kind).toBe(f.kind);
-      expect(["http", "tcp", "dns", "container", "detector", "other"]).toContain(found?.kind);
+      expect(["http", "tcp", "dns", "container", "share", "volume", "detector", "other"]).toContain(
+        found?.kind,
+      );
     });
 
     it("3. lists each id once", async () => {

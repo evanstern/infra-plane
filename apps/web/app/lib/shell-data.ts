@@ -10,6 +10,7 @@ import {
   getInventory,
   getRuntimeHosts,
   getServices,
+  getStorageShares,
   INBOX_CHANGED_EVENT,
   listPlans,
 } from "~/lib/api";
@@ -40,10 +41,14 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
         (c) => c.rows,
         () => [],
       ),
+      // Without storage (none configured, or a failed read) the tree has no Shares group.
+      getStorageShares().catch(() => []),
     ]).then(
-      ([inventory, subjects, hosts, entries, rows]) => {
+      ([inventory, subjects, hosts, entries, rows, shares]) => {
         if (!cancelled) {
-          setTree(buildEstateTree(inventory, subjects, undefined, hosts, { entries, rows }));
+          setTree(
+            buildEstateTree(inventory, subjects, undefined, hosts, { entries, rows }, shares),
+          );
         }
       },
       () => {},

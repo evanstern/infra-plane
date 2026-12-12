@@ -3,6 +3,7 @@
 // params, locating the target and its prechecks, the fingerprint and its drift fields, the
 // per-target counter, and running one step. The VM family is the gate's original handling,
 // moved behind this interface with no change in behaviour.
+import type { DeployPreview } from "@infra-plane/contracts";
 import type { PlanFingerprint } from "../domain/fingerprint.js";
 import {
   GateError,
@@ -12,6 +13,7 @@ import {
   type PlanTarget,
   type StepKind,
 } from "../domain/plan.js";
+import { type TaskLogRecord, taskLogId } from "../domain/task-log.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 
 /** Identifies the per-target counter row and what it records about its target. */
@@ -30,6 +32,8 @@ export interface PlannedChange {
   readonly fingerprint: PlanFingerprint;
   readonly destructive: boolean;
   readonly expectedResult: string;
+  /** Stack plans (spec 058): the previews the plan shows, stored on the plan record. */
+  readonly previews?: readonly DeployPreview[];
 }
 
 export interface ActionFamily {
@@ -54,6 +58,11 @@ export interface ActionFamily {
   driftFields(planned: PlanFingerprint, current: PlanFingerprint | null): string[];
   /** Runs one step to a final status. Never retries the action call itself. */
   runStep(plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]>;
+  /**
+   * Called by start-up recovery for a plan left applying, after its steps were closed, so a family
+   * can close what it left open (spec 058: a deploy record still running). Never throws.
+   */
+  recovered?(plan: PlanRecord): Promise<void>;
 }
 
 /** The input of `planChange`, shared by every family. */
@@ -62,6 +71,8 @@ export interface PlanInput {
   readonly vmid?: number;
   readonly host?: string;
   readonly workloadId?: string;
+  /** Stack actions (spec 058): with `host`, the stack. */
+  readonly stack?: string;
   readonly params?: Readonly<Record<string, unknown>>;
 }
 
@@ -87,4 +98,36 @@ export const timeoutParam = (
     throw new GateError("bad-input", "timeoutSec must be an integer from 1 to 600");
   }
   return { timeoutSec: t };
+};
+
+/**
+ * Stores a one-step family's single result line so the task-log read serves it like any step's.
+ * The log line never changes an apply's status or outcome: a failed write is swallowed.
+ */
+export const storeResultLine = async (
+  kit: GateKit,
+  plan: PlanRecord,
+  step: PlanStep,
+  taskRef: string,
+  text: string,
+): Promise<void> => {
+  try {
+    const now = kit.clock();
+    const rec: TaskLogRecord = {
+      id: taskLogId(plan.id, step.index),
+      version: 1,
+      createdAt: now,
+      updatedAt: now.toISOString(),
+      planId: plan.id,
+      step: step.index,
+      taskRef,
+      lines: [{ n: 0, text, at: now.toISOString() }],
+      cursor: 1,
+      complete: true,
+      truncated: false,
+    };
+    await kit.store.put("task-log", rec);
+  } catch {
+    // see above
+  }
 };

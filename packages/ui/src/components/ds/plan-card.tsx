@@ -4,9 +4,11 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { formatTime, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
 import { BlastRadiusList } from "./blast-radius-list";
+import { PlanPreviews } from "./plan-previews";
 import { StatusBadge } from "./status-badge";
 
 export const ACTION_TEXT: Record<string, string> = {
@@ -17,6 +19,9 @@ export const ACTION_TEXT: Record<string, string> = {
   "snapshot.rollback": "Roll the VM back to a snapshot",
   "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
+  "host.patch": "Install pending package updates on the VM",
+  "stack.deploy": "Deploy the stack",
+  "stack.rollback": "Roll the stack back to an earlier revision",
 };
 
 export function formatRemaining(ms: number): string {
@@ -53,6 +58,8 @@ export function expectedResult(plan: PlanDetail): string {
       return "The snapshots named in the plan are deleted. They cannot be restored.";
     case "vm.backup":
       return "A new backup of the VM exists on the backup storage. The VM keeps running.";
+    case "storage.remount":
+      return "The mount answers and reads ok after a lazy unmount and a mount. Processes holding files on it lose them.";
     default:
       return "";
   }
@@ -86,6 +93,139 @@ export function lossOf(plan: PlanDetail): { summary: string; items: string[] } {
   };
 }
 
+// ---- host.patch (spec 063 D6) ----
+
+/** At most this many packages are listed on the card; "and N more" covers the rest. */
+export const PATCH_LIST_LIMIT = 200;
+
+interface PatchPackage {
+  name: string;
+  version: string;
+}
+
+/** What step 0 of a `host.patch` plan holds: the pending packages in scope. */
+export interface PatchPending {
+  scope: string;
+  count: number;
+  truncated: boolean;
+  packages: PatchPackage[];
+}
+
+/** What the plan page needs of a finished patch: the changed packages and the reboot flag. */
+export interface PatchOutcomeView {
+  outcome: "succeeded" | "failed";
+  changedCount: number;
+  changed: { name: string; from: string | null; to: string }[];
+  rebootRequired: boolean;
+  rebootReason: string | null;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The pending set of a `host.patch` plan, from step 0's parameters; null for any other plan. */
+export function patchPendingOf(plan: PlanDetail): PatchPending | null {
+  if (plan.action !== "host.patch") return null;
+  const p = plan.steps.find((s) => s.kind === "host.patch")?.params;
+  if (!p || !Array.isArray(p.packages)) return null;
+  const packages = p.packages.filter(
+    (x): x is PatchPackage =>
+      isRecord(x) && typeof x.name === "string" && typeof x.version === "string",
+  );
+  return {
+    scope: typeof p.scope === "string" ? p.scope : String(plan.params.scope ?? ""),
+    count: typeof p.count === "number" ? p.count : packages.length,
+    truncated: p.truncated === true,
+    packages,
+  };
+}
+
+/** The recorded result of a `host.patch` plan (the patch step's message); null until it ran. */
+export function patchOutcomeOf(plan: PlanDetail): PatchOutcomeView | null {
+  if (plan.action !== "host.patch") return null;
+  const message = plan.steps.find((s) => s.kind === "host.patch")?.message;
+  if (!message) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(message);
+  } catch {
+    return null;
+  }
+  if (!isRecord(v) || (v.outcome !== "succeeded" && v.outcome !== "failed")) return null;
+  if (!Array.isArray(v.changed)) return null;
+  const changed = v.changed.filter(
+    (c): c is { name: string; from: string | null; to: string } =>
+      isRecord(c) && typeof c.name === "string" && typeof c.to === "string",
+  );
+  const after = isRecord(v.after) ? v.after : null;
+  return {
+    outcome: v.outcome,
+    changedCount: typeof v.changedCount === "number" ? v.changedCount : changed.length,
+    changed,
+    rebootRequired: v.rebootRequired === true || after?.rebootRequired === true,
+    rebootReason: typeof after?.rebootReason === "string" ? after.rebootReason : null,
+  };
+}
+
+/** The scope and the package list of a `host.patch` plan, with the count and "and N more". */
+export function PatchPackages({ plan }: { plan: PlanDetail }) {
+  const pending = patchPendingOf(plan);
+  if (!pending) return null;
+  const outcome = patchOutcomeOf(plan);
+  const from = new Map(outcome?.changed.map((c) => [c.name, c.from]) ?? []);
+  const rows = pending.packages.slice(0, PATCH_LIST_LIMIT);
+  const more = pending.count - rows.length;
+  return (
+    <section data-slot="patch-packages" className="flex flex-col gap-1.5 text-sm">
+      <h3 className="text-sm font-semibold text-fg-muted">Packages</h3>
+      <p>
+        Scope: <span className="font-mono">{pending.scope}</span>
+        {" · "}
+        <span className="font-medium">
+          {pending.count} {pending.count === 1 ? "package" : "packages"}
+        </span>
+      </p>
+      {rows.length > 0 ? (
+        <Table aria-label="Packages to update">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>From</TableHead>
+              <TableHead>To</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={`${r.name}:${r.version}`}>
+                <TableCell className="font-mono">{r.name}</TableCell>
+                <TableCell className="font-mono">{from.get(r.name) ?? "-"}</TableCell>
+                <TableCell className="font-mono">{r.version}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+      {more > 0 ? <p className="text-fg-muted">and {more} more</p> : null}
+    </section>
+  );
+}
+
+/** A step's parameters as shown in the step list: a patch step leaves its package list to the table. */
+const stepParamsOf = (step: PlanDetail["steps"][number]): Record<string, unknown> => {
+  if (step.kind !== "host.patch") return step.params;
+  const { packages: _packages, ...rest } = step.params;
+  return rest;
+};
+
+/** A step's message as shown: a patch step's result is JSON, so it shows a sentence instead. */
+const stepMessageOf = (plan: PlanDetail, step: PlanDetail["steps"][number]): string | null => {
+  if (step.kind !== "host.patch" || !step.message) return step.message;
+  const o = patchOutcomeOf(plan);
+  if (!o) return step.message;
+  const n = `${o.changedCount} ${o.changedCount === 1 ? "package" : "packages"} changed`;
+  return o.outcome === "failed" ? `the package manager failed; ${n}` : n;
+};
+
 /**
  * The summary line of a `vm.backup` plan (FR-021): the VM, the storage, the mode and what the
  * newest backup weighed. The size comes from the plan's expected result, which the gate writes.
@@ -99,15 +239,27 @@ export function backupSummary(plan: PlanDetail): string {
 
 // Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
 // A drill clean-up's target (spec 049) is a throwaway target by its label.
+// A stack target (spec 058) goes by its stack name.
 const targetName = (plan: PlanDetail): string =>
-  plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
+  plan.target.kind === "workload"
+    ? plan.target.workloadName
+    : plan.target.kind === "stack"
+      ? plan.target.stack
+      : plan.target.name;
+
+/** A revision id as the page shows it: a long commit id is cut to 12 characters. */
+export const shortRevision = (rev: string): string => (rev.length > 12 ? rev.slice(0, 12) : rev);
 
 const targetLabel = (plan: PlanDetail) =>
   plan.target.kind === "workload"
     ? `${plan.target.workloadName} (on ${plan.target.host})`
-    : plan.target.kind === "drill"
-      ? `${plan.target.name} (drill target ${plan.target.targetId})`
-      : `${plan.target.name} (VMID ${plan.target.vmid})`;
+    : plan.target.kind === "stack"
+      ? `${plan.target.stack} (on ${plan.target.host})`
+      : plan.target.kind === "mount"
+        ? plan.target.name
+        : plan.target.kind === "drill"
+          ? `${plan.target.name} (drill target ${plan.target.targetId})`
+          : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 /**
  * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
@@ -320,6 +472,40 @@ export function PlanCard({
             <span className="font-medium">{targetName(plan)}</span>{" "}
             {plan.target.kind === "workload" ? (
               <>on host {plan.target.host}</>
+            ) : plan.target.kind === "stack" ? (
+              <>
+                on host {plan.target.host}, revision{" "}
+                <span data-slot="revision-pair" className="font-mono">
+                  {plan.target.previousRevision
+                    ? `${shortRevision(plan.target.previousRevision)} → ${shortRevision(plan.target.revision)}`
+                    : shortRevision(plan.target.revision)}
+                </span>
+                {plan.target.previousRevision ? "" : " (no earlier deploy is recorded)"}
+              </>
+            ) : plan.target.kind === "mount" ? (
+              <span data-slot="mount-target">
+                at mount point <span className="font-mono">{plan.target.mountPoint}</span> of share{" "}
+                <Link
+                  to={`/estate/shares/${plan.target.share
+                    .split("/")
+                    .map((part) => encodeURIComponent(part))
+                    .join("/")}`}
+                  className="font-mono underline"
+                >
+                  {plan.target.share}
+                </Link>{" "}
+                on host <span className="font-mono">{plan.target.host}</span>
+                {plan.target.vmid !== null ? (
+                  <>
+                    {" "}
+                    (
+                    <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
+                      VMID {plan.target.vmid}
+                    </Link>
+                    )
+                  </>
+                ) : null}
+              </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
             ) : (
@@ -355,6 +541,11 @@ export function PlanCard({
           ) : null}
         </section>
 
+        {plan.action === "host.patch" ? <PatchPackages plan={plan} /> : null}
+        {plan.previews && plan.previews.length > 0 ? (
+          <PlanPreviews previews={plan.previews} />
+        ) : null}
+
         {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
 
         {plan.blastRadius ? <BlastRadiusList radius={plan.blastRadius} /> : null}
@@ -387,12 +578,14 @@ export function PlanCard({
                 <div className="flex flex-wrap items-center gap-x-2">
                   <span className="font-medium">Step {step.index + 1}:</span>
                   <span className="font-mono">{step.kind}</span>
-                  {Object.keys(step.params).length > 0 ? (
+                  {Object.keys(stepParamsOf(step)).length > 0 ? (
                     <span className="font-mono text-sm break-all text-fg-muted">
-                      {JSON.stringify(step.params)}
+                      {JSON.stringify(stepParamsOf(step))}
                     </span>
                   ) : null}
-                  {step.message ? <span className="text-fg-muted">{step.message}</span> : null}
+                  {stepMessageOf(plan, step) ? (
+                    <span className="text-fg-muted">{stepMessageOf(plan, step)}</span>
+                  ) : null}
                 </div>
                 <StatusBadge family="Step" state={step.status} />
               </li>
@@ -414,12 +607,37 @@ export function PlanCard({
                 <dt className="text-fg-muted">Image digest</dt>
                 <dd className="font-mono">{plan.fingerprint.imageDigest ?? "none"}</dd>
               </>
+            ) : "images" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Declared revision</dt>
+                <dd className="font-mono">{plan.fingerprint.revision}</dd>
+                <dt className="text-fg-muted">Running images</dt>
+                <dd className="font-mono">{plan.fingerprint.images.join(", ") || "none"}</dd>
+              </>
+            ) : "mountPoint" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">State</dt>
+                <dd className="font-mono">{plan.fingerprint.state}</dd>
+                <dt className="text-fg-muted">Mount point</dt>
+                <dd className="font-mono">{plan.fingerprint.mountPoint}</dd>
+                <dt className="text-fg-muted">Share</dt>
+                <dd className="font-mono">{plan.fingerprint.share}</dd>
+                <dt className="text-fg-muted">Source</dt>
+                <dd className="font-mono">{plan.fingerprint.source ?? "none"}</dd>
+              </>
             ) : "backupExists" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Backup</dt>
                 <dd className="font-mono">{plan.fingerprint.backupId ?? "none"}</dd>
                 <dt className="text-fg-muted">Backup exists</dt>
                 <dd className="font-mono">{plan.fingerprint.backupExists ? "yes" : "no"}</dd>
+              </>
+            ) : "pendingHash" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Pending packages</dt>
+                <dd className="font-mono">{plan.fingerprint.pending}</dd>
+                <dt className="text-fg-muted">Pending set</dt>
+                <dd className="font-mono">{plan.fingerprint.pendingHash.slice(0, 12)}</dd>
               </>
             ) : (
               <>
@@ -444,9 +662,13 @@ export function PlanCard({
             Apply is refused if the{" "}
             {"workloadId" in plan.fingerprint
               ? "workload"
-              : "backupExists" in plan.fingerprint
-                ? "backup"
-                : "VM"}{" "}
+              : "mountPoint" in plan.fingerprint
+                ? "mount"
+                : "backupExists" in plan.fingerprint
+                  ? "backup"
+                  : "images" in plan.fingerprint
+                    ? "stack"
+                    : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

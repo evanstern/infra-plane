@@ -12,6 +12,7 @@ import {
   type ReportPeriod,
   type ReportSection,
 } from "@infra-plane/contracts";
+import { planTargetName } from "../../domain/plan.js";
 import { redactSecrets } from "../../domain/redact.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
@@ -124,10 +125,7 @@ const planFacts = async (
     );
     for (const p of res.items) {
       if (!inPeriod(period, p.updatedAt)) continue;
-      const what =
-        "name" in p.target
-          ? `${p.action} on ${p.target.name}`
-          : `${p.action} on ${p.target.workloadName}`;
+      const what = `${p.action} on ${planTargetName(p.target)}`;
       const entity = p.vmid === null ? null : `vm:${p.vmid}`;
       const base = {
         sourceId: `plan:${p.id}`,

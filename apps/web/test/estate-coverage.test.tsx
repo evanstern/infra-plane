@@ -114,7 +114,7 @@ describe("Estate without a catalog", () => {
 });
 
 describe("Estate Reports row (spec 056)", () => {
-  it("links the Drift report beside Backups and Health", () => {
+  it("links the Drift report beside Backups, Health and Storage", () => {
     const router = createMemoryRouter([{ path: "/", element: <HydrateFallback /> }]);
     render(<RouterProvider router={router} />);
     const row = screen.getByRole("navigation", { name: "Reports" });
@@ -125,7 +125,9 @@ describe("Estate Reports row (spec 056)", () => {
     ).toEqual([
       ["Backups report", "/estate/reports/backups"],
       ["Health report", "/estate/reports/health"],
+      ["Storage report", "/estate/reports/storage"],
       ["Drift report", "/estate/reports/drift"],
+      ["Logs report", "/estate/reports/logs"],
     ]);
   });
 
@@ -140,7 +142,9 @@ describe("Estate Reports row (spec 056)", () => {
     ).toEqual([
       ["Backups report", "/estate/reports/backups"],
       ["Health report", "/estate/reports/health"],
+      ["Storage report", "/estate/reports/storage"],
       ["Drift report", "/estate/reports/drift"],
+      ["Logs report", "/estate/reports/logs"],
     ]);
   });
 });

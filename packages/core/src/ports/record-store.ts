@@ -22,9 +22,11 @@ export type RecordType =
   | "schedule-run"
   | "agent-runtime"
   | "agent-run"
+  | "capacity-sample"
   | "agent-report"
   | "eval-run"
-  | "host-facts";
+  | "host-facts"
+  | "deploy";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

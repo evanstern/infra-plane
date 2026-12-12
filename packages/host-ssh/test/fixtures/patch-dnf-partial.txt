@@ -1,0 +1,11 @@
+@@patch 1
+@@scope all
+@@pm dnf
+@@rc 1
+@@changed
+P tzdata 2024a-1.el9 2024b-1.el9
+@@log
+L Error: Transaction failed: Rpm transaction failed.
+L Error: Failed to download packages from repo baseos
+@@reboot no
+@@end

@@ -1,4 +1,4 @@
-import type { StackSummary } from "@infra-plane/contracts";
+import type { ForecastDetail, StackSummary } from "@infra-plane/contracts";
 import type { Inventory } from "~/lib/api";
 import type { PillSpec } from "~/lib/runtime";
 
@@ -20,4 +20,6 @@ export interface VmLayoutData {
   hasAgentRuntime: boolean;
   /** The hypervisor adapter offers a console (spec 062): the header shows "Console". */
   canConsole: boolean;
+  /** The disk's capacity forecast where samples exist (spec 060); null otherwise. */
+  diskForecast: ForecastDetail | null;
 }

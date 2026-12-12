@@ -17,6 +17,12 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/deploy-exec"
+    },
+    {
+      "path": "packages/deploy-fake"
+    },
+    {
       "path": "packages/desired-fake"
     },
     {
@@ -42,6 +48,36 @@
     },
     {
       "path": "packages/health-fake"
+    },
+    {
+      "path": "packages/logs-fake"
+    },
+    {
+      "path": "packages/logs-loki"
+    },
+    {
+      "path": "packages/source-logs"
+    },
+    {
+      "path": "packages/logs-victoria"
+    },
+    {
+      "path": "packages/secrets-fake"
+    },
+    {
+      "path": "packages/secrets-vaultwarden"
+    },
+    {
+      "path": "packages/storage-fake"
+    },
+    {
+      "path": "packages/mount-fake"
+    },
+    {
+      "path": "packages/storage-synology"
+    },
+    {
+      "path": "packages/mount-ssh"
     },
     {
       "path": "packages/media-fake"
@@ -102,6 +138,9 @@
     },
     {
       "path": "packages/source-health"
+    },
+    {
+      "path": "packages/source-storage"
     },
     {
       "path": "packages/source-alerts"

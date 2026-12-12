@@ -7,6 +7,8 @@ import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fin
 import {
   GateError,
   isDrillTarget,
+  isMountTarget,
+  isStackTarget,
   isWorkloadTarget,
   newStep,
   type PlanRecord,
@@ -45,7 +47,13 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
   const { hypervisor, adapter } = deps;
 
   const vmOf = (plan: PlanRecord) => {
-    if (isWorkloadTarget(plan.target) || isDrillTarget(plan.target) || plan.vmid === null) {
+    if (
+      isWorkloadTarget(plan.target) ||
+      isDrillTarget(plan.target) ||
+      isMountTarget(plan.target) ||
+      isStackTarget(plan.target) ||
+      plan.vmid === null
+    ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
     }
     return { target: plan.target, vmid: plan.vmid };

@@ -1,0 +1,11 @@
+@@patch 1
+@@scope all
+@@pm dnf
+@@rc 0
+@@changed
+P kernel-core 5.14.0-362.el9 5.14.0-427.el9
+P systemd 252-18.el9 252-32.el9
+@@log
+L Complete!
+@@reboot yes
+@@end

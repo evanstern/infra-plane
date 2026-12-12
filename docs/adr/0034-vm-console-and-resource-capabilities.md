@@ -1,4 +1,5 @@
 ---
+
 number: 0034
 title: VM console and resource capabilities on the hypervisor port, and a media-server port
 date: 2026-12-12

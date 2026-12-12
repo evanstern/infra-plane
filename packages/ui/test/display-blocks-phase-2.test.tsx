@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import {
   CHART_SERIES,
   CHART_THRESHOLD_STROKE,
-  chartTickLabel,
+  ChartBlock,
+  chartRows,
+  fmtSpanTick,
 } from "../src/components/ds/chart-block";
 import {
   DIAGRAM_NARROW_PX,
@@ -116,10 +118,9 @@ const staysInFrame = (container: HTMLElement) => {
 };
 
 describe("chart axis labels", () => {
-  it("labels days by default and the time of day (UTC) for series within a day or two", () => {
-    expect(chartTickLabel("2026-12-12T03:30:00.000Z", "date")).toBe("12-12");
-    expect(chartTickLabel("2026-12-12T03:30:00.000Z", "time")).toBe("03:30");
-    expect(chartTickLabel("not a time", "time")).toBe("not a time");
+  it("labels the time of day (UTC) for a series within a day or two, days beyond", () => {
+    expect(fmtSpanTick("2026-12-12T03:30:00.000Z", 0)).toBe("03:30");
+    expect(fmtSpanTick("2026-12-12T03:30:00.000Z", 7 * 86_400_000)).toBe("12-12");
   });
 });
 
@@ -133,6 +134,42 @@ describe("chart block", () => {
     expect(details?.hasAttribute("open")).toBe(false);
     expect(within(details as HTMLElement).getByText("Data table")).toBeTruthy();
     expect(details?.querySelector("table")).toBeTruthy();
+  });
+  it("names each series in a legend row above the plot", () => {
+    const { container } = render(<DisplayBlock part={chart} />);
+    const legend = container.querySelector("[data-slot=chart-legend]");
+    expect(legend).toBeTruthy();
+    expect(legend?.querySelectorAll("svg line")).toHaveLength(2);
+  });
+  it("places points by timestamp: rows carry the epoch, so equal time is equal width", () => {
+    const { rows, timeScale } = chartRows([
+      { label: "A", points: [{ t: "2026-12-01T00:00:00.000Z", v: 1 }] },
+      {
+        label: "B",
+        points: [
+          { t: "2027-01-10T00:00:00.000Z", v: 2 },
+          { t: "2026-12-01T00:00:00.000Z", v: 1 },
+        ],
+      },
+    ]);
+    expect(timeScale).toBe(true);
+    expect(rows.map((r) => r.x)).toEqual([
+      Date.parse("2026-12-01T00:00:00.000Z"),
+      Date.parse("2027-01-10T00:00:00.000Z"),
+    ]);
+  });
+  it("falls back to a category axis when a label is not a date", () => {
+    const { rows, timeScale } = chartRows([
+      {
+        label: "A",
+        points: [
+          { t: "mon", v: 1 },
+          { t: "tue", v: 2 },
+        ],
+      },
+    ]);
+    expect(timeScale).toBe(false);
+    expect(rows.map((r) => r.x)).toEqual(["mon", "tue"]);
   });
   it("uses the chart tokens and gives the second series a different dash", () => {
     // happy-dom has no layout, so Recharts draws no SVG here; the styles are what is checked.
@@ -247,5 +284,38 @@ describe("diagram block", () => {
     const canvas = container.querySelector("[data-slot=diagram-canvas]");
     expect(canvas?.className).toContain("overflow-auto");
     expect(canvas?.className).toContain("max-w-full");
+  });
+});
+
+describe("chart block, counts variant", () => {
+  const countPayload = (v: number) => ({
+    series: [{ label: "Lines", points: [{ t: "2026-12-12T00:00:00.000Z", v }] }],
+    threshold: null,
+    unit: "lines",
+    lastValueText: `${v} lines`,
+    table: { columns: [{ key: "t", label: "Time", type: "time" as const }], rows: [] },
+  });
+
+  it("reads naturally and pluralises", () => {
+    const one = render(<ChartBlock payload={countPayload(1)} variant="counts" />);
+    expect(one.container.querySelector("[data-slot=chart-last]")?.textContent).toBe(
+      "1 line in the latest bucket",
+    );
+    one.unmount();
+    const many = render(<ChartBlock payload={countPayload(7)} variant="counts" />);
+    expect(many.container.querySelector("[data-slot=chart-last]")?.textContent).toBe(
+      "7 lines in the latest bucket",
+    );
+  });
+
+  it("leaves the default caption unchanged", () => {
+    const { container } = render(<ChartBlock payload={countPayload(1)} />);
+    expect(container.querySelector("[data-slot=chart-last]")?.textContent).toContain("Latest");
+  });
+
+  it("labels x ticks by span: HH:mm up to two days, MM-DD beyond", () => {
+    const DAY = 86_400_000;
+    expect(fmtSpanTick("2026-12-11T03:10:00.000Z", 2 * DAY)).toBe("03:10");
+    expect(fmtSpanTick("2026-12-11T03:10:00.000Z", 2 * DAY + 1)).toBe("12-11");
   });
 });

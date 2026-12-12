@@ -27,6 +27,10 @@ RUN mkdir /out \
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
+# The mount probe (spec 060, ADR-0032) runs the system ssh client; it is the only extra package.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssh-client \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /out/ ./
 USER node
 EXPOSE 8080
