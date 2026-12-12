@@ -989,6 +989,22 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
   });
 }
 
+// ---- Patching (spec 063) ----
+
+/** "Plan security updates" / "Plan all updates": a `host.patch` plan for a VM; nothing runs until approved. */
+export function createHostPatchPlan(
+  vmid: number,
+  scope: "all" | "security",
+  csrf: string | null,
+): Promise<Plan> {
+  return createPlan("host.patch", vmid, { scope }, csrf);
+}
+
+/** "Plan a reboot": the existing `vm.reboot` plan, which an operator approves on its own. */
+export function createRebootPlan(vmid: number, csrf: string | null): Promise<Plan> {
+  return createPlan("vm.reboot", vmid, {}, csrf);
+}
+
 // ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----
 
 export type { SecretInventory };

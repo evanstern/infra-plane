@@ -141,6 +141,7 @@ const main = async (): Promise<void> => {
     monitoring,
     storage,
     builtStorage,
+    hostPorts,
   } = buildDomainServices({
     config,
     store,
@@ -272,7 +273,12 @@ const main = async (): Promise<void> => {
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
   // Host hygiene (spec 048): the facts port named by the configuration, its service and job kind.
-  const hygieneBuilt = buildHygiene(config, { clock, store, inventory });
+  const hygieneBuilt = buildHygiene(config, {
+    clock,
+    store,
+    inventory,
+    ...(hostPorts ? { port: hostPorts.facts, actions: hostPorts.actions } : {}),
+  });
   const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
     store,

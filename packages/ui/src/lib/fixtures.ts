@@ -57,6 +57,84 @@ const base: PlanDetail = {
 
 export const planReboot: PlanDetail = base;
 
+const patchStep = (
+  packages: { name: string; version: string; security: boolean }[],
+  count: number,
+  message: string | null,
+  status: PlanDetail["steps"][number]["status"] = "pending",
+): PlanDetail["steps"] => [
+  {
+    index: 0,
+    kind: "host.patch",
+    params: {
+      entity: "vm:9001",
+      scope: "security",
+      count,
+      packages,
+      truncated: count > packages.length,
+    },
+    status,
+    taskRef: null,
+    startedAt: null,
+    endedAt: null,
+    message,
+  },
+  {
+    index: 1,
+    kind: "hygiene.recollect",
+    params: { entity: "vm:9001" },
+    status,
+    taskRef: null,
+    startedAt: null,
+    endedAt: null,
+    message: null,
+  },
+];
+
+const patchPackages = [
+  { name: "openssl", version: "3.0.15-1", security: true },
+  { name: "libssl3", version: "3.0.15-1", security: true },
+  { name: "tzdata", version: "2025b-1", security: false },
+];
+
+/** A pending `host.patch` plan (spec 063) with three packages in scope. */
+export const planPatch: PlanDetail = {
+  ...base,
+  id: "plan-demo-0010",
+  action: "host.patch",
+  params: { scope: "security" },
+  fingerprint: { pendingHash: "ab12cd34ef56ab12cd34ef56", pending: 3, targetCounter: 4 },
+  steps: patchStep(patchPackages, 3, null),
+  expectedResult:
+    "3 security updates on demo-web (VM 9001) are installed by the fixed patch script.",
+};
+
+/** The same plan after it ran: the result sits in the patch step's message. */
+export const planPatchDone = (rebootRequired: boolean): PlanDetail => ({
+  ...planPatch,
+  status: "applied",
+  outcome: "succeeded",
+  steps: patchStep(
+    patchPackages,
+    3,
+    JSON.stringify({
+      outcome: "succeeded",
+      scope: "security",
+      packageManager: "apt",
+      exitStatus: 0,
+      changed: [
+        { name: "openssl", from: "3.0.11-1", to: "3.0.15-1" },
+        { name: "libssl3", from: "3.0.11-1", to: "3.0.15-1" },
+        { name: "tzdata", from: "2024a-1", to: "2025b-1" },
+      ],
+      changedCount: 3,
+      rebootRequired,
+      output: [],
+    }),
+    "succeeded",
+  ),
+});
+
 export const planBackup: PlanDetail = {
   ...base,
   id: "plan-demo-0004",

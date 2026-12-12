@@ -1,0 +1,12 @@
+@@patch 1
+@@scope all
+@@pm apt
+@@rc 0
+@@changed
+P linux-image-generic 5.15.0.101.99 5.15.0.105.103
+P linux-image-5.15.0-105-generic - 5.15.0-105.115
+P vim 2:8.2.3995-1ubuntu2.16 2:8.2.3995-1ubuntu2.17
+@@log
+L 3 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.
+@@reboot yes
+@@end

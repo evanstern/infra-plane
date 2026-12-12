@@ -49,7 +49,7 @@ const fingerprint = {
 
 describe("deploy wire schemas", () => {
   it("add the two stack actions before storage.remount", () => {
-    expect(PLAN_ACTIONS.slice(-3, -1)).toEqual(["stack.deploy", "stack.rollback"]);
+    expect(PLAN_ACTIONS.slice(-4, -2)).toEqual(["stack.deploy", "stack.rollback"]);
     expect(isStackPlanAction("stack.deploy")).toBe(true);
     expect(isStackPlanAction("workload.restart")).toBe(false);
     expect(DEPLOY_PREVIEW_KINDS).toEqual(["compose-diff", "check-diff", "dry-run"]);
