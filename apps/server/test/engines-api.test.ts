@@ -4,7 +4,9 @@
 import {
   conversationViewSchema,
   engineDetailSchema,
+  engineFetchResultSchema,
   engineListSchema,
+  engineSearchResultSchema,
 } from "@infra-plane/contracts";
 import type { EngineRegistration } from "@infra-plane/core";
 import { createFakeSource } from "@infra-plane/source-fake";
@@ -223,5 +225,111 @@ describe("withEngines", () => {
     expect(withEngines(once, { store: demo.store, clock: demo.clock })).toBe(once);
     expect(once.sources[0]).not.toBe(docs);
     expect(once.sources[1]).toBe(fixture.live);
+  });
+});
+
+describe("POST /api/engines/:engine/search and /fetch (spec 083)", () => {
+  it("refuses a missing session and a missing CSRF token", async () => {
+    const noSession = await demo.app.request("/api/engines/docs/search", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ query: "restore" }),
+    });
+    expect(noSession.status).toBe(401);
+    const op = await signInOperator(demo);
+    const noCsrf = await demo.app.request("/api/engines/docs/search", {
+      method: "POST",
+      headers: {
+        cookie: `ip_session=${op.cookie}`,
+        origin: ORIGIN,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ query: "restore" }),
+    });
+    expect(noCsrf.status).toBe(403);
+  });
+
+  it("searches one engine, fetches a hit, and audits each as one read", async () => {
+    const op = await signInOperator(demo);
+    const before = (await demo.audits()).length;
+    const answersBefore = (await demo.store.query("answer", {}, { limit: 500 })).items.length;
+    const convsBefore = (await demo.store.query("conversation", {}, { limit: 500 })).items.length;
+    const res = await call(demo, op, "POST", "/api/engines/notes/search", {
+      query: "  spare disk  ",
+    });
+    expect(res.status).toBe(200);
+    const found = engineSearchResultSchema.parse(await res.json());
+    expect(found.outcome).toBe("ok");
+    expect(found.hits.length).toBeGreaterThan(0);
+    expect(found.hits[0]?.rank).toBe(1);
+    const id = found.hits[0]?.id ?? "";
+    const fetched = engineFetchResultSchema.parse(
+      await (await call(demo, op, "POST", "/api/engines/notes/fetch", { id })).json(),
+    );
+    expect(fetched.item?.content.length).toBeGreaterThan(0);
+    const gone = engineFetchResultSchema.parse(
+      await (
+        await call(demo, op, "POST", "/api/engines/notes/fetch", { id: "no-such-item" })
+      ).json(),
+    );
+    expect(gone).toMatchObject({ item: null, outcome: "ok" });
+
+    const entries = (await demo.audits())
+      .slice(before)
+      .filter((e) => e.tool.startsWith("engines.") && e.outcome === "succeeded");
+    expect(entries.map((e) => e.tool)).toEqual([
+      "engines.search",
+      "engines.fetch",
+      "engines.fetch",
+    ]);
+    expect(entries[0]?.args).toMatchObject({ engine: "notes", query: "  spare disk  " });
+    expect(entries[0]?.target).toMatchObject({ entity: "engine:notes", outcome: "ok" });
+    // a read, not an answer: nothing in the answer or conversation stores
+    expect((await demo.store.query("answer", {}, { limit: 500 })).items.length).toBe(answersBefore);
+    expect((await demo.store.query("conversation", {}, { limit: 500 })).items.length).toBe(
+      convsBefore,
+    );
+    // it counts as an ordinary engine call
+    const list = engineListSchema.parse(await (await call(demo, op, "GET", "/api/engines")).json());
+    expect(list.engines.find((e) => e.name === "notes")?.lastSearch?.outcome).toBe("ok");
+  });
+
+  it("404s an unknown engine and 400s a bad body, each audited as refused", async () => {
+    const op = await signInOperator(demo);
+    const before = (await demo.audits()).length;
+    expect((await call(demo, op, "POST", "/api/engines/ghost/search", { query: "x" })).status).toBe(
+      404,
+    );
+    expect((await call(demo, op, "POST", "/api/engines/ghost/fetch", { id: "x" })).status).toBe(
+      404,
+    );
+    for (const body of [{}, { query: "   " }, { query: "x".repeat(501) }, { query: 5 }]) {
+      expect((await call(demo, op, "POST", "/api/engines/docs/search", body)).status).toBe(400);
+    }
+    expect((await call(demo, op, "POST", "/api/engines/docs/fetch", { id: "" })).status).toBe(400);
+    expect(
+      (await call(demo, op, "POST", "/api/engines/docs/fetch", { id: "x".repeat(1001) })).status,
+    ).toBe(400);
+    const refused = (await demo.audits())
+      .slice(before)
+      .filter((e) => e.tool.startsWith("engines.") && e.outcome === "refused");
+    expect(refused).toHaveLength(8);
+  });
+
+  it("answers a failing engine with its outcome and a short code, never a URL or token", async () => {
+    const op = await signInOperator(wired);
+    const res = await call(wired, op, "POST", "/api/engines/kb-down/search", { query: "restore" });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    const body = engineSearchResultSchema.parse(JSON.parse(text));
+    expect(body).toMatchObject({ outcome: "failed", hits: [] });
+    expect(body.error).toMatch(/^[a-z-]+$/);
+    expect(text).not.toContain(TOKEN);
+    expect(text).not.toContain(URL_HOST);
+    const ok = await (
+      await call(wired, op, "POST", "/api/engines/kb/search", { query: "restore" })
+    ).text();
+    expect(ok).not.toContain(TOKEN);
+    expect(ok).not.toContain(URL_HOST);
   });
 });

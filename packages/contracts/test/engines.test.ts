@@ -33,6 +33,7 @@ describe("engine contracts", () => {
       engine: summary,
       capabilities: [{ id: "search", state: "reported", sentence: "Searched." }],
       latency: { medianMs: 100, p95Ms: 200, searches: 3 },
+      lastAnsweredAt: null,
       runsOn: null,
     });
     expect(detail.capabilities[0]?.id).toBe("search");
@@ -46,6 +47,7 @@ describe("engine contracts", () => {
         engine: row,
         capabilities: [],
         latency: { medianMs: null, p95Ms: null, searches: 0 },
+        lastAnsweredAt: null,
         runsOn: null,
       }).success,
     ).toBe(true);

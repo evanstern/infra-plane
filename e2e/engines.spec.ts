@@ -149,4 +149,82 @@ test.describe("context engines", () => {
     await menu.click();
     await expect(page.getByRole("menuitemradio", { name: "Overview" })).toBeVisible();
   });
+
+  // Try a search (specs/083-engine-try-a-search): one query to one engine, a fetch on a hit.
+  test("Try a search runs one query on the notes engine and fetches a hit", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, "/estate/engines/notes");
+    const card = page.locator("[data-slot=try-a-search]");
+    await expect(card).toBeVisible();
+    // The card is the first section of the Overview, above the engine facts.
+    const slots = await page
+      .locator("main [data-slot=try-a-search], main [data-slot=engine-facts]")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-slot")));
+    expect(slots).toEqual(["try-a-search", "engine-facts"]);
+
+    // Fill again until the page has hydrated and the field holds the query; Enter submits.
+    const field = card.getByLabel("Search notes");
+    await expect(async () => {
+      await field.fill("spare disk");
+      await expect(card.getByRole("button", { name: "Search", exact: true })).toBeEnabled({
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 30_000 });
+    await field.press("Enter");
+
+    const rows = card.locator("[data-slot=hit-row]");
+    await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+    await expect(rows.first()).toContainText("on fetch");
+    await expect(card.getByRole("status")).toContainText(
+      "In an answer these hits are fused with the other engines' results.",
+    );
+
+    // Fetch a hit: its version replaces "on fetch" and its text shows as quoted source text.
+    await rows
+      .first()
+      .getByRole("button", { name: /^Fetch/ })
+      .click();
+    const item = card.locator("[data-slot=fetched-item]");
+    await expect(item).toBeVisible({ timeout: 20_000 });
+    await expect(item.locator("blockquote pre")).not.toBeEmpty();
+    await expect(rows.first()).not.toContainText("on fetch");
+
+    // No URL of the engine's own endpoint, token or header anywhere on the card.
+    const text = (await card.innerText()).toLowerCase();
+    expect(text).not.toMatch(/bearer|authorization/);
+
+    // The search counted as an engine call: the state is no longer "not searched yet".
+    await expect(
+      page.locator("[data-slot=status-badge]", { hasText: "reachable" }).first(),
+    ).toBeVisible();
+  });
+
+  test("at 390 px the hits are stacked with their column labels and nothing scrolls sideways", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "/estate/engines/notes");
+    const card = page.locator("[data-slot=try-a-search]");
+    const field = card.getByLabel("Search notes");
+    await expect(async () => {
+      await field.fill("spare disk");
+      await expect(card.getByRole("button", { name: "Search", exact: true })).toBeEnabled({
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 30_000 });
+    await field.press("Enter");
+    const row = card.locator("[data-slot=hit-row]").first();
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    // The header row is hidden; each cell is a block that shows its label before its value.
+    await expect(card.locator("thead")).toBeHidden();
+    await expect(row.locator("td[data-label=Rank]")).toHaveCSS("display", "block");
+    const label = await row
+      .locator("td[data-label=Title]")
+      .evaluate((el) => getComputedStyle(el, "::before").content);
+    expect(label).toContain("Title");
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 });

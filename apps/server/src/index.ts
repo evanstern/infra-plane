@@ -494,6 +494,7 @@ const main = async (): Promise<void> => {
     // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
     ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
     qaService,
+    ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     qaReview: createQaReview(store),
     inbox,
     incidents: incidentsBuilt.service,

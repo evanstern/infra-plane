@@ -104,7 +104,72 @@ export const engineDetailSchema = z.object({
     p95Ms: z.number().int().min(0).nullable(),
     searches: z.number().int().min(0),
   }),
+  /**
+   * When the engine last answered a search (spec 083 D4), over the recorded calls kept; null when
+   * none is recorded. The Try a search card says it when the engine is unreachable.
+   */
+  lastAnsweredAt: z.iso.datetime({ offset: true }).nullable(),
   /** Where the engine runs; null until the Settings tab can say (TASK-141). */
   runsOn: z.string().nullable(),
 });
 export type EngineDetail = z.infer<typeof engineDetailSchema>;
+
+/** Try a search (spec 083): the query and item id limits, shared by the API and the operations. */
+export const ENGINE_QUERY_MAX = 500;
+export const ENGINE_ITEM_ID_MAX = 1000;
+
+/** POST /api/engines/:engine/search. */
+export const engineSearchRequestSchema = z.object({
+  query: z.string().trim().min(1).max(ENGINE_QUERY_MAX),
+});
+export type EngineSearchRequest = z.infer<typeof engineSearchRequestSchema>;
+
+/** POST /api/engines/:engine/fetch. */
+export const engineFetchRequestSchema = z.object({
+  id: z.string().min(1).max(ENGINE_ITEM_ID_MAX),
+});
+export type EngineFetchRequest = z.infer<typeof engineFetchRequestSchema>;
+
+/** One hit as the engine gave it: its own 1-based rank, no score (the port has none). */
+export const engineHitSchema = z.object({
+  rank: z.number().int().min(1),
+  id: z.string(),
+  title: z.string(),
+  snippet: z.string().nullable(),
+});
+export type EngineHit = z.infer<typeof engineHitSchema>;
+
+/** The result of one call: an engine that fails or times out is an outcome, not an HTTP error. */
+const tryOutcomeShape = {
+  /** How long the call took, in milliseconds. */
+  ms: z.number().int().min(0),
+  outcome: engineOutcomeSchema,
+  /** The decorator's short code ("unreachable", "deadline", ...), never an error message. */
+  error: z.string().nullable(),
+};
+
+export const engineSearchResultSchema = z.object({
+  hits: z.array(engineHitSchema),
+  ...tryOutcomeShape,
+});
+export type EngineSearchResult = z.infer<typeof engineSearchResultSchema>;
+
+/** A fetched item; the content is cut to one answer chunk (`truncated` says it was). */
+export const engineItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  version: z.string(),
+  updatedAt: z.iso.datetime({ offset: true }),
+  /** The link to the original, when the engine has one. */
+  url: z.string().nullable(),
+  content: z.string(),
+  truncated: z.boolean(),
+});
+export type EngineItem = z.infer<typeof engineItemSchema>;
+
+export const engineFetchResultSchema = z.object({
+  /** Null when the engine no longer has the item, or when the call did not succeed. */
+  item: engineItemSchema.nullable(),
+  ...tryOutcomeShape,
+});
+export type EngineFetchResult = z.infer<typeof engineFetchResultSchema>;

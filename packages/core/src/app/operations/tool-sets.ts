@@ -68,6 +68,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_answer_freshness",
     "list_conversations",
     "get_conversation",
+    // One engine, one call (spec 083); offered only with an engine configured.
+    "search_engine",
+    "fetch_engine_item",
     "list_services",
     "get_service",
     "get_coverage",
@@ -242,6 +245,7 @@ export const portFeatures = (
         | "network"
         | "provisioning"
         | "imageUpdates"
+        | "engines"
       >
     >,
 ): PortFeatures => ({
@@ -302,6 +306,8 @@ export const portFeatures = (
   ...(services.provisioning ? { provisioning: { configured: true } } : {}),
   // The image-updates service exists when an image-update source is configured (spec 075).
   ...(services.imageUpdates ? { imageUpdates: { configured: true } } : {}),
+  // The engine service exists when an external context engine is configured (spec 082).
+  ...(services.engines ? { engines: { configured: services.engines.names().length > 0 } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

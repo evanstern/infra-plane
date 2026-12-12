@@ -37,6 +37,7 @@ import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
 import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
+import type { ContextEngineService } from "../engines/service.js";
 import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
 import type { GatewayService } from "../gateway/relay.js";
@@ -71,6 +72,8 @@ export interface OperationServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  /** The context engines (spec 082); present when at least one is configured. */
+  readonly engines?: ContextEngineService;
   /** The workload-runtime inventory; absent when no runtime host is configured (spec 044, FR-014). */
   readonly runtime?: RuntimeInventoryService;
   /** The health service; present when a health source or a runtime host is configured (spec 045). */

@@ -105,6 +105,18 @@ Open an engine to see its facts and a table of what its adapter reports through
 its page; an engine that was routed but did not answer is named under "Not searched" with its
 reason.
 
+**Try a search** is the first card of an engine's Overview: type a query and the engine's own
+search answers it, and only that engine's. The hits are shown in the engine's own order (rank,
+title, id and snippet; the version shows once a hit is fetched), with the time taken. Fetch on a
+hit shows its title, version, update time, a link to the original when there is one, and its text
+cut to the length an answer quotes, as plain quoted text. A timeout or a refused connection reads
+as such with the time taken. Any signed-in operator may use it, on any engine, personal or not.
+Each search and fetch is one audit entry (a read: engine, query or id, outcome, time) and counts
+as an engine call for the engine's state; it is never stored as an answer, a conversation or a
+citation. The assistant on an engine's page has the same two reads as the tools `search_engine`
+and `fetch_engine_item`; with an engine configured, an agent key sees them too, under the same
+tool-set rules as the other read tools.
+
 ## Check that it works
 
 1. Restart the server. A problem in the file stops start-up with a message that names
