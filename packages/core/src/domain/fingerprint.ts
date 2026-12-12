@@ -111,6 +111,9 @@ export interface DrillFingerprint {
   readonly backupId: string | null;
   readonly backupExists: boolean;
   readonly targetCounter: number;
+  /** An archive drill (spec 082): the archive's size and sidecar hash; a change is drift. */
+  readonly archiveSize?: number | null;
+  readonly archiveSha256?: string | null;
 }
 
 /**
@@ -206,6 +209,8 @@ export const stackDriftFields = (
 export const DRILL_DRIFT_FIELDS = [
   "backupId",
   "backupExists",
+  "archiveSize",
+  "archiveSha256",
   "targetCounter",
 ] as const satisfies readonly (keyof DrillFingerprint)[];
 

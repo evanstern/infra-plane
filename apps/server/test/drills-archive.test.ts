@@ -26,11 +26,11 @@ let cookie = "";
 let csrf = "";
 const archivePort = createFakeArchiveDrill({ fallback: "passes" });
 
-const writeArchive = (service: string, file: string, body: string): string => {
+const writeArchive = (service: string, file: string, body: string, ageMs = 3_600_000): string => {
   mkdirSync(join(dir, service), { recursive: true });
   const path = join(dir, service, file);
   writeFileSync(path, body);
-  const old = new Date(Date.now() - 3_600_000);
+  const old = new Date(Date.now() - ageMs);
   utimesSync(path, old, old);
   const sha = createHash("sha256").update(body).digest("hex");
   writeFileSync(`${path}.sha256`, `${sha}  ${file}\n`);
@@ -61,7 +61,7 @@ const apply = async (plan: { id: string; version: number }) => {
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "ip-archive-"));
-  writeArchive("photos", "photos-2026-12-01.tar.gz", "older archive");
+  writeArchive("photos", "photos-2026-12-01.tar.gz", "older archive", 7_200_000);
   writeArchive("photos", FAKE_ARCHIVE_FILES.passes, "newest archive");
   h = await startHarness({
     archiveDir: dir,

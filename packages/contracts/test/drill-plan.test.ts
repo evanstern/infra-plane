@@ -13,16 +13,20 @@ describe("drill.run request shape", () => {
 
   it("takes a service subject in params", () => {
     expect(ok({ action: "drill.run", params: { subject: "service:photos" } })).toBe(true);
-    expect(ok({ action: "drill.run", params: { subject: "service:photos", backupId: "a/b" } })).toBe(
-      true,
-    );
+    expect(
+      ok({ action: "drill.run", params: { subject: "service:photos", backupId: "a/b" } }),
+    ).toBe(true);
   });
 
   it("refuses both, a bad subject and host or workloadId", () => {
-    expect(ok({ action: "drill.run", vmid: 101, params: { subject: "service:photos" } })).toBe(false);
+    expect(ok({ action: "drill.run", vmid: 101, params: { subject: "service:photos" } })).toBe(
+      false,
+    );
     for (const subject of ["vm:101", "service:", "service:../x", "photos", 5]) {
       expect(ok({ action: "drill.run", params: { subject } })).toBe(false);
     }
-    expect(ok({ action: "drill.run", host: "h", params: { subject: "service:photos" } })).toBe(false);
+    expect(ok({ action: "drill.run", host: "h", params: { subject: "service:photos" } })).toBe(
+      false,
+    );
   });
 });

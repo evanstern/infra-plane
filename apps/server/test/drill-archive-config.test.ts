@@ -117,9 +117,9 @@ describe("IP_DRILL_ARCHIVE", () => {
     expect(problemsOf({ ...base, IP_DRILL_ARCHIVE_BASE: "/srv/drills" })).toContain(
       "IP_DRILL_ARCHIVE_BASE: is only used with IP_DRILL_ARCHIVE",
     );
-    expect(problemsOf({ ...base, IP_DRILL_ARCHIVE: "fake", IP_DRILL_ARCHIVE_HOST: "vm:9001" })).toContain(
-      "IP_DRILL_ARCHIVE_HOST: is only used with IP_DRILL_ARCHIVE=ssh",
-    );
+    expect(
+      problemsOf({ ...base, IP_DRILL_ARCHIVE: "fake", IP_DRILL_ARCHIVE_HOST: "vm:9001" }),
+    ).toContain("IP_DRILL_ARCHIVE_HOST: is only used with IP_DRILL_ARCHIVE=ssh");
   });
 });
 
@@ -188,10 +188,18 @@ describe("service subjects in IP_DRILLS_FILE", () => {
 
   it("refuses a subject whose adapter is not configured, naming the variable", () => {
     expect(
-      problems([{ subject: "service:photos" }], { ...base, IP_DRILL: "fake", IP_DRILLS_FILE: FILE }),
+      problems([{ subject: "service:photos" }], {
+        ...base,
+        IP_DRILL: "fake",
+        IP_DRILLS_FILE: FILE,
+      }),
     ).toContain('[0] "service:photos": needs IP_DRILL_ARCHIVE');
     expect(
-      problems([{ subject: "vm:9001" }], { ...base, IP_DRILL_ARCHIVE: "fake", IP_DRILLS_FILE: FILE }),
+      problems([{ subject: "vm:9001" }], {
+        ...base,
+        IP_DRILL_ARCHIVE: "fake",
+        IP_DRILLS_FILE: FILE,
+      }),
     ).toContain('[0] "vm:9001": needs IP_DRILL');
   });
 

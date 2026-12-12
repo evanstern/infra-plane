@@ -59,6 +59,8 @@ export interface CollectContext {
   readonly drillLeftovers?: readonly DrillLeftover[];
   /** Restore drills are configured (spec 049): the unproven item then offers "Plan a drill". */
   readonly drillsConfigured?: boolean;
+  /** Archive drills are configured (spec 082): an unproven service then offers "Plan a drill". */
+  readonly drillArchiveConfigured?: boolean;
   /** Stacks whose latest deploy failed (spec 058); absent when deploys are not configured. */
   readonly failedDeploys?: readonly DeployRecordView[];
   /** Proxy and DNS instances out of sync with the repository (spec 074); absent without a network service. */

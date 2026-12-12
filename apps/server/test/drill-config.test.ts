@@ -330,11 +330,38 @@ describe("drill declarations: in-guest checks (spec 067)", () => {
       join(dirname(fileURLToPath(import.meta.url)), "../../../deploy/demo/drills.json"),
       "utf8",
     );
-    const cfg = loadConfig({ ...base, IP_DRILL: "fake", IP_DRILLS_FILE: FILE }, () => text);
+    const cfg = loadConfig(
+      {
+        ...base,
+        IP_DRILL: "fake",
+        IP_DRILL_ARCHIVE: "fake",
+        IP_BACKUP_ARCHIVE_DIR: "/srv/demo/backups",
+        IP_DRILLS_FILE: FILE,
+      },
+      () => text,
+    );
     expect(cfg.drill?.declarations[0]?.checks.map((c) => c.kind)).toEqual([
       "database",
       "http",
       "command",
     ]);
+  });
+
+  it("the demo declarations file loads with the demo archive drill", () => {
+    const text = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../deploy/demo/drills.json"),
+      "utf8",
+    );
+    const cfg = loadConfig(
+      {
+        ...base,
+        IP_DRILL: "fake",
+        IP_DRILL_ARCHIVE: "fake",
+        IP_BACKUP_ARCHIVE_DIR: "/srv/demo/backups",
+        IP_DRILLS_FILE: FILE,
+      },
+      () => text,
+    );
+    expect(cfg.drillArchive?.declarations.map((d) => d.subject)).toEqual(["service:wiki"]);
   });
 });

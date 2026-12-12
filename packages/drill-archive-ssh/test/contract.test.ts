@@ -1,5 +1,5 @@
-import { drillTargetContract } from "@infra-plane/core/test/contract";
 import { createHash } from "node:crypto";
+import { drillTargetContract } from "@infra-plane/core/test/contract";
 import { createArchiveSshDrillTarget } from "../src/index.js";
 import { createSimHost } from "./fixtures/sim-host.js";
 

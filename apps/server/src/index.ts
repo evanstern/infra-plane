@@ -53,7 +53,7 @@ import { type Config, loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
 import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
-import { assertNoPoolConflicts } from "./drill-wiring.js";
+import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -253,6 +253,7 @@ const main = async (): Promise<void> => {
   }
   // Restore drills (spec 049): the pool must hold no VM that is not a drill target.
   await assertNoPoolConflicts(drills);
+  await assertArchiveHost(config, hostPorts?.hostAccess ?? null);
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 

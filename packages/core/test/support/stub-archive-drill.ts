@@ -1,6 +1,7 @@
 // A scripted archive drill port for the gate tests (spec 082): a pool of scratch folders, an archive
 // store the plan reads, and the backup runs the gate lists. The core cannot import the adapters.
-import type { Backup, BackupService } from "../../src/app/backups.js";
+import type { BackupService } from "../../src/app/backups.js";
+import type { Backup } from "../../src/domain/backups.js";
 import type {
   DrillArchivePort,
   DrillArchiveStore,
@@ -21,7 +22,7 @@ export const createStubArchiveDrill = (): StubArchiveDrill => {
   let seq = 0;
   const stub = base as StubArchiveDrill;
   stub.failUnpack = null;
-  stub.kind = "stub-archive";
+  (stub as { kind: string }).kind = "stub-archive";
   stub.capabilities = () => ({
     sources: ["archive"],
     checks: ["unpack", "file", "command"],

@@ -62,7 +62,9 @@ export const drillTargetContract = (
       const caps = port.capabilities();
       expect(caps.sources).toContain(backup.kind);
       expect(caps.checks).toEqual(
-        expect.arrayContaining((h?.baseChecks ?? [{ kind: "boot" }, { kind: "agent" }]).map((c) => c.kind)),
+        expect.arrayContaining(
+          (h?.baseChecks ?? [{ kind: "boot" }, { kind: "agent" }]).map((c) => c.kind),
+        ),
       );
     });
 

@@ -48,7 +48,8 @@ const setup = (over: { maxBytes?: number; checks?: unknown } = {}): Setup => {
       checksFor: () => ({ checks: (over.checks ?? CHECKS) as never, bootTimeoutSec: 120 }),
       backups: stubArchiveBackups(
         () => archiveRuns("photos", fixtures),
-        (planId, key, input) => stubDrillBackups(h.store, h.now).recordDrillProof(planId, key, input),
+        (planId, key, input) =>
+          stubDrillBackups(h.store, h.now).recordDrillProof(planId, key, input),
       ),
       archive: { port: drill, store: stubArchiveStore(files), maxBytes: over.maxBytes ?? 50 * GB },
     },
@@ -82,7 +83,11 @@ const proofs = async (h: Harness): Promise<RestoreProof[]> =>
 describe("drill.run plan for a service", () => {
   it("picks the newest verified archive and freezes archive facts into the fingerprint (D5)", async () => {
     const { h, fixtures } = setup();
-    fixtures.push({ id: "photos/photos-2026-12-03.tar.gz", at: "2026-12-03T00:00:00Z", verification: "unverified" });
+    fixtures.push({
+      id: "photos/photos-2026-12-03.tar.gz",
+      at: "2026-12-03T00:00:00Z",
+      verification: "unverified",
+    });
     const p = await planRun(h);
     expect(p.status).toBe("pending");
     expect(p.vmid).toBeNull();
@@ -102,7 +107,12 @@ describe("drill.run plan for a service", () => {
       "drill.teardown",
     ]);
     expect(p.steps[0]?.params).toMatchObject({
-      backup: { kind: "archive", service: "photos", file: "photos-2026-12-02.tar.gz", sha256: "b".repeat(64) },
+      backup: {
+        kind: "archive",
+        service: "photos",
+        file: "photos-2026-12-02.tar.gz",
+        sha256: "b".repeat(64),
+      },
     });
   });
 
@@ -124,12 +134,18 @@ describe("drill.run plan for a service", () => {
 
   it("takes the named archive, and refuses one that is unverified, missing or too big", async () => {
     const { h, fixtures } = setup({ maxBytes: GB });
-    fixtures.push({ id: "photos/photos-bad.tar.gz", at: "2026-12-04T00:00:00Z", verification: "failed" });
+    fixtures.push({
+      id: "photos/photos-bad.tar.gz",
+      at: "2026-12-04T00:00:00Z",
+      verification: "failed",
+    });
     expect((await planRun(h, { backupId: OLD })).params.backupId).toBe(OLD);
     expect(await messageOf(planRun(h, { backupId: "photos/photos-bad.tar.gz" }))).toContain(
       "precheck-failed",
     );
-    expect(await messageOf(planRun(h, { backupId: "photos/none.tar.gz" }))).toContain("has no archive");
+    expect(await messageOf(planRun(h, { backupId: "photos/none.tar.gz" }))).toContain(
+      "has no archive",
+    );
     const big = await messageOf(planRun(h, { backupId: NEW }));
     expect(big).toContain("IP_DRILL_ARCHIVE_MAX_GB");
   });
@@ -151,7 +167,9 @@ describe("drill.run plan for a service", () => {
   });
 
   it("refuses an unsupported check kind and an unknown service form", async () => {
-    const { h } = setup({ checks: [{ kind: "unpack" }, { kind: "http", url: "http://localhost/" }] });
+    const { h } = setup({
+      checks: [{ kind: "unpack" }, { kind: "http", url: "http://localhost/" }],
+    });
     expect(await messageOf(planRun(h))).toContain("unsupported");
     expect(await messageOf(planRun(h, { subject: "service:../x" }))).toContain("bad-input");
   });
@@ -167,7 +185,12 @@ describe("drill.run apply for a service", () => {
     const { h, drill } = setup();
     const done = await run(h, await planRun(h));
     expect(done.outcome).toBe("succeeded");
-    expect(drill.calls.map((c) => c.split(" ")[0])).toEqual(["prepare", "start", "probe", "teardown"]);
+    expect(drill.calls.map((c) => c.split(" ")[0])).toEqual([
+      "prepare",
+      "start",
+      "probe",
+      "teardown",
+    ]);
     expect(drill.live.size).toBe(0);
     const [proof] = await proofs(h);
     expect(proof).toMatchObject({
@@ -246,7 +269,11 @@ describe("service drills in the service, the leftovers and the job", () => {
     expect(service.kinds()).toEqual({ vm: false, archive: true });
     const left = await service.leftovers();
     expect(left).toHaveLength(1);
-    expect(left[0]).toMatchObject({ targetId: `drill-${done.id}`, planId: done.id, source: "archive" });
+    expect(left[0]).toMatchObject({
+      targetId: `drill-${done.id}`,
+      planId: done.id,
+      source: "archive",
+    });
 
     // The clean-up plan removes it through the archive port.
     drill.failTeardown = false;

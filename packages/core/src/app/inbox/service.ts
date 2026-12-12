@@ -166,7 +166,7 @@ export interface InboxServiceOptions {
   /** The expiry service (spec 065); without it the expiry kinds collect nothing. */
   readonly expiry?: Pick<ExpiryService, "report">;
   /** The restore-drill service (spec 049); without it no drill item or action appears. */
-  readonly drills?: Pick<DrillService, "leftovers">;
+  readonly drills?: Pick<DrillService, "leftovers"> & Partial<Pick<DrillService, "kinds">>;
   /** The deploy records (spec 058); without them the deploy kind collects nothing. */
   readonly deploys?: Pick<DeployService, "failures">;
   /** The network service (spec 074); without it `network.out-of-sync` collects nothing. */
@@ -263,7 +263,8 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       ...(opts.expiry ? await expiryFacts(opts.expiry) : {}),
       ...(opts.drills
         ? {
-            drillsConfigured: true,
+            drillsConfigured: opts.drills.kinds?.().vm ?? true,
+            drillArchiveConfigured: opts.drills.kinds?.().archive ?? false,
             drillLeftovers: await opts.drills.leftovers().catch(() => []),
           }
         : {}),

@@ -75,7 +75,7 @@ describe("ssh patch adapter", () => {
 
   it("can send no other command: only the two fixed strings, whatever it is asked", async () => {
     const commands = new Set<string>();
-    const stdin = new Set<string | null>();
+    const stdin = new Set<unknown>();
     const port = build(target(), async (req) => {
       commands.add(req.command);
       stdin.add(req.stdin);

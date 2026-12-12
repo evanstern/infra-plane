@@ -33,6 +33,8 @@ export interface HostAccessFileTarget {
   readonly knownHostsPath: string;
   readonly sudo: boolean;
   readonly patch?: { readonly user: string; readonly identityEnv: string };
+  /** The drill account (spec 082): owns the archive drill base folder on this host. */
+  readonly drill?: { readonly user: string; readonly identityEnv: string };
 }
 
 /** The stored form of an app override. `removed` marks a reset (the store cannot delete). */
@@ -55,6 +57,8 @@ export interface EffectiveHostAccess {
     readonly sudo: boolean;
   };
   readonly patch: { readonly user: string; readonly keyRef: HostKeyRefView } | null;
+  /** The drill account (spec 082); null when the host has none. */
+  readonly drill: { readonly user: string; readonly keyRef: HostKeyRefView } | null;
   /** Public known-hosts lines held by the app; empty when the file's path is used. */
   readonly knownHosts: readonly string[];
   readonly knownHostsPath: string | null;
@@ -123,6 +127,8 @@ const EMPTY_SOURCES: HostAccessSources = {
   hygieneSudo: null,
   patchUser: null,
   patchKey: null,
+  drillUser: null,
+  drillKey: null,
   knownHosts: null,
   enabled: null,
 };
@@ -160,15 +166,23 @@ export const mergeHostAccess = (
     app.patch?.keyRef,
     file?.patch ? { kind: "env", name: file.patch.identityEnv } : undefined,
   );
+  const dUser = pick(app.drill?.user, file?.drill?.user);
+  const dKey = pick<HostKeyRefView>(
+    app.drill?.keyRef,
+    file?.drill ? { kind: "env", name: file.drill.identityEnv } : undefined,
+  );
   const lines = app.knownHosts && app.knownHosts.length > 0 ? [...app.knownHosts] : [];
   const knownSrc: Src = lines.length > 0 ? "app" : file ? "file" : null;
   const enabled = app.enabled ?? true;
   const enabledSrc: Src = app.enabled !== undefined ? "app" : origin;
 
   const patch = pUser.v !== null && pKey.v !== null ? { user: pUser.v, keyRef: pKey.v } : null;
+  const drill = dUser.v !== null && dKey.v !== null ? { user: dUser.v, keyRef: dKey.v } : null;
   const knownHostsPath = lines.length > 0 ? null : (file?.knownHostsPath ?? null);
 
-  const keyNames = [hKey.v, patch?.keyRef ?? null].filter((k): k is HostKeyRefView => k !== null);
+  const keyNames = [hKey.v, patch?.keyRef ?? null, drill?.keyRef ?? null].filter(
+    (k): k is HostKeyRefView => k !== null,
+  );
   const missing = keyNames.find((k) => !keyAvailable(k));
   const status = !enabled
     ? "disabled"
@@ -186,6 +200,7 @@ export const mergeHostAccess = (
     port: port.v ?? 22,
     hygiene: { user: hUser.v, keyRef: hKey.v, sudo: hSudo.v ?? false },
     patch: pUser.v !== null || pKey.v !== null ? { user: pUser.v, keyRef: pKey.v } : null,
+    drill: dUser.v !== null || dKey.v !== null ? { user: dUser.v, keyRef: dKey.v } : null,
     knownHosts: lines,
     knownHostsPath,
     enabled,
@@ -198,6 +213,8 @@ export const mergeHostAccess = (
       hygieneSudo: hSudo.s,
       patchUser: pUser.s,
       patchKey: pKey.s,
+      drillUser: dUser.s,
+      drillKey: dKey.s,
       knownHosts: knownSrc,
       enabled: enabledSrc,
     },
@@ -212,6 +229,7 @@ export const mergeHostAccess = (
           port: port.v ?? 22,
           hygiene: { user: hUser.v, keyRef: hKey.v, sudo: hSudo.v ?? false },
           patch,
+          drill,
           knownHosts: lines,
           knownHostsPath,
         }
@@ -422,6 +440,8 @@ export const createHostAccessService = (opts: HostAccessServiceOptions): HostAcc
       if (trial?.view.hygiene.keyRef == null) bad.push("hygiene.keyRef");
       const p = trial?.view.patch;
       if (p && (p.user === null || p.keyRef === null)) bad.push("patch");
+      const d = trial?.view.drill;
+      if (d && (d.user === null || d.keyRef === null)) bad.push("drill");
       if (bad.length > 0) throw invalid(bad);
       const view = await write(actor, entity, next, record, expectedVersion);
       if (!view)

@@ -25,5 +25,20 @@
         "retrySec": 10
       }
     ]
+  },
+  {
+    "subject": "service:wiki",
+    "bootTimeoutSec": 60,
+    "files": [
+      {
+        "path": "/data/db.sqlite"
+      }
+    ],
+    "checks": [
+      {
+        "kind": "command",
+        "argv": ["ls", "data"]
+      }
+    ]
   }
 ]

@@ -29,36 +29,44 @@ const ctx = (over: Partial<CollectContext>): CollectContext =>
     ...over,
   }) as CollectContext;
 
-const secondaries = (c: CollectContext): Record<string, string | null> =>
+const secondaries = async (c: CollectContext): Promise<Record<string, string | null>> =>
   Object.fromEntries(
-    (backupUnproven.collect(c) as { entity: { id: string }; secondary: { label: string } | null }[]).map(
-      (i) => [i.entity.id, i.secondary?.label ?? null],
-    ),
+    (await backupUnproven.collect(c)).map((i) => [i.entity.id, i.secondary?.label ?? null]),
   );
 
 describe("backup.unproven: Plan a drill by kind", () => {
-  it("offers it per adapter kind", () => {
-    expect(secondaries(ctx({ drillsConfigured: true }))).toEqual({
+  it("offers it per adapter kind", async () => {
+    expect(await secondaries(ctx({ drillsConfigured: true }))).toEqual({
       "101": "Plan a drill",
       "service:photos": null,
     });
-    expect(secondaries(ctx({ drillsConfigured: false, drillArchiveConfigured: true }))).toEqual({
+    expect(
+      await secondaries(ctx({ drillsConfigured: false, drillArchiveConfigured: true })),
+    ).toEqual({
       "101": null,
       "service:photos": "Plan a drill",
     });
-    expect(secondaries(ctx({}))).toEqual({ "101": null, "service:photos": null });
+    expect(await secondaries(ctx({}))).toEqual({ "101": null, "service:photos": null });
   });
 });
 
 describe("drill.leftover for an archive folder", () => {
-  it("says folder", () => {
-    const items = drillLeftover.collect(
+  it("says folder", async () => {
+    const items = await drillLeftover.collect(
       ctx({
         drillLeftovers: [
-          { targetId: "drill-plan-1", label: "scratch folder drill-plan-1 on vm:9001", planId: "plan-1", at: null, source: "archive" },
+          {
+            targetId: "drill-plan-1",
+            label: "scratch folder drill-plan-1 on vm:9001",
+            planId: "plan-1",
+            at: null,
+            source: "archive",
+          },
         ],
       }),
-    ) as { title: string }[];
-    expect(items[0]?.title).toBe("A drill folder was left behind: scratch folder drill-plan-1 on vm:9001");
+    );
+    expect(items[0]?.title).toBe(
+      "A drill folder was left behind: scratch folder drill-plan-1 on vm:9001",
+    );
   });
 });

@@ -216,16 +216,22 @@ describe("probe", () => {
   it("fails a missing file, and compares a declared checksum", async () => {
     expect((await probeOne({}, { kind: "file", path: "/data/none" }))?.status).toBe("failed");
     const sha = createHash("sha256").update("database").digest("hex");
-    expect((await probeOne({}, { kind: "file", path: "/data/db.sqlite", sha256: sha }))?.status).toBe(
-      "passed",
+    expect(
+      (await probeOne({}, { kind: "file", path: "/data/db.sqlite", sha256: sha }))?.status,
+    ).toBe("passed");
+    const bad = await probeOne(
+      {},
+      { kind: "file", path: "/data/db.sqlite", sha256: "0".repeat(64) },
     );
-    const bad = await probeOne({}, { kind: "file", path: "/data/db.sqlite", sha256: "0".repeat(64) });
     expect(bad?.status).toBe("failed");
     expect(bad?.detail).toContain("checksum differs");
   });
 
   it("a path that escapes the root after resolution fails the check", async () => {
-    const r = await probeOne({ links: { "data/out": "/etc/passwd" } }, { kind: "file", path: "/data/out" });
+    const r = await probeOne(
+      { links: { "data/out": "/etc/passwd" } },
+      { kind: "file", path: "/data/out" },
+    );
     expect(r?.status).toBe("failed");
     expect(r?.detail).toContain("escapes the unpacked root");
     const dots = await probeOne({}, { kind: "file", path: "/../../etc/passwd" });

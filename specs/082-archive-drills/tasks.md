@@ -5,8 +5,8 @@ Commit each task as `TASK-106 T0xx: <summary>`. Tests first where behaviour chan
 
 ## Phase 1: Port, drivers, adapters, gate, config
 
-- [ ] T001 Tests: source kind and adapter routing; unpack drivers and entry refusals; `drill-archive-fake`; `drill-archive-ssh` command sequence, guarded remove, space check, hash on arrival; gate paths for service subjects; host access `drill` account; config refusals
-- [ ] T002 Build: port, routing, unpack drivers, both adapters, gate changes, host access account (file and API), config, demo, boundaries, ADR-0047, docs
+- [x] T001 Tests: source kind and adapter routing; unpack drivers and entry refusals; `drill-archive-fake`; `drill-archive-ssh` command sequence, guarded remove, space check, hash on arrival; gate paths for service subjects; host access `drill` account; config refusals
+- [x] T002 Build: port, routing, unpack drivers, both adapters, gate changes, host access account (file and API), config, demo, boundaries, ADR-0047, docs
 
 ## Phase 2: Web and proof
 

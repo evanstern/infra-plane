@@ -126,6 +126,8 @@ export const drillPlanTargetSchema = z.object({
   targetId: z.string(),
   name: z.string(),
   vmid: z.null(),
+  /** A `drill.run` of a service (spec 082): the subject `service:<name>`. */
+  subject: z.string().optional(),
 });
 export type DrillPlanTarget = z.infer<typeof drillPlanTargetSchema>;
 
@@ -160,6 +162,9 @@ export const drillFingerprintSchema = z.object({
   backupId: z.string().nullable(),
   backupExists: z.boolean(),
   targetCounter: z.number(),
+  /** An archive drill (spec 082): the archive's size and sidecar hash at plan time. */
+  archiveSize: z.number().nullable().optional(),
+  archiveSha256: z.string().nullable().optional(),
 });
 export type DrillFingerprint = z.infer<typeof drillFingerprintSchema>;
 
@@ -286,6 +291,9 @@ export const DRILL_PLAN_ACTIONS = ["drill.run", "drill.cleanup"] as const;
 export const isDrillPlanAction = (action: string): boolean =>
   (DRILL_PLAN_ACTIONS as readonly string[]).includes(action);
 
+/** A service backup subject as a drill names it (spec 082): `service:<name>`, a plain folder name. */
+export const SERVICE_SUBJECT = /^service:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
 /** The host action (spec 063): `host.patch` names a VM by `vmid`, or a host entity by `host`. */
 export const HOST_PLAN_ACTIONS = ["host.patch"] as const;
 export const isHostPlanAction = (action: string): boolean =>
@@ -398,6 +406,24 @@ export const refinePlanChange = (
           message: `drill.cleanup takes params.targetId, not ${k}`,
         });
       }
+    }
+  } else if (v.action === "drill.run" && v.params?.subject !== undefined) {
+    // A service drill (spec 082) names its subject in params; no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `drill.run takes vmid or params.subject, not ${k} with a subject`,
+        });
+      }
+    }
+    if (typeof v.params.subject !== "string" || !SERVICE_SUBJECT.test(v.params.subject)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "subject"],
+        message: "params.subject must be service:<name>",
+      });
     }
   } else if (isHostPlanAction(v.action)) {
     // One target: a VM by `vmid`, or a host entity (`vm:<vmid>`, `node:<name>`) by `host`. A node

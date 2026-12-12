@@ -138,6 +138,9 @@ services:
       # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
       # into it, and no hypervisor is touched.
       IP_DRILL: fake
+      # Spec 082: service drills unpack a verified archive into a fake scratch folder; the demo
+      # service "wiki" declares one.
+      IP_DRILL_ARCHIVE: fake
       # Spec 067: demo VM 9001 declares a database check, an http check and a failing advisory
       # check; the fake guest answers them.
       IP_DRILLS_FILE: /srv/demo/drills.json

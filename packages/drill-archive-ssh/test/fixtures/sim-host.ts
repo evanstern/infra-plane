@@ -83,17 +83,26 @@ export const createSimHost = (o: SimOptions): SimHost => {
       }
     }
     let m: RegExpExecArray | null;
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^df -Pk -- Q$").exec(command))) {
       return out(
         `Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1 ${o.freeKiB ?? 99_999_999} 1% /\n`,
       );
     }
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^mkdir -- Q && printf '%s\\\\n' Q > Q && mkdir -- Q$").exec(command))) {
       const f = folderOf(unquote(`'${m[1]}'`));
       if (!f || folders.has(f.name)) return out("", 1, "mkdir: File exists");
-      folders.set(f.name, new Map([[".infra-plane-drill", unquote(`'${m[2]}'`)], ["root", ""]]));
+      folders.set(
+        f.name,
+        new Map([
+          [".infra-plane-drill", unquote(`'${m[2]}'`)],
+          ["root", ""],
+        ]),
+      );
       return out("");
     }
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^cat > Q$").exec(command))) {
       if (o.failCopy) return out("", 1, "cat: write error");
       const f = folderOf(unquote(`'${m[1]}'`));
@@ -104,13 +113,16 @@ export const createSimHost = (o: SimOptions): SimHost => {
       dir.set(f.rest, bytes.toString("latin1"));
       return out("");
     }
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^sha256sum -- Q$").exec(command))) {
       const path = unquote(`'${m[1]}'`);
       const real = resolve(path);
       const f = real && folderOf(real);
       const body = f && folders.get(f.name)?.get(f.rest);
       if (body === undefined || body === null || !f) return out("", 1, "No such file");
-      return out(`${createHash("sha256").update(Buffer.from(body, "latin1")).digest("hex")}  ${path}\n`);
+      return out(
+        `${createHash("sha256").update(Buffer.from(body, "latin1")).digest("hex")}  ${path}\n`,
+      );
     }
     if (/^(tar|unzip) /.test(command) && /-t|-Z/.test(command)) return out(o.listing ?? "");
     if (/^(tar|unzip) /.test(command)) {
@@ -128,18 +140,26 @@ export const createSimHost = (o: SimOptions): SimHost => {
       }
       return out("");
     }
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^realpath -e -- Q$").exec(command))) {
       const real = resolve(unquote(`'${m[1]}'`));
       return real ? out(`${real}\n`) : out("", 1, "No such file or directory");
     }
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^realpath -- Q$").exec(command))) return out(`${unquote(`'${m[1]}'`)}\n`);
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^test -f Q$").exec(command))) {
       const path = unquote(`'${m[1]}'`);
       const f = folderOf(path);
-      return folders.get(f?.name ?? "")?.has(f?.rest ?? "") && f?.rest !== "root" ? out("") : out("", 1);
+      return folders.get(f?.name ?? "")?.has(f?.rest ?? "") && f?.rest !== "root"
+        ? out("")
+        : out("", 1);
     }
+    // biome-ignore lint/suspicious/noAssignInExpressions: a chain of command matchers
     if ((m = q("^cd Q && exec (.*)$").exec(command))) {
-      const argv = [...(m[2] ?? "").matchAll(new RegExp(QUOTED, "g"))].map((a) => unquote(`'${a[1]}'`));
+      const argv = [...(m[2] ?? "").matchAll(new RegExp(QUOTED, "g"))].map((a) =>
+        unquote(`'${a[1]}'`),
+      );
       const prog = argv[0] ?? "";
       if (prog === "false") return out("", 1);
       if (prog === "ls") return out("db.sqlite\n");
