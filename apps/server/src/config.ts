@@ -7,6 +7,8 @@ import {
   alertsConfigSchema,
   type BackupSkipEntry,
   backupSkipFileSchema,
+  type CertRenewalEntry,
+  certRenewalFileSchema,
   DEPENDENCY_SOURCES,
   ENGINE_NAME_RESERVED,
   type ExpiryConfigFile,
@@ -128,6 +130,14 @@ export type ExpiryConfig =
       readonly source: "file";
       readonly file: string;
       readonly settings: ExpiryConfigFile;
+    };
+/** Certificate renewal (spec 111): none, the demo's fake renewal, or a deployment file. */
+export type CertRenewalConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly entries: readonly CertRenewalEntry[];
     };
 /** Alerts and detectors (spec 059): none, the demo's fake notifier and senders, or a file. */
 export type AlertsSettings =
@@ -611,6 +621,11 @@ export interface Config {
    * demo) or null (off: a command cell cannot run).
    */
   readonly runbookCommands: "ssh" | "fake" | null;
+  /**
+   * Certificate renewal (spec 111, ADR-0094): `file` (the entries of IP_CERT_RENEWAL_FILE, run over
+   * the host-command port), `fake` (the demo) or null (off: no Renew is offered).
+   */
+  readonly certRenewal: CertRenewalConfig | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
   /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
@@ -930,6 +945,8 @@ const schema = z.object({
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
+  IP_CERT_RENEWAL: z.enum(["fake", "file"], { error: 'must be "fake" or "file"' }).optional(),
+  IP_CERT_RENEWAL_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
@@ -3181,6 +3198,37 @@ const readStorageFile = (
 };
 
 /**
+ * Parses and checks the certificate renewal file (spec 111 R3). JSON `{ "entries": [...] }`. Problems
+ * name the file, the entry and the rule, and point at docs/cert-renewal.md; they never echo a
+ * command argument. Whether an entry's item is one the expiry watch reports, and whether its host is
+ * a host-access entity, is checked per call, not here.
+ */
+const readCertRenewalFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): readonly CertRenewalEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_CERT_RENEWAL_FILE: ${file}: ${where}${msg} (see docs/cert-renewal.md)`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = certRenewalFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length > 0 ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  return problems.length > start ? null : parsed.data.entries;
+};
+
+/**
  * Parses and checks the expiry watch file (spec 065 D12). JSON. Problems name the file, the entry
  * and the rule, and point at docs/expiry.md; never a credential. A Tailscale API key is named by
  * an environment variable that must be set.
@@ -3636,6 +3684,40 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
     runbookCommands = "ssh";
   }
+  let certRenewal: CertRenewalConfig | null = null;
+  const certMode = e.IP_CERT_RENEWAL ?? (e.IP_CERT_RENEWAL_FILE !== undefined ? "file" : undefined);
+  if (certMode === "fake") {
+    if (e.IP_CERT_RENEWAL_FILE !== undefined) {
+      problems.push("IP_CERT_RENEWAL: fake is not allowed together with IP_CERT_RENEWAL_FILE");
+    }
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_CERT_RENEWAL: fake is not allowed when NODE_ENV=production");
+    }
+    if (expiry?.source !== "fake") {
+      problems.push(
+        "IP_CERT_RENEWAL: fake needs IP_EXPIRY=fake (it renews the demo's certificate)",
+      );
+    }
+    certRenewal = { source: "fake" };
+  } else if (certMode === "file") {
+    const certFile = e.IP_CERT_RENEWAL_FILE;
+    if (certFile === undefined) {
+      problems.push("IP_CERT_RENEWAL: file needs IP_CERT_RENEWAL_FILE; docs/cert-renewal.md");
+    } else {
+      if (expiry === null) {
+        problems.push(
+          "IP_CERT_RENEWAL: file needs the expiry watch (IP_EXPIRY_FILE); docs/cert-renewal.md",
+        );
+      }
+      if (runbookCommands === null) {
+        problems.push(
+          "IP_CERT_RENEWAL: file needs IP_RUNBOOK_COMMANDS=ssh (a renewal runs as the host's runbook account); docs/cert-renewal.md",
+        );
+      }
+      const entries = readCertRenewalFile(certFile, read, problems);
+      if (entries) certRenewal = { source: "file", file: certFile, entries };
+    }
+  }
   let drill: DrillConfig | null = null;
   let drillArchive: DrillArchiveConfig | null = null;
   const archiveKind = e.IP_DRILL_ARCHIVE;
@@ -4055,6 +4137,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     alerts,
     hygiene,
     runbookCommands,
+    certRenewal,
     drill,
     drillArchive,
     safetySnapshots: {

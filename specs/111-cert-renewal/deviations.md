@@ -42,3 +42,12 @@ action. Renew is a link to the Expiry report with `?plan=cert.renew&item=<id>`, 
 arrival (the drill and patch link pattern) and opens the plan; the report row has a Renew button
 that does the same. The expiry item view gained an optional `renewable` flag, set by the expiry
 service from the renewal entries (`renewableItems` option), so the Inbox needs no renewal port.
+
+## D7. Config shape and wiring (T005)
+
+`IP_CERT_RENEWAL_FILE` alone implies `IP_CERT_RENEWAL=file`. The file is `{ "entries": [...] }`.
+`file` needs the expiry watch (`IP_EXPIRY_FILE`) and `IP_RUNBOOK_COMMANDS` (the renewal runs over the
+host-command port); `fake` needs `IP_EXPIRY=fake` and is refused in production. The createApp
+dependency that hands a renewal port in is named `certRenewalPort`, because `certRenewal` is the
+operation-services key and the app deps are spread into the services. The e2e
+(`e2e/cert-renewal.spec.ts`) needs the demo stack and was not run locally.

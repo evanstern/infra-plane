@@ -74,6 +74,10 @@ export const planChange = defineOperation({
     "a node, and for a host with no patch account; a reboot it may need is planned separately). " +
     "Only an operator approves a patch plan, on the plan page. " +
     "The action host.command exists only for an operator's runbook run and is refused here. " +
+    "Certificate renewal, when IP_CERT_RENEWAL is configured: cert.renew ({item}, an expiry item id " +
+    "that list_cert_renewals shows a renewal entry for; the plan shows the exact renew and reload " +
+    "commands and the host; only an operator approves and applies it, and it succeeds only when " +
+    "the expiry watch then sees a later expiry). " +
     "Stack actions, when deploy runners are configured (with host and stack from get_stack): " +
     "stack.deploy ({revision?}; deploys the declared revision of the stack through its runner; " +
     "the plan shows the previews the runner offers) and stack.rollback ({revision}; returns to a " +

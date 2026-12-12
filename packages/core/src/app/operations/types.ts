@@ -18,6 +18,7 @@ import type {
 import type { z } from "zod";
 import type { Actor, AuditVia } from "../../domain/audit.js";
 import type { KeepRule } from "../../domain/safety-snapshots.js";
+import type { CertRenewalPort } from "../../ports/cert-renewal.js";
 import type { ForgeChangePort } from "../../ports/forge-change.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { KnowledgeStorePort } from "../../ports/knowledge-store.js";
@@ -81,6 +82,8 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The expiry service; present when an expiry source is configured (spec 065). */
   readonly expiry?: ExpiryService;
+  /** The certificate renewal port; present when IP_CERT_RENEWAL is configured (spec 111). */
+  readonly certRenewal?: CertRenewalPort;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */

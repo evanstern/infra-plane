@@ -5,6 +5,7 @@ import { queryAudit, verifyAudit } from "./audit.js";
 import { backupSkipList, backupSkipRemove, backupSkipSet } from "./backup-skip.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
+import { listCertRenewals } from "./cert-renewal.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
 import { getDrift, listDriftChecks } from "./drift.js";
@@ -163,6 +164,7 @@ export const operationRegistry = createRegistry([
   backupSkipSet,
   backupSkipRemove,
   listExpiry,
+  listCertRenewals,
   expirySetWindows,
   gatewayUpstreamsList,
   gatewayUpstreamSet,

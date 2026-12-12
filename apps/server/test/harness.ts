@@ -158,6 +158,8 @@ export const startHarness = async (
      * demo's, and otherwise host commands are off.
      */
     hostCommandPort?: import("@infra-plane/core").HostCommandPort;
+    /** A certificate renewal port (spec 111); with `expirySources` it turns on `cert.renew` plans. */
+    certRenewalPort?: import("@infra-plane/core").CertRenewalPort;
     /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -322,6 +324,16 @@ export const startHarness = async (
   // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
   const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const hostCommand = opts.hostCommandPort ?? buildHostCommand(config, { clock });
+  const expiry = opts.expirySources
+    ? createExpiryService({
+        store,
+        clock,
+        sources: opts.expirySources,
+        ...(opts.certRenewalPort
+          ? { renewableItems: () => opts.certRenewalPort?.targets().map((t) => t.item) ?? [] }
+          : {}),
+      })
+    : null;
   const gate = createGate({
     ext: { gateway: () => gatewayHolder.current },
     store,
@@ -358,6 +370,7 @@ export const startHarness = async (
       ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
       : {}),
     ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
+    ...(opts.certRenewalPort && expiry ? { cert: { port: opts.certRenewalPort, expiry } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -404,9 +417,6 @@ export const startHarness = async (
     desired: buildDesiredPorts(config, { catalog: () => undefined }),
     gate,
   });
-  const expiry = opts.expirySources
-    ? createExpiryService({ store, clock, sources: opts.expirySources })
-    : null;
   const scheduler = buildScheduler({
     jobServices: reportBinding.services,
     store,
@@ -462,6 +472,7 @@ export const startHarness = async (
     ...(expiry ? { expiry } : {}),
     ...(hostAccess ? { hostAccess } : {}),
     ...(hostCommand ? { hostCommand } : {}),
+    ...(opts.certRenewalPort ? { certRenewalPort: opts.certRenewalPort } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
