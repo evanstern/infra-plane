@@ -29,7 +29,9 @@ import { HostAccessForm } from "./host-access-form";
 
 const SourceMark = ({ source }: { source: "file" | "app" | null }) =>
   source === null ? null : (
-    <span className="ml-1 rounded border px-1 text-xs text-muted-foreground">{source}</span>
+    <span className="ml-1 inline-block rounded border px-1 text-xs whitespace-nowrap text-muted-foreground">
+      {source}
+    </span>
   );
 
 /** The status word as a badge from the existing state table; no new tokens. */
@@ -140,18 +142,18 @@ export function HostAccessCard({
                   return (
                     <TableRow key={h.entity}>
                       <TableCell className="mono font-medium">{h.entity}</TableCell>
-                      <TableCell className="mono">
+                      <TableCell className="mono whitespace-normal">
                         {h.address ? `${h.address}:${h.port}` : `-:${h.port}`}
                         <SourceMark source={h.sources.address} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-normal">
                         <span>{h.hygiene.user ?? "-"}</span>
                         <SourceMark source={h.sources.hygieneUser} />
                         <br />
                         <span className="mono text-xs">{h.hygiene.keyRef?.name ?? "no key"}</span>
                         <SourceMark source={h.sources.hygieneKey} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-normal">
                         {h.patch ? (
                           <>
                             <span>{h.patch.user ?? "-"}</span>

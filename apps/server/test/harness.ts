@@ -115,6 +115,8 @@ export const startHarness = async (
     hygienePort?: HostFactsPort;
     /** The environment host access reads key variables from (spec 064); default: none set. */
     hostEnv?: Readonly<Record<string, string | undefined>>;
+    /** Hosts-file entries host access treats as the baseline (spec 064); default: none. */
+    hostFileTargets?: readonly import("@infra-plane/core").HostAccessFileTarget[];
     /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -253,7 +255,12 @@ export const startHarness = async (
     : null;
   // Host access (spec 064): over the harness store, with the harness's own facts port for "test".
   const hostAccess = opts.hygienePort
-    ? createHostAccessService({ store, clock, readEnv: (n) => opts.hostEnv?.[n] })
+    ? createHostAccessService({
+        store,
+        clock,
+        readEnv: (n) => opts.hostEnv?.[n],
+        ...(opts.hostFileTargets ? { fileTargets: opts.hostFileTargets } : {}),
+      })
     : null;
   if (hostAccess && opts.hygienePort) hostAccess.bindFacts(opts.hygienePort);
   const scheduler = buildScheduler({
