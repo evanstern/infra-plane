@@ -524,6 +524,11 @@ export function PlanCard({
                 {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
                 <span className="font-mono">{plan.target.instance}</span>
               </>
+            ) : plan.target.kind === "iac" ? (
+              <>
+                IaC workspace <span className="font-mono">{plan.target.workspace}</span> at{" "}
+                <span className="font-mono">{plan.target.revision.slice(0, 12)}</span>
+              </>
             ) : (
               <>
                 <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
@@ -654,6 +659,15 @@ export function PlanCard({
                 <dd className="font-mono">{plan.fingerprint.pending}</dd>
                 <dt className="text-fg-muted">Pending set</dt>
                 <dd className="font-mono">{plan.fingerprint.pendingHash.slice(0, 12)}</dd>
+              </>
+            ) : "planHash" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Workspace</dt>
+                <dd className="font-mono">{plan.fingerprint.workspace}</dd>
+                <dt className="text-fg-muted">Checkout</dt>
+                <dd className="font-mono">{plan.fingerprint.revision.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Saved plan</dt>
+                <dd className="font-mono">{plan.fingerprint.planHash.slice(0, 12)}</dd>
               </>
             ) : "argsSha256" in plan.fingerprint ? (
               <>

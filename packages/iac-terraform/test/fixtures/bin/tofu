@@ -2,10 +2,90 @@
 # A fake tofu for the iac-terraform tests. It never plans anything: it prints JSON lines and
 # exits as FAKE_MODE says. It writes its arguments, directory and environment to $FAKE_LOG when
 # FAKE_MODE=argv. The mode is read from ./fake-mode when that file exists, else FAKE_MODE: sync (default, exit 0), drift (exit 2), bare (exit 2, no drift
-# lines), sensitive (exit 2), fail (exit 1), garbage (exit 2, not JSON), hang, argv.
+# lines), sensitive (exit 2), fail (exit 1), garbage (exit 2, not JSON), hang, argv, provision
+# (init, plan and apply over vms/*.tf, spec 076).
 mode="$(cat ./fake-mode 2>/dev/null || echo "${FAKE_MODE:-sync}")"
 bin="${FAKE_BIN:-tofu}"
 case "$mode" in
+  provision)
+    # Spec 076: plan, apply and init over a directory of vms/*.tf files. State is the file
+    # fake-state (applied names) and fake-state-version (bumped to make a saved plan stale).
+    [ -n "$FAKE_LOG" ] && echo "cmd:$*" >> "$FAKE_LOG"
+    sub="$1"
+    case "$sub" in
+      init)
+        echo "{\"type\":\"version\",\"terraform\":\"$bin\"}"
+        exit 0
+        ;;
+      plan)
+        out=""
+        for a in "$@"; do case "$a" in -out=*) out="${a#-out=}" ;; esac; done
+        if grep -rqs "^fake-error: locked" . 2>/dev/null; then
+          echo '{"type":"diagnostic","diagnostic":{"severity":"error","summary":"Error acquiring the state lock"}}'
+          echo "lock held by ${FAKE_SECRET:-unset}" >&2
+          exit 1
+        fi
+        if grep -rqs "^fake-error: exit-error" . 2>/dev/null; then
+          echo '{"type":"diagnostic","diagnostic":{"severity":"error","summary":"Invalid reference"}}'
+          exit 1
+        fi
+        [ -e fake-hang-plan ] && sleep 30
+        names=""
+        count=0
+        for f in vms/*.tf; do
+          [ -e "$f" ] || continue
+          n="$(basename "$f" .tf)"
+          grep -qx "$n" fake-state 2>/dev/null && continue
+          names="$names $n"
+          count=$((count + 1))
+          echo "{\"type\":\"planned_change\",\"change\":{\"resource\":{\"addr\":\"fake_vm.$n\"},\"action\":\"create\"}}"
+        done
+        if [ -e fake-extra-delete ]; then
+          echo '{"type":"planned_change","change":{"resource":{"addr":"example_vm.old"},"action":"delete"}}'
+        fi
+        echo "{\"type\":\"change_summary\",\"changes\":{\"add\":$count,\"change\":0,\"remove\":0,\"operation\":\"plan\"}}"
+        if [ -n "$out" ]; then
+          {
+            echo "version:$(cat fake-state-version 2>/dev/null || echo 0)"
+            echo "secret:${FAKE_SECRET:-unset}"
+            for n in $names; do echo "name:$n"; done
+          } > "$out"
+        fi
+        [ "$count" -gt 0 ] && exit 2
+        exit 0
+        ;;
+      apply)
+        for last in "$@"; do :; done
+        [ -e fake-hang-apply ] && sleep 30
+        if [ ! -f "$last" ]; then
+          echo '{"type":"diagnostic","diagnostic":{"severity":"error","summary":"Failed to load plan file"}}'
+          exit 1
+        fi
+        planned="$(sed -n 's/^version://p' "$last")"
+        current="$(cat fake-state-version 2>/dev/null || echo 0)"
+        if [ "$planned" != "$current" ]; then
+          echo '{"type":"diagnostic","diagnostic":{"severity":"error","summary":"Saved plan is stale"}}'
+          exit 1
+        fi
+        count=0
+        for n in $(sed -n 's/^name://p' "$last"); do
+          echo "{\"type\":\"apply_start\",\"hook\":{\"resource\":{\"addr\":\"fake_vm.$n\"},\"action\":\"create\"}}"
+          if [ -e fake-apply-fail ]; then
+            echo "{\"type\":\"apply_errored\",\"hook\":{\"resource\":{\"addr\":\"fake_vm.$n\"},\"action\":\"create\"}}"
+            echo '{"type":"diagnostic","diagnostic":{"severity":"error","summary":"Provider produced an error"}}'
+            echo "failed with ${FAKE_SECRET:-unset}" >&2
+            exit 1
+          fi
+          echo "$n" >> fake-state
+          count=$((count + 1))
+          echo "{\"type\":\"apply_complete\",\"hook\":{\"resource\":{\"addr\":\"fake_vm.$n\"},\"action\":\"create\",\"id_key\":\"id\",\"id_value\":\"${FAKE_SECRET:-unset}\"}}"
+        done
+        echo "{\"type\":\"change_summary\",\"changes\":{\"add\":$count,\"change\":0,\"remove\":0,\"operation\":\"apply\"}}"
+        exit 0
+        ;;
+    esac
+    exit 1
+    ;;
   sync)
     echo "{\"type\":\"version\",\"terraform\":\"$bin\"}"
     echo '{"type":"change_summary","changes":{"add":0,"change":0,"remove":0,"operation":"plan"}}'

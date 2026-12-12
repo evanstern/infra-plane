@@ -22,6 +22,7 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "stack.rollback": "Roll back",
   "route.sync": "Sync routes of",
   "dns.sync": "Sync DNS records of",
+  "iac.apply": "Apply IaC changes to",
   "ext.call": "Call a pass-through tool:",
 };
 

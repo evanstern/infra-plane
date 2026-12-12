@@ -13,6 +13,7 @@ import {
   type DrillPlanTarget,
   type ErrorCode,
   type ExtPlanTarget,
+  type IacPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
@@ -28,6 +29,7 @@ import type { PlanFingerprint } from "./fingerprint.js";
 export {
   type DrillPlanTarget,
   type ExtPlanTarget,
+  type IacPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
@@ -88,6 +90,7 @@ export type PlanTarget =
   | DrillPlanTarget
   | StackPlanTarget
   | NetworkPlanTarget
+  | IacPlanTarget
   | ExtPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
@@ -95,6 +98,7 @@ export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind ===
 export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind === "drill";
 export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
 export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind === "network";
+export const isIacTarget = (t: PlanTarget): t is IacPlanTarget => t.kind === "iac";
 export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
 
 /** The name a plan's target goes by: a VM's name, a workload's, a drill target's or `<stack>`. */
@@ -209,6 +213,10 @@ export type GateErrorCode = Extract<
   | "routes.up_to_date"
   | "dns.up_to_date"
   | "network.unknown_instance"
+  | "iac.behind"
+  | "iac.plan_stale"
+  | "iac.plan_failed"
+  | "iac.apply_unsupported"
   | "image.up_to_date"
   | "image.not_literal"
   | "image.has_proposal"

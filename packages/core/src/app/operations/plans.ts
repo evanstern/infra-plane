@@ -78,6 +78,12 @@ export const planChange = defineOperation({
     "the plan shows a per-file diff) and dns.sync (params {dns}; makes the managed DNS records " +
     "match; the plan shows a table of records to add, change and remove). Refused when nothing " +
     "differs. You can plan these; only an operator can approve and apply them. " +
+    "IaC action, when provisioning is configured (no vmid or host): iac.apply (params {proposal} " +
+    "of a VM proposal whose pull request merged, or {workspace, revision}; saves the IaC tool's " +
+    "plan of the workspace at that revision and shows its counts and resource addresses; refused " +
+    "when the checkout is behind the revision or nothing differs; a plan that destroys or " +
+    "replaces anything also takes {reason}). You can plan it; only an operator can approve and " +
+    "apply it. " +
     "Plans expire.",
   input: planChangeShape
     .extend({
@@ -99,20 +105,30 @@ export const planChange = defineOperation({
     target: (a) =>
       a.vmid !== undefined
         ? { vmid: a.vmid }
-        : a.action === "route.sync" || a.action === "dns.sync"
-          ? { action: a.action, instance: a.params?.proxy ?? a.params?.dns ?? null }
-          : a.action === "storage.remount"
-            ? { action: a.action }
-            : a.action === "drill.cleanup"
-              ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
-              : a.stack !== undefined
-                ? { host: a.host ?? null, stack: a.stack }
-                : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+        : a.action === "iac.apply"
+          ? {
+              action: a.action,
+              proposal: a.params?.proposal ?? null,
+              workspace: a.params?.workspace ?? null,
+            }
+          : a.action === "route.sync" || a.action === "dns.sync"
+            ? { action: a.action, instance: a.params?.proxy ?? a.params?.dns ?? null }
+            : a.action === "storage.remount"
+              ? { action: a.action }
+              : a.action === "drill.cleanup"
+                ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
+                : a.stack !== undefined
+                  ? { host: a.host ?? null, stack: a.stack }
+                  : { host: a.host ?? null, workloadId: a.workloadId ?? null },
     // A workload plan's entry carries the plan's own target (stack included), as approve does.
     resultTarget: (r) => {
       const t = r.target;
       const kind = t !== null && typeof t === "object" ? (t as { kind?: unknown }).kind : null;
-      return kind === "workload" || kind === "stack" || kind === "mount" || kind === "network"
+      return kind === "workload" ||
+        kind === "stack" ||
+        kind === "mount" ||
+        kind === "network" ||
+        kind === "iac"
         ? { ...(t as Record<string, unknown>) }
         : null;
     },
@@ -121,17 +137,19 @@ export const planChange = defineOperation({
     target: (a) =>
       a.vmid !== undefined
         ? `plan for vm ${a.vmid}`
-        : a.action === "route.sync" || a.action === "dns.sync"
-          ? `plan to sync ${a.params?.proxy ?? a.params?.dns ?? "network instance"}`
-          : a.action === "storage.remount"
-            ? "plan for a remount"
-            : a.action === "drill.cleanup"
-              ? "plan to clean up a drill VM"
-              : a.action === "host.patch"
-                ? `plan to patch ${a.host ?? ""}`
-                : a.stack !== undefined
-                  ? `plan for stack ${a.host ?? ""}/${a.stack}`
-                  : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+        : a.action === "iac.apply"
+          ? `plan to apply ${a.params?.workspace ?? "an IaC change"}`
+          : a.action === "route.sync" || a.action === "dns.sync"
+            ? `plan to sync ${a.params?.proxy ?? a.params?.dns ?? "network instance"}`
+            : a.action === "storage.remount"
+              ? "plan for a remount"
+              : a.action === "drill.cleanup"
+                ? "plan to clean up a drill VM"
+                : a.action === "host.patch"
+                  ? `plan to patch ${a.host ?? ""}`
+                  : a.stack !== undefined
+                    ? `plan for stack ${a.host ?? ""}/${a.stack}`
+                    : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) => {
     // `ext.call` plans come from the `ext.<server>.<tool>` tools, which check the key's reach (spec 078).

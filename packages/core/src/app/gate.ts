@@ -15,6 +15,7 @@ import {
   type BlastRadiusView,
   isDrillPlanAction,
   isExtPlanAction,
+  isIacPlanAction,
   isNetworkPlanAction,
   isStackPlanAction,
   isStoragePlanAction,
@@ -29,6 +30,7 @@ import {
   GateError,
   isDrillTarget,
   isExtTarget,
+  isIacTarget,
   isLive,
   isMountTarget,
   isNetworkTarget,
@@ -68,6 +70,7 @@ import type {
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
 import { createHostFamily, type HostGateOptions } from "./gate-host.js";
+import { createIacFamily, type IacGateOptions } from "./gate-iac.js";
 import { createNetworkFamily, type NetworkGateOptions } from "./gate-network.js";
 import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
 import { createStorageFamily, type StorageRemounts } from "./gate-storage.js";
@@ -171,6 +174,8 @@ export interface GateOptions {
   readonly stack?: StackGateOptions;
   /** Proxy routes and DNS records (spec 074); absent: `route.sync` and `dns.sync` are refused as unsupported. */
   readonly network?: NetworkGateOptions;
+  /** Applying saved IaC plans (spec 076); absent: `iac.apply` is refused as unsupported. */
+  readonly iac?: IacGateOptions;
   /** Pass-through tools (spec 078); absent: `ext.call` is refused as unsupported. */
   readonly ext?: ExtGateOptions;
   /**
@@ -428,6 +433,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "iac.apply":
       case "ext.call":
         throw workloadNotYet(action);
       case "vm.start":
@@ -579,6 +585,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "iac.apply":
       case "ext.call":
         return false;
       case "vm.start":
@@ -608,6 +615,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillTarget(plan.target) ||
       isStackTarget(plan.target) ||
       isNetworkTarget(plan.target) ||
+      isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
       plan.vmid === null
     ) {
@@ -631,6 +639,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "iac.apply":
       case "ext.call":
       case "drill.restore":
       case "drill.start":
@@ -923,6 +932,7 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("stack.") &&
       action !== "vm.disk.grow" &&
       !action.startsWith("route.") &&
+      !action.startsWith("iac.") &&
       !action.startsWith("dns.") &&
       !action.startsWith("ext."),
 
@@ -982,6 +992,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "vm.disk.grow":
         case "route.sync":
         case "dns.sync":
+        case "iac.apply":
         case "ext.call":
           throw workloadNotYet(action);
         case "vm.start":
@@ -1095,6 +1106,7 @@ export const createGate = (opts: GateOptions): Gate => {
       : []),
     ...(opts.stack ? [createStackFamily(kit, opts.stack, opts.runtimes ?? new Map())] : []),
     ...(opts.network ? [createNetworkFamily(kit, opts.network)] : []),
+    ...(opts.iac ? [createIacFamily(kit, opts.iac)] : []),
     ...(opts.ext ? [createExtFamily(kit, opts.ext)] : []),
     vmFamily,
   ];
@@ -1113,6 +1125,9 @@ export const createGate = (opts: GateOptions): Gate => {
         "proxy routes and DNS records are not configured (set IP_NETWORK_FILE)",
       );
     }
+    if (action.startsWith("iac.")) {
+      throw new GateError("unsupported", "applying IaC changes is not configured");
+    }
     if (action.startsWith("ext.")) {
       throw new GateError("unsupported", "pass-through tools are not configured");
     }
@@ -1128,6 +1143,8 @@ export const createGate = (opts: GateOptions): Gate => {
     target: PlanRecord["target"],
     entities: readonly string[] = [],
   ): Promise<BlastRadiusView | null> => {
+    // An IaC apply names no catalog entity; its blast radius is not computed (spec 076 D).
+    if (isIacTarget(target)) return null;
     if (isNetworkTarget(target)) {
       // The services behind the changed routes or names (spec 074): one radius per service, merged.
       const fn = opts.blastRadius;
@@ -1178,6 +1195,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillPlanAction(action) ||
       isStackPlanAction(action) ||
       isNetworkPlanAction(action) ||
+      isIacPlanAction(action) ||
       isExtPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
@@ -1194,6 +1212,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isStackTarget(t) ||
       isMountTarget(t) ||
       isNetworkTarget(t) ||
+      isIacTarget(t) ||
       isExtTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1298,6 +1317,10 @@ export const createGate = (opts: GateOptions): Gate => {
       // A sync changes a proxy or a DNS server: an operator applies it (spec 074 FR-003).
       if (isNetworkPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply a route or DNS sync");
+      }
+      // An apply changes the hypervisor through IaC: an operator applies it (spec 076).
+      if (isIacPlanAction(plan.action) && caller.actor.kind !== "operator") {
+        throw new GateError("not-operator", "only an operator can apply IaC changes");
       }
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;

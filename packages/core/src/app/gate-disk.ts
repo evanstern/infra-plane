@@ -8,6 +8,7 @@ import {
   GateError,
   isDrillTarget,
   isExtTarget,
+  isIacTarget,
   isMountTarget,
   isNetworkTarget,
   isStackTarget,
@@ -55,6 +56,7 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
       isMountTarget(plan.target) ||
       isStackTarget(plan.target) ||
       isNetworkTarget(plan.target) ||
+      isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
       plan.vmid === null
     ) {

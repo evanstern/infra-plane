@@ -11,6 +11,7 @@ import type {
   ImageUpdateView,
   SecretInventory,
   StorageSubject,
+  VmProposalView,
 } from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
@@ -63,6 +64,8 @@ export interface CollectContext {
   readonly failedDeploys?: readonly DeployRecordView[];
   /** Proxy and DNS instances out of sync with the repository (spec 074); absent without a network service. */
   readonly networkDrift?: readonly InstanceDrift[];
+  /** VM proposals (spec 076); absent without a provisioning service. */
+  readonly vmProposals?: readonly VmProposalView[];
   /** Image updates in the Inbox (spec 075); absent when no image-update source is configured. */
   readonly imageUpdates?: readonly ImageUpdateView[];
   /** Image updates a pending `stack.deploy` plan carries, by plan id (spec 075, SPEC 3.2). */

@@ -37,6 +37,7 @@ import {
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
+import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
@@ -126,6 +127,7 @@ const main = async (): Promise<void> => {
     drillJob,
     deploys,
     network: networkWiring,
+    provisioning: provisioningWiring,
     deployRunners,
     monitoring,
     storage,
@@ -186,11 +188,20 @@ const main = async (): Promise<void> => {
     ...(drillJob ? { drillJob } : {}),
     ...(deploys ? { deploys } : {}),
     ...(networkWiring ? { network: networkWiring.service, networkJob: networkWiring.job } : {}),
+    ...(provisioningWiring
+      ? {
+          provisioning: provisioningWiring.service,
+          provisioningJob: provisioningWiring.job,
+          iacRunners: provisioningWiring.runners,
+        }
+      : {}),
     catalogHolder,
     gatewayHolder,
     ...(deployRunners ? { deployRunners } : {}),
     web: { loadHandler: async () => web },
   });
+  // Demo only: a port that merges a fake pull request (IP_IAC=fake; spec 076 quickstart step 3).
+  const provisioningControl = await startConfiguredProvisioningControl(provisioningWiring?.demo);
   backups.start();
   runtime?.start();
   follower.start();
@@ -229,6 +240,7 @@ const main = async (): Promise<void> => {
   });
 
   const shutdown = () => {
+    void provisioningControl?.close();
     backups.stop();
     runtime?.stop();
     follower.stop();

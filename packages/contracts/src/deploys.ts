@@ -11,6 +11,8 @@ export const DEPLOY_PREVIEW_KINDS = [
   // The network family (spec 074): a per-file unified diff, and a table of record changes.
   "route-diff",
   "record-table",
+  // The iac family (spec 076): one planned change per line, `<action>\t<address>`.
+  "iac-plan",
   // The ext family (spec 078): the server, the tool and the arguments a pass-through call would send.
   "ext-call",
 ] as const;

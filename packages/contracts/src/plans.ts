@@ -17,6 +17,7 @@ import {
   networkParamKey,
   networkPlanTargetSchema,
 } from "./network.js";
+import { iacFingerprintSchema, iacPlanTargetSchema, isIacPlanAction } from "./provisioning.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 import { mountFingerprintSchema, mountPlanTargetSchema, remountParamsSchema } from "./storage.js";
 
@@ -48,6 +49,7 @@ export const PLAN_ACTIONS = [
   "host.patch",
   "route.sync",
   "dns.sync",
+  "iac.apply",
   "ext.call",
 ] as const;
 /**
@@ -142,6 +144,7 @@ export const planTargetSchema = z.union([
   drillPlanTargetSchema,
   stackPlanTargetSchema,
   networkPlanTargetSchema,
+  iacPlanTargetSchema,
   extPlanTargetSchema,
 ]);
 
@@ -189,6 +192,7 @@ export const planFingerprintSchema = z.union([
   hostPatchFingerprintSchema,
   stackFingerprintSchema,
   networkFingerprintSchema,
+  iacFingerprintSchema,
   extFingerprintSchema,
 ]);
 
@@ -328,7 +332,28 @@ export const refinePlanChange = (
       message: "stack is only for stack actions",
     });
   }
-  if (isExtPlanAction(v.action)) {
+  if (isIacPlanAction(v.action)) {
+    // An apply names its proposal, or its workspace and the revision to apply, in params.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined)
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.proposal or params.workspace and params.revision, not ${k}`,
+        });
+    }
+    const str = (k: string) => {
+      const x = v.params?.[k];
+      return typeof x === "string" && x.length > 0 ? x : null;
+    };
+    if (str("proposal") === null && (str("workspace") === null || str("revision") === null)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params"],
+        message: `${v.action} takes params.proposal, or params.workspace and params.revision`,
+      });
+    }
+  } else if (isExtPlanAction(v.action)) {
     // A pass-through call names its server and tool in params (spec 078 D5); no VM, host or workload.
     for (const k of ["vmid", "host", "workloadId"] as const) {
       if (v[k] !== undefined) {
