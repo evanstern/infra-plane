@@ -118,7 +118,7 @@ function RunDetail({ run }: { run: EvalRunView }) {
           <TableBody>
             {run.cases.map((c) => (
               <TableRow key={c.caseId} data-slot="eval-case" data-passed={c.passed}>
-                <TableCell className="mono whitespace-normal [overflow-wrap:anywhere]">
+                <TableCell className="mono whitespace-nowrap">
                   {c.caseId}
                 </TableCell>
                 <TableCell>{c.expect === "answer" ? "Answer" : "Abstain"}</TableCell>
