@@ -1,9 +1,11 @@
 ---
 id: TASK-124
 title: 'Audit log: page polling fills the log with read rows'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T05:22:00Z'
+updated_date: '2026-12-12T21:02:08Z'
 labels:
   - debt
   - web
@@ -25,3 +27,9 @@ Operator feedback 2026-12-12, live test 8, while a VM backup was applying. The p
 - [ ] #3 The audit view shows changes and decisions first, and can show routine reads on request
 - [ ] #4 If the rule for which reads are audited changes, an ADR records the new rule
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/101-audit-polling-reads: kind field on audit rows, successful repeated reads written once per window (IP_AUDIT_READ_WINDOW_SEC, default 600), audit view defaults to changes and decisions, ADR-0085 amends ADR-0009. Read rule asked by decision card (W4-OC-1); built on the recommended option.
+<!-- SECTION:PLAN:END -->
