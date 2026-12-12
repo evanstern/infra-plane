@@ -251,6 +251,23 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   written so an AI setup flow can follow them. The walk-through is
   [`specs/074-routes-and-dns/quickstart.md`](specs/074-routes-and-dns/quickstart.md).
 
+## Image updates
+
+- **An update inbox for the images you run.** Pending image updates are listed on the Updates
+  page and on each stack's page, with a type (major, minor, patch), a link to the release notes
+  and a short model-written summary that is labelled with the model and shows breaking changes
+  and security fixes first. Release notes are untrusted text: they are shown as text, never
+  followed. An update that needs a decision is one `image.update` Inbox item, and a new one is a
+  Timeline event.
+- **Open the bump pull request through the gate.** "Open bump PR" shows the exact edit as a diff
+  on a confirm card; only the operator confirms, and the pull request is opened against the
+  repository, never merged by the system.
+- **Flexible adapters.** Sources are chosen in a file (`IP_IMAGE_UPDATES_FILE`): Renovate pull
+  requests, a container registry, and a fake for the demo. Every key, a copy-paste example and
+  how to verify each adapter are in [`docs/image-updates.md`](docs/image-updates.md), written so
+  an AI setup flow can follow them. The walk-through is
+  [`specs/075-image-updates/quickstart.md`](specs/075-image-updates/quickstart.md).
+
 ## Change timeline
 
 - **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup
@@ -348,6 +365,7 @@ export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; 
 export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
 export IP_IAC=fake       # optional: demo IaC workspaces (scheduled drift checks; add a Drift check schedule on Agents)
 export IP_NETWORK=fake   # optional: demo proxy and DNS server (the Routes and DNS records tabs; needs IP_CATALOG=fake)
+export IP_IMAGE_UPDATES=fake   # optional: demo image updates (the Updates page; needs IP_CATALOG=fake)
 IP_DEV_STORE=memory pnpm dev
 ```
 
