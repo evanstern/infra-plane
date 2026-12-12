@@ -3,10 +3,11 @@ id: TASK-115
 title: >-
   Assistant: a plan refused by the view is not explained, and the answer offers
   a plan it cannot draft
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T03:45:00Z'
-updated_date: '2026-12-12T04:46:00Z'
+updated_date: '2026-12-12T20:40:04Z'
 labels:
   - bug
   - assistant
@@ -28,6 +29,12 @@ Found 2026-12-12 in live test 3 of assistant tool calling in production. The ope
 - [ ] #3 The refused call is stored on the answer record and shows as a refused step
 - [ ] #4 A test reproduces the live case: a snapshot request on the Inbox profile, with the refusal in a later tool round
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 092: reproduce the missing later-round refused step (incl. reused provider call ids) and fix it; refusal content names the pages (by assist profile) that allow the plan kind; answer prompt gets this turn's refused steps and a rule to state the refusal and not offer plans the view cannot propose. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
