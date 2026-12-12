@@ -26,7 +26,7 @@
 
 ## Phase 2: Core
 
-- [ ] T006 Entity mapping (R3) tests then implementation
+- [x] T006 Entity mapping (R3) tests then implementation
 - [ ] T007 Log service: query, native, count, redaction and cut (shared with runtime-logs), limits, unreachable naming; tests
 - [ ] T008 Patterns and new-since (R4); tests
 - [ ] T009 Draft (R5, R6) with the LLM port and the fake LLM; SC-002's ten questions; tests
