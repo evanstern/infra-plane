@@ -51,6 +51,7 @@ export function ReconcileSwitch({
           <input
             type="checkbox"
             role="switch"
+            aria-checked={view.effective}
             aria-label="Reconcile"
             checked={view.effective}
             disabled={busy}

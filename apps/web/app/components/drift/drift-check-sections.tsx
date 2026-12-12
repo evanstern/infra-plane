@@ -83,7 +83,7 @@ export function ConfigPill({ config }: { config: ConfigDrift }) {
 /** The config check in words and, when the runner's check mode found a difference, its diff. */
 export function ConfigDiff({ config, label }: { config: ConfigDrift; label: string }) {
   return (
-    <div className="space-y-2" role="group" aria-label={label}>
+    <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0" aria-label={label}>
       <p className="text-sm">
         {config.state === "drifted"
           ? `The deploy runner's check mode found differences at ${config.revision ?? "the last deployed revision"}.`
@@ -98,7 +98,7 @@ export function ConfigDiff({ config, label }: { config: ConfigDrift; label: stri
           {config.diff}
         </pre>
       ) : null}
-    </div>
+    </fieldset>
   );
 }
 
