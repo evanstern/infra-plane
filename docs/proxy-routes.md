@@ -78,15 +78,15 @@ misspelling is caught at start-up and not ignored. No key holds a secret.
 At least one proxy or one DNS instance is required. A proxy instance has these keys; a key set on
 an adapter that does not use it is an error.
 
-| Key         | Required         | Meaning                                                                                            |
-| ----------- | ---------------- | -------------------------------------------------------------------------------------------------- |
-| `id`        | yes              | The instance id: lower-case letters, digits, `.`, `_`, `-`. Routes name it in `proxy`.             |
-| `adapter`   | yes              | `traefik-file` or `fake`.                                                                          |
-| `service`   | no               | The catalog service whose page gets the Routes tab. Without it the instance has no tab.            |
-| `dir`       | `traefik-file`   | The directory Traefik's file provider watches. Absolute for the `ssh` transport.                   |
-| `transport` | no (`local`)     | `local` (a directory mounted into infra-plane) or `ssh` (SFTP to the proxy's host).                |
-| `host`      | `transport: ssh` | A host-access entity: the `entity` of a target in the host hygiene file (`IP_HYGIENE_HOSTS_FILE`). |
-| `prefix`    | no (`ip-`)       | The file name prefix of the files infra-plane owns: lower-case letters, digits and `-`.            |
+| Key         | Required         | Meaning                                                                                 |
+| ----------- | ---------------- | --------------------------------------------------------------------------------------- |
+| `id`        | yes              | The instance id: lower-case letters, digits, `.`, `_`, `-`. Routes name it in `proxy`.  |
+| `adapter`   | yes              | `traefik-file` or `fake`.                                                               |
+| `service`   | no               | The catalog service whose page gets the Routes tab. Without it the instance has no tab. |
+| `dir`       | `traefik-file`   | The directory Traefik's file provider watches. Absolute for the `ssh` transport.        |
+| `transport` | no (`local`)     | `local` (a directory mounted into infra-plane) or `ssh` (SFTP to the proxy's host).     |
+| `host`      | `transport: ssh` | A host-access entity: set up in Settings → Host access, or a target of the hosts file.  |
+| `prefix`    | no (`ip-`)       | The file name prefix of the files infra-plane owns: lower-case letters, digits and `-`. |
 
 ## The declarations file
 
@@ -160,12 +160,19 @@ Traefik (a bind mount read-write for infra-plane).
 }
 ```
 
-**SSH transport.** For a proxy on another host, set `"transport": "ssh"` and `"host"` to the
-`entity` of a target in the host hygiene file (`IP_HYGIENE_HOSTS_FILE`, see [`host-hygiene.md`](host-hygiene.md)). The
-address, port, account, private key variable and known-hosts file of that entry are reused, so no
-credential is copied. The connection is SFTP (a file protocol: there is no shell and no command
-string), confined to `dir`, with the host key checked against the known-hosts file. The account in
-that entry must be allowed to write to `dir`. An unknown `host` refuses start-up.
+**SSH transport.** For a proxy on another host, set `"transport": "ssh"` and `"host"` to a
+host-access entity: a host set up in **Settings → Host access** (an app record), or a target in the
+host hygiene file (`IP_HYGIENE_HOSTS_FILE`), with Settings records layered over the file (see
+[`host-hygiene.md`](host-hygiene.md)). The host is looked up on every read, plan and apply, so a
+host added in Settings, or a changed address, port, account or key reference, applies to the next
+call with no restart. The connection logs in as the host's **hygiene account** (its user and key
+variable); the key is read at the moment of use and never copied, logged or shown. The connection
+is SFTP (a file protocol: there is no shell and no command string), confined to `dir`, and the host
+key is checked against the app's known-hosts lines for the host, else the entry's known-hosts file.
+That account must be allowed to write to `dir`. An unknown `host`, or a key that is not set, fails
+that proxy's reads and applies with an error that names the proxy and the host (never a key) and
+does not stop start-up or any other instance. The `ssh` transport needs `IP_HYGIENE=ssh`: with
+hygiene off or `fake` an `ssh` proxy refuses start-up.
 
 ```json
 {
@@ -185,8 +192,9 @@ that entry must be allowed to write to `dir`. An unknown `host` refuses start-up
 
 **Verify.**
 
-1. Start infra-plane with `IP_NETWORK_FILE` set. A wrong key stops start-up and names the key and
-   this page.
+1. Start infra-plane with `IP_NETWORK_FILE` set (and `IP_HYGIENE=ssh` for an `ssh` transport). A
+   proxy host that is missing or whose key is not set does not stop start-up: that proxy's tab shows
+   `refused`, and Settings → Host access shows the host's status.
 2. Open the service page named by `service`. The **Routes** tab lists each declared route as `in-sync`,
    `changed` or `missing`, and each owned file that is not declared as `extra`. An instance that fails
    shows its error word instead (`unreachable` for a directory or host that cannot be reached,

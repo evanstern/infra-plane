@@ -284,6 +284,7 @@ export const buildDomainServices = (
           store: deps.store,
           clock: deps.clock,
           catalog: () => holder?.current,
+          ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
         })
       : null;
   // Provision a VM through IaC (spec 076): the gate's `iac` family applies through the same service.
@@ -464,6 +465,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       store: deps.store,
       clock: deps.clock,
       catalog: () => catalogRef,
+      ...(domain.hostPorts ? { hostAccess: domain.hostPorts.hostAccess } : {}),
     })?.service ??
     undefined;
   // Deploy records and runners (spec 058): handed in, built with the gate, or built here.
