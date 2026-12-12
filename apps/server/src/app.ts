@@ -394,6 +394,12 @@ export const buildQaService = (
     clock: deps.clock,
     onJudgeError: ({ answerId, code }) =>
       console.error(`level-3 judge stopped: answer ${answerId}, ${code}`),
+    onJudgeUnparsed: ({ answerId, handle, empty, reply }) =>
+      console.warn(
+        `level-3 judge reply not understood: answer ${answerId}, ${handle}, ${
+          empty ? "empty" : JSON.stringify(reply)
+        }`,
+      ),
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
