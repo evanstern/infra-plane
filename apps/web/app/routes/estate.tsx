@@ -59,6 +59,9 @@ export function HydrateFallback() {
         <Link to="/estate/reports/health" className="underline-offset-2 hover:underline">
           Health report
         </Link>
+        <Link to="/estate/reports/storage" className="underline-offset-2 hover:underline">
+          Storage report
+        </Link>
       </nav>
       <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
     </section>

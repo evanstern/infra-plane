@@ -3,8 +3,8 @@
 // date in words. The chart block is the design system's; nothing here draws.
 import type { ForecastDetail } from "@infra-plane/contracts";
 import { storageChart } from "@infra-plane/contracts";
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { ChartBlock } from "@infra-plane/ui/components/ds/chart-block";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { forecastText, percentText } from "~/lib/storage";
 
 export function CapacityChart({ forecast }: { forecast: ForecastDetail }) {
