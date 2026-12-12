@@ -18,7 +18,7 @@
 
 - [x] T001 docs/adr/0032-storage-and-mount-probe-ports.md (Accepted; extends ADR-0005, ADR-0009, ADR-0027; cites decision 3 and the runtime-neutral rule) and README index
 - [x] T002 [P] packages/contracts/src/storage.ts (wire, config, codes); entity key `share:<instance>/<share>` in contracts and core domain; check kinds `share`, `volume`; timeline kind `storage.remount`; tests
-- [ ] T003 Port types storage.ts and mount-probe.ts (R1, R3); contract suites; record type `capacity-sample` in core, startup checks and server record types
+- [x] T003 Port types storage.ts and mount-probe.ts (R1, R3); contract suites; record type `capacity-sample` in core, startup checks and server record types
 - [ ] T004 Capacity state family (R7) in packages/ui/src/lib/states.ts; token check
 
 ## Phase 2: Adapters

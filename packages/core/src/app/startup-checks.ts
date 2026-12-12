@@ -18,6 +18,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "schedule-run": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
+  "capacity-sample": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

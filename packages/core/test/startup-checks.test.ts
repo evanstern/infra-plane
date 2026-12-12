@@ -29,6 +29,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "schedule-run": s,
     "agent-runtime": s,
     "agent-run": s,
+    "capacity-sample": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };
@@ -92,6 +93,13 @@ describe("checkRecordOwnership", () => {
     );
     expect(() => checkRecordOwnership(routing({ "schedule-run": weak }))).toThrow(
       /schedule-run lacks required capabilities: conditionalWrite/,
+    );
+  });
+
+  it("requires conditional writes for capacity-sample", () => {
+    const weak = { ownerId: "weak", store: storeWith({ conditionalWrite: false }) };
+    expect(() => checkRecordOwnership(routing({ "capacity-sample": weak }))).toThrow(
+      /capacity-sample lacks required capabilities: conditionalWrite/,
     );
   });
 });

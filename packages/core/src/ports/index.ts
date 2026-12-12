@@ -7,6 +7,8 @@ export * from "./hypervisor.js";
 export * from "./identity.js";
 export * from "./llm-provider.js";
 export * from "./metrics-source.js";
+export * from "./mount-probe.js";
 export * from "./record-store.js";
 export * from "./service-catalog.js";
+export * from "./storage.js";
 export * from "./workload-runtime.js";

@@ -30,6 +30,11 @@ export {
   type MetricsSourceHarness,
   metricsSourceContract,
 } from "./metrics-source.contract.js";
+export {
+  type MountProbeFixtures,
+  type MountProbeHarness,
+  mountProbeContract,
+} from "./mount-probe.contract.js";
 export { recordStoreContract } from "./record-store.contract.js";
 export {
   type RuntimeContractFixtures,
@@ -40,3 +45,8 @@ export {
   type ServiceCatalogHarness,
   serviceCatalogContract,
 } from "./service-catalog.contract.js";
+export {
+  type StorageFixtures,
+  type StorageHarness,
+  storageContract,
+} from "./storage.contract.js";

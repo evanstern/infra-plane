@@ -3,7 +3,7 @@
 // Read-only. Adapters throw only PortError with codes Unreachable | Forbidden | Invalid |
 // Unsupported, and never put a credential in a message.
 
-export type SourceCheckKind = "http" | "tcp" | "dns" | "container" | "other";
+export type SourceCheckKind = "http" | "tcp" | "dns" | "container" | "share" | "volume" | "other";
 
 export interface CheckSourceCapabilities {
   /** Results carry the texts of the conditions that failed. */

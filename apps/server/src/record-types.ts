@@ -17,4 +17,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "schedule-run",
   "agent-runtime",
   "agent-run",
+  "capacity-sample",
 ];
