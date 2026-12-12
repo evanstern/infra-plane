@@ -59,3 +59,19 @@ live runtime run.
   (`<item id>#<n>`); anything else is an entity reference passed as context.
 - **Demo.** `IP_AGENT_RUNTIME=fake` also configures `demo-investigator`; the scripted agent's tool
   calls run through the operation registry as that runtime's own key.
+
+## Phase 2 decisions
+
+- **Hypothesis pill family.** No existing family fits open/supported/ruled-out, so `Hypothesis`
+  is added to the state table (open: action, supported: ok, ruled-out: neutral); the gallery
+  e2e state count goes from 63 to 66.
+- **Chat offer (US5).** `start_investigation` is in the `inbox.item` and `estate.vm` assist
+  profiles (writes.records, after the snooze and dismiss ops, before `plan_change`); the base
+  and Inbox list profiles are unchanged. Both stay well under the 15-tool cap.
+- **Mark and link.** The confirmation view carries optional `mark: "run"` (card shows "starts a
+  run") and, once confirmed, `link` to the run page. The profile view's tool rows carry `mark`
+  too. `AssistEffect` gains `run` for suggestions.
+- **Runtime choice.** A start with no runtime named and an investigator beside a general runtime
+  goes to the general one, so Check this VM keeps working in the demo (two runtimes).
+- **e2e subject.** `check.down:demo-checks:demo_cache` (entity vm:9001 gives the plan); the demo
+  docs source's "Backup runbook" matches the runbook rule, so no placeholder doc was added.

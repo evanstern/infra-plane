@@ -21,6 +21,6 @@
 - [x] T008 Chat: `start_investigation` offered with the "starts a run" mark, confirmation,
       link to the run
 - [x] T009 e2e: investigate a check.down item to a hypothesis and a proposed plan
-- [ ] T010 Screens: run page with hypotheses and runbook, inbox item with Investigate, Settings
+- [x] T010 Screens: run page with hypotheses and runbook, inbox item with Investigate, Settings
       role; 1440 and 390; light and dark
 - [ ] T011 Biome, `pnpm check`, token check, deny-list
