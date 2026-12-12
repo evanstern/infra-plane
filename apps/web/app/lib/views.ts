@@ -280,6 +280,19 @@ export const secretsView: ViewHandle = () => {
   return { key: "secrets", name: "Secrets", icon: "view", kind: "secrets" };
 };
 
+export const provisionView: ViewHandle = () => {
+  return { key: "provision", name: "New VM", icon: "view", kind: "other" };
+};
+
+export const vmProposalView: ViewHandle = (_data, { params }) => {
+  return {
+    key: `vm-proposal:${params.id ?? ""}`,
+    name: "VM proposal",
+    icon: "view",
+    kind: "other",
+  };
+};
+
 export const updatesView: ViewHandle = () => {
   return { key: "updates", name: "Updates", icon: "view", kind: "other" };
 };
@@ -302,6 +315,20 @@ export const plansView: ViewHandle = () => {
 export const planView: ViewHandle = (_data, { params }) => {
   const id = params.id ?? "";
   return { key: `plan:${id}`, name: `Plan ${id}`, icon: "plans", kind: "plan", subject: id };
+};
+
+/** "Incident · <title>". The title comes from the page's loader. */
+export const incidentView: ViewHandle = (data, { params }) => {
+  const id = params.id ?? "";
+  const title = record(record(data)?.incident)?.title;
+  const name = typeof title === "string" && title !== "" ? title : "Incident";
+  return {
+    key: `incident:${id}`,
+    name: `Incident · ${name}`,
+    icon: "view",
+    kind: "other",
+    subject: name,
+  };
 };
 
 export const timelineView: ViewHandle = () => {

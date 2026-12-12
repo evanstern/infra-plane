@@ -33,6 +33,19 @@ describe("PlanBlock", () => {
     expect(screen.queryByText("Open the raw change to enable Approve.")).toBeNull();
   });
 
+  it("keeps Approve disabled for a plan with a warning, even with the raw change open, and points to the plan page (spec 081 D11)", async () => {
+    const warned = {
+      ...chatPlanFull,
+      warnings: [{ code: "backup.too-big", message: "The backup is estimated at 250.0 GB." }],
+    };
+    render(<PlanBlock plan={warned} nowMs={NOW} onApprove={vi.fn()} onReject={noop} />);
+    await userEvent.click(screen.getByText("The raw change"));
+    expect((screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(screen.getByText(/Open the plan page to approve it/)).toBeTruthy();
+  });
+
   it("approves the version it showed, and rejects", async () => {
     const onApprove = vi.fn();
     const onReject = vi.fn();

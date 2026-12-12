@@ -26,6 +26,7 @@ import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
+import type { BackupSkipService } from "../backups/skip-list.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
@@ -44,9 +45,11 @@ import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InboxService } from "../inbox/service.js";
+import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { LogService } from "../logs/service.js";
 import type { NetworkService } from "../network/service.js";
+import type { ProvisioningService } from "../provisioning/service.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
@@ -78,6 +81,8 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
   readonly hostAccess?: HostAccessService;
+  /** The backup skip list (spec 081); always present on the server. */
+  readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); always present on the server, with or without upstreams. */
   readonly gateway?: GatewayService;
   /** The restore-drill service; present when drills are configured (spec 049). */
@@ -104,9 +109,13 @@ export interface OperationServices {
   readonly dependencies?: DependencyService;
   /** The network service; present when proxy or DNS instances are configured (spec 074). */
   readonly network?: NetworkService;
+  /** The provisioning service; present when a profile is configured (spec 076). */
+  readonly provisioning?: ProvisioningService;
   /** The image-updates service; present when an image-update source is configured (spec 075). */
   readonly imageUpdates?: ImageUpdatesService;
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents?: IncidentService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
   /** The alert service; present when `IP_ALERTS_FILE` or the demo configures alerts (spec 059). */

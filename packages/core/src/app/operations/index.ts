@@ -2,6 +2,7 @@
 
 import { getAlertGroup, listAlertGroups, listDetectors } from "./alerts.js";
 import { queryAudit, verifyAudit } from "./audit.js";
+import { backupSkipList, backupSkipRemove, backupSkipSet } from "./backup-skip.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
@@ -27,6 +28,22 @@ import {
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
+import {
+  getIncident,
+  incidentAcknowledge,
+  incidentDeclare,
+  incidentDelete,
+  incidentMembersSet,
+  incidentNoteAdd,
+  incidentNoteRemove,
+  incidentPlanLink,
+  incidentReopen,
+  incidentResolve,
+  listIncidents,
+  postmortemEdit,
+  postmortemFile,
+  postmortemUnfile,
+} from "./incidents.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
 import {
@@ -39,6 +56,7 @@ import {
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { listDnsRecords, listRoutes } from "./network.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
+import { listVmProposals, vmPreview, vmPropose } from "./provisioning.js";
 import {
   askQuestion,
   getAnswer,
@@ -129,6 +147,9 @@ export const operationRegistry = createRegistry([
   hostAccessDisable,
   hostAccessEnable,
   hostAccessReset,
+  backupSkipList,
+  backupSkipSet,
+  backupSkipRemove,
   listExpiry,
   expirySetWindows,
   gatewayUpstreamsList,
@@ -140,6 +161,8 @@ export const operationRegistry = createRegistry([
   listDeploys,
   listRoutes,
   listDnsRecords,
+  vmPreview,
+  listVmProposals,
   listImageUpdates,
   queryAudit,
   verifyAudit,
@@ -164,6 +187,20 @@ export const operationRegistry = createRegistry([
   listAlertGroups,
   getAlertGroup,
   listDetectors,
+  listIncidents,
+  getIncident,
+  incidentDeclare,
+  incidentAcknowledge,
+  incidentNoteAdd,
+  incidentNoteRemove,
+  incidentMembersSet,
+  incidentPlanLink,
+  incidentResolve,
+  incidentReopen,
+  incidentDelete,
+  postmortemEdit,
+  postmortemFile,
+  postmortemUnfile,
   findRunbook,
   getDocument,
   reportHypothesis,
@@ -181,6 +218,7 @@ export const operationRegistry = createRegistry([
   knowledgeUndoCapture,
   forgeOpenRunbookChange,
   inboxOpenResearch,
+  vmPropose,
   imageOpenBumpPr,
   ...uiOperations,
 ]);

@@ -14,13 +14,16 @@ stand-in for the Proxmox API only. Everything below uses placeholders (`example.
 
 ## Settings at a glance
 
-| Variable              | Needed         | Meaning                                                        |
-| --------------------- | -------------- | -------------------------------------------------------------- |
-| `IP_DRILL`            | to turn it on  | `proxmox`, or `fake` for the demo (refused in production).     |
-| `IP_DRILL_VMID_RANGE` | with `proxmox` | First and last VM id the adapter may use, such as `9900-9949`. |
-| `IP_DRILL_NODE`       | with `proxmox` | The node the throwaway VMs are restored on.                    |
-| `IP_DRILL_STORAGE`    | with `proxmox` | The storage the restored disks go to.                          |
-| `IP_DRILLS_FILE`      | no             | JSON file with the checks of each VM's drill (below).          |
+| Variable                       | Needed         | Meaning                                                        |
+| ------------------------------ | -------------- | -------------------------------------------------------------- |
+| `IP_DRILL`                     | to turn it on  | `proxmox`, or `fake` for the demo (refused in production).     |
+| `IP_DRILL_VMID_RANGE`          | with `proxmox` | First and last VM id the adapter may use, such as `9900-9949`. |
+| `IP_DRILL_NODE`                | with `proxmox` | The node the throwaway VMs are restored on.                    |
+| `IP_DRILL_STORAGE`             | with `proxmox` | The storage the restored disks go to.                          |
+| `IP_DRILL_POOL`                | no             | Resource pool the throwaway VM joins (section 3).              |
+| `IP_DRILL_MEMORY_MIB`          | no             | Memory limit of the throwaway VM in MiB, 512 to 1048576.       |
+| `IP_DRILL_RESTORE_TIMEOUT_MIN` | no             | Minutes the restore may take, 5 to 1440. Default 120.          |
+| `IP_DRILLS_FILE`               | no             | JSON file with the checks of each VM's drill (below).          |
 
 Unset `IP_DRILL` and the feature is absent: no drill action is offered. `IP_DRILL=proxmox` reuses
 the hypervisor settings (`IP_HYPERVISOR=proxmox`, `IP_PVE_URL`, `IP_PVE_TOKEN_ID`,
@@ -49,17 +52,44 @@ Set `IP_DRILL_VMID_RANGE=9900-9949`.
 
 ## 3. Give the API token the rights it needs
 
-The token already used for the hypervisor needs these rights on the drill VMs and the storage,
-in addition to what the other features use:
+Proxmox removes every right on a VM's own path (`/vms/<id>`) when it destroys the VM. A right
+on that path is gone after one drill, and the next drill fails with 403. Grant the rights on a
+resource pool instead: Proxmox adds the rights of the pool to each VM in the pool.
 
-- on the VM id range: create (restore), configure, power (start and stop), allocate disks, and
-  delete;
-- on the storage: allocate space;
-- on the guest: the guest-agent audit and file-read rights, and for in-guest checks the guest
-  agent's command-execution right.
+1. Create a resource pool by hand, such as `drills`. infra-plane does not create it and grants
+   no right.
+2. Set `IP_DRILL_POOL=drills`. The restore call then puts the throwaway VM into the pool. The
+   value starts with a letter or digit and holds only letters, digits, dot, underscore and
+   hyphen. Any other value refuses start-up.
+3. Give the API token these rights:
 
-Where your setup allows it, scope the extra rights to the drill range and the one storage, so
-that the token cannot delete any other VM.
+| Path                                            | Rights                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `/pool/<pool>`                                  | `VM.Allocate`, `VM.Audit`, `VM.Monitor`, `VM.PowerMgmt`, `VM.Config.Network`, `VM.Config.Options` |
+| `/pool/<pool>`, only with `IP_DRILL_MEMORY_MIB` | `VM.Config.Memory`                                                                                |
+| the drill storage and the backup storage        | `Datastore.AllocateSpace`, `Datastore.Audit`                                                      |
+| the source VM, `/vms/<source id>`               | `VM.Backup`                                                                                       |
+| the bridge of the restored network devices      | `SDN.Use`                                                                                         |
+
+Warning: do not grant the drill rights on `/vms/<id>`. Proxmox removes them at tear-down, and
+the next drill fails. In-guest checks (section 4) also need the guest agent's command-execution
+right on the pool; check the exact privilege name for your Proxmox release, since it has moved
+between releases. Without `IP_DRILL_POOL` the restore call has no pool and the rights must
+sit on the VM path; that works for one drill only.
+
+## Memory limit, passthrough and restore time
+
+- `IP_DRILL_MEMORY_MIB`: a throwaway VM starts with the memory of the original. When the
+  restored VM has more memory than the limit, the adapter sets `memory` to the limit and
+  `balloon` to 0 before the start. A VM at or under the limit is not changed. Unset: no change.
+- Passthrough: a restored VM keeps `hostpciN` and `usbN` lines, and starting it would take the
+  device from the original VM. After the restore the adapter checks for a `hostpciN` key, or a
+  `usbN` key that is not a `spice` device. If it finds one, it destroys the VM and the drill
+  fails with the key names (never their values). `start` makes the same check.
+- `IP_DRILL_RESTORE_TIMEOUT_MIN`: the budget of the restore task only, default 120 minutes. A
+  restore of about 180 GB over the network takes close to 30 minutes. Other tasks keep a fixed
+  30-minute budget.
+- The three settings are refused with `IP_DRILL=fake` or without `IP_DRILL`.
 
 ## 4. Declare the checks (optional)
 
@@ -390,13 +420,14 @@ Only VMs in the id range. In order, for one drill:
 
 1. Reads the list of VMs, to find the lowest free id in the range.
 2. Restores the backup volume to that id on the node and storage, with new MAC addresses, and
-   without starting it.
-3. Sets `link_down=1` on every network device (`net0`, `net1`, ...), keeping their other
+   without starting it. With `IP_DRILL_POOL` the restore puts the VM into the pool.
+3. Checks the restored VM for passthrough devices (destroys it if any). Then sets `link_down=1` on every network device (`net0`, `net1`, ...), keeping their other
    options. The restored VM has no network before it ever starts.
 4. Adds the tag `infra-plane-drill` to the VM (existing tags are kept) and writes a description
-   that names the plan.
+   that names the plan. With `IP_DRILL_MEMORY_MIB`, lowers `memory` to the limit and sets
+   `balloon` to 0 when the VM has more memory.
 5. Before starting: checks the id is in range, the tag is present and every network link is
-   down, and refuses otherwise. Then starts the VM.
+   down, no passthrough device is present and the memory is not above `IP_DRILL_MEMORY_MIB`, and refuses otherwise. Then starts the VM.
 6. Reads the VM status and pings the guest agent while the VM boots, and reads each declared file
    through the guest agent. These are reads; nothing is written in the guest.
    A declared `command`, `http` or `database` check also runs a command in the guest through the

@@ -10,7 +10,10 @@ import {
   createBackupEventSource,
   createDeployEventSource,
   createImageUpdatesEventSource,
+  createIncidentEventSource,
+  createIncidentGrouper,
   createNetworkEventSource,
+  createProvisioningEventSource,
   createReportEventSource,
   createReportService,
   createScheduleEventSource,
@@ -22,6 +25,7 @@ import {
   type JobServices,
   type LlmProviderPort,
   type NetworkService,
+  type ProvisioningService,
   type RecordStorePort,
   type ReportService,
   type TimelineService,
@@ -35,6 +39,7 @@ export const buildTimeline = (
   alerts = false,
   deploys?: Pick<DeployService, "all">,
   network?: Pick<NetworkService, "history" | "serviceOf">,
+  provisioning?: Pick<ProvisioningService, "list" | "listApplies">,
   imageUpdates?: Pick<ImageUpdatesService, "bumps">,
 ): TimelineService =>
   createTimelineService({
@@ -46,8 +51,11 @@ export const buildTimeline = (
       ...(alerts ? [createAlertEventSource(store)] : []),
       ...(deploys ? [createDeployEventSource(deploys)] : []),
       ...(network ? [createNetworkEventSource(network)] : []),
+      createIncidentEventSource(store),
+      ...(provisioning ? [createProvisioningEventSource(provisioning)] : []),
       ...(imageUpdates ? [createImageUpdatesEventSource(imageUpdates)] : []),
     ],
+    decorate: createIncidentGrouper(store),
   });
 
 /** A label for the digest record; the model name or "fake", never a URL or a key. */

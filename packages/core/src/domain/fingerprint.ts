@@ -166,6 +166,32 @@ export const networkDriftFields = (
   return NETWORK_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };
 
+/**
+ * Fingerprint of an IaC apply plan (spec 076): the workspace, the checkout's HEAD when the plan
+ * was saved, the saved plan's hash and the per-workspace counter. A moved checkout, a replaced
+ * plan or an earlier apply all show as drift.
+ */
+export interface IacFingerprint {
+  readonly workspace: string;
+  readonly revision: string;
+  readonly planHash: string;
+  readonly targetCounter: number;
+}
+
+export const IAC_DRIFT_FIELDS = [
+  "revision",
+  "planHash",
+  "targetCounter",
+] as const satisfies readonly (keyof IacFingerprint)[];
+
+export const iacDriftFields = (
+  planned: IacFingerprint,
+  current: IacFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return IAC_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
 /** What a plan's fingerprint can be. */
 export type PlanFingerprint =
   | Fingerprint
@@ -174,7 +200,8 @@ export type PlanFingerprint =
   | DrillFingerprint
   | HostPatchFingerprint
   | StackFingerprint
-  | NetworkFingerprint;
+  | NetworkFingerprint
+  | IacFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
   "pendingHash",

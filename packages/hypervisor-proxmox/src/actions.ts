@@ -43,6 +43,7 @@ export const precheck = async (
   ref: VmRef,
   action: HypervisorAction,
   current: Vm,
+  fleecingStorage?: string,
 ): Promise<PrecheckResult> => {
   if (current.lock !== null) return no(`VM is locked (${current.lock})`);
   switch (action.kind) {
@@ -83,6 +84,6 @@ export const precheck = async (
         ? { ok: true }
         : no(`snapshot "${action.name}" does not exist`);
     case "vm.backup":
-      return precheckBackup(client, ref, action.storage);
+      return precheckBackup(client, ref, action.storage, fleecingStorage);
   }
 };

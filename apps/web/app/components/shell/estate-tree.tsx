@@ -10,10 +10,12 @@ import {
   HardDrive,
   Layers,
   Monitor,
+  Plus,
   Server,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { provisionPath } from "~/lib/provisioning";
 import type { TreeKind, TreeNode } from "~/lib/tree";
 
 const KIND_ICONS: Record<TreeKind, typeof Server> = {
@@ -83,7 +85,16 @@ function flagLabel(flag: TreeNode["flag"]): string | null {
  * the tab order (the current one, else the first); arrow keys move and expand, Enter opens.
  * `onNavigate` runs when a row is chosen, so the drawer can close.
  */
-export function EstateTree({ tree, onNavigate }: { tree: TreeNode; onNavigate?: () => void }) {
+export function EstateTree({
+  tree,
+  onNavigate,
+  newVm = false,
+}: {
+  tree: TreeNode;
+  onNavigate?: () => void;
+  /** Offer "New VM" under the tree (a provisioning profile is configured, spec 076). */
+  newVm?: boolean;
+}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(allIds(tree)));
@@ -223,9 +234,23 @@ export function EstateTree({ tree, onNavigate }: { tree: TreeNode; onNavigate?: 
   }
 
   return (
-    // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the WAI-ARIA tree pattern
-    <ul ref={rootRef} role="tree" aria-label="Estate" onKeyDown={onKeyDown} className="py-2">
-      {renderNode(tree, 1)}
-    </ul>
+    <>
+      {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the WAI-ARIA tree pattern */}
+      <ul ref={rootRef} role="tree" aria-label="Estate" onKeyDown={onKeyDown} className="py-2">
+        {renderNode(tree, 1)}
+      </ul>
+      {newVm ? (
+        <div className="border-t p-2">
+          <Link
+            to={provisionPath()}
+            onClick={() => onNavigate?.()}
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm hover:bg-[var(--bg-hover)]"
+          >
+            <Plus aria-hidden className="size-4" />
+            New VM
+          </Link>
+        </div>
+      ) : null}
+    </>
   );
 }

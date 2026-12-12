@@ -3,7 +3,11 @@
 //  - an id outside the configured range is refused (PortError Forbidden);
 //  - `start` and `teardown` also refuse a VM that does not carry the drill marker tag;
 //  - `start` refuses a VM with any network device whose link is not down;
-//  - a restore never starts the VM, and it assigns fresh MAC addresses.
+//  - a restore never starts the VM, and it assigns fresh MAC addresses;
+//  - a restored VM with PCI or USB passthrough (other than spice) is destroyed, and `start`
+//    refuses one (spec 080 D3);
+//  - with a resource pool the restore joins it, so the pool's rights apply (spec 080 D1); with a
+//    memory limit a bigger VM is cut down to it before the start (spec 080 D2).
 import { createHash } from "node:crypto";
 import {
   DRILL_CHECK_KINDS,
@@ -45,6 +49,12 @@ export interface ProxmoxDrillTargetOptions {
   readonly taskTimeoutMs?: number;
   /** Pause between attempts of an in-guest check. Default 2000 ms. */
   readonly retryPauseMs?: number;
+  /** A resource pool the restored VM joins (spec 080 D1). Unset: no pool. */
+  readonly pool?: string;
+  /** Upper bound of a restored VM's memory, in MiB (spec 080 D2). Unset: no change. */
+  readonly memoryMib?: number;
+  /** Budget for the restore task only (spec 080 D4). Default 120 minutes. */
+  readonly restoreTimeoutMs?: number;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
 }
@@ -111,6 +121,29 @@ const linkIsDown = (value: string): boolean =>
 const withLinkDown = (value: string): string =>
   [...value.split(",").filter((p) => !p.trim().startsWith("link_down=")), "link_down=1"].join(",");
 
+const POOL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const PASSTHROUGH_KEY = /^(hostpci|usb)\d+$/;
+
+/** The keys of a config that pass a host device through, other than a spice USB redirect. */
+const passthroughKeys = (config: Record<string, unknown>): string[] =>
+  Object.entries(config)
+    .filter(([k, v]) => {
+      if (!PASSTHROUGH_KEY.test(k)) return false;
+      if (k.startsWith("usb") && typeof v === "string") {
+        return v.split(",")[0]?.trim() !== "spice";
+      }
+      return true;
+    })
+    .map(([k]) => k);
+
+/** The memory of a VM config in MiB: a number, a numeric string or `current=<n>`; absent is 512. */
+const memoryOf = (value: unknown): number => {
+  if (value === undefined || value === null) return 512;
+  const text = String(value).trim();
+  const m = /^(?:current=)?(\d+)(?:,.*)?$/.exec(text) ?? /(?:^|,)current=(\d+)/.exec(text);
+  return m ? Number(m[1]) : 512;
+};
+
 const defaultSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): ProxmoxDrillTarget => {
@@ -120,6 +153,14 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
   }
   const pollMs = opts.pollMs ?? 1000;
   const taskTimeoutMs = opts.taskTimeoutMs ?? 30 * 60_000;
+  const restoreTimeoutMs = opts.restoreTimeoutMs ?? 120 * 60_000;
+  const { pool, memoryMib } = opts;
+  if (pool !== undefined && !POOL_NAME.test(pool)) {
+    throw new PortError("Invalid", "the drill pool name is not valid");
+  }
+  if (memoryMib !== undefined && (!Number.isInteger(memoryMib) || memoryMib < 512)) {
+    throw new PortError("Invalid", "the drill memory limit is not valid");
+  }
   const sleep = opts.sleep ?? defaultSleep;
   const now = opts.now ?? Date.now;
   const nodePath = `/nodes/${encodeURIComponent(node)}`;
@@ -145,9 +186,13 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
     }
   };
 
-  const waitTask = async (upid: unknown, what: string): Promise<void> => {
+  const waitTask = async (
+    upid: unknown,
+    what: string,
+    budgetMs: number = taskTimeoutMs,
+  ): Promise<void> => {
     const task = String(upid);
-    const stop = now() + taskTimeoutMs;
+    const stop = now() + budgetMs;
     for (;;) {
       const state = await pveTaskStatus(client, task);
       if (state.status === "ok") return;
@@ -156,6 +201,14 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
       }
       if (now() >= stop) throw new PortError("Unreachable", `${what} did not finish in time`);
       await sleep(pollMs);
+    }
+  };
+
+  /** Writes config keys, and waits for the task when Proxmox answers with a UPID (null: applied). */
+  const setConfig = async (vmid: number, form: Record<string, string | number>): Promise<void> => {
+    const answer = await client.post(`${vmPath(vmid)}/config`, form);
+    if (typeof answer === "string" && answer.startsWith("UPID:")) {
+      await waitTask(answer, "configure");
     }
   };
 
@@ -340,27 +393,40 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
         storage,
         unique: 1,
         start: 0,
+        ...(pool !== undefined ? { pool } : {}),
       });
       try {
-        await waitTask(upid, "restore");
-        // Isolation first: every network device gets its link set down.
+        await waitTask(upid, "restore", restoreTimeoutMs);
         const config = await readConfig(vmid);
+        // A device passed through from the host would be taken from the original VM on start.
+        const devices = passthroughKeys(config);
+        if (devices.length > 0) {
+          throw new PortError(
+            "Invalid",
+            `the restored VM passes host devices through (${devices.join(", ")}); the drill is stopped`,
+          );
+        }
+        // Isolation first: every network device gets its link set down.
         const nets: Record<string, string> = {};
         for (const [k, v] of Object.entries(config)) {
           if (NET_KEY.test(k) && typeof v === "string") nets[k] = withLinkDown(v);
         }
         if (Object.keys(nets).length > 0) {
-          await client.post(`${vmPath(vmid)}/config`, nets);
+          await setConfig(vmid, nets);
         }
         // Then the marker: the tag teardown looks for, and a description naming the plan.
         const tags = [
           ...(typeof config.tags === "string" ? config.tags.split(/[;,]/).filter(Boolean) : []),
           DRILL_MARKER_TAG,
         ].join(";");
-        await client.post(`${vmPath(vmid)}/config`, {
+        await setConfig(vmid, {
           tags,
           description: drillMarkerDescription(o.planId),
         });
+        // Last: cut the memory of a VM above the limit, and turn the balloon off.
+        if (memoryMib !== undefined && memoryOf(config.memory) > memoryMib) {
+          await setConfig(vmid, { memory: memoryMib, balloon: 0 });
+        }
       } catch (err) {
         // The VM was created by this call, inside the pool, and has never started; remove it so a
         // half-prepared target does not linger without a marker.
@@ -374,6 +440,16 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
       const vmid = poolId(target);
       const config = await readConfig(vmid);
       requireMarker(vmid, config);
+      const devices = passthroughKeys(config);
+      if (devices.length > 0) {
+        throw new PortError(
+          "Forbidden",
+          `target ${vmid} passes host devices through (${devices.join(", ")})`,
+        );
+      }
+      if (memoryMib !== undefined && memoryOf(config.memory) > memoryMib) {
+        throw new PortError("Forbidden", `target ${vmid} is above the memory limit (not applied)`);
+      }
       for (const [k, v] of Object.entries(config)) {
         if (NET_KEY.test(k) && !(typeof v === "string" && linkIsDown(v))) {
           throw new PortError("Forbidden", `target ${vmid} is not isolated (${k} link is up)`);

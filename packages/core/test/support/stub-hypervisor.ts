@@ -3,6 +3,10 @@
 import { PortError, type PortErrorCode } from "../../src/ports/errors.js";
 import type {
   ConsoleHandle,
+  HvBridge,
+  HvNode,
+  HvStorage,
+  HvTemplate,
   HypervisorAction,
   HypervisorBackup,
   HypervisorCapabilities,
@@ -14,6 +18,7 @@ import type {
   TaskLogPage,
   TaskState,
   Vm,
+  VmBackupDisk,
   VmMetrics,
   VmRef,
   VmResources,
@@ -73,6 +78,8 @@ export interface StubHypervisor extends HypervisorPort {
   failAction(action: ActionName, error: Error): void;
   /** While held, every task stays running. Returns the release function. */
   hold(): () => void;
+  /** Spec 081: the disks of a VM as a backup sees them, served by `backupDisks`; default none. */
+  readonly backupDiskFacts: Map<number, readonly VmBackupDisk[]>;
   /** Spec 062: allocation per VM, served by `vmResources` (enable with caps.resources). */
   readonly resources: Map<number, VmResources>;
   /** Spec 062: metric points per VM and timeframe, served by `vmMetrics` (caps.metrics). */
@@ -82,6 +89,11 @@ export interface StubHypervisor extends HypervisorPort {
   resizeRef: string | null;
   /** What `openConsole` answers (caps.console); set by a test. */
   consoleOpener: ((ref: VmRef) => Promise<ConsoleHandle>) | null;
+  /** Spec 076: what listNodes, listTemplates, listStorages and listBridges answer (caps.templates...). */
+  nodeList: HvNode[];
+  templateList: HvTemplate[];
+  storageList: HvStorage[];
+  bridgeList: HvBridge[];
 }
 
 const mkVm = (vmid: number, name: string, status: Vm["status"]): Vm => ({
@@ -129,6 +141,8 @@ export const createStubHypervisor = (): StubHypervisor => {
     calls,
     vms,
     snapshots,
+    backupDiskFacts: new Map<number, readonly VmBackupDisk[]>(),
+    backupDisks: async (ref) => [...(stub.backupDiskFacts.get(ref.vmid) ?? [])],
     resources: new Map<number, VmResources>(),
     metrics: new Map<string, readonly MetricPoint[]>(),
     setMetrics: (vmid, timeframe, points) => {
@@ -136,6 +150,13 @@ export const createStubHypervisor = (): StubHypervisor => {
     },
     resizeRef: null,
     consoleOpener: null,
+    nodeList: [],
+    templateList: [],
+    storageList: [],
+    bridgeList: [],
+    listTemplates: async () => [...stub.templateList],
+    listStorages: async () => [...stub.storageList],
+    listBridges: async () => [...stub.bridgeList],
     backupList: [],
     caps: {
       power: { start: true, shutdown: true, reboot: true },
@@ -146,7 +167,7 @@ export const createStubHypervisor = (): StubHypervisor => {
     },
     precheckResult: () => ({ ok: true }),
     capabilities: () => stub.caps,
-    listNodes: async () => [],
+    listNodes: async () => [...stub.nodeList],
     listVms: async () => [...vms.values()].map((v) => ({ ...v, configDigest: null })),
     getVm: async (ref) => {
       const v = vms.get(ref.vmid);

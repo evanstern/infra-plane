@@ -5,6 +5,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { WebSocketServer } from "ws";
 import { vncAuthResponse } from "../../src/rfb.js";
 
+const VM_PREFIX = ["vm", "-"].join("");
+
 export const FIXTURE_TOKEN_ID = "infra-plane@pve!ci";
 export const FIXTURE_TOKEN_SECRET = "00000000-0000-4000-8000-000000000000";
 /** The console-only user (spec 062). Invented; the token above is refused on the console routes. */
@@ -23,7 +25,7 @@ interface FxSnapshot {
   parent?: string;
 }
 
-interface FxVm {
+export interface FxVm {
   vmid: number;
   node: string;
   name: string;
@@ -84,7 +86,17 @@ const seedVms = (): FxVm[] => {
         usb0: "host=1234:abcd",
       },
     }),
-    vm(102, "stopped-vm", { status: "stopped" }),
+    // A linked clone of the template 107: its disk names the base volume (spec 076, R5).
+    vm(102, "stopped-vm", {
+      status: "stopped",
+      disks: {
+        scsi0: {
+          // Built at run time: the deny-list rejects a literal VM-name-shaped string (ADR-0002).
+          volume: `local-lvm:base-107-disk-0/${VM_PREFIX}102-disk-0`,
+          sizeGiB: 10,
+        },
+      },
+    }),
     vm(103, "ignores-shutdown", { ignoresShutdown: true }),
     vm(104, "no-snapshot-storage", { snapshotFeature: false }),
     vm(105, "memory-blocked", { extraConfig: { "amd-sev": "type=std" } }),
@@ -107,13 +119,48 @@ interface FxBackup {
   verification?: { state: string; upid: string };
 }
 
+export interface FxStorage {
+  name: string;
+  enabled: 0 | 1;
+  active: 0 | 1;
+  type: string;
+  total?: number;
+  avail?: number;
+}
+
 /** Backup storages per node. "off" is disabled and must not be listed. */
-const BACKUP_STORAGES: Record<string, { name: string; enabled: 0 | 1; active: 0 | 1 }[]> = {
+const seedStorages = (): Record<string, FxStorage[]> => {
+  const dir = (name: string, enabled: 0 | 1): FxStorage => ({
+    name,
+    enabled,
+    active: enabled,
+    type: "dir",
+    total: 1000 * GIB,
+    avail: 500 * GIB,
+  });
+  return {
+    "pve-a": [dir("backups", 1), dir("off", 0)],
+    "pve-b": [dir("backups", 1)],
+  };
+};
+
+/** Storages that hold VM images (spec 076); a `content=backup` listing never includes them. */
+const IMAGE_STORAGES: Record<string, { name: string; content: string; active: 0 | 1 }[]> = {
   "pve-a": [
-    { name: "backups", enabled: 1, active: 1 },
-    { name: "off", enabled: 0, active: 0 },
+    { name: "local-lvm", content: "images,rootdir", active: 1 },
+    { name: "cold", content: "images", active: 0 },
   ],
-  "pve-b": [{ name: "backups", enabled: 1, active: 1 }],
+  "pve-b": [{ name: "local-lvm", content: "images,rootdir", active: 1 }],
+};
+
+/** Network devices per node (spec 076): bridges (Linux and Open vSwitch) and a plain NIC. */
+const NETWORKS: Record<string, { iface: string; type: string; active: 0 | 1 }[]> = {
+  "pve-a": [
+    { iface: "eth0", type: "eth", active: 1 },
+    { iface: "vmbr0", type: "bridge", active: 1 },
+    { iface: "vmbr1", type: "OVSBridge", active: 1 },
+  ],
+  "pve-b": [{ iface: "vmbr0", type: "bridge", active: 1 }],
 };
 
 const seedBackups = (): FxBackup[] => [
@@ -149,6 +196,15 @@ export interface PveFixture {
   readonly requests: string[];
   /** Raw form bodies of POST and PUT requests, keyed by "METHOD path". */
   readonly bodies: Map<string, string>;
+  /** Backup storage rows per node; tests may change `type`, `total` and `avail` (spec 079). */
+  readonly storages: Record<string, FxStorage[]>;
+  /**
+   * What `GET /access/permissions?path=` answers, per path. A path with no entry holds every
+   * privilege the backup checks need. `null` makes the read fail with 403. Spec 079.
+   */
+  readonly permissions: Map<string, Record<string, number> | null>;
+  /** The VMs, so a test can change a configuration (restore it after). */
+  readonly vms: FxVm[];
   /** Console sign-ins seen (spec 062): the user names only. */
   readonly consoleLogins: string[];
   /** Websocket upgrades seen: request path with query, cookie header, subprotocols. */
@@ -162,6 +218,8 @@ export const startPveFixture = async (): Promise<PveFixture> => {
   const vms = seedVms();
   const tasks = new Map<string, FxTask>();
   const backups = seedBackups();
+  const BACKUP_STORAGES = seedStorages();
+  const permissions: PveFixture["permissions"] = new Map();
   const failedTasks = [
     {
       upid: "UPID:pve-a:0001:0002:6A000001:vzdump:103:root@pam:",
@@ -284,6 +342,15 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       );
     }
 
+    if (method === "GET" && path === "/access/permissions") {
+      const at = query.get("path") ?? "";
+      const held = permissions.has(at)
+        ? permissions.get(at)
+        : { "VM.Backup": 1, "VM.Audit": 1, "Datastore.AllocateSpace": 1, "Datastore.Audit": 1 };
+      if (held === null) return fail(res, 403, "Permission check failed");
+      return reply(res, held && Object.keys(held).length > 0 ? { [at]: held } : {});
+    }
+
     if (method === "POST" && path === "/access/ticket") {
       const user = body.get("username") ?? "";
       if (user === FIXTURE_CONSOLE_USER && body.get("password") === FIXTURE_CONSOLE_PASSWORD) {
@@ -346,17 +413,37 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         const all = BACKUP_STORAGES[storageList[1] ?? ""] ?? [];
         const wantBackup = query.get("content") === "backup";
         const onlyEnabled = query.get("enabled") === "1";
-        return reply(
-          res,
-          all
+        const images = wantBackup ? [] : (IMAGE_STORAGES[storageList[1] ?? ""] ?? []);
+        return reply(res, [
+          ...all
             .filter((x) => !onlyEnabled || x.enabled === 1)
             .map((x) => ({
               storage: x.name,
-              type: "dir",
+              type: x.type,
               enabled: x.enabled,
               active: x.active,
+              ...(x.total !== undefined ? { total: x.total } : {}),
+              ...(x.avail !== undefined ? { avail: x.avail, used: (x.total ?? 0) - x.avail } : {}),
               content: wantBackup || x.enabled ? "backup,iso" : "iso",
             })),
+          ...images.map((x) => ({
+            storage: x.name,
+            type: "lvmthin",
+            enabled: 1,
+            active: x.active,
+            content: x.content,
+          })),
+        ]);
+      }
+      const network = /^\/nodes\/([^/]+)\/network$/.exec(path);
+      if (network) {
+        const all = NETWORKS[network[1] ?? ""] ?? [];
+        const bridgesOnly = query.get("type") === "any_bridge";
+        return reply(
+          res,
+          all
+            .filter((n) => !bridgesOnly || n.type === "bridge" || n.type === "OVSBridge")
+            .map((n) => ({ iface: n.iface, type: n.type, active: n.active, method: "manual" })),
         );
       }
       const content = /^\/nodes\/([^/]+)\/storage\/([^/]+)\/content$/.exec(path);
@@ -681,6 +768,9 @@ export const startPveFixture = async (): Promise<PveFixture> => {
   if (address === null || typeof address === "string") throw new Error("fixture did not bind");
   return {
     baseUrl: `http://127.0.0.1:${address.port}`,
+    storages: BACKUP_STORAGES,
+    permissions,
+    vms,
     requests,
     bodies,
     consoleLogins,

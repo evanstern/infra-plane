@@ -179,7 +179,10 @@ export const knowledgeUndoCapture = defineOperation({
   id: UNDO_CAPTURE_OPERATION_ID,
   description: "Deletes a lesson or decision that was just captured, by its URN. Operator-only.",
   input: z.object({
-    urn: z.string().refine((u) => knowledgeTypeOfUrn(u) !== null, "a lesson or decision URN"),
+    urn: z.string().refine((u) => {
+      const t = knowledgeTypeOfUrn(u);
+      return t === "lesson" || t === "decision";
+    }, "a lesson or decision URN"),
   }),
   effect: "record",
   hints: { readOnly: false, destructive: true, idempotent: true },

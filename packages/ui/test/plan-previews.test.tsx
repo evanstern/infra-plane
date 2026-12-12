@@ -166,3 +166,42 @@ describe("network previews (spec 074)", () => {
     expect(rows[3]?.getAttribute("data-op")).toBe("remove");
   });
 });
+
+describe("the iac-plan preview (spec 076)", () => {
+  const preview = (text: string) => ({
+    kind: "iac-plan" as const,
+    ok: true,
+    text,
+    error: null,
+    truncated: false,
+  });
+
+  it("shows the counts and one row per address", () => {
+    const { container } = render(
+      <PlanPreviews previews={[preview("create\texample_vm.web\ncreate\texample_vm.db")]} />,
+    );
+    expect(container.querySelector('[data-slot="iac-plan-counts"]')?.textContent).toBe(
+      "2 to add, 0 to change, 0 to destroy",
+    );
+    expect(container.querySelectorAll('[data-slot="iac-plan-table"] tbody tr')).toHaveLength(2);
+    expect(container.querySelector('[data-slot="iac-plan-risky"]')).toBeNull();
+  });
+
+  it("marks a destroy or a replace as risky, with the amber marker, in the row and above the table", () => {
+    const { container } = render(
+      <PlanPreviews
+        previews={[
+          preview("create\texample_vm.web\ndelete\texample_vm.old\nreplace\texample_vm.x"),
+        ]}
+      />,
+    );
+    expect(container.querySelector('[data-slot="iac-plan-counts"]')?.textContent).toBe(
+      "1 to add, 0 to change, 1 to destroy, 1 to replace",
+    );
+    const risky = container.querySelector('[data-slot="iac-plan-risky"]');
+    expect(risky?.textContent).toMatch(/destroys or replaces/);
+    const rows = [...container.querySelectorAll('[data-slot="iac-plan-table"] tbody tr')];
+    expect(rows.map((r) => r.getAttribute("data-risky"))).toEqual([null, "true", "true"]);
+    expect(within(rows[1] as HTMLElement).getByText("destructive")).toBeTruthy();
+  });
+});

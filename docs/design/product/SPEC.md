@@ -37,6 +37,11 @@ Sources, in order of authority:
 The design-system changes this spec needs are in
 [`docs/design/design-system/additions-proposal.md`](../design-system/additions-proposal.md).
 
+Context engines (§7.4, and the places that cite it) were decided later, in TASK-135, against a
+second decision record,
+[`docs/decisions/task-135-context-engines.md`](../../decisions/task-135-context-engines.md). There
+the tag (Operator.) means that record.
+
 All examples use placeholders (`example.internal`, `vm-example-01`, `demo-operator`), as
 ADR-0002 requires.
 
@@ -88,34 +93,35 @@ spec.
 "Page" means the object has its own address and an entity header. "Row" means it appears only
 inside another object's page.
 
-| Object                     | What it is                                                              | In the UI                                                         | Arrives with          |
-| -------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------- |
-| Realm                      | The whole estate, one per deployment (`example.internal`)               | The root of the tree; its page is the coverage matrix             | TASK-97, TASK-46      |
-| Node                       | A hypervisor host                                                       | Page                                                              | Built (list); TASK-97 |
-| VM                         | A virtual machine on a node                                             | Page                                                              | Built (`/vms/:vmid`)  |
-| Stack                      | A set of containers deployed together on a VM                           | Page                                                              | TASK-45               |
-| Service                    | What a person uses or depends on (`photos`); the matrix's row           | Page                                                              | TASK-46               |
-| Container, volume, network | Parts of a stack                                                        | Rows on the stack page                                            | TASK-45               |
-| Share                      | A network share that services mount                                     | Page                                                              | TASK-43               |
-| Backup subject             | A thing that should be backed up: a VM or a declared service (spec 030) | The Backups tab of its VM or service; a row of the Backups report | Built (TASK-39)       |
-| Backup, restore proof      | One backup artifact; one dated proof of a restore                       | Rows on the Backups tab                                           | Built                 |
-| Snapshot                   | A VM snapshot; safety snapshots are marked apart                        | Rows on the VM's Snapshots tab                                    | Built; TASK-64        |
-| Check                      | One health check of an entity                                           | Rows on the Health tab and report                                 | TASK-66               |
-| Expiry                     | A certificate, domain, key or tunnel with an end date                   | Rows on the Health tab and the Expiry report                      | TASK-41               |
-| Secret                     | A secret's name, age and last rotation. Never its value                 | Rows on the Secrets tab and the Secrets page                      | TASK-44               |
-| Dependency                 | A typed relation between two entities ("reads share", "routes to")      | Rows on the Dependencies tab; the blast radius list               | TASK-47               |
-| Plan                       | A proposed change with its raw action, awaiting approval                | Page                                                              | Built                 |
-| Deploy                     | An applied plan of kind deploy, with a rollback                         | Rows on the Changes tab                                           | TASK-59               |
-| Event                      | One thing that happened, with time, actor and target                    | Rows on the Timeline and on Changes tabs                          | TASK-69               |
-| Alert                      | A firing condition from a check or an external source                   | A Timeline row; evidence of an incident                           | TASK-68               |
-| Incident                   | Alerts and events grouped, with notes and a resolution                  | Page                                                              | TASK-70               |
-| Run                        | One agent task in A2A states, with its tool calls                       | Page                                                              | TASK-54, TASK-56      |
-| Schedule                   | A recurring job infra-plane owns                                        | Rows on Agents                                                    | TASK-38               |
-| Runbook                    | A document whose steps can run                                          | Page                                                              | TASK-77               |
-| Conversation               | An Ask or panel conversation, with profile and context per turn         | Page (the Ask screen)                                             | Built; TASK-94        |
-| Inbox item                 | One decision waiting for the operator, with evidence and a next action  | A row of the Inbox with an evidence view at its own address       | TASK-98               |
-| Audit entry                | One recorded action in the hash-chained log                             | Rows on Audit                                                     | Built                 |
-| Agent key                  | A principal's credential and its tool set                               | Rows on Agent keys                                                | Built; TASK-90        |
+| Object                     | What it is                                                                                                                             | In the UI                                                         | Arrives with          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------- |
+| Realm                      | The whole estate, one per deployment (`example.internal`)                                                                              | The root of the tree; its page is the coverage matrix             | TASK-97, TASK-46      |
+| Node                       | A hypervisor host                                                                                                                      | Page                                                              | Built (list); TASK-97 |
+| VM                         | A virtual machine on a node                                                                                                            | Page                                                              | Built (`/vms/:vmid`)  |
+| Stack                      | A set of containers deployed together on a VM                                                                                          | Page                                                              | TASK-45               |
+| Service                    | What a person uses or depends on (`photos`); the matrix's row                                                                          | Page                                                              | TASK-46               |
+| Container, volume, network | Parts of a stack                                                                                                                       | Rows on the stack page                                            | TASK-45               |
+| Share                      | A network share that services mount                                                                                                    | Page                                                              | TASK-43               |
+| Context engine             | An external system that answers search and fetch behind the context-source port (`akashic`, `open-brain`); one per configured instance | Page                                                              | §7.4 (CE-1)           |
+| Backup subject             | A thing that should be backed up: a VM or a declared service (spec 030)                                                                | The Backups tab of its VM or service; a row of the Backups report | Built (TASK-39)       |
+| Backup, restore proof      | One backup artifact; one dated proof of a restore                                                                                      | Rows on the Backups tab                                           | Built                 |
+| Snapshot                   | A VM snapshot; safety snapshots are marked apart                                                                                       | Rows on the VM's Snapshots tab                                    | Built; TASK-64        |
+| Check                      | One health check of an entity                                                                                                          | Rows on the Health tab and report                                 | TASK-66               |
+| Expiry                     | A certificate, domain, key or tunnel with an end date                                                                                  | Rows on the Health tab and the Expiry report                      | TASK-41               |
+| Secret                     | A secret's name, age and last rotation. Never its value                                                                                | Rows on the Secrets tab and the Secrets page                      | TASK-44               |
+| Dependency                 | A typed relation between two entities ("reads share", "routes to")                                                                     | Rows on the Dependencies tab; the blast radius list               | TASK-47               |
+| Plan                       | A proposed change with its raw action, awaiting approval                                                                               | Page                                                              | Built                 |
+| Deploy                     | An applied plan of kind deploy, with a rollback                                                                                        | Rows on the Changes tab                                           | TASK-59               |
+| Event                      | One thing that happened, with time, actor and target                                                                                   | Rows on the Timeline and on Changes tabs                          | TASK-69               |
+| Alert                      | A firing condition from a check or an external source                                                                                  | A Timeline row; evidence of an incident                           | TASK-68               |
+| Incident                   | Alerts and events grouped, with notes and a resolution                                                                                 | Page                                                              | TASK-70               |
+| Run                        | One agent task in A2A states, with its tool calls                                                                                      | Page                                                              | TASK-54, TASK-56      |
+| Schedule                   | A recurring job infra-plane owns                                                                                                       | Rows on Agents                                                    | TASK-38               |
+| Runbook                    | A document whose steps can run                                                                                                         | Page                                                              | TASK-77               |
+| Conversation               | An Ask or panel conversation, with profile and context per turn                                                                        | Page (the Ask screen)                                             | Built; TASK-94        |
+| Inbox item                 | One decision waiting for the operator, with evidence and a next action                                                                 | A row of the Inbox with an evidence view at its own address       | TASK-98               |
+| Audit entry                | One recorded action in the hash-chained log                                                                                            | Rows on Audit                                                     | Built                 |
+| Agent key                  | A principal's credential and its tool set                                                                                              | Rows on Agent keys                                                | Built; TASK-90        |
 
 Rules:
 
@@ -179,15 +185,18 @@ Opens from the operator's actor tag. It holds **Audit**, **Policy**, **Secrets**
 keys**, **Settings** and **Sign out**. A link whose page is not built yet is left out, not shown
 disabled. (Spec.)
 
-Settings also holds the panel's docked or overlay choice (§11.2), sources, runtimes, models,
-notification routing and the realm manifest as those cards land (§14).
+Settings also holds the panel's docked or overlay choice (§11.2), runtimes, models,
+notification routing and the realm manifest as those cards land (§14). Context engines are not
+in Settings: they are in the Estate (§7.4), and Settings links there (§12).
 
 ### 5.5 Estate tree
 
 A left column on the Estate pages and entity pages only. The Inbox, Plans, Timeline and Agents
 use the full width.
 
-- Levels: realm, node, VM, stack, service. Shares sit under the realm in their own group. A
+- Levels: realm, node, VM, stack, service. Shares sit under the realm in their own group.
+  **Context engines** sit under the realm in a second group, beside the shares: one row per
+  engine with its top flag, whether or not the engine runs in the estate (§7.4). (Operator.) A
   cluster level and system containers arrive with TASK-81; unadopted devices in their own group
   with TASK-79.
 - Each row: a kind icon, the name in mono, and the entity's **top flag**: the most urgent state
@@ -222,32 +231,35 @@ Also on narrow screens:
 Route names are this spec's proposal (Spec); TASK-97 settles them. What is decided is that every
 address that works today keeps working.
 
-| Address                               | Screen                                                                                 | Today                                                  | Card                      |
-| ------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------- |
-| `/`                                   | Redirects to `/inbox`                                                                  | Inventory                                              | TASK-97                   |
-| `/inbox`, `/inbox/:item`              | Inbox; the item's evidence view                                                        | New                                                    | TASK-98                   |
-| `/estate`                             | Coverage matrix; before TASK-46, the realm's list of nodes and VMs (today's Inventory) | New                                                    | TASK-97, TASK-46          |
-| `/estate/nodes/:node`                 | Node page                                                                              | Part of Inventory                                      | TASK-97                   |
-| `/estate/vms/:vmid`, `…/:tab`         | VM page                                                                                | `/vms/:vmid` redirects here                            | TASK-97                   |
-| `/estate/stacks/:stack`, `…/:tab`     | Stack page                                                                             | New                                                    | TASK-45                   |
-| `/estate/services/:service`, `…/:tab` | Service page                                                                           | New                                                    | TASK-46                   |
-| `/estate/shares/:share`, `…/:tab`     | Share page                                                                             | New                                                    | TASK-43                   |
-| `/estate/reports/backups`             | Backups report: the built Backups page                                                 | `/backups` redirects here                              | TASK-97                   |
-| `/estate/reports/:report`             | Health, Expiry, Drift, Updates, Hygiene, Logs                                          | New                                                    | See §7.3                  |
-| `/estate/map`                         | Dependency map                                                                         | New                                                    | TASK-47, TASK-80          |
-| `/backups/:key`                       | Redirects to the Backups tab of the subject's VM or service                            | Built subject page                                     | TASK-97                   |
-| `/plans`, `/plans/:id`                | Plans; plan page                                                                       | Built, kept                                            | TASK-86                   |
-| `/timeline`                           | Timeline                                                                               | New                                                    | TASK-69                   |
-| `/incidents/:id`                      | Incident page                                                                          | New                                                    | TASK-70                   |
-| `/agents`, `/agents/runs/:id`         | Agents (runs, schedules, runbooks, reports); run page                                  | New                                                    | TASK-54, TASK-56          |
-| `/agents/runbooks/:id`                | Runbook page                                                                           | New                                                    | TASK-77                   |
-| `/ask`, `/ask/:id`                    | Ask screen                                                                             | Built, kept; no top bar link                           | Built                     |
-| `/conversations`                      | All conversations                                                                      | Built, kept; reached from the rail and the command bar | Built                     |
-| `/audit`                              | Audit                                                                                  | Built, kept; in the user menu                          | TASK-86                   |
-| `/agent-keys`                         | Agent keys                                                                             | Built, kept; in the user menu                          | TASK-90                   |
-| `/policy`, `/secrets`, `/settings`    | Policy; Secrets; Settings                                                              | New; in the user menu                                  | TASK-71; TASK-44; TASK-97 |
-| `/design`                             | The gallery                                                                            | Built, kept; not linked                                | Built                     |
-| `/status`                             | Household status page, in its own minimal shell                                        | New                                                    | TASK-84                   |
+| Address                               | Screen                                                                                              | Today                                                                | Card                         |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------- |
+| `/`                                   | Redirects to `/inbox`                                                                               | Inventory                                                            | TASK-97                      |
+| `/inbox`, `/inbox/:item`              | Inbox; the item's evidence view                                                                     | New                                                                  | TASK-98                      |
+| `/estate`                             | Coverage matrix; before TASK-46, the realm's list of nodes and VMs (today's Inventory)              | New                                                                  | TASK-97, TASK-46             |
+| `/estate/nodes/:node`                 | Node page                                                                                           | Part of Inventory                                                    | TASK-97                      |
+| `/estate/vms/:vmid`, `…/:tab`         | VM page                                                                                             | `/vms/:vmid` redirects here                                          | TASK-97                      |
+| `/estate/stacks/:stack`, `…/:tab`     | Stack page                                                                                          | New                                                                  | TASK-45                      |
+| `/estate/services/:service`, `…/:tab` | Service page                                                                                        | New                                                                  | TASK-46                      |
+| `/estate/shares/:share`, `…/:tab`     | Share page                                                                                          | New                                                                  | TASK-43                      |
+| `/estate/engines`                     | Context engines: the list (§7.4)                                                                    | New. The Sources section of Settings is retired and links here (§12) | CE-1                         |
+| `/estate/engines/:engine`, `…/:tab`   | Engine page. Tabs: `overview` (the default), `corpus`, `retrieval`, `health`, `changes`, `settings` | New                                                                  | CE-1; a card per tab (§14.3) |
+| `/estate/engines/new`                 | Add engine                                                                                          | New. `new` is not allowed as an engine's name                        | CE-7                         |
+| `/estate/reports/backups`             | Backups report: the built Backups page                                                              | `/backups` redirects here                                            | TASK-97                      |
+| `/estate/reports/:report`             | Health, Expiry, Drift, Updates, Hygiene, Logs                                                       | New                                                                  | See §7.3                     |
+| `/estate/map`                         | Dependency map                                                                                      | New                                                                  | TASK-47, TASK-80             |
+| `/backups/:key`                       | Redirects to the Backups tab of the subject's VM or service                                         | Built subject page                                                   | TASK-97                      |
+| `/plans`, `/plans/:id`                | Plans; plan page                                                                                    | Built, kept                                                          | TASK-86                      |
+| `/timeline`                           | Timeline                                                                                            | New                                                                  | TASK-69                      |
+| `/incidents/:id`                      | Incident page                                                                                       | New                                                                  | TASK-70                      |
+| `/agents`, `/agents/runs/:id`         | Agents (runs, schedules, runbooks, reports); run page                                               | New                                                                  | TASK-54, TASK-56             |
+| `/agents/runbooks/:id`                | Runbook page                                                                                        | New                                                                  | TASK-77                      |
+| `/ask`, `/ask/:id`                    | Ask screen                                                                                          | Built, kept; no top bar link                                         | Built                        |
+| `/conversations`                      | All conversations                                                                                   | Built, kept; reached from the rail and the command bar               | Built                        |
+| `/audit`                              | Audit                                                                                               | Built, kept; in the user menu                                        | TASK-86                      |
+| `/agent-keys`                         | Agent keys                                                                                          | Built, kept; in the user menu                                        | TASK-90                      |
+| `/policy`, `/secrets`, `/settings`    | Policy; Secrets; Settings                                                                           | New; in the user menu                                                | TASK-71; TASK-44; TASK-97    |
+| `/design`                             | The gallery                                                                                         | Built, kept; not linked                                              | Built                        |
+| `/status`                             | Household status page, in its own minimal shell                                                     | New                                                                  | TASK-84                      |
 
 What happens to today's seven links:
 
@@ -292,26 +304,27 @@ group, and one next action.
 Item kinds are a registry: a feature slice adds its kind, its evidence rows and its action, and
 the Inbox page does not change.
 
-| Kind                           | Pill (family: state)               | Group        | Next action                                                      | From             | Group set by |
-| ------------------------------ | ---------------------------------- | ------------ | ---------------------------------------------------------------- | ---------------- | ------------ |
-| Plan awaiting approval         | Plan: pending                      | Cannot wait  | Review and approve                                               | Built            | Round 2      |
-| Open incident                  | Incident: open                     | Cannot wait  | Acknowledge; open a plan                                         | TASK-70          | Round 2      |
-| Backup failed verification     | Backup flag: verification failed   | Cannot wait  | Open a plan: back up now                                         | Built            | Round 2      |
-| Restore failed                 | Backup flag: restore failed        | Cannot wait  | Open the proof; open a plan                                      | Built            | Spec         |
-| Check down, not in an incident | Check: down                        | Cannot wait  | Open the entity's Health tab                                     | TASK-66          | Spec         |
-| Expired                        | Expiry: expired                    | Cannot wait  | Open a renewal plan                                              | TASK-41          | Spec         |
-| No backup                      | Backup flag: no backup             | This week    | Open a plan to add it                                            | Built            | Round 2      |
-| Backup overdue; size drop      | Backup flag: overdue; size drop    | This week    | Open the Backups tab                                             | Built            | Spec         |
-| Expiring                       | Expiry: expiring                   | This week    | Open a renewal plan                                              | TASK-41          | Round 2      |
-| Restore proof stale; unproven  | Backup flag: proof stale; unproven | This week    | Record a restore proof (opens the form); later, schedule a drill | Built; TASK-40   | Round 2      |
-| Agent run waiting              | Run: input required                | This week    | Open the run; review its plan                                    | TASK-54          | Round 2      |
-| Check silent                   | Check: silent                      | This week    | Open the check                                                   | TASK-66          | Spec         |
-| Storage will fill              | To be proposed by TASK-43          | This week    | Open the share or VM                                             | TASK-43          | Spec         |
-| Drift                          | Drift: drifted                     | When you can | Review the diff; open a plan                                     | TASK-48, TASK-60 | Round 2      |
-| Update available, no plan yet  | Update: available                  | When you can | Open a bump plan or pull request                                 | TASK-61          | Round 2      |
-| Host needs a reboot or patches | To be proposed by TASK-42          | When you can | Open a plan                                                      | TASK-42          | Spec         |
-| Secret rotation overdue        | To be proposed by TASK-44          | When you can | Open the runbook                                                 | TASK-44          | Spec         |
-| Unknown device found           | To be proposed by TASK-79          | When you can | Adopt or ignore                                                  | TASK-79          | Spec         |
+| Kind                           | Pill (family: state)               | Group        | Next action                                                      | From             | Group set by                               |
+| ------------------------------ | ---------------------------------- | ------------ | ---------------------------------------------------------------- | ---------------- | ------------------------------------------ |
+| Plan awaiting approval         | Plan: pending                      | Cannot wait  | Review and approve                                               | Built            | Round 2                                    |
+| Open incident                  | Incident: open                     | Cannot wait  | Acknowledge; open a plan                                         | TASK-70          | Round 2                                    |
+| Backup failed verification     | Backup flag: verification failed   | Cannot wait  | Open a plan: back up now                                         | Built            | Round 2                                    |
+| Restore failed                 | Backup flag: restore failed        | Cannot wait  | Open the proof; open a plan                                      | Built            | Spec                                       |
+| Check down, not in an incident | Check: down                        | Cannot wait  | Open the entity's Health tab                                     | TASK-66          | Spec                                       |
+| Expired                        | Expiry: expired                    | Cannot wait  | Open a renewal plan                                              | TASK-41          | Spec                                       |
+| No backup                      | Backup flag: no backup             | This week    | Open a plan to add it                                            | Built            | Round 2                                    |
+| Backup overdue; size drop      | Backup flag: overdue; size drop    | This week    | Open the Backups tab                                             | Built            | Spec                                       |
+| Expiring                       | Expiry: expiring                   | This week    | Open a renewal plan                                              | TASK-41          | Round 2                                    |
+| Restore proof stale; unproven  | Backup flag: proof stale; unproven | This week    | Record a restore proof (opens the form); later, schedule a drill | Built; TASK-40   | Round 2                                    |
+| Agent run waiting              | Run: input required                | This week    | Open the run; review its plan                                    | TASK-54          | Round 2                                    |
+| Check silent                   | Check: silent                      | This week    | Open the check                                                   | TASK-66          | Spec                                       |
+| Storage will fill              | To be proposed by TASK-43          | This week    | Open the share or VM                                             | TASK-43          | Spec                                       |
+| Context engine unreachable     | Engine: unreachable                | This week    | Open the engine's Health tab; test the connection                | §7.4 (CE-4)      | Operator (the item); Spec (the group, Q14) |
+| Drift                          | Drift: drifted                     | When you can | Review the diff; open a plan                                     | TASK-48, TASK-60 | Round 2                                    |
+| Update available, no plan yet  | Update: available                  | When you can | Open a bump plan or pull request                                 | TASK-61          | Round 2                                    |
+| Host needs a reboot or patches | To be proposed by TASK-42          | When you can | Open a plan                                                      | TASK-42          | Spec                                       |
+| Secret rotation overdue        | To be proposed by TASK-44          | When you can | Open the runbook                                                 | TASK-44          | Spec                                       |
+| Unknown device found           | To be proposed by TASK-79          | When you can | Adopt or ignore                                                  | TASK-79          | Spec                                       |
 
 ### 6.3 Ranking
 
@@ -379,18 +392,18 @@ Shown when nothing is selected. It answers option B's risk: what is fine must no
 
 Built by TASK-46. The Estate page: every service as a row, eight kinds of cover as columns.
 
-| Column         | Cell shows                                                                                                                                                                               | Family                             | Heading opens | Source card      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------- | ---------------- |
-| Service        | The name, linking to the service page                                                                                                                                                    |                                    |               | TASK-46          |
-| Needs you      | The count of inbox items about the service, linking to the Inbox filtered to it                                                                                                          |                                    |               | TASK-98          |
-| Monitored      | The worst state among the service's checks; a gap when it has none                                                                                                                       | Check; Coverage                    | Health        | TASK-66          |
-| Backed up      | If the subject has a flag among no backup, verification failed, overdue or size drop: the worst, in the order the server sorts by. Otherwise the verification state of the newest backup | Backup flag; Verification (built)  | Backups       | Built            |
-| Restore-tested | If the subject has a flag among restore failed, unproven or proof stale: the worst. Otherwise "passed", inside the age limit (180 days by default)                                       | Backup flag; Restore proof (built) | Backups       | Built            |
-| Expiry         | The nearest expiry of the service's certificates, domains and keys; not applicable when it has none                                                                                      | Expiry; Coverage                   | Expiry        | TASK-41          |
-| Documented     | Covered when a current document describes the service; a gap otherwise                                                                                                                   | Coverage                           | Hygiene       | TASK-46          |
-| Image-pinned   | Covered when every image is pinned to a version or digest; a gap otherwise                                                                                                               | Coverage                           | Updates       | TASK-46          |
-| Log-capped     | Covered when every container has a log size cap; a gap otherwise                                                                                                                         | Coverage                           | Hygiene       | TASK-46, TASK-66 |
-| In sync        | The service's drift state                                                                                                                                                                | Drift                              | Drift         | TASK-48          |
+| Column         | Cell shows                                                                                                                                                                               | Family                             | Heading opens             | Source card      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------- | ---------------- |
+| Service        | The name, linking to the service page                                                                                                                                                    |                                    |                           | TASK-46          |
+| Needs you      | The count of inbox items about the service, linking to the Inbox filtered to it                                                                                                          |                                    |                           | TASK-98          |
+| Monitored      | The worst state among the service's checks; a gap when it has none                                                                                                                       | Check; Coverage                    | Health                    | TASK-66          |
+| Backed up      | If the subject has a flag among no backup, verification failed, overdue or size drop: the worst, in the order the server sorts by. Otherwise the verification state of the newest backup | Backup flag; Verification (built)  | Backups                   | Built            |
+| Restore-tested | If the subject has a flag among restore failed, unproven or proof stale: the worst. Otherwise "passed", inside the age limit (180 days by default)                                       | Backup flag; Restore proof (built) | Backups                   | Built            |
+| Expiry         | The nearest expiry of the service's certificates, domains and keys; not applicable when it has none                                                                                      | Expiry; Coverage                   | Expiry                    | TASK-41          |
+| Documented     | Covered when a current document in any context engine describes the service; a gap otherwise. Which engine is in **Documented by** (below)                                               | Coverage                           | Hygiene, at Documented by | TASK-46; CE-9    |
+| Image-pinned   | Covered when every image is pinned to a version or digest; a gap otherwise                                                                                                               | Coverage                           | Updates                   | TASK-46          |
+| Log-capped     | Covered when every container has a log size cap; a gap otherwise                                                                                                                         | Coverage                           | Hygiene                   | TASK-46, TASK-66 |
+| In sync        | The service's drift state                                                                                                                                                                | Drift                              | Drift                     | TASK-48          |
 
 - A cell is one compact Signal pill: the icon only, with the label in the accessible name and
   a tooltip. A cell is a link to the tab of the service page that explains it.
@@ -404,6 +417,19 @@ Built by TASK-46. The Estate page: every service as a row, eight kinds of cover 
   line, "covered". The list has no ranking and no actions on purpose: the Inbox is the queue.
 - The column heading of Documented and Log-capped opens **Hygiene**, and Image-pinned opens
   **Updates**. Round 2 called these guesses; this spec settles them (§7.3). (Spec.)
+- **Documented by.** (Operator, TASK-135, taken from option B of that round.) The drill-down
+  behind the Documented column: a table of services against context engines. Each cell is the
+  count of documents that engine holds about that service, or empty; a last column repeats the
+  Documented pill. A service with no document in any engine shows the gap, in words. A service
+  documented only in an engine labelled personal is marked, because that cover is one person's
+  notes. An engine's column heading opens the engine page (§7.4); a count opens the service's
+  Docs tab filtered to that engine.
+- Documented by is the "documented" section of the Hygiene report, not a report or a view of
+  its own. The Documented heading opens Hygiene at that section. A Documented cell still opens
+  the service's Docs tab, as every cell opens a tab; the Docs tab names the engine of each
+  document. The hover card that option A of that round drew on the cell is not built. (Spec.)
+- Documented by needs to know which service a document is about. That is the same open
+  question as where per-service metadata lives (§17, Q6, and Q13).
 
 ### 7.2 Entity pages
 
@@ -431,6 +457,8 @@ tabs.)
 | Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                       | TASK-46, TASK-48, TASK-77          |
 | Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                               | TASK-44                            |
 
+- A context engine is an entity with its own tab set (Overview, Corpus, Retrieval, Health,
+  Changes, Settings), given in §7.4. The cap and the fixed order hold for it too.
 - The VM console (TASK-65) is a header action that opens the console at full size, not a tab.
 - **Narrow.** Tabs become a menu button that shows the current tab ("Section: Backups"); the
   menu lists every tab with its flag.
@@ -445,20 +473,251 @@ tabs.)
 A report is one column of the matrix across the estate, at full width. Each is reachable three
 ways: its column heading, the command bar under "Reports", and its line in the Quiet panel.
 
-| Report  | Rows                                                                                                          | Card                    | Note                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Backups | Backup subjects, as built                                                                                     | Built; TASK-97 moves it | See below on subjects and services                                                                           |
-| Health  | Checks by entity; checks that never fail or never run                                                         | TASK-66                 | Storage health joins it (TASK-43)                                                                            |
-| Expiry  | Certificates, domains, keys and tunnels, soonest first                                                        | TASK-41                 |                                                                                                              |
-| Drift   | Stacks: repo against host against running                                                                     | TASK-48, TASK-60        |                                                                                                              |
-| Updates | Images: current, available, held; unpinned images                                                             | TASK-61                 | The Update state is "held"; the matrix column stays "Image-pinned"                                           |
-| Hygiene | Two sections. Service hygiene: documented, log-capped. Host hygiene: patches, reboot flags, accounts and keys | TASK-46, TASK-42        | (Spec.)                                                                                                      |
-| Logs    | A log query across the estate                                                                                 | TASK-67                 | Not a matrix column. Reached from the command bar, the Timeline and "Open full size" on a log block. (Spec.) |
+| Report  | Rows                                                                                                                                                                         | Card                    | Note                                                                                                         |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Backups | Backup subjects, as built                                                                                                                                                    | Built; TASK-97 moves it | See below on subjects and services                                                                           |
+| Health  | Checks by entity; checks that never fail or never run                                                                                                                        | TASK-66                 | Storage health joins it (TASK-43)                                                                            |
+| Expiry  | Certificates, domains, keys and tunnels, soonest first                                                                                                                       | TASK-41                 |                                                                                                              |
+| Drift   | Stacks: repo against host against running                                                                                                                                    | TASK-48, TASK-60        |                                                                                                              |
+| Updates | Images: current, available, held; unpinned images                                                                                                                            | TASK-61                 | The Update state is "held"; the matrix column stays "Image-pinned"                                           |
+| Hygiene | Two sections. Service hygiene: documented (as **Documented by**, services against context engines, §7.1), log-capped. Host hygiene: patches, reboot flags, accounts and keys | TASK-46, TASK-42; CE-9  | (Spec.)                                                                                                      |
+| Logs    | A log query across the estate                                                                                                                                                | TASK-67                 | Not a matrix column. Reached from the command bar, the Timeline and "Open full size" on a log block. (Spec.) |
 
 **Subjects and services.** The built Backups page lists subjects (every VM and every declared
 service), so it has more rows than the matrix has services. Opened from the matrix's column
 heading, the report is filtered to services, with "All subjects" one click away; opened from
 anywhere else it shows all subjects. (Spec; this answers a round-2 finding.)
+
+### 7.4 Context engines
+
+Decided in TASK-135, against the decision record
+[`docs/decisions/task-135-context-engines.md`](../../decisions/task-135-context-engines.md). In
+this section, and wherever another section cites it, the tag (Operator.) means that record. The
+pick is drawn at
+[`context-engines/round-1/option-a.html`](../context-engines/round-1/option-a.html); where the
+mock-up and this section differ, this section wins. The build cards are in
+[`context-engines/CARDS.md`](../context-engines/CARDS.md), labelled CE-1 to CE-9 until the board
+gives them ids.
+
+A **context engine** is an external system that answers search and fetch behind the
+context-source port (ADR-0015): Akashic through its own adapter, and any server that speaks the
+MCP search and fetch convention through the generic `source-mcp` adapter
+(`docs/mcp-sources.md`). One configured instance is one engine, so two instances of one adapter
+are two engines. Whether infra-plane's built-in sources also get a row is open (§17, Q12).
+
+Four rules hold on every engine screen. (Operator.)
+
+1. **Capabilities drive the page.** A tab, section or action shows only when the engine's
+   adapter reports, through `capabilities()`, that it can fill it. Nothing assumes Akashic's
+   features. Where a section is absent, one sentence says what the engine does not report and
+   what infra-plane can still show from its own records.
+2. **Several adapters, several instances.** No screen is laid out for a known set of engines.
+3. **Configuration is layered.** A value comes from a file, the environment, the in-app layer or
+   a default, and every screen that shows a value shows which (ADR-0043). A secret appears only
+   as a reference name, never a value.
+4. **Every write is a plan** (ADR-0009). Reload, resync, add, remove, a setting and a secret
+   reference each carry the "makes a plan" mark and open the plan page. Nothing writes on click.
+
+**In the tree.** A group **Context engines** sits under the realm, beside the shares. One row
+per engine: the engine icon, the name in mono, a small "personal" mark where the engine is
+labelled personal, and the engine's top flag. An engine hosted outside the estate still has a
+row; the group label says what the rows are. (Operator.)
+
+**The list, `/estate/engines`.** A table of every engine, at full width beside the tree. The
+page heading counts engines and adapters and says in one sentence that every question searches
+all of them. Its one action is **Add engine** (makes a plan).
+
+| Column              | Cell shows                                                                      | From                      |
+| ------------------- | ------------------------------------------------------------------------------- | ------------------------- |
+| Engine              | The name in mono, linking to the engine page; a "personal" tag where it applies | Configuration             |
+| Adapter             | The adapter's name as a tag                                                     | Configuration             |
+| State               | One Engine pill: reachable, slow, unreachable, not searched yet                 | The last search's outcome |
+| Last search latency | The time the last search took, or "no answer"                                   | infra-plane's own calls   |
+| Versions            | How the engine reports versions: exact, as indexed, or unknown                  | `capabilities()`          |
+| Citations, 7 days   | The count, and the share of answers that cited it                               | The per-answer records    |
+| Needs you           | The engine's flags other than its state, or "nothing"                           | The Inbox                 |
+
+Below 700 px the table becomes stacked rows, each cell with its column label (§5.6). No column
+needs a port change.
+
+**The engine page.** An entity page in the standard frame (§7.2). The header holds the
+breadcrumb (Estate / Context engines / the name), the engine icon, the kind label "Context
+engine", the name in mono, its pills (the Engine state, the "personal" tag, a Sync flag when
+one applies) and its actions: **Reload** (makes a plan; only when the adapter reports reload)
+and the assistant's "Ask about" control where §11.1 keeps it. (Operator.)
+
+| Tab       | Shows when                   | Holds                                                                                                              | Needs from the port                     |
+| --------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| Overview  | Always                       | Try a search, the engine's facts, one line per other tab, the capabilities table                                   | Nothing new                             |
+| Corpus    | The adapter reports a corpus | What the engine indexes: collections with counts, parsers, indexed version and sync state; a resync action per row | `corpus`, `freshness`; `reload` to act  |
+| Retrieval | Always                       | How answers use the engine: share, citations, stale and gone, timeouts, latency, most cited, evaluation, misses    | Nothing new                             |
+| Health    | Always                       | Reachability over 24 hours from infra-plane's own calls; engine-side numbers when the adapter reports them         | Nothing new; `stats` for engine numbers |
+| Changes   | Always                       | The timeline filtered to the engine; captured items when the adapter can take writes                               | Nothing new; `write` for capture        |
+| Settings  | Always                       | Every value with its origin, edits as plans, the secret reference, remove or switch off                            | Nothing new                             |
+
+Six tabs at most, two under the cap of §7.2, in this fixed order. A tab can carry a compact flag
+pill, as on any entity: Overview when the engine is unreachable, Corpus when a collection is
+behind or failed, Changes when a captured item waits. The mock-up drew Corpus on every engine,
+with "not reported" and a sample search on a thin one. With Try a search on the Overview that
+tab would hold nothing, so it follows §7.2 and is absent; the Overview says so in one line.
+(Spec.)
+
+**Overview.** In this order:
+
+1. The unreachable banner, when it applies (see "An unreachable engine" below).
+2. **Try a search.** (Operator, taken from option B.) A card with one field and a Search
+   button. It runs one query against this engine alone and lists the hits in the engine's own
+   order: rank, title and id, version, the engine's score or rank, and a Fetch control that
+   shows the fetched text. A status line gives the count and the time taken, and says that in
+   an answer these hits are fused with the other engines'. Nothing is recorded as an answer.
+   The query runs as the signed-in operator on a path that skips the fan-out; it is not a port
+   change. When the engine is unreachable the field is disabled and the card says when the
+   engine last answered.
+3. **Engine.** A facts card: adapter, what it holds (documents, or documents and structure) with
+   the personal tag and "a label only: every question searches it", how it reports versions,
+   the last search with its outcome and time, latency (median and 95th percentile over 7 days),
+   and **Runs on**: the stack and VM that run it, as links, or "Outside the estate. infra-plane
+   sees only its endpoint."
+4. **At a glance.** One line per other tab with its top fact and a link to the tab. For an
+   engine with no Corpus tab the line reads "This engine does not report its corpus."
+5. **What this engine reports.** The capabilities table: one row per capability the port
+   defines, a Capability pill (reported, in part, not reported, unknown), and one sentence on
+   what it means for this engine. The card's meta line names the adapter and `capabilities()`.
+6. When the adapter can take writes: one line with the count of captured items that wait for
+   approval, linking to the Inbox.
+
+**Capabilities.** The first three are the port as built (ADR-0015). The rest are new, and each
+is optional: an adapter that does not fill one reports that through `capabilities()`, as it
+does for versions today, and the page leaves the section out. Adding them changes the port
+contract, so a new ADR supersedes ADR-0015 before any is built (CE-5). The names below are this
+spec's proposal; the ADR settles them. (Spec.)
+
+| Capability | On the port                     | Status        | Unlocks                                                           | Akashic                        | `source-mcp`                                                              |
+| ---------- | ------------------------------- | ------------- | ----------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------- |
+| Search     | `search(query, deadline)`       | Built         | Answers draw on the engine                                        | Reported                       | Reported                                                                  |
+| Fetch      | `fetch(id, deadline)`           | Built         | Citations can be opened and checked                               | Reported                       | Reported                                                                  |
+| Versions   | `currentVersion(ref, deadline)` | Built         | Citations can go stale                                            | In part: as indexed            | Reported when the server gives `updated_at`; otherwise a hash of the text |
+| Corpus     | `corpus(deadline)`              | New, optional | The Corpus tab                                                    | `list_repos`, `list_knowledge` | Not reported                                                              |
+| Freshness  | Part of what `corpus` returns   | New, optional | Sync state and indexed version per collection; the Sync flag      | The last-parsed time           | Not reported                                                              |
+| Reload     | `reload(target, deadline)`      | New, optional | Resync and Reload. Called only from a plan step                   | `reload_data`                  | Not reported                                                              |
+| Stats      | `stats(deadline)`               | New, optional | Engine metrics on Health                                          | Its Prometheus `/metrics`      | Not reported                                                              |
+| Write      | `write(item, deadline)`         | New, optional | Captured items can be written to it. Called only from a plan step | `add_knowledge`                | Not reported                                                              |
+
+Reading an engine's `/metrics` is a detail of its adapter behind `stats`, not a second port.
+Reachability, the last search and everything on Retrieval need no capability: they come from
+the calls infra-plane already makes and from its own records.
+
+**Corpus.** Shown when the adapter reports a corpus. For Akashic: a **Repositories** table
+(repository, how it syncs, parsers as tags, indexed commit, a Sync pill with the age of the
+last sync, entries, and **Resync**, which makes a plan), with **Reload all** (makes a plan) on
+the card; a **Knowledge store** card with a count per kind of entry; a **Stored documents**
+card. A note says versions are "as indexed". Adding or removing a repository stays an Akashic
+command-line action: this page reads, and can ask for a resync. Another adapter that reports a
+corpus fills the same table with its own collections; the columns it cannot fill are absent.
+(Spec.)
+
+**Retrieval.** The same for every engine, reachable or not, because every number is counted by
+infra-plane from the answers it gave. (Operator: this is the part that says whether an engine
+earns its place.)
+
+- A **stat row** of six figures: share of answers that cite it, citations, stale, gone,
+  timeouts (each over 7 days) and latency (median, with the 95th percentile).
+- **Citations over time**: one bar per day for 14 days.
+- **Most cited from this engine**: document, version, count, and the newest check of the
+  citation as a Citation pill.
+- **Evaluation** (TASK-52): the golden cases that expect a citation from this engine, how many
+  passed, citation precision, the last run, and a link to answer quality. With no such case,
+  an empty state says how to add one.
+- **Where it did not help**: questions it was searched for and not cited, with the reason (no
+  hit, not in time, not searched: unreachable), the time, and a link to the answer.
+
+This assumes the per-answer record holds the engine of each citation and of each search that
+timed out. CE-3 checks that against the store before it builds anything, and adds what is
+missing.
+
+**Health.** A **Reachability** card: a strip of 48 half-hours over 24 hours (answered, slow,
+failed) with a text equivalent, and one row each for search, fetch and, where versions are
+reported, current version, with a pill and the age of the last call. All of it comes from the
+searches and fetches infra-plane made. An **Engine metrics** card shows the engine's own
+numbers (latency by stage, queue depth) when the adapter reports stats; otherwise it says the
+engine does not report metrics and that the figures above are measured from outside. The
+engine's Health tab is reachability and engine numbers. The containers and checks of the stack
+that runs it are on that stack's Health tab.
+
+**Changes.** The timeline filtered to the engine (§9.1): syncs, applied and pending plans, the
+moment it became unreachable, captured items written. When the adapter can take writes, a
+**Captured for this engine** table sits above it: item, kind, state (waits for approval,
+written) and when. Captured items are seen here and decided in the Inbox; there is no second
+place to approve (TASK-53).
+
+**Settings.** One sentence says where this engine's values come from (its entry in the file
+named by `IP_MCP_SOURCES_FILE`, or the server's environment for Akashic) and that an edit made
+here is kept in an in-app layer over it: the file is never rewritten, and the in-app value wins
+until it is reset. Then a table:
+
+| Column     | Holds                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Setting    | Adapter, name, endpoint, token, kind, personal, results kept from one search, own deadline for one call; plus the adapter's own                                                                              |
+| Value      | The value in mono. **The endpoint URL is shown.** (Operator, call 1; this changes spec 071 decision D8, which hid it.) The token is a secret reference chip: a name, never a value, here or to the assistant |
+| Comes from | An origin tag (file, environment, in app, default, adapter) and where exactly: the file entry and key, the variable name, or what the in-app value replaced                                                  |
+| Change     | **Edit**, or **Change the reference** for the token, each making a plan; **Reset to the file** on an in-app value; "Fixed" for what cannot change (adapter, name, kind)                                      |
+
+Below the table, **Remove this engine**. (Operator, call 3.) The plan switches the engine off
+in the in-app layer and answers stop searching it. It never deletes a file entry. An engine
+configured in the environment (Akashic) cannot be removed: its action reads **Switch off**.
+Answers that cited the engine keep their citations, shown as gone. An engine that is switched
+off stays in the list, marked off, with **Switch on** (makes a plan). (Spec.)
+
+Settings also holds **Runs on**: the stack or service in the estate that runs this engine,
+picked from a list, or none. It is what the Overview's "Runs on" and the stack page's "Serves
+knowledge" card read. When the dependency map is built (TASK-47) the link becomes a typed
+dependency, "serves knowledge", and shows on both Dependencies tabs. (Spec.)
+
+**Add engine, `/estate/engines/new`.** Four steps on one page. (Operator, call 2 for the token.)
+
+1. **Pick an adapter.** The adapters this build has, each with one line on what it reports.
+2. **Fill the adapter's form**, drawn from the adapter's own schema. For `source-mcp`: name,
+   endpoint, token, kind, personal, results kept, own deadline, with the limits of
+   `docs/mcp-sources.md`. **There is no field for a token.** The token is a picker of secret
+   reference names; the secret itself is created where secrets are managed (§12).
+3. **Verify with a test search.** A query runs against the server with the secret the reference
+   names, and the page lists what answered (search, fetch) and what the adapter reports
+   (versions, and the capabilities it does not have). Nothing is saved by running it.
+4. **Make a plan.** The plan validates the configuration, resolves the reference, verifies
+   again, writes the entry to the in-app layer and reloads the sources with no restart. The
+   plan page shows the entry as a diff over the file's entries.
+
+`new` joins the names an engine may not take. (Spec.)
+
+**An unreachable engine.** (Operator, call 4.) When searches of an engine keep failing, the
+engine's state is unreachable, it raises one Inbox item (§6.2) and its tree row takes the flag.
+Its page opens with a banner: since when, how many searches in a row failed and why, that
+answers go on without it and say so on their Sources line, and two controls, **Test the
+connection** and a link to its inbox item. Retrieval, Changes and Settings show as usual. What
+only the engine could report shows as unknown or last known, never as a guess: the
+capabilities table shows "unknown" with the last known value in words. The item closes itself
+when a search answers. When the item opens, and when "slow" applies, are open (§17, Q14).
+
+**Akashic twice.** An engine that runs in the estate is also a workload. The stack or service
+page that runs it gains one card on its Overview, **Serves knowledge**: the engine's name as a
+link, its state, and one sentence on which page holds what. It does not gain a tab. A flag
+about the engine shows on the engine; a flag about its containers shows on the stack.
+
+**On an answer.** An engine's name on an answer's Sources line links to the engine page. An
+engine that was configured and not searched, or did not answer in time, is named too, under
+"Not searched", with the reason. A missing citation is never silent.
+
+**In the matrix.** The Documented column and its drill-down, **Documented by**, are in §7.1.
+
+**The assistant.** The profiles `estate.engines`, `estate.engine` and `estate.engine.add` are in
+§11.6.
+
+**Narrow.** The list stacks (above). The engine page's tabs become the menu button of §7.2. The
+Settings, Repositories and hits tables stack with their column labels.
+
+**Not designed here.** A page for a second Akashic instance beyond its row; the Akashic
+adapter's own Add engine form; an engine conversation in the panel; a plan page per plan kind
+(one plan stood in for all). The card that builds each draws it first if its layout is in doubt.
 
 ## 8. Plans and approval
 
@@ -693,20 +952,34 @@ Each view exports one profile: id, context schema, tools, intents, suggestions, 
 The profiles drawn, as the starting set. Tool names are capability ids from the mock-up fixture
 and are illustrative until TASK-90 defines the registry.
 
-| View (profile id)                               | Puts first                                             | May write (record; plan kinds)                    | UI intents                        | Suggestions drawn                                                                                                                                    |
-| ----------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inbox (`inbox`)                                 | Inbox list, rank reason, plan read                     | Snooze, dismiss, label; backup run                | Select, filter, group, sort       | Summarise what cannot wait; Group related items; Snooze the drift item until Monday; Show the deploy plan here; Draft plans for the two backup items |
-| Inbox item (`inbox.item`)                       | Reads that fit the item's kind (metrics, logs, alerts) | Acknowledge, label; the kind's plan               | Select, navigate                  | Why is vm-example-03 short on disk?; What changed before the alert?; Draft a plan to prune the wiki logs                                             |
-| Coverage (`estate.coverage`)                    | Coverage cells, backup subjects, checks                | Backup run                                        | Highlight, filter, sort, navigate | Where are the gaps in Restore-tested?; Compare wiki with dns; Draft plans to close the backup gaps                                                   |
-| Entity page (`estate.service` and one per kind) | Backups, proofs, checks, logs, snapshots               | Starts a run; the entity's plan kinds             | Navigate (tabs), select           | Explain photos; Why is it slow?; Show the last 5 backups                                                                                             |
-| Report (`estate.report.<name>`)                 | The report's reads                                     | The report's plan kinds                           | Filter, sort, navigate            | Which subjects have no passed restore proof?                                                                                                         |
-| Plan (`plans.plan`)                             | Plan read, dependencies, image history                 | None. On a plan page the assistant reads only     | Navigate                          | Explain this diff; What breaks if this fails?; Has this image been deployed before?                                                                  |
-| Timeline (`timeline`)                           | History events, log query                              | Label                                             | Filter, select, navigate          | What changed before the disk alert?; Only show vm-example-03                                                                                         |
-| Agent run (`agents.run`)                        | Run read, run tool calls, log query                    | None. Replying to the agent stays on the run page | Select, navigate                  | Summarise the run so far; Why hypothesis 2 was ruled out                                                                                             |
+| View (profile id)                               | Puts first                                                                                                    | May write (record; plan kinds)                                                                                                                                    | UI intents                        | Suggestions drawn                                                                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inbox (`inbox`)                                 | Inbox list, rank reason, plan read                                                                            | Snooze, dismiss, label; backup run                                                                                                                                | Select, filter, group, sort       | Summarise what cannot wait; Group related items; Snooze the drift item until Monday; Show the deploy plan here; Draft plans for the two backup items                                                        |
+| Inbox item (`inbox.item`)                       | Reads that fit the item's kind (metrics, logs, alerts)                                                        | Acknowledge, label; the kind's plan                                                                                                                               | Select, navigate                  | Why is vm-example-03 short on disk?; What changed before the alert?; Draft a plan to prune the wiki logs                                                                                                    |
+| Coverage (`estate.coverage`)                    | Coverage cells, backup subjects, checks                                                                       | Backup run                                                                                                                                                        | Highlight, filter, sort, navigate | Where are the gaps in Restore-tested?; Compare wiki with dns; Draft plans to close the backup gaps                                                                                                          |
+| Entity page (`estate.service` and one per kind) | Backups, proofs, checks, logs, snapshots                                                                      | Starts a run; the entity's plan kinds                                                                                                                             | Navigate (tabs), select           | Explain photos; Why is it slow?; Show the last 5 backups                                                                                                                                                    |
+| Report (`estate.report.<name>`)                 | The report's reads                                                                                            | The report's plan kinds                                                                                                                                           | Filter, sort, navigate            | Which subjects have no passed restore proof?                                                                                                                                                                |
+| Context engines list (`estate.engines`)         | Engine list, per-answer citation counts, last search outcomes                                                 | Add engine (plan)                                                                                                                                                 | Filter, sort, navigate            | Which engine do answers lean on most?; Compare akashic with open-brain on stale citations; Why was team-wiki not searched today?; Only show engines that need me; Add an engine                             |
+| Context engine (`estate.engine`), on every tab  | Search of this engine alone, its citations and misses, its capabilities; corpus and sync state where reported | The engine's plan kinds: a setting, a secret reference by name, switch off or remove; resync and reload where reported; a captured item where writes are reported | Navigate (tabs), select, filter   | Search only akashic for vm-example-03; Why didn't you cite akashic for the wiki backup question?; Which repositories are behind, and what is missing?; Show the stale citations here; Resync the infra repo |
+| Add engine (`estate.engine.add`)                | The adapter's schema, the test search's result                                                                | None. It fills the form on the page; the page's button makes the plan                                                                                             | Fill (the form), navigate         | Explain the source-mcp fields; What does the test search prove?; Fill the form for a server at notes.example.internal                                                                                       |
+| Plan (`plans.plan`)                             | Plan read, dependencies, image history                                                                        | None. On a plan page the assistant reads only                                                                                                                     | Navigate                          | Explain this diff; What breaks if this fails?; Has this image been deployed before?                                                                                                                         |
+| Timeline (`timeline`)                           | History events, log query                                                                                     | Label                                                                                                                                                             | Filter, select, navigate          | What changed before the disk alert?; Only show vm-example-03                                                                                                                                                |
+| Agent run (`agents.run`)                        | Run read, run tool calls, log query                                                                           | None. Replying to the agent stays on the run page                                                                                                                 | Select, navigate                  | Summarise the run so far; Why hypothesis 2 was ruled out                                                                                                                                                    |
 
 A profile can state a limit in one sentence, which the panel shows when it applies. Drawn: "Only
 the operator records a restore proof. The assistant can open the form; it cannot fill it in"
 (spec 030).
+
+The engine profiles follow the capability rule of §7.4: a tool or suggestion that needs a
+capability is in the profile only when the engine's adapter reports it. As drawn, Akashic's page
+had six suggestions and a thin engine's four. Each engine profile states its limit. Drawn: "This
+engine reports search and fetch only. The assistant cannot list its corpus, resync it or write to
+it"; "Adding or removing a repository stays an Akashic command-line action. The assistant can
+ask for a resync, as a plan"; on an unreachable engine, "Searches of it fail; questions about its
+record in infra-plane still work"; and on every engine screen, "The assistant can name a secret
+reference. It never sees, sets or shows a token, and never asks for one in chat." The Coverage
+profile gains "Which engine documents wiki?" and "Which services have no document in any
+engine?". (Operator for the set as drawn; Spec for the profile ids.)
 
 Views not drawn (node, VM, stack, share, incident, plans list, agents list, the admin pages)
 get a profile from the card that builds the view. (Spec.)
@@ -869,14 +1142,21 @@ whose context bar says tools are not available.
 
 ## 12. Admin pages and the household view
 
-| Page             | Holds                                                                                                                                                                                  | Card                           |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Audit            | The hash-chained log as built; "via assistant" on rows; export as OpenTelemetry spans                                                                                                  | Built; TASK-86                 |
-| Policy           | Who or what may run which action on which resource; who may approve; later, rules for autonomy                                                                                         | TASK-71; TASK-78               |
-| Secrets          | Every secret's name, where it is referenced, age and last rotation; the broker's state. No values                                                                                      | TASK-44; TASK-72               |
-| Agent keys       | Keys as built; the tool set each key carries                                                                                                                                           | Built; TASK-90                 |
-| Settings         | Panel mode; sources and engines; storage adapters and instances; agent runtimes; models; notification routing; MCP servers behind the gateway; adapters; the realm manifest, read-only | TASK-97, then each card in §14 |
-| Household status | A separate page in a minimal shell with no top bar: the services a person uses, each up or not, and why something is slow, in plain words                                              | TASK-84                        |
+| Page             | Holds                                                                                                                                                                                                                             | Card                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Audit            | The hash-chained log as built; "via assistant" on rows; export as OpenTelemetry spans                                                                                                                                             | Built; TASK-86                 |
+| Policy           | Who or what may run which action on which resource; who may approve; later, rules for autonomy                                                                                                                                    | TASK-71; TASK-78               |
+| Secrets          | Every secret's name, where it is referenced, age and last rotation; the broker's state. No values                                                                                                                                 | TASK-44; TASK-72               |
+| Agent keys       | Keys as built; the tool set each key carries                                                                                                                                                                                      | Built; TASK-90                 |
+| Settings         | Panel mode; a link to Context engines in the Estate (§7.4); answer quality; storage adapters and instances; agent runtimes; models; notification routing; MCP servers behind the gateway; adapters; the realm manifest, read-only | TASK-97, then each card in §14 |
+| Household status | A separate page in a minimal shell with no top bar: the services a person uses, each up or not, and why something is slow, in plain words                                                                                         | TASK-84                        |
+
+**Context engines are not in Settings.** (Operator, TASK-135.) TASK-96 placed "sources and
+engines" here; TASK-135 moved them to the Estate (§7.4), where each engine has a page and its
+own Settings tab. The built Sources section of the Settings page is retired: in its place one
+line, "Context engines are in the Estate", links to `/estate/engines`. Nothing about an engine is
+edited on the Settings page. The read behind the old section (`GET /api/settings/sources`)
+stays until the engines list has its own. (Spec.)
 
 **Storage adapters.** (Operator, decision 3.) The Storage port must allow several adapters and
 several instances of one adapter. In the UI that means a share names the storage instance it
@@ -945,6 +1225,7 @@ and far.
 | Item kinds: expiring, expired                                                              | TASK-41          | m-0       |
 | Item kind: host needs patches or a reboot                                                  | TASK-42          | m-0       |
 | Item kind: storage will fill; share unreachable (as a check)                               | TASK-43          | m-0       |
+| Item kind: context engine unreachable                                                      | CE-4             | m-2       |
 | Item kind: secret rotation overdue                                                         | TASK-44          | m-0       |
 | Item kind: drift                                                                           | TASK-48, TASK-60 | m-1, m-4  |
 | Item kind: update available; the update as evidence of a deploy item                       | TASK-61          | m-4       |
@@ -956,42 +1237,51 @@ and far.
 
 ### 14.3 Estate
 
-| Screen or part                                                                              | Cards                       | Milestone |
-| ------------------------------------------------------------------------------------------- | --------------------------- | --------- |
-| Estate page before the matrix: nodes and VMs (today's Inventory)                            | TASK-97                     | m-1       |
-| Coverage matrix and the narrow gaps list                                                    | TASK-46                     | m-1       |
-| Node page                                                                                   | TASK-97; TASK-81 (clusters) | m-1; m-7  |
-| VM page (built), in the entity frame                                                        | TASK-97                     | m-1       |
-| VM: "New VM" form on the node page, ending in a plan                                        | TASK-63                     | m-4       |
-| VM: Snapshots tab, safety snapshots apart; snapshot delete                                  | TASK-64                     | m-4       |
-| VM: Resources tab; console action; disk expansion                                           | TASK-65                     | m-4       |
-| VM and node: hygiene section of the Health tab                                              | TASK-42                     | m-0       |
-| Stack page; containers, volumes and networks as rows; container actions                     | TASK-45                     | m-1       |
-| Stack: Deploy action; deploy history with rollback on Changes                               | TASK-59                     | m-4       |
-| Stack: preview environment on Changes                                                       | TASK-82                     | m-7       |
-| Service page and its Overview; "Explain" suggestion                                         | TASK-46                     | m-1       |
-| Share page; storage instances                                                               | TASK-43                     | m-0       |
-| Tab: Backups (the built subject page)                                                       | TASK-97; drills TASK-40     | m-1; m-0  |
-| Tab: Health (checks)                                                                        | TASK-66                     | m-5       |
-| Tab: Health (expiries)                                                                      | TASK-41                     | m-0       |
-| Tab: Changes (the entity's timeline)                                                        | TASK-69                     | m-5       |
-| Tab: Changes (three-way drift view)                                                         | TASK-48                     | m-1       |
-| Tab: Dependencies; blast radius list                                                        | TASK-47                     | m-1       |
-| Tab: Logs (container logs on demand)                                                        | TASK-45                     | m-1       |
-| Tab: Logs (central store, search); Logs report                                              | TASK-67                     | m-5       |
-| Tab: Logs (traces beside logs)                                                              | TASK-83                     | m-7       |
-| Tab: Docs; documents that disagree with live state                                          | TASK-46, TASK-48            | m-1       |
-| Tab: Secrets                                                                                | TASK-44                     | m-0       |
-| Routes and DNS records as rows on the proxy and DNS service pages, with a diff preview plan | TASK-62                     | m-4       |
-| Node: power and cost on Resources; a Cost report                                            | TASK-85                     | m-7       |
-| Report: Backups                                                                             | Built; TASK-97              | m-1       |
-| Report: Health                                                                              | TASK-66; TASK-43            | m-5; m-0  |
-| Report: Expiry                                                                              | TASK-41                     | m-0       |
-| Report: Drift                                                                               | TASK-48, TASK-60            | m-1, m-4  |
-| Report: Updates                                                                             | TASK-61                     | m-4       |
-| Report: Hygiene                                                                             | TASK-46, TASK-42            | m-1, m-0  |
-| Map: dependency and topology view                                                           | TASK-47                     | m-1       |
-| Map: documents and entities as a graph                                                      | TASK-80                     | m-2       |
+| Screen or part                                                                                                                                                                          | Cards                       | Milestone |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | --------- |
+| Estate page before the matrix: nodes and VMs (today's Inventory)                                                                                                                        | TASK-97                     | m-1       |
+| Coverage matrix and the narrow gaps list                                                                                                                                                | TASK-46                     | m-1       |
+| Node page                                                                                                                                                                               | TASK-97; TASK-81 (clusters) | m-1; m-7  |
+| VM page (built), in the entity frame                                                                                                                                                    | TASK-97                     | m-1       |
+| VM: "New VM" form on the node page, ending in a plan                                                                                                                                    | TASK-63                     | m-4       |
+| VM: Snapshots tab, safety snapshots apart; snapshot delete                                                                                                                              | TASK-64                     | m-4       |
+| VM: Resources tab; console action; disk expansion                                                                                                                                       | TASK-65                     | m-4       |
+| VM and node: hygiene section of the Health tab                                                                                                                                          | TASK-42                     | m-0       |
+| Stack page; containers, volumes and networks as rows; container actions                                                                                                                 | TASK-45                     | m-1       |
+| Stack: Deploy action; deploy history with rollback on Changes                                                                                                                           | TASK-59                     | m-4       |
+| Stack: preview environment on Changes                                                                                                                                                   | TASK-82                     | m-7       |
+| Service page and its Overview; "Explain" suggestion                                                                                                                                     | TASK-46                     | m-1       |
+| Share page; storage instances                                                                                                                                                           | TASK-43                     | m-0       |
+| Context engines: tree group, the list, engine page frame and Overview with the capabilities table; "Serves knowledge" card on the stack that runs an engine; Settings > Sources retired | CE-1                        | m-2       |
+| Engine: Try a search on the Overview                                                                                                                                                    | CE-2                        | m-2       |
+| Engine tab: Retrieval                                                                                                                                                                   | CE-3; TASK-52 (evaluation)  | m-2       |
+| Engine tabs: Health (reachability) and Changes; the unreachable banner and tree flag                                                                                                    | CE-4                        | m-2       |
+| The context-source port's new optional capabilities (no screen): the ADR that supersedes ADR-0015                                                                                       | CE-5                        | m-2       |
+| Engine tab: Settings, with origins, edits as plans, the secret reference picker, switch off and remove, Runs on                                                                         | CE-6                        | m-2       |
+| Add engine                                                                                                                                                                              | CE-7                        | m-2       |
+| Engine tab: Corpus; Resync and Reload; engine metrics on Health                                                                                                                         | CE-8                        | m-2       |
+| Report: Hygiene, the Documented by section                                                                                                                                              | CE-9                        | m-2       |
+| Tab: Backups (the built subject page)                                                                                                                                                   | TASK-97; drills TASK-40     | m-1; m-0  |
+| Tab: Health (checks)                                                                                                                                                                    | TASK-66                     | m-5       |
+| Tab: Health (expiries)                                                                                                                                                                  | TASK-41                     | m-0       |
+| Tab: Changes (the entity's timeline)                                                                                                                                                    | TASK-69                     | m-5       |
+| Tab: Changes (three-way drift view)                                                                                                                                                     | TASK-48                     | m-1       |
+| Tab: Dependencies; blast radius list                                                                                                                                                    | TASK-47                     | m-1       |
+| Tab: Logs (container logs on demand)                                                                                                                                                    | TASK-45                     | m-1       |
+| Tab: Logs (central store, search); Logs report                                                                                                                                          | TASK-67                     | m-5       |
+| Tab: Logs (traces beside logs)                                                                                                                                                          | TASK-83                     | m-7       |
+| Tab: Docs; documents that disagree with live state                                                                                                                                      | TASK-46, TASK-48            | m-1       |
+| Tab: Secrets                                                                                                                                                                            | TASK-44                     | m-0       |
+| Routes and DNS records as rows on the proxy and DNS service pages, with a diff preview plan                                                                                             | TASK-62                     | m-4       |
+| Node: power and cost on Resources; a Cost report                                                                                                                                        | TASK-85                     | m-7       |
+| Report: Backups                                                                                                                                                                         | Built; TASK-97              | m-1       |
+| Report: Health                                                                                                                                                                          | TASK-66; TASK-43            | m-5; m-0  |
+| Report: Expiry                                                                                                                                                                          | TASK-41                     | m-0       |
+| Report: Drift                                                                                                                                                                           | TASK-48, TASK-60            | m-1, m-4  |
+| Report: Updates                                                                                                                                                                         | TASK-61                     | m-4       |
+| Report: Hygiene                                                                                                                                                                         | TASK-46, TASK-42            | m-1, m-0  |
+| Map: dependency and topology view                                                                                                                                                       | TASK-47                     | m-1       |
+| Map: documents and entities as a graph                                                                                                                                                  | TASK-80                     | m-2       |
 
 ### 14.4 Plans, timeline, incidents, agents
 
@@ -1017,24 +1307,26 @@ and far.
 
 ### 14.5 Assistant and Ask
 
-| Screen or part                                                                                                               | Cards                     | Milestone |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------- |
-| The architecture the panel stands on (no screen)                                                                             | TASK-89                   | m-3       |
-| Panel container: button, docked and overlay, context bar, "Now looking at" card, narrow sheet and minimised bar, Open in Ask | TASK-99                   | m-3       |
-| Capability ids in "Tools here" and tool rows; tool set on an agent key                                                       | TASK-90                   | m-3       |
-| Steps line and tool rows; cited tool results; live sources in the sources line                                               | TASK-91                   | m-3       |
-| Blocks: table, entity, log, steps                                                                                            | TASK-92                   | m-3       |
-| Confirmation; plan block and its guard; "via assistant"                                                                      | TASK-93                   | m-3       |
-| Profiles, "Tools here" content, suggestion chips, context chips, UI intents and their undo                                   | TASK-94                   | m-3       |
-| Blocks: chart, diff, diagram, stat                                                                                           | TASK-95                   | m-3       |
-| Pass-through tools in "Tools here"; Settings: MCP servers                                                                    | TASK-102; TASK-73         | m-6       |
-| Ask screen (built); gains blocks, tool rows, confirmations                                                                   | TASK-92, TASK-91, TASK-93 | m-3       |
-| Sources line: a second engine; Settings: sources                                                                             | TASK-49                   | m-2       |
-| Citations into commits, pull requests, tasks and ADRs                                                                        | TASK-50                   | m-2       |
-| Sentence provenance mark: documented, observed, inferred                                                                     | TASK-51                   | m-2       |
-| Settings: answer quality (eval results); tool-choice evals per profile                                                       | TASK-52                   | m-2       |
-| "Capture" on a conversation: lesson, decision or runbook change; "open a research task" on abstain                           | TASK-53                   | m-2       |
-| Settings: models; the "model unavailable" and no-tool-calling panel states                                                   | TASK-76                   | m-6       |
+| Screen or part                                                                                                               | Cards                                                      | Milestone |
+| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------- |
+| The architecture the panel stands on (no screen)                                                                             | TASK-89                                                    | m-3       |
+| Panel container: button, docked and overlay, context bar, "Now looking at" card, narrow sheet and minimised bar, Open in Ask | TASK-99                                                    | m-3       |
+| Capability ids in "Tools here" and tool rows; tool set on an agent key                                                       | TASK-90                                                    | m-3       |
+| Steps line and tool rows; cited tool results; live sources in the sources line                                               | TASK-91                                                    | m-3       |
+| Blocks: table, entity, log, steps                                                                                            | TASK-92                                                    | m-3       |
+| Confirmation; plan block and its guard; "via assistant"                                                                      | TASK-93                                                    | m-3       |
+| Profiles, "Tools here" content, suggestion chips, context chips, UI intents and their undo                                   | TASK-94                                                    | m-3       |
+| Blocks: chart, diff, diagram, stat                                                                                           | TASK-95                                                    | m-3       |
+| Pass-through tools in "Tools here"; Settings: MCP servers                                                                    | TASK-102; TASK-73                                          | m-6       |
+| Ask screen (built); gains blocks, tool rows, confirmations                                                                   | TASK-92, TASK-91, TASK-93                                  | m-3       |
+| Sources line: a second engine; Settings: sources (built; retired by §7.4)                                                    | TASK-49                                                    | m-2       |
+| Sources line: engine names link to the engine page; engines not searched are named with the reason                           | CE-1                                                       | m-2       |
+| Profiles `estate.engines`, `estate.engine`, `estate.engine.add`                                                              | CE-1, then each engine card adds its tools and suggestions | m-2       |
+| Citations into commits, pull requests, tasks and ADRs                                                                        | TASK-50                                                    | m-2       |
+| Sentence provenance mark: documented, observed, inferred                                                                     | TASK-51                                                    | m-2       |
+| Settings: answer quality (eval results); tool-choice evals per profile                                                       | TASK-52                                                    | m-2       |
+| "Capture" on a conversation: lesson, decision or runbook change; "open a research task" on abstain                           | TASK-53                                                    | m-2       |
+| Settings: models; the "model unavailable" and no-tool-calling panel states                                                   | TASK-76                                                    | m-6       |
 
 ### 14.6 Admin, platform and later
 
@@ -1096,23 +1388,51 @@ The full proposal, with each addition checked against Signal's rules, is
   suggestion chip, context bar, "Now looking at" card, display blocks, assistant panel.
 - Three chart tokens, each an alias of an existing value.
 
+Context engines (§7.4) add proposals of their own. They are drawn in the round's files only
+(`context-engines/round-1/src/kit.mjs`, `engines.css`) and are not yet in the additions
+proposal; CE-1 adds them there, checked against Signal's rules, before it uses them. (Spec.)
+
+- Three state families, on existing hues and rungs: **Engine** (reachable, slow, unreachable,
+  not searched yet), **Sync** (synced, behind, failed), **Capability** (reported, in part, not
+  reported, unknown). Engine stays apart from Check because "unreachable" must rank as an inbox
+  item and "not searched yet" has no Check twin.
+- One more rule change of the same kind as above: `unreachable` and Sync's `failed` join the
+  states allowed on the danger hue. Both are failures.
+- Icons: `engine`, `external`, `repo`.
+- **Origin tag**: a small bordered tag for where a value comes from (file, environment, in app,
+  default). Every screen that follows ADR-0043 can use it.
+- **Secret reference chip**: a dashed mono chip with a key icon. A name, never a value.
+- **Tag**: a neutral bordered label for a plain attribute (adapter, parser, "personal"). Pills
+  are for state and chips for citations and filters; nothing existed for an attribute.
+- **Stat row**: six figures in one bordered row, for Retrieval.
+- **Stacking table**: a table whose rows become labelled stacks under 700 px, as the built
+  Backups page does by hand.
+- **Empty state for "not reported"**: a dashed sunken box that says what is missing, why, and
+  what to use instead.
+
 ## 17. Open questions
 
 Each is stated once here. Elsewhere the spec points to it.
 
-| #   | Question                                                                                                                                                                                                                                                                                                          | Who decides                                                | Until then                                                  |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
-| Q1  | Which effect class starting an agent run belongs to: a record write, a change, or its own class                                                                                                                                                                                                                   | The operator, in TASK-89, after seeing it live             | Its own mark, "starts a run", as drawn                      |
-| Q2  | Whether the four architecture decisions of the capabilities proposal are accepted as ADRs                                                                                                                                                                                                                         | The operator, in TASK-89                                   | §11 is a proposal wherever it is tagged TASK-89             |
-| Q3  | Whether an inbox item escalates to a more urgent group as a deadline nears, and at what limits                                                                                                                                                                                                                    | The operator, in TASK-98's spec                            | An item's group is fixed by its kind                        |
-| Q4  | Whether the built `proof stale`, `unproven` and `overdue` flags should sit on a rung that matches their inbox rank (see the additions proposal, "Rungs and inbox rank")                                                                                                                                           | The operator, in TASK-98's spec                            | The built rungs stand; rank is carried by the group heading |
-| Q5  | Whether to change the icons of four built Backup flag states to end shared icons                                                                                                                                                                                                                                  | The operator, in TASK-101's spec                           | The built icons stand                                       |
-| Q6  | Where per-service metadata lives (documented, purpose, expected backups): the IaC repo, deployment config or a context engine                                                                                                                                                                                     | The operator, in TASK-46's spec                            | The Documented column is absent                             |
-| Q7  | Route names, and whether `/vms/:vmid` and `/backups` redirect or stay as aliases                                                                                                                                                                                                                                  | TASK-97's spec                                             | §5.7 as proposed                                            |
-| Q8  | What a household viewer signs in with, and what the status page may reveal                                                                                                                                                                                                                                        | The operator, in TASK-84 and TASK-71                       | Not designed beyond its place in §12                        |
-| Q9  | Whether the "Ask about this" control should be removed from pages where it adds no selection                                                                                                                                                                                                                      | The operator, in review of this spec                       | Removed, as §11.1 proposes                                  |
-| Q10 | Whether more than one plan in a turn should fold to plan rows, and a destructive plan render compact                                                                                                                                                                                                              | The operator, in TASK-93's spec                            | As §11.11 proposes                                          |
-| Q11 | Whether the capabilities proposal takes the confirmed design's context rule: the context bar is the one place the view is named, the prompt field holds a chip only for a selection, and "Leave this view out" is in the expanded bar. The proposal says "the prompt field shows the context as a removable chip" | The operator, in TASK-89, which mirrors it or overrules it | As §11.5 describes, following the confirmed mock-up         |
+| #   | Question                                                                                                                                                                                                                                                                                                          | Who decides                                                | Until then                                                                                                              |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Which effect class starting an agent run belongs to: a record write, a change, or its own class                                                                                                                                                                                                                   | The operator, in TASK-89, after seeing it live             | Its own mark, "starts a run", as drawn                                                                                  |
+| Q2  | Whether the four architecture decisions of the capabilities proposal are accepted as ADRs                                                                                                                                                                                                                         | The operator, in TASK-89                                   | §11 is a proposal wherever it is tagged TASK-89                                                                         |
+| Q3  | Whether an inbox item escalates to a more urgent group as a deadline nears, and at what limits                                                                                                                                                                                                                    | The operator, in TASK-98's spec                            | An item's group is fixed by its kind                                                                                    |
+| Q4  | Whether the built `proof stale`, `unproven` and `overdue` flags should sit on a rung that matches their inbox rank (see the additions proposal, "Rungs and inbox rank")                                                                                                                                           | The operator, in TASK-98's spec                            | The built rungs stand; rank is carried by the group heading                                                             |
+| Q5  | Whether to change the icons of four built Backup flag states to end shared icons                                                                                                                                                                                                                                  | The operator, in TASK-101's spec                           | The built icons stand                                                                                                   |
+| Q6  | Where per-service metadata lives (documented, purpose, expected backups): the IaC repo, deployment config or a context engine                                                                                                                                                                                     | The operator, in TASK-46's spec                            | The Documented column is absent                                                                                         |
+| Q7  | Route names, and whether `/vms/:vmid` and `/backups` redirect or stay as aliases                                                                                                                                                                                                                                  | TASK-97's spec                                             | §5.7 as proposed                                                                                                        |
+| Q8  | What a household viewer signs in with, and what the status page may reveal                                                                                                                                                                                                                                        | The operator, in TASK-84 and TASK-71                       | Not designed beyond its place in §12                                                                                    |
+| Q9  | Whether the "Ask about this" control should be removed from pages where it adds no selection                                                                                                                                                                                                                      | The operator, in review of this spec                       | Removed, as §11.1 proposes                                                                                              |
+| Q10 | Whether more than one plan in a turn should fold to plan rows, and a destructive plan render compact                                                                                                                                                                                                              | The operator, in TASK-93's spec                            | As §11.11 proposes                                                                                                      |
+| Q11 | Whether the capabilities proposal takes the confirmed design's context rule: the context bar is the one place the view is named, the prompt field holds a chip only for a selection, and "Leave this view out" is in the expanded bar. The proposal says "the prompt field shows the context as a removable chip" | The operator, in TASK-89, which mirrors it or overrules it | As §11.5 describes, following the confirmed mock-up                                                                     |
+| Q12 | Whether infra-plane's built-in sources (the repository's own documents, and the live sources such as backups and health) get a row in the Context engines list, or only external engines do                                                                                                                       | The operator, in CE-1's spec                               | Only Akashic instances and `source-mcp` engines are listed. Live sources stay in the Inbox's "Sources reporting" (§6.6) |
+| Q13 | How Documented by tells which service a document is about: declared metadata (Q6), a search for the service's name per engine, or links the engine reports. TASK-114 found that a plain search misses notes about a named entity                                                                                  | The operator, in CE-9's spec, with Q6                      | Documented by is not built; the Documented column is as TASK-46 built it                                                |
+| Q14 | When an engine counts as unreachable and as slow (how many failed searches in a row, or for how long), and which inbox group its item belongs to                                                                                                                                                                  | The operator, in CE-4's spec                               | The item ranks "This week"; the limits are CE-4's proposal                                                              |
+| Q15 | Whether a change to an engine's configuration is a plan at the gate, as the operator's rule for the round says, or an audited record operation with a preview and an inverse, as ADR-0043 made host access. Adding an engine and a resync reach an external system; raising a deadline does not                   | The operator, in CE-6's spec                               | Every engine write is a plan (§7.4)                                                                                     |
+| Q16 | Whether an operator's Try a search is written to the audit log, and who may run it against an engine labelled personal once there is more than one person                                                                                                                                                         | The operator, in CE-2's spec and TASK-71                   | It is recorded as other reads are, and not as an answer; any signed-in operator may run it                              |
+| Q17 | Whether captured items (TASK-53) reach an engine through a new optional `write` on the port or stay as TASK-53 built them, and so whether "Captured for this engine" is driven by a capability                                                                                                                    | The operator, in the ADR that supersedes ADR-0015 (CE-5)   | The section is not built. Capture works as TASK-53 built it                                                             |
 
 ## 18. What the mock-ups showed to be weak
 

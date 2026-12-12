@@ -14,6 +14,7 @@ import { expiryExpired, expiryExpiring, expiryUpcoming, tunnelDown } from "./kin
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { iacDrifted } from "./kinds/iac-drifted.js";
 import { imageUpdate } from "./kinds/image-update.js";
+import { incidentOpen } from "./kinds/incident-open.js";
 import { networkOutOfSync } from "./kinds/network-out-of-sync.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { researchOpen } from "./kinds/research-open.js";
@@ -21,11 +22,13 @@ import { runWaiting } from "./kinds/run-waiting.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
 import { secretRotationOverdue } from "./kinds/secret-rotation-overdue.js";
 import { storageWillFill } from "./kinds/storage-will-fill.js";
+import { vmProposal } from "./kinds/vm-proposal.js";
 import type { InboxKind } from "./types.js";
 
 export type { CollectContext, InboxKind, StorageFact } from "./types.js";
 
 export const INBOX_KINDS: readonly InboxKind[] = [
+  incidentOpen,
   planPending,
   drillLeftover,
   deployFailed,
@@ -51,4 +54,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   expiryExpiring,
   expiryExpired,
   tunnelDown,
+  vmProposal,
 ];

@@ -16,7 +16,9 @@ import {
   type LucideIcon,
   Network,
   Rocket,
+  Server,
   ShieldCheck,
+  Siren,
   Wrench,
 } from "lucide-react";
 import { Link } from "react-router";
@@ -46,6 +48,10 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "deploy.failed": { icon: Rocket, label: "Deploy failed" },
   "network.synced": { icon: Network, label: "Routes or DNS synced" },
   "network.sync-failed": { icon: Network, label: "Routes or DNS sync failed" },
+  incident: { icon: Siren, label: "Incident" },
+  "vm.proposed": { icon: Server, label: "VM proposed" },
+  "iac.applied": { icon: Server, label: "IaC changes applied" },
+  "iac.apply-failed": { icon: Server, label: "IaC apply failed" },
   "image.bump-opened": { icon: GitPullRequest, label: "Image bump pull request opened" },
 };
 
@@ -145,6 +151,90 @@ export function TimelineRow({
           Open
         </Link>
       ) : null}
+    </li>
+  );
+}
+
+/** One entry of a timeline page: a single event, or the events of one incident (spec 066 D8). */
+export type TimelineEntry =
+  | { kind: "event"; event: TimelineEventView }
+  | {
+      kind: "incident";
+      incident: NonNullable<TimelineEventView["incident"]>;
+      events: TimelineEventView[];
+    };
+
+/**
+ * Groups the events of a page that belong to an incident (SPEC 9.1). The group sits where the
+ * incident's newest event on the page sits; its events keep the page's order. Events without an
+ * incident stay single rows.
+ */
+export function groupTimelineEvents(events: readonly TimelineEventView[]): TimelineEntry[] {
+  const out: TimelineEntry[] = [];
+  const groups = new Map<string, Extract<TimelineEntry, { kind: "incident" }>>();
+  for (const event of events) {
+    if (!event.incident) {
+      out.push({ kind: "event", event });
+      continue;
+    }
+    const known = groups.get(event.incident.id);
+    if (known) {
+      known.events.push(event);
+      continue;
+    }
+    const group = { kind: "incident" as const, incident: event.incident, events: [event] };
+    groups.set(event.incident.id, group);
+    out.push(group);
+  }
+  return out;
+}
+
+/**
+ * The incident group row: a header with the incident's name and a link to its page, and the
+ * incident's events nested under it as ordinary rows.
+ */
+export function TimelineIncidentGroup({
+  incident,
+  events,
+  selectedIds = [],
+  showEntity = true,
+}: {
+  incident: NonNullable<TimelineEventView["incident"]>;
+  events: readonly TimelineEventView[];
+  selectedIds?: readonly string[];
+  showEntity?: boolean;
+}) {
+  return (
+    <li
+      data-slot="timeline-incident-group"
+      data-incident-id={incident.id}
+      className="border-b border-border"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-bg-sunken px-2 py-2 text-base">
+        <span className="inline-flex text-ic-neutral" title="Incident">
+          <Siren aria-hidden="true" className="size-4" />
+          <span className="sr-only">Incident</span>
+        </span>
+        <Link
+          to={incident.link}
+          className="min-w-0 flex-1 basis-[24ch] font-semibold text-fg-accent underline"
+        >
+          {incident.title}
+        </Link>
+        <span className="text-sm text-fg-muted">
+          {events.length} {events.length === 1 ? "event" : "events"}
+        </span>
+      </div>
+      <ol aria-label={`Events of ${incident.title}`} className="m-0 list-none p-0 pl-4">
+        {events.map((event) => (
+          <TimelineRow
+            key={event.id}
+            event={event}
+            showEntity={showEntity}
+            selected={selectedIds.includes(event.id)}
+          />
+        ))}
+      </ol>
     </li>
   );
 }

@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
   alertsConfigSchema,
+  type BackupSkipEntry,
+  backupSkipFileSchema,
   DEPENDENCY_SOURCES,
   type ExpiryConfigFile,
   evalIdSchema,
@@ -22,6 +24,8 @@ import {
   mcpUpstreamFileEntrySchema,
   type NetworkFile,
   networkFileSchema,
+  type ProvisioningProfile,
+  provisioningProfileSchema,
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
@@ -211,6 +215,12 @@ export type DrillConfig = {
       readonly vmidRange: DrillVmidRange;
       readonly node: string;
       readonly storage: string;
+      /** The resource pool the restored VM joins (spec 080 D1); null: none. */
+      readonly pool: string | null;
+      /** The memory limit of a restored VM in MiB (spec 080 D2); null: none. */
+      readonly memoryMib: number | null;
+      /** The budget of the restore task in minutes (spec 080 D4). */
+      readonly restoreTimeoutMin: number;
     }
 );
 
@@ -413,6 +423,18 @@ export interface IacWorkspaceSettings {
   /** Names of environment variables the tool may see; their values are redacted from output. */
   readonly env?: readonly string[];
   readonly timeoutSec?: number;
+  /** Longest an apply may run, in seconds (spec 076). */
+  readonly applyTimeoutSec?: number;
+  /** Names skipped when a speculative plan copies the root (spec 076). */
+  readonly copyExclude?: readonly string[];
+}
+
+/** The terraform runner's own keys (spec 076, docs/iac-runners.md): the apply capability and saved plans. */
+export interface IacTerraformSettings {
+  /** The runner may apply a saved plan. Default false: plan and drift check only. */
+  readonly apply: boolean;
+  readonly planTtlSec?: number;
+  readonly planDir?: string;
 }
 
 /** IaC drift (spec 073): none, the demo's fake workspaces, or an IaC file. */
@@ -424,6 +446,9 @@ export type IacConfig =
       readonly workspaces: readonly IacWorkspaceSettings[];
       /** `host/stack` keys opted in to reconcile by configuration (docs/drift-checks.md). */
       readonly reconcile: readonly string[];
+      /** Provisioning profiles (spec 076, docs/provisioning.md). */
+      readonly profiles: readonly ProvisioningProfile[];
+      readonly terraform: IacTerraformSettings;
     };
 
 export interface Config {
@@ -519,6 +544,15 @@ export interface Config {
    * when unset. The repo's demo set is not here: it is offered whenever `fakeSource` is set.
    */
   readonly evalSets: readonly GoldenSet[];
+  /**
+   * Incidents (spec 066): how long a critical alert group stays open before it offers "Declare
+   * incident" (D3), and which knowledge store postmortems are filed in (D10). `store` null: the one
+   * IP_KNOWLEDGE_STORE configures; "none": postmortems stay in infra-plane.
+   */
+  readonly incident: {
+    readonly suggestAfterMinutes: number;
+    readonly store: "akashic" | "fake" | "none" | null;
+  };
   /** Per-source deadline for search and fetch. */
   readonly sourceDeadlineMs: number;
   /** Turn limit per conversation. */
@@ -587,6 +621,17 @@ export interface Config {
     readonly proofMaxAgeDays: number;
     /** Default target storage for `vm.backup`. */
     readonly vmStorage: string | undefined;
+    /** Path of the skip list file (spec 081); null when none is configured. */
+    readonly skipFile: string | null;
+    /** The skip file's entries: the baseline the app's records overlay. Empty without a file. */
+    readonly skipEntries: readonly BackupSkipEntry[];
+    /**
+     * A `vm.backup` plan estimated above this many bytes carries a warning the operator must
+     * override (spec 081 D8, IP_BACKUP_WARN_SIZE_GB in units of 10^9 bytes); null: off.
+     */
+    readonly warnSizeBytes: number | null;
+    /** A local storage for fleecing during a backup (spec 081 D12); undefined: no fleecing. */
+    readonly fleecingStorage: string | undefined;
     readonly stepDeadlineMs: number;
   };
 }
@@ -705,6 +750,17 @@ const schema = z.object({
   IP_KNOWLEDGE_STORE: z
     .enum(["akashic", "fake"], { error: 'must be "akashic" or "fake"' })
     .optional(),
+  // Incidents (spec 066): minutes a critical alert group is open before it offers "Declare
+  // incident", and the store postmortems are filed in (default: IP_KNOWLEDGE_STORE's).
+  IP_INCIDENT_SUGGEST_AFTER_MINUTES: z.coerce
+    .number({ error: "must be a whole number from 1 to 1440" })
+    .int({ error: "must be a whole number from 1 to 1440" })
+    .min(1, { error: "must be a whole number from 1 to 1440" })
+    .max(1440, { error: "must be a whole number from 1 to 1440" })
+    .default(15),
+  IP_INCIDENT_KNOWLEDGE_STORE: z
+    .enum(["akashic", "fake", "none"], { error: 'must be "akashic", "fake" or "none"' })
+    .optional(),
   IP_CHANGE_REPOS: optional,
   IP_GITHUB_TOKEN: optional,
   IP_GITHUB_API_URL: optional,
@@ -777,6 +833,9 @@ const schema = z.object({
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
   IP_DRILL_STORAGE: optional,
+  IP_DRILL_POOL: optional,
+  IP_DRILL_MEMORY_MIB: optional,
+  IP_DRILL_RESTORE_TIMEOUT_MIN: optional,
   IP_DRILLS_FILE: optional,
   IP_DRILL_ARCHIVE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_DRILL_ARCHIVE_HOST: optional,
@@ -833,6 +892,19 @@ const schema = z.object({
     .max(3650, { error: "must be a whole number from 1 to 3650" })
     .default(30),
   IP_BACKUP_VM_STORAGE: optional,
+  IP_BACKUP_SKIP_FILE: optional,
+  IP_BACKUP_FLEECING_STORAGE: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, {
+      error: "must be a storage id: letters, digits, . - _, at most 100 characters",
+    })
+    .optional(),
+  IP_BACKUP_WARN_SIZE_GB: z.coerce
+    .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .max(100000, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .default(200),
   IP_BACKUP_STEP_DEADLINE_MIN: z.coerce
     .number({ error: "must be a whole number from 15 to 1440" })
     .int({ error: "must be a whole number from 15 to 1440" })
@@ -1019,6 +1091,7 @@ const SECRETS_DOC = "docs/secrets.md";
 const DEPLOY_DOC = "docs/deploy-runners.md";
 
 const IAC_DOC = "docs/iac-runners.md";
+const PROVISIONING_DOC = "docs/provisioning.md";
 const DRIFT_CHECKS_DOC = "docs/drift-checks.md";
 
 const envName = z
@@ -1122,10 +1195,42 @@ const iacFileSchema = z
               .min(1, whole("seconds from 1 to 86400"))
               .max(86400, whole("seconds from 1 to 86400"))
               .optional(),
+            applyTimeoutSec: z
+              .number(whole("seconds from 1 to 86400"))
+              .int(whole("seconds from 1 to 86400"))
+              .min(1, whole("seconds from 1 to 86400"))
+              .max(86400, whole("seconds from 1 to 86400"))
+              .optional(),
+            copyExclude: z
+              .array(
+                z
+                  .string()
+                  .min(1, "must not be empty")
+                  .refine(
+                    (n) => !n.includes("/") && n !== "..",
+                    "must be a file or directory name",
+                  ),
+              )
+              .optional(),
           })
           .strict(),
       )
       .default([]),
+    terraform: z
+      .object({
+        apply: z.boolean({ error: "must be true or false" }).default(false),
+        planTtlSec: z
+          .number(whole("seconds from 1 to 86400"))
+          .int(whole("seconds from 1 to 86400"))
+          .min(1, whole("seconds from 1 to 86400"))
+          .max(86400, whole("seconds from 1 to 86400"))
+          .optional(),
+        planDir: z.string().min(1, "must not be empty").optional(),
+      })
+      .strict()
+      .default({ apply: false }),
+    /** Provisioning profiles; each is checked on its own so a problem names its profile. */
+    profiles: z.array(z.unknown()).default([]),
     reconcile: z
       .array(
         z
@@ -1138,7 +1243,7 @@ const iacFileSchema = z
 
 /** Keys an adapter may use besides `id` and `adapter`. */
 const IAC_ADAPTER_KEYS = {
-  terraform: ["root", "binary", "varFiles", "env", "timeoutSec"],
+  terraform: ["root", "binary", "varFiles", "env", "timeoutSec", "applyTimeoutSec", "copyExclude"],
   fake: [],
 } as const;
 
@@ -1375,6 +1480,19 @@ const drillsFileSchema = z.array(
       });
     }),
 );
+
+/** Parses an optional whole number within bounds, or returns the rule it breaks. */
+const parseWholeNumber = (
+  text: string | undefined,
+  min: number,
+  max: number,
+): number | null | string => {
+  if (text === undefined) return null;
+  if (!/^\d+$/.test(text.trim())) return `must be a whole number from ${min} to ${max}`;
+  const n = Number(text.trim());
+  if (n < min || n > max) return `must be a whole number from ${min} to ${max}`;
+  return n;
+};
 
 /** Parses "a-b" into an inclusive range, or returns the rule it breaks. */
 const parseVmidRange = (text: string): DrillVmidRange | string => {
@@ -2742,6 +2860,7 @@ const readIacFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   hasDeploy: boolean,
+  changeRepos: readonly string[] | null,
   problems: string[],
 ): Extract<IacConfig, { source: "file" }> | null => {
   const start = problems.length;
@@ -2761,6 +2880,8 @@ const readIacFile = (
       if (top === "workspaces" && typeof i === "number") {
         const rest = issue.path.slice(2).join(".");
         add(`workspaces[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else if (top === "profiles" && typeof i === "number") {
+        add(`profiles[${i}]: `, issue.message, PROVISIONING_DOC);
       } else if (top === "reconcile" && typeof i === "number") {
         add(`reconcile[${i}]: `, issue.message, DRIFT_CHECKS_DOC);
       } else {
@@ -2770,7 +2891,7 @@ const readIacFile = (
     }
     return null;
   }
-  const { workspaces: list, reconcile } = parsed.data;
+  const { workspaces: list, reconcile, terraform: tf } = parsed.data;
   if (list.length === 0 && reconcile.length === 0) {
     add("", "list at least one workspace, or a reconcile entry");
   }
@@ -2806,9 +2927,57 @@ const readIacFile = (
       ...(w.varFiles !== undefined ? { varFiles: w.varFiles } : {}),
       ...(w.env !== undefined ? { env: w.env } : {}),
       ...(w.timeoutSec !== undefined ? { timeoutSec: w.timeoutSec } : {}),
+      ...(w.applyTimeoutSec !== undefined ? { applyTimeoutSec: w.applyTimeoutSec } : {}),
+      ...(w.copyExclude !== undefined ? { copyExclude: w.copyExclude } : {}),
     });
   });
-  return problems.length > start ? null : { source: "file", file, workspaces, reconcile };
+  // Provisioning profiles (spec 076): each is parsed on its own, then checked against the file's
+  // workspaces and the repositories a change may target.
+  const profiles: ProvisioningProfile[] = [];
+  const profileIds = new Set<string>();
+  parsed.data.profiles.forEach((raw, i) => {
+    const one = provisioningProfileSchema.safeParse(raw);
+    if (!one.success) {
+      const id =
+        typeof raw === "object" && raw !== null && typeof (raw as { id?: unknown }).id === "string"
+          ? ` "${(raw as { id: string }).id}"`
+          : "";
+      for (const issue of one.error.issues) {
+        const where = issue.path.join(".");
+        add(`profiles[${i}]${id}: ${where}${where ? ": " : ""}`, issue.message, PROVISIONING_DOC);
+      }
+      return;
+    }
+    const p = one.data;
+    const at = `profiles[${i}] "${p.id}": `;
+    if (profileIds.has(p.id)) add(at, "profile id is listed twice", PROVISIONING_DOC);
+    profileIds.add(p.id);
+    if (!workspaces.some((w) => w.id === p.workspace)) {
+      add(at, `workspace "${p.workspace}" is not a workspace of this file`, PROVISIONING_DOC);
+    }
+    if (changeRepos === null || !changeRepos.includes(p.repo)) {
+      add(
+        at,
+        `repo ${p.repo} is not listed in IP_CHANGE_REPOS (a pull request needs a write token for it)`,
+        PROVISIONING_DOC,
+      );
+    }
+    profiles.push(p);
+  });
+  return problems.length > start
+    ? null
+    : {
+        source: "file",
+        file,
+        workspaces,
+        reconcile,
+        profiles,
+        terraform: {
+          apply: tf.apply,
+          ...(tf.planTtlSec !== undefined ? { planTtlSec: tf.planTtlSec } : {}),
+          ...(tf.planDir !== undefined ? { planDir: tf.planDir } : {}),
+        },
+      };
 };
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -3128,6 +3297,18 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       knowledge = { store: "fake" };
     }
   }
+  let incidentStore: Config["incident"]["store"] = null;
+  if (e.IP_INCIDENT_KNOWLEDGE_STORE === "akashic") {
+    if (akashic === null) {
+      problems.push(
+        "IP_INCIDENT_KNOWLEDGE_STORE: akashic needs the Akashic connection; set IP_AKASHIC_URL (and IP_AKASHIC_TOKEN when the endpoint needs one)",
+      );
+    } else incidentStore = "akashic";
+  } else if (e.IP_INCIDENT_KNOWLEDGE_STORE === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_INCIDENT_KNOWLEDGE_STORE: fake is not allowed when NODE_ENV=production");
+    } else incidentStore = "fake";
+  } else if (e.IP_INCIDENT_KNOWLEDGE_STORE === "none") incidentStore = "none";
   const mcpSources =
     e.IP_MCP_SOURCES_FILE === undefined
       ? []
@@ -3164,6 +3345,24 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     } catch (err) {
       const why = err instanceof SyntaxError ? "is not valid JSON" : "cannot be read";
       problems.push(`IP_BACKUP_SUBJECTS_FILE: ${subjectsFile}: the file ${why}`);
+    }
+  }
+  // The skip list (spec 081, ADR-0043): a file is the baseline; a bad file stops start-up.
+  let skipEntries: BackupSkipEntry[] = [];
+  const skipFile = e.IP_BACKUP_SKIP_FILE;
+  if (skipFile !== undefined) {
+    try {
+      const parsedSkip = backupSkipFileSchema.safeParse(JSON.parse(read(skipFile)));
+      if (parsedSkip.success) skipEntries = parsedSkip.data;
+      else {
+        for (const issue of parsedSkip.error.issues) {
+          const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+          problems.push(`IP_BACKUP_SKIP_FILE: ${skipFile}: ${where}${issue.message}`);
+        }
+      }
+    } catch (err) {
+      const why = err instanceof SyntaxError ? "is not valid JSON" : "cannot be read";
+      problems.push(`IP_BACKUP_SKIP_FILE: ${skipFile}: the file ${why}`);
     }
   }
   let runtime: RuntimeConfig | null = null;
@@ -3303,7 +3502,14 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   let drillArchive: DrillArchiveConfig | null = null;
   const archiveKind = e.IP_DRILL_ARCHIVE;
   if (e.IP_DRILL === undefined) {
-    for (const k of ["IP_DRILL_VMID_RANGE", "IP_DRILL_NODE", "IP_DRILL_STORAGE"] as const) {
+    for (const k of [
+      "IP_DRILL_VMID_RANGE",
+      "IP_DRILL_NODE",
+      "IP_DRILL_STORAGE",
+      "IP_DRILL_POOL",
+      "IP_DRILL_MEMORY_MIB",
+      "IP_DRILL_RESTORE_TIMEOUT_MIN",
+    ] as const) {
       if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL`);
     }
   }
@@ -3346,7 +3552,14 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       declarations: allDeclarations.filter((d) => d.subject.startsWith("vm:")),
     };
     if (e.IP_DRILL === "fake") {
-      for (const k of ["IP_DRILL_VMID_RANGE", "IP_DRILL_NODE", "IP_DRILL_STORAGE"] as const) {
+      for (const k of [
+        "IP_DRILL_VMID_RANGE",
+        "IP_DRILL_NODE",
+        "IP_DRILL_STORAGE",
+        "IP_DRILL_POOL",
+        "IP_DRILL_MEMORY_MIB",
+        "IP_DRILL_RESTORE_TIMEOUT_MIN",
+      ] as const) {
         if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL=proxmox`);
       }
       drill = { source: "fake", ...declared };
@@ -3360,12 +3573,36 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       const range =
         e.IP_DRILL_VMID_RANGE === undefined ? null : parseVmidRange(e.IP_DRILL_VMID_RANGE);
       if (typeof range === "string") problems.push(`IP_DRILL_VMID_RANGE: ${range}`);
-      if (range && typeof range !== "string" && e.IP_DRILL_NODE && e.IP_DRILL_STORAGE) {
+      const pool = e.IP_DRILL_POOL ?? null;
+      if (pool !== null && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pool)) {
+        problems.push(
+          "IP_DRILL_POOL: must start with a letter or digit and hold only letters, digits, dot, underscore and hyphen",
+        );
+      }
+      const memoryMib = parseWholeNumber(e.IP_DRILL_MEMORY_MIB, 512, 1_048_576);
+      if (typeof memoryMib === "string") {
+        problems.push(`IP_DRILL_MEMORY_MIB: ${memoryMib}`);
+      }
+      const restoreMin = parseWholeNumber(e.IP_DRILL_RESTORE_TIMEOUT_MIN, 5, 1440);
+      if (typeof restoreMin === "string") {
+        problems.push(`IP_DRILL_RESTORE_TIMEOUT_MIN: ${restoreMin}`);
+      }
+      if (
+        range &&
+        typeof range !== "string" &&
+        e.IP_DRILL_NODE &&
+        e.IP_DRILL_STORAGE &&
+        typeof memoryMib !== "string" &&
+        typeof restoreMin !== "string"
+      ) {
         drill = {
           source: "proxmox",
           vmidRange: range,
           node: e.IP_DRILL_NODE,
           storage: e.IP_DRILL_STORAGE,
+          pool: pool !== null && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pool) ? pool : null,
+          memoryMib,
+          restoreTimeoutMin: restoreMin ?? 120,
           ...declared,
         };
       }
@@ -3515,7 +3752,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
     iac = { source: "fake" };
   } else if (iacFile !== undefined) {
-    iac = readIacFile(iacFile, read, values, deploy !== null, problems);
+    iac = readIacFile(iacFile, read, values, deploy !== null, change?.repos ?? null, problems);
   }
   let network: NetworkConfig | null = null;
   const networkFile = e.IP_NETWORK_FILE;
@@ -3638,6 +3875,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     network,
     imageUpdates,
     dependencySources,
+    incident: { suggestAfterMinutes: e.IP_INCIDENT_SUGGEST_AFTER_MINUTES, store: incidentStore },
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
@@ -3649,6 +3887,10 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       verifyBytes: e.IP_BACKUP_VERIFY_BYTES,
       proofMaxAgeDays: e.IP_BACKUP_PROOF_MAX_AGE_DAYS,
       vmStorage: e.IP_BACKUP_VM_STORAGE,
+      skipFile: skipFile ?? null,
+      skipEntries,
+      warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
+      fleecingStorage: e.IP_BACKUP_FLEECING_STORAGE,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };
