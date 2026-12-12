@@ -72,7 +72,9 @@ resource pool instead: Proxmox adds the rights of the pool to each VM in the poo
 | the bridge of the restored network devices      | `SDN.Use`                                                                                         |
 
 Warning: do not grant the drill rights on `/vms/<id>`. Proxmox removes them at tear-down, and
-the next drill fails. Without `IP_DRILL_POOL` the restore call has no pool and the rights must
+the next drill fails. In-guest checks (section 4) also need the guest agent's command-execution
+right on the pool; check the exact privilege name for your Proxmox release, since it has moved
+between releases. Without `IP_DRILL_POOL` the restore call has no pool and the rights must
 sit on the VM path; that works for one drill only.
 
 ## Memory limit, passthrough and restore time
@@ -117,8 +119,206 @@ guest-agent checks only.
 - A file check needs the QEMU guest agent in the VM. Without it, the guest-agent check fails and
   the file checks are reported "not run".
 
-A drill passes when the VM boots, the guest agent answers, and every declared file check passes.
-Database and application checks are not built yet.
+A drill passes when the VM boots, the guest agent answers, and every required declared check
+passes. Database and application checks are described next.
+
+## In-guest checks
+
+Spec 067 and ADR-0046 add three check kinds that run **inside the restored VM**, through the QEMU
+guest agent. The restored VM's network links are down, so nothing reaches it over the network:
+infra-plane asks the guest agent to run a command and reads its exit code and output. The kinds
+are `command`, `http` and `database`. They go under `checks` for a subject, after the boot, agent
+and file checks, in the order written.
+
+```json
+[
+  {
+    "subject": "vm:9001",
+    "bootTimeoutSec": 300,
+    "checks": [
+      {
+        "kind": "database",
+        "engine": "postgres",
+        "database": "shop",
+        "runAs": "postgres",
+        "query": "select count(*) from orders",
+        "rowsAtLeast": 1
+      },
+      { "kind": "http", "url": "http://localhost:8080/health", "bodyMatches": "ok" },
+      { "kind": "command", "argv": ["systemctl", "is-active", "backup-agent"], "required": false }
+    ]
+  }
+]
+```
+
+Options every in-guest check shares:
+
+| Key          | Default | Meaning                                                                                                                                                                                                                        |
+| ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `required`   | `true`  | A failed required check fails the proof. A failed `false` (advisory) check is listed in the proof and the proof can still pass.                                                                                                |
+| `retrySec`   | `120`   | A failing check is tried again until it passes or this many seconds pass (0 to 3600, at most the subject's `bootTimeoutSec`). A service may still be starting after the guest agent answers. A missing program is not retried. |
+| `timeoutSec` | `30`    | The limit of one attempt (1 to 600).                                                                                                                                                                                           |
+| `runAs`      | none    | `command` and `database` only: a local user in the guest that runs the command (through `runuser`).                                                                                                                            |
+
+Each result keeps one line of detail ("exit 0, output matched", "3 rows") and at most 1 KB of
+output as evidence, with credential-shaped text and the secret removed. A database check keeps
+the row count and the first cell (cut to 200 characters), never whole rows.
+
+Startup refuses a bad declaration. The message names the file, the subject, the check's index and
+kind, the rule it breaks, and the section of this page to read. The adapter must be able to run
+commands in the guest (`exec`); `fake` and `proxmox` can.
+
+The adapter needs the guest agent's `exec` right on the guest (PVE: `VM.GuestAgent.Unrestricted`
+on the drill VM range), which is more than file reads. Grant it on the drill range only.
+
+### Command checks
+
+Run any program in the guest and test its exit code and output. The program is an `argv` **list**
+(never a shell string), so nothing is split, expanded or quoted by a shell. Use it for anything the
+other kinds do not cover, including service checks.
+
+| Key             | Default | Meaning                                              |
+| --------------- | ------- | ---------------------------------------------------- |
+| `argv`          | needed  | The program and its arguments, 1 to 64 strings.      |
+| `exitCode`      | `0`     | The exit code that counts as a pass (0 to 255).      |
+| `stdoutMatches` | none    | A regular expression the standard output must match. |
+
+```json
+{ "kind": "command", "argv": ["test", "-s", "/var/lib/app/app.db"] }
+```
+
+To verify: run the same argv in the VM by hand (as the same `runAs` user) and see the exit code with
+`echo $?`. After a drill, the proof's checks list shows `command <program>: passed` and the detail.
+
+**Service checks** are command checks. No container runtime is assumed; write the one the VM uses.
+
+```json
+{ "kind": "command", "argv": ["systemctl", "is-active", "--quiet", "app.service"] }
+{ "kind": "command", "argv": ["docker", "inspect", "-f", "{{.State.Running}}", "app"],
+  "stdoutMatches": "^true" }
+{ "kind": "command", "argv": ["podman", "inspect", "-f", "{{.State.Running}}", "app"],
+  "stdoutMatches": "^true" }
+```
+
+- `systemctl is-active` exits 0 when the unit is active. A unit that is still starting is retried
+  until `retrySec`.
+- `docker inspect` and `podman inspect` print `true` for a running container. For Podman run
+  rootless containers as their owner: add `"runAs": "<owner>"`.
+
+### HTTP checks
+
+Fetch a URL **on the guest itself** and test the status and body. It runs `curl` in the guest, or
+`wget` when `curl` is absent; with neither the check fails with "no HTTP client in the guest".
+(`wget` needs the GNU version: it reads the status from `-S` headers. BusyBox `wget` cannot.)
+
+| Key           | Default | Meaning                                                                                                                               |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`         | needed  | `http://` or `https://` on `localhost`, `127.0.0.1` or `[::1]`. No user name or password in it. Any other host is refused at startup. |
+| `status`      | `200`   | The expected HTTP status.                                                                                                             |
+| `bodyMatches` | none    | A regular expression the response body must match.                                                                                    |
+
+```json
+{ "kind": "http", "url": "http://localhost:8080/health", "status": 200, "bodyMatches": "ok" }
+```
+
+To verify: in the VM, `curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:8080/health`
+prints the status. A drill that fails here names the status ("status 500, expected 200").
+
+### Database checks
+
+Run one query with the engine's own client in the guest and test the result. A driver registry
+turns the check into the client's command; the engines are below. The `command` kind covers any
+other engine.
+
+| Key            | Default | Meaning                                                                                   |
+| -------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `engine`       | needed  | `postgres`, `mysql` or `sqlite`.                                                          |
+| `database`     | none    | The database name; for `sqlite` the database file path (needed).                          |
+| `user`         | none    | The database login name, when it is not the local user's.                                 |
+| `query`        | needed  | One query. It runs in the guest, on the restored data.                                    |
+| `rowsAtLeast`  | `1`     | The result must have at least this many rows.                                             |
+| `valueMatches` | none    | A regular expression the first cell of the first row must match (not with `rowsAtLeast`). |
+| `runAs`        | none    | A local user in the guest, for peer or socket login.                                      |
+| `secret`       | none    | `{ "env": "<VAR>" }`: log in with a password (see below). Not for `sqlite`.               |
+
+**How a check logs in.** Default: no secret. Set `runAs` to a local user and the client logs in as
+that user over the local socket (PostgreSQL peer login as `postgres`, MariaDB or MySQL socket
+login as `root`). To use a password instead, set `secret`:
+
+- `secret.env` names an environment variable of the infra-plane process. The deployment fills it
+  from the secret store (Vaultwarden); the file holds the name, never the value.
+- The value is read when the plan is applied. It reaches the guest only in that one command's
+  environment (`PGPASSWORD` or `MYSQL_PWD`), never in the argument list, a log line, the audit, the
+  proof or the evidence. The guest agent has no environment field, so the adapter starts `sh`, which
+  reads the value from the call's input and runs the client with it.
+- If the variable is unset at apply time, that check fails with "secret <VAR> is not set" and is
+  not run.
+
+#### PostgreSQL
+
+Client `psql` (run with `-X -w -A -t`, so no startup file, no prompt, plain rows).
+
+```json
+{
+  "kind": "database",
+  "engine": "postgres",
+  "database": "shop",
+  "runAs": "postgres",
+  "query": "select count(*) from orders",
+  "rowsAtLeast": 1
+}
+```
+
+With a password: drop `runAs`, add `"user": "app"` and `"secret": { "env": "PG_DRILL_PASSWORD" }`
+(the guest's `pg_hba.conf` must accept password login on the local socket or `127.0.0.1`).
+
+To verify: in the VM, `sudo -u postgres psql -X -A -t -d shop -c 'select count(*) from orders'`
+prints the row the check will see. A pass shows as "1 row, first value 1824" in the drill's detail.
+
+#### MySQL and MariaDB
+
+Client `mysql` (`--batch --skip-column-names`). It serves MariaDB too.
+
+```json
+{
+  "kind": "database",
+  "engine": "mysql",
+  "database": "shop",
+  "runAs": "root",
+  "query": "select count(*) from orders"
+}
+```
+
+With a password: `"user": "app"` and `"secret": { "env": "MYSQL_DRILL_PASSWORD" }`.
+
+To verify: in the VM, `sudo mysql --batch --skip-column-names -D shop -e 'select count(*) from orders'`.
+
+#### SQLite
+
+Client `sqlite3`, opened read-only. `database` is the file path in the guest.
+
+```json
+{
+  "kind": "database",
+  "engine": "sqlite",
+  "database": "/var/lib/app/app.db",
+  "query": "select count(*) from users",
+  "rowsAtLeast": 1
+}
+```
+
+SQLite has no password, so `secret` is refused. To verify: in the VM,
+`sqlite3 -readonly /var/lib/app/app.db 'select count(*) from users'`.
+
+#### Failure messages
+
+| Message                          | Meaning                                                       |
+| -------------------------------- | ------------------------------------------------------------- |
+| `psql not found`                 | The engine's client is not installed in the guest.            |
+| `query failed (exit N): ...`     | The client ran and failed; the first error line is kept.      |
+| `N rows, expected at least M`    | The query ran and returned too few rows.                      |
+| `secret <VAR> is not set`        | The environment variable is empty in the infra-plane process. |
+| `the guest agent did not answer` | The agent stopped answering while the check ran.              |
 
 ## What the adapter changes on the hypervisor
 
@@ -136,6 +336,9 @@ Only VMs in the id range. In order, for one drill:
    down, no passthrough device is present and the memory is not above `IP_DRILL_MEMORY_MIB`, and refuses otherwise. Then starts the VM.
 6. Reads the VM status and pings the guest agent while the VM boots, and reads each declared file
    through the guest agent. These are reads; nothing is written in the guest.
+   A declared `command`, `http` or `database` check also runs a command in the guest through the
+   guest agent's `exec` and `exec-status` calls. Those commands run as the guest agent's user (or
+   `runAs`), so keep them to reads.
 7. Tear-down: checks the id is in range and the tag is present, stops the VM hard, and destroys it
    with its disks (`purge` and `destroy-unreferenced-disks`).
 
@@ -163,7 +366,10 @@ links down. The inbox item "A drill VM was left behind" offers a clean-up plan. 
 3. Confirm the node and storage and the room on the storage. Set `IP_DRILL_NODE` and
    `IP_DRILL_STORAGE`.
 4. Confirm the token's rights (step 3 above).
-5. For each VM that matters, ask which files prove it is healthy; write `IP_DRILLS_FILE`. Check
-   the QEMU guest agent is installed and enabled in those VMs.
+5. For each VM that matters, ask which files prove it is healthy and which service, query or URL
+   shows the app works; write `IP_DRILLS_FILE` (file, `database`, `http` and `command` checks).
+   Check the QEMU guest agent is installed and enabled in those VMs, and the client programs
+   (`psql`, `mysql`, `sqlite3`, `curl`) exist. For a password login, ask where the secret lives,
+   name an environment variable for it, and have the deployment fill it from the secret store.
 6. Set `IP_DRILL=proxmox`, restart, and check the Backups tab of a VM shows drills as configured.
 7. Plan one drill by hand, read the plan, and approve it. Check the VM is removed afterwards.

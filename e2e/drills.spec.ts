@@ -20,11 +20,23 @@ test.describe("restore drills", () => {
 
     const drills = page.getByRole("region", { name: "Drills" });
     await expect(drills).toBeVisible();
-    await expect(drills.getByText(/boot and guest agent only/i)).toBeVisible();
+    // The demo declares a database check, an http check and an advisory command check.
+    const declared = drills.getByRole("list", { name: "Declared checks" });
+    await expect(declared.getByText(/postgres shop: select count/)).toBeVisible();
+    await expect(
+      declared.getByText(/GET http:\/\/localhost:8080\/health, expect 200/),
+    ).toBeVisible();
+    await expect(declared.getByText(/run systemctl is-active backup-agent/)).toBeVisible();
+    await expect(declared.getByText("(advisory)")).toBeVisible();
+    await expect(drills.getByText(/boot and guest agent only/i)).toHaveCount(0);
     await drills.getByRole("button", { name: "Plan a drill" }).click();
 
     await page.waitForURL(/\/plans\/[^/]+$/);
     const planUrl = page.url();
+    // The plan preview lists each check and how the in-guest ones log in.
+    const planChecks = page.getByRole("list", { name: "Drill checks" });
+    await expect(planChecks.getByText(/as local user postgres/)).toBeVisible();
+    await expect(planChecks.getByText(/advisory/)).toBeVisible();
     await page.getByRole("button", { name: "Approve" }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
     await page.getByRole("button", { name: "Apply" }).click();
@@ -40,6 +52,14 @@ test.describe("restore drills", () => {
     await expect(
       page.getByRole("region", { name: "Drills" }).getByLabel("Drill passed"),
     ).toBeVisible();
+    // The proof lists the new checks with their results: database and http passed, the advisory
+    // command check failed (and did not fail the proof).
+    const proofChecks = page.getByRole("list", { name: "Proof checks" }).first();
+    await expect(proofChecks.getByText(/^database postgres: passed$/)).toBeVisible();
+    await expect(
+      proofChecks.getByText(/^http http:\/\/localhost:8080\/health: passed$/),
+    ).toBeVisible();
+    await expect(proofChecks.getByText(/^command systemctl: failed \(advisory\)$/)).toBeVisible();
     await byDrill.click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     expect(page.url()).toBe(planUrl);

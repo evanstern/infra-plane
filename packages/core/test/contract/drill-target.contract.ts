@@ -3,6 +3,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import {
   type DrillBackup,
+  type DrillCheck,
   type DrillTarget,
   type DrillTargetPort,
   isPortError,
@@ -14,6 +15,10 @@ export interface DrillTargetHarness {
   readonly backup: DrillBackup;
   /** Optional file check that passes on `backup`. */
   readonly passingFile?: { readonly path: string; readonly sha256?: string };
+  /** Optional in-guest checks that pass on `backup`; run when the adapter reports `exec`. */
+  readonly passingExec?: readonly DrillCheck[];
+  /** An in-guest check that fails on `backup` (a program that exits non-zero), with retrySec 0. */
+  readonly failingExec?: DrillCheck;
   /** A target outside the pool: every operation must refuse it. */
   readonly outside: DrillTarget;
   /** A target inside the pool that does not carry the marker: teardown must refuse it. */
@@ -69,6 +74,36 @@ export const drillTargetContract = (
       expect(results.map((r) => r.status)).toEqual(checks.map(() => "passed"));
       await port.teardown(target);
       expect((await port.listLeftovers()).map((t) => t.id)).not.toContain(target.id);
+    });
+
+    it("declares whether it can exec, and runs in-guest checks when it can (spec 067)", async () => {
+      const { port, backup, passingExec, failingExec } = await harness();
+      const caps = port.capabilities();
+      expect(typeof caps.exec).toBe("boolean");
+      if (!caps.exec) return;
+      expect(caps.checks).toEqual(expect.arrayContaining(["command", "http", "database"]));
+      const target = await port.prepare(backup, { planId: "plan-contract-exec" });
+      try {
+        await port.start(target);
+        const checks: DrillCheck[] = [
+          { kind: "boot" },
+          { kind: "agent" },
+          ...(passingExec ?? []),
+          ...(failingExec ? [failingExec] : []),
+        ];
+        const results = await port.probe(target, checks, later(), {});
+        expect(results.map((r) => r.check)).toEqual(checks);
+        expect(results.map((r) => r.status)).toEqual([
+          "passed",
+          "passed",
+          ...(passingExec ?? []).map(() => "passed"),
+          ...(failingExec ? ["failed"] : []),
+        ]);
+        // A result never carries more than 1 KB of evidence.
+        for (const r of results) expect((r.evidence ?? "").length).toBeLessThanOrEqual(1024);
+      } finally {
+        await port.teardown(target);
+      }
     });
 
     it("reports a free id while the pool has room, and none once it is full", async () => {

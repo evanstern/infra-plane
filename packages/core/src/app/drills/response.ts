@@ -1,5 +1,6 @@
 // The body of GET /api/drills and list_drills (spec 049).
 import type { DrillsResponse } from "@infra-plane/contracts";
+import { isRequired, loginOfCheck, summaryOfCheck } from "./checks.js";
 import type { DrillService } from "./service.js";
 
 export const drillsResponseOf = async (
@@ -16,6 +17,12 @@ export const drillsResponseOf = async (
         subject: d.subject,
         bootTimeoutSec: d.bootTimeoutSec,
         files: d.files.map((f) => (f.sha256 === undefined ? { path: f.path } : { ...f })),
+        checks: (d.checks ?? []).map((c) => ({
+          kind: c.kind,
+          summary: summaryOfCheck(c),
+          login: loginOfCheck(c),
+          required: isRequired(c),
+        })),
       })),
     drills: [...listed.drills],
     leftovers: leftovers.map((l) => ({

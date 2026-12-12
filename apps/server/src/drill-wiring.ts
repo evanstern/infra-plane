@@ -25,6 +25,8 @@ export interface BuiltDrills {
   readonly service: DrillService;
   /** Ids in the pool held by VMs that are not drill targets; empty for the fake. */
   poolConflicts(): Promise<number[]>;
+  /** Resolves a check's `secret.env` reference at apply time; undefined when unset (spec 067 D4). */
+  resolveSecret(name: string): string | undefined;
   /** The `drill.propose` job kind, over the gate and the backup state. */
   job(deps: {
     gate: Pick<Gate, "planChange" | "listPlans">;
@@ -37,6 +39,8 @@ export interface DrillWiringOptions {
   readonly clock: () => Date;
   /** A port to use in place of the configured one (tests). */
   readonly port?: DrillTargetPort;
+  /** Where secret references (`secret.env`) are read at apply time. Default the process environment. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export const buildDrills = (config: Config, options: DrillWiringOptions): BuiltDrills | null => {
@@ -75,6 +79,17 @@ export const buildDrills = (config: Config, options: DrillWiringOptions): BuiltD
   } else {
     return null;
   }
+  // Checks that run in the guest need an adapter that can exec (spec 067 D8).
+  if (!port.capabilities().exec) {
+    for (const d of dc?.declarations ?? []) {
+      if (d.checks.length > 0) {
+        throw new Error(
+          `IP_DRILLS_FILE: "${d.subject}": checks[0] (${d.checks[0]?.kind}): the ${port.kind} drill adapter cannot run commands in the guest; remove the checks or use an adapter with exec; see docs/restore-drills.md, "In-guest checks"`,
+        );
+      }
+    }
+  }
+  const env = options.env ?? process.env;
   const service = createDrillService({
     store: options.store,
     port,
@@ -85,6 +100,7 @@ export const buildDrills = (config: Config, options: DrillWiringOptions): BuiltD
     port,
     service,
     poolConflicts,
+    resolveSecret: (name) => env[name],
     job: (deps) => createDrillProposeJob({ ...deps, drills: service }),
   };
 };
