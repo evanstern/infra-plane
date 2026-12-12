@@ -17,6 +17,18 @@ export const SYSTEM_PROMPT = [
   "9. Never state that no other or no further notes, documents or sources exist about something. The sources supplied are a sample of a search, not everything. Say only what the supplied sources show.",
 ].join("\n");
 
+/** The name of the bundled app-docs source (spec 096, ADR-0081). */
+export const APP_DOCS_SOURCE_NAME = "app-docs";
+
+/**
+ * Spec 096 D4: added when a chunk of the app's own docs is supplied. A how-to answer names the page
+ * from the chunk's `Page:` line; with navigation on the turn it also offers to go there.
+ */
+export const APP_DOCS_RULE =
+  "11. A source whose source name is `app-docs` is the app's own guide. When your answer cites one for a how-to question, name the page where the task is done, using the `Page:` line of that source.";
+export const APP_DOCS_NAVIGATE_RULE =
+  " You may offer to go to that page; call the navigate tool only if the operator asked to go there.";
+
 export interface PromptChunk {
   readonly handle: string;
   readonly source: string;
@@ -52,6 +64,8 @@ export const buildAnswerMessages = (input: {
   readonly viewPlanKinds?: readonly string[];
   /** Spec 092: steps of this turn the view refused, one line each; not sources. */
   readonly refused?: readonly string[];
+  /** Spec 096: navigation is offered on this turn (a view profile applies). */
+  readonly canNavigate?: boolean;
 }): ChatMessage[] => {
   const messages: ChatMessage[] = [
     {
@@ -62,6 +76,9 @@ export const buildAnswerMessages = (input: {
         ...(input.planOutput ? [PLAN_RULE] : []),
         ...(input.viewNote ? [`The operator's view: ${input.viewNote}`] : []),
         ...(input.viewPlanKinds ? [viewRefusalRule(input.viewPlanKinds)] : []),
+        ...(input.chunks.some((c) => c.source === APP_DOCS_SOURCE_NAME)
+          ? [APP_DOCS_RULE + (input.canNavigate ? APP_DOCS_NAVIGATE_RULE : "")]
+          : []),
       ].join("\n"),
     },
   ];

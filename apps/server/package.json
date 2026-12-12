@@ -66,6 +66,7 @@
     "@infra-plane/secrets-fake": "workspace:*",
     "@infra-plane/secrets-vaultwarden": "workspace:*",
     "@infra-plane/source-akashic": "workspace:*",
+    "@infra-plane/source-app-docs": "workspace:*",
     "@infra-plane/source-alerts": "workspace:*",
     "@infra-plane/source-backups": "workspace:*",
     "@infra-plane/source-fake": "workspace:*",

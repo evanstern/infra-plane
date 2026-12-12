@@ -61,3 +61,13 @@ export const sourceLabel = (name: string, personal: readonly string[]): string =
 /** The address of an engine's page. */
 export const engineAddress = (name: string): string =>
   `/estate/engines/${encodeURIComponent(name)}`;
+
+/** The bundled app-docs source's name, as the server names it (spec 096). */
+export const APP_DOCS_SOURCE = "app-docs";
+
+/**
+ * A source's name as a citation chip and the Sources line show it: "App docs" for the bundled
+ * guides, every other source as named. The version shows on the chip's hover card like any document.
+ */
+export const displaySourceName = (name: string): string =>
+  name === APP_DOCS_SOURCE ? "App docs" : name;

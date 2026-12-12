@@ -871,6 +871,7 @@ export const createQa = (opts: QaOptions): Qa => {
               viewNote: viewNoteOf(c.profile),
               viewPlanKinds: c.profile.writes.planKinds,
               refused: refusedLines(toolSteps),
+              canNavigate: true,
             }
           : {}),
         ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),

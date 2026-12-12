@@ -42,7 +42,7 @@ import { useCsrf } from "~/components/vm-actions";
 import { ApiError, decidePlan, getPlan, openResearchItem, type PlanDetail } from "~/lib/api";
 import { PROFILE_NAMES } from "~/lib/assist";
 import { renderInline } from "~/lib/inline-markdown";
-import { engineAddress, useEngineNames } from "~/lib/personal-sources";
+import { displaySourceName, engineAddress, useEngineNames } from "~/lib/personal-sources";
 import { ask, findChat, type QaChatEntry } from "~/lib/qa-chat";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { fullFromDetail, PLAN_MOVED, planNow, readablePlanIds } from "~/lib/qa-plans";
@@ -120,7 +120,7 @@ function useFreshness(answerId: string | null): {
 function sideOf(c: SentenceView["citations"][number]): DisagreementSide {
   return {
     handle: c.handle,
-    source: `${c.source}: ${c.title}`,
+    source: `${displaySourceName(c.source)}: ${c.title}`,
     version: c.ref.version,
     updatedAt: c.updatedAt,
     kind: c.kind,
@@ -156,7 +156,7 @@ export function SentenceText({
         handle={c.handle}
         state={c.level3}
         snippet={c.snippet}
-        source={`${c.source}: ${c.title}`}
+        source={`${displaySourceName(c.source)}: ${c.title}`}
         version={c.ref.version}
         kind={c.kind}
         updatedAt={c.updatedAt}
@@ -240,7 +240,7 @@ function SourceName({
   inRouter: boolean;
 }) {
   const suffix = personal.includes(name) ? " (personal)" : "";
-  if (!engines.includes(name)) return <>{`${name}${suffix}`}</>;
+  if (!engines.includes(name)) return <>{`${displaySourceName(name)}${suffix}`}</>;
   const to = engineAddress(name);
   return (
     <>

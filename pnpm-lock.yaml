@@ -481,6 +481,9 @@ importers:
       '@infra-plane/source-alerts':
         specifier: workspace:*
         version: link:../../packages/source-alerts
+      '@infra-plane/source-app-docs':
+        specifier: workspace:*
+        version: link:../../packages/source-app-docs
       '@infra-plane/source-backups':
         specifier: workspace:*
         version: link:../../packages/source-backups

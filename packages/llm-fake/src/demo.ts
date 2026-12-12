@@ -99,8 +99,12 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
   const byHandle = (a: PromptSource, b: PromptSource) => num(a.handle) - num(b.handle);
   // Commits and pull requests of the history source (spec 070) are cited only by a why-question.
   const history = sources.filter((s) => s.kind === "document" && s.source === "history");
+  // The app's own guides (spec 096) are cited only by a how-to question that names their section.
+  const appDocs = sources
+    .filter((s) => s.kind === "document" && s.source === "app-docs")
+    .sort(byHandle);
   const docs = sources
-    .filter((s) => s.kind === "document" && s.source !== "history")
+    .filter((s) => s.kind === "document" && s.source !== "history" && s.source !== "app-docs")
     .sort(byHandle);
   const live = sources.filter((s) => s.kind === "live");
 
@@ -125,6 +129,25 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
           `${vm} is on ${places[2]} in the roster and on ${where.node} live [${rosterDoc.handle} differs ${where.handle}].`,
         ];
       }
+    }
+  }
+
+  // A how-to question whose words name a section of the app's guides: say what to do, then the
+  // page where it is done, from the source's `Page:` line (spec 096 D4).
+  if (/\bhow\b/.test(q) && appDocs.length > 0) {
+    const asked = new Set(tokens(q));
+    const guide = appDocs.find((g) => {
+      const heading = tokens(g.title.split(": ").slice(1).join(": "));
+      return heading.length > 0 && heading.every((w) => asked.has(w));
+    });
+    const pagePath = guide ? /^Page: (\S+)/.exec(guide.text)?.[1] : undefined;
+    if (guide && pagePath) {
+      const body = guide.text.replace(/^Page: \S+\n\n/, "");
+      const pageName = guide.title.split(": ")[0] ?? guide.title;
+      return [
+        `${firstSentence(body)} [${guide.handle}].`,
+        `Do this on the ${pageName} page: ${pagePath} [${guide.handle}].`,
+      ];
     }
   }
 

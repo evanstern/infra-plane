@@ -5,16 +5,17 @@
 // citation matches the running app.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  ContextSourcePort,
-  CurrentVersion,
-  SourceCapabilities,
-  SourceHit,
-  SourceItem,
-  SourceRef,
+import {
+  APP_DOCS_SOURCE_NAME,
+  type ContextSourcePort,
+  type CurrentVersion,
+  type SourceCapabilities,
+  type SourceHit,
+  type SourceItem,
+  type SourceRef,
 } from "@infra-plane/core";
 
-export const APP_DOCS_SOURCE_NAME = "app-docs";
+export { APP_DOCS_SOURCE_NAME };
 
 export interface AppDocsSourceOptions {
   /** The folder that holds the guides (`*.md`). Unreadable: construction throws. */

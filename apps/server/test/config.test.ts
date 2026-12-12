@@ -651,6 +651,21 @@ describe("loadConfig", () => {
       }
     });
 
+    it("turns the app-docs source on by default and off by IP_APP_DOCS=off (spec 096)", () => {
+      expect(loadConfig(base).appDocs).toEqual({ dir: null, version: null });
+      expect(loadConfig({ ...base, IP_APP_DOCS: "on" }).appDocs).not.toBeNull();
+      expect(loadConfig({ ...base, IP_APP_DOCS: "off" }).appDocs).toBeNull();
+      expect(
+        loadConfig({ ...base, IP_APP_DOCS_DIR: "/app/docs/help", IP_APP_VERSION: "1.4.0" }).appDocs,
+      ).toEqual({ dir: "/app/docs/help", version: "1.4.0" });
+    });
+
+    it("names the variable and the doc page when IP_APP_DOCS is bad", () => {
+      const message = failure({ ...base, IP_APP_DOCS: "maybe" }).message;
+      expect(message).toContain("IP_APP_DOCS");
+      expect(message).toContain("docs/deploy.md");
+    });
+
     it("bounds the deadline and the turn limit", () => {
       expect(
         loadConfig({ ...base, IP_SOURCE_DEADLINE_MS: "250", IP_QA_MAX_TURNS: "3" }),

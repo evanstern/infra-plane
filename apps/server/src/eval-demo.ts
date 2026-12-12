@@ -24,7 +24,7 @@ import { createMemoryStore } from "@infra-plane/store-memory";
 import { buildEntityNames } from "./entity-names.js";
 import { fakeHistorySource } from "./history-wiring.js";
 import { fakeNotesSource } from "./mcp-sources-wiring.js";
-import { realQaFactories } from "./qa-wiring.js";
+import { defaultAppDocsDir, packageVersion, realQaFactories } from "./qa-wiring.js";
 
 const EVAL_ACTOR = {
   kind: "operator",
@@ -80,11 +80,16 @@ export const runDemoEval = async (
   const live = realQaFactories.sourceHypervisor(hypervisor, {
     uiBaseUrl: "http://localhost:8080",
   });
+  const appDocs = realQaFactories.sourceAppDocs({
+    dir: defaultAppDocsDir(),
+    version: packageVersion(),
+  });
   const qa = createQa({
     store,
     llm: createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }),
     // The demo notes are a personal source: only a case that declares it searches them (spec 071).
-    sources: [docs, fakeHistorySource(), fakeNotesSource(), live],
+    // The app's own guides are on by default, so the demo stack has them too (spec 096 D5).
+    sources: [docs, fakeHistorySource(), fakeNotesSource(), appDocs, live],
     // The names the app passes (spec 091): the fake estate's VM and node names.
     entityNames: buildEntityNames({ inventory }),
     sourceDeadlineMs: 2_000,

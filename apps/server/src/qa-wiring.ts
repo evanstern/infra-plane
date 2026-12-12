@@ -6,6 +6,9 @@
 // plugs in the real adapters (llm-openai, source-akashic, source-hypervisor) and is the default.
 // Only `IP_LLM_KIND=fake` and `IP_FAKE_SOURCE` select fakes, and config refuses both in production.
 // The readiness probes come from the real adapters that were built (`probes`).
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type {
   AlertService,
   BackupService,
@@ -23,6 +26,7 @@ import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
 import { createAkashicSource } from "@infra-plane/source-akashic";
 import { createAlertsSource } from "@infra-plane/source-alerts";
+import { APP_DOCS_SOURCE_NAME, createAppDocsSource } from "@infra-plane/source-app-docs";
 import { createBackupsSource } from "@infra-plane/source-backups";
 import {
   createFakeSource,
@@ -45,6 +49,23 @@ import { fakeNotesSource, realMcpSource } from "./mcp-sources-wiring.js";
 
 export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
 export type AkashicSourceConfig = NonNullable<Config["akashic"]>;
+export type AppDocsSourceConfig = NonNullable<Config["appDocs"]>;
+
+/** The repository's docs/help, for development: this file is `apps/server/{src,dist}/`. */
+export const defaultAppDocsDir = (): string =>
+  fileURLToPath(new URL("../../../docs/help", import.meta.url));
+
+/** The package version, for development; the image sets `IP_APP_VERSION` instead. */
+export const packageVersion = (): string => {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8"),
+    ) as { version?: unknown };
+    return typeof pkg.version === "string" ? pkg.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+};
 
 /** A readiness check: resolves when the dependency answers, throws a `PortError` otherwise. */
 export type Probe = (deadline: Date) => Promise<void>;
@@ -59,6 +80,8 @@ export interface QaAdapterFactories {
   llmOpenai: (config: OpenAiLlmConfig) => LlmAdapter;
   sourceAkashic: (config: AkashicSourceConfig, deadlineMs: number) => SourceAdapter;
   sourceHistory: (config: HistorySourceConfig) => SourceAdapter;
+  /** The bundled app-docs source (spec 096): the guides folder and the app's release version. */
+  sourceAppDocs: (options: { readonly dir: string; readonly version: string }) => SourceAdapter;
   /** One configured MCP search/fetch server (spec 071). */
   sourceMcp: (entry: McpSourceEntry) => SourceAdapter;
   sourceHypervisor: (
@@ -94,6 +117,7 @@ export const realQaFactories: QaAdapterFactories = {
   sourceAkashic: (c) =>
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
   sourceHistory: realHistorySource,
+  sourceAppDocs: (o) => createAppDocsSource({ dir: o.dir, version: o.version }),
   sourceMcp: realMcpSource,
   sourceHypervisor: (hv, o) =>
     createHypervisorSource(hv, { name: LIVE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
@@ -122,7 +146,7 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
-  /** Akashic (when configured), the history source and the MCP sources (when configured), the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
+  /** Akashic (when configured), the history source and the MCP sources (when configured), the app-docs source, the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
@@ -143,6 +167,7 @@ export interface QaPorts {
 }
 
 export const AKASHIC_SOURCE_NAME = "akashic";
+export { APP_DOCS_SOURCE_NAME };
 export const LIVE_SOURCE_NAME = "hypervisor";
 export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
@@ -211,6 +236,15 @@ export const buildQaPorts = (
     const adapter = factories.sourceMcp(entry);
     sources.push(adapter);
     engine("source-mcp", adapter, entry.timeoutMs);
+  }
+  // The app's own guides (spec 096, ADR-0081): a document source, on unless IP_APP_DOCS=off.
+  if (config.appDocs) {
+    sources.push(
+      factories.sourceAppDocs({
+        dir: config.appDocs.dir ?? defaultAppDocsDir(),
+        version: config.appDocs.version ?? packageVersion(),
+      }),
+    );
   }
   // The hypervisor connection is always configured, so the live-state source is always on.
   sources.push(factories.sourceHypervisor(hypervisor, { uiBaseUrl: config.publicUrl }));
