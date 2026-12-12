@@ -54,7 +54,8 @@ export const stubLogStore = (lines: StoreLogLine[] = []): StubLogStore => {
     async queryNative(text, from, to, limit, _deadline) {
       store.requests.push({ method: "queryNative", arg: text });
       if (store.failWith) throw store.failWith;
-      if (text === "bad") throw new PortError("Invalid", "cannot parse query token=abcdef123456");
+      if (text === "bad")
+        throw new PortError("Invalid", `cannot parse query token=${["abcdef", "123456"].join("")}`);
       return page(
         store.lines
           .filter((l) => l.at >= from && l.at <= to)

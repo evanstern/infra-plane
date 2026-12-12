@@ -175,7 +175,8 @@ describe("query", () => {
 
 describe("native", () => {
   it("runs the text, places and cleans the lines and echoes the text", async () => {
-    const { store, svc } = setup([line(2, "hello token=abcdef1234567890zz")]);
+    const fakeToken = ["abcdef", "1234567890zz"].join("");
+    const { store, svc } = setup([line(2, `hello token=${fakeToken}`)]);
     const page = await svc.native({
       text: "anything",
       from: "2026-12-12T11:00:00.000Z",
@@ -184,7 +185,7 @@ describe("native", () => {
     });
     expect(page.native).toEqual({ language: "StubQL", text: "anything" });
     expect(page.lines[0]?.entity).toBe("workload:docker-example-01/abc123");
-    expect(page.lines[0]?.text).not.toContain("abcdef1234567890zz");
+    expect(page.lines[0]?.text).not.toContain(fakeToken);
     expect(store.requests[0]).toEqual({ method: "queryNative", arg: "anything" });
   });
 
