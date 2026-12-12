@@ -878,60 +878,85 @@
     }
   },
   {
-    "name": "runbook_list",
-    "description": "Lists the runbooks the document sources hold: title, source, how many steps can run in infra-plane, and the newest run of each.",
-    "inputSchema": {
-      "type": "object",
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "properties": {}
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true
-    }
-  },
-  {
-    "name": "runbook_get",
-    "description": "Reads one runbook as parsed: its parameters and its text in order, with each runnable step (tool and input) or the reason a step cannot run.",
+    "name": "forge_open_fix_pr",
+    "description": "Opens a draft pull request that proposes a config, docs or re-pin fix as whole files in a configured repository. Always a draft: the review on the forge is the gate and nothing merges without a person. Never touches .github/, CI files or .env files, and refuses file content that looks like a secret. Capped per key per day.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
-        "runbookId": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$",
+          "description": "The repository, `owner/name`, from the configured list."
+        },
+        "base": {
+          "default": "main",
+          "description": "The branch to change.",
           "type": "string",
           "minLength": 1,
-          "maxLength": 500,
-          "description": "The runbook id, from runbook_list."
-        }
-      },
-      "required": ["runbookId"]
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true
-    }
-  },
-  {
-    "name": "runbook_get_run",
-    "description": "Reads one runbook run: the pinned version, its parameters, and every step with its state, result summary, raw result, plan and audit entry.",
-    "inputSchema": {
-      "type": "object",
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "properties": {
-        "runId": {
+          "maxLength": 200
+        },
+        "kind": {
           "type": "string",
-          "pattern": "^urn:infra-plane:runbook-run:[0-9a-f-]{36}$",
-          "description": "The run id, from runbook_start_run or runbook_get_run."
+          "enum": ["config", "docs", "repin"],
+          "description": "config, docs, or repin (a pinned image or version)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "The pull request title."
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000,
+          "description": "Markdown: what is wrong, what the change does, and how you know."
+        },
+        "files": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 200000
+              }
+            },
+            "required": ["path", "content"]
+          },
+          "description": "Whole files: each path with its complete new content."
+        },
+        "runId": {
+          "description": "The infra-plane agent run this fix came from.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "contextIds": {
+          "description": "Opaque references the fix is about, for example `vm:101`.",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
         }
       },
-      "required": ["runId"]
+      "required": ["repo", "kind", "title", "rationale", "files"]
     },
     "annotations": {
-      "readOnlyHint": true,
+      "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": false
     }
   }
 ]

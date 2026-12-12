@@ -19,6 +19,8 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The timeline cursor is not valid.",
   },
+  // A per-key cap was reached; the message names when the next call is allowed (spec 117 D7).
+  "rate-limited": { status: 429, retryable: true, message: "Too many requests; try again later." },
   unsupported: { status: 422, retryable: false, message: "This is not supported." },
   "precheck-failed": { status: 422, retryable: false, message: "A precondition failed." },
   "not-pending": { status: 409, retryable: false, message: "The plan is not pending." },

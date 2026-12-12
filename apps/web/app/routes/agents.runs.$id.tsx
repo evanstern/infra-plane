@@ -24,11 +24,13 @@ import {
   formatTime,
   getPlan,
   getRun,
+  getRunPullRequests,
   isSignedOut,
   listAgentRuntimes,
   loadSignedIn,
   type PlanStatus,
   planPath,
+  type RunPullRequestView,
   type RunView,
   type SignedOut,
 } from "~/lib/api";
@@ -70,6 +72,7 @@ function RunPageView({
   const [busy, setBusy] = useState(false);
   const [planStatus, setPlanStatus] = useState<Record<string, PlanStatus>>({});
   const [runtime, setRuntime] = useState<AgentRuntime | null>(null);
+  const [pullRequests, setPullRequests] = useState<RunPullRequestView[]>([]);
   const runId = loaderData.id;
   const runtimeId = loaderData.runtimeId;
 
@@ -88,6 +91,20 @@ function RunPageView({
   useEffect(() => {
     setRun(loaderData);
   }, [loaderData]);
+
+  // The fix pull requests this run opened (spec 117 D10); read again as the run changes. A failed
+  // read keeps what is shown.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run.updatedAt stands for "the run changed"
+  useEffect(() => {
+    let live = true;
+    void getRunPullRequests(runId).then(
+      (l) => live && setPullRequests(l),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [runId, run.updatedAt]);
 
   const final = isRunFinal(run.state);
   // Refreshes while the run can still change; a failed read keeps what is shown.
@@ -284,6 +301,8 @@ function RunPageView({
         </Card>
       ) : null}
 
+      {pullRequests.length > 0 ? <PullRequestsCard items={pullRequests} /> : null}
+
       <Card>
         <CardHeader>
           <CardTitle>
@@ -312,6 +331,41 @@ function RunPageView({
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+/** The draft pull requests the run opened (spec 117 D10); each is reviewed on the forge. */
+function PullRequestsCard({ items }: { items: RunPullRequestView[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Pull requests</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul aria-label="Pull requests" className="m-0 grid list-none gap-2 p-0 text-sm">
+          {items.map((p) => (
+            <li key={p.url} data-slot="run-pull-request" className="flex flex-wrap gap-x-2">
+              {/^https?:\/\//.test(p.url) ? (
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+                >
+                  {p.title}
+                </a>
+              ) : (
+                <span className="[overflow-wrap:anywhere]">{p.title}</span>
+              )}
+              <span className="mono text-fg-muted">{p.repo}</span>
+              <span className="text-fg-muted">{p.kind}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 

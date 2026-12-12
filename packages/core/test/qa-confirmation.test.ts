@@ -177,7 +177,7 @@ describe("the request", () => {
     const agentWrites = operationRegistry.list
       .filter((o) => o.effect === "record" && !OPERATOR_ONLY_OPERATIONS.includes(o.id))
       .map((o) => o.id);
-    expect(agentWrites).toEqual(["report_hypothesis"]);
+    expect(agentWrites).toEqual(["report_hypothesis", "forge_open_fix_pr"]);
     expect(toolSets.get("agent.default")?.operations).not.toContain("report_hypothesis");
     expect(CHAT_BASE_TOOL_SET.operations).not.toContain("report_hypothesis");
   });

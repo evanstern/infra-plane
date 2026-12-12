@@ -57,6 +57,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "alerts.unknown_sender": [404, false],
   "alerts.too_large": [413, false],
   "alerts.rate_limited": [429, true],
+  "rate-limited": [429, true],
   "alerts.unknown_group": [404, false],
   "alerts.unknown_notifier": [404, false],
   "hygiene.bad_entity": [400, false],

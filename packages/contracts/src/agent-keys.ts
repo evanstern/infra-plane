@@ -11,6 +11,8 @@ export const agentKeySchema = z.object({
   revokedAt: z.string().nullable(),
   /** Gateway upstream names the key may reach, or `*`; empty means none (spec 077 D4). */
   upstreams: z.array(z.string()).default([]),
+  /** Repositories (`owner/name`) the key may open fix pull requests against; empty means the whole deployment list (spec 117 D2). */
+  prRepos: z.array(z.string()).default([]),
   /** The key's tool-set id, or null for the default agent set (spec 078 D3 adds `+ext:` entries). */
   toolSet: z.string().nullable().default(null),
 });
@@ -31,6 +33,8 @@ export const createAgentKeyRequestSchema = z.object({
   name: z.string().max(100),
   /** Upstream names or `*` (spec 077 D4). Omitted means none. */
   upstreams: z.array(z.string().min(1).max(64)).max(50).optional(),
+  /** Repositories `owner/name` narrowing IP_AGENT_PR_REPOS for this key (spec 117 D2). Omitted means all of them. */
+  prRepos: z.array(z.string().min(1).max(200)).max(50).optional(),
   /**
    * Pass-through tool entries (spec 078 D3): `ext:*` or `ext:<server>`. Omitted means none. The
    * key's tool set becomes the default agent set plus these entries.

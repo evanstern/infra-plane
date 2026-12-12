@@ -5,6 +5,7 @@
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
 import type {
   AgentKeyService,
+  AgentPrConfig,
   AgentRunService,
   AgentRuntimeService,
   AlertService,
@@ -239,6 +240,8 @@ export interface AppServices extends AppDeps {
   readonly knowledgeStore?: KnowledgeStorePort;
   /** The forge write side and the repositories a runbook change may target (spec 072). */
   readonly forgeChange?: ForgeChangeConfig;
+  /** The agent fix pull request side and its allowed repositories (spec 117). */
+  readonly agentPr?: AgentPrConfig;
   /** The context engines (spec 082); absent when none is configured. */
   readonly engines?: ContextEngineService;
 }

@@ -284,3 +284,18 @@ export const runListSchema = z.object({
 export type RunList = z.infer<typeof runListSchema>;
 
 export const runIdParamSchema = z.object({ id: z.string().min(1).max(400) });
+
+/** One fix pull request an agent run opened (spec 117 D10), read from the audit log. */
+export const runPullRequestSchema = z.object({
+  title: z.string(),
+  repo: z.string(),
+  kind: z.string(),
+  number: z.number().int(),
+  url: z.string(),
+  at: z.string(),
+});
+export type RunPullRequestView = z.infer<typeof runPullRequestSchema>;
+
+/** GET /api/agents/runs/:id/pull-requests, newest first. */
+export const runPullRequestListSchema = z.object({ pullRequests: z.array(runPullRequestSchema) });
+export type RunPullRequestList = z.infer<typeof runPullRequestListSchema>;

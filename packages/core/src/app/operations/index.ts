@@ -11,6 +11,7 @@ import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
 import { fetchEngineItem, searchEngine } from "./engines.js";
 import { expirySetWindows, listExpiry } from "./expiry.js";
+import { forgeOpenFixPr } from "./fix-pr.js";
 import {
   gatewayUpstreamDisable,
   gatewayUpstreamEnable,
@@ -96,6 +97,7 @@ import { whoami } from "./whoami.js";
 export * from "./display-kinds.js";
 export * from "./displays.js";
 export * from "./ext.js";
+export { FIX_PR_KINDS, isForbiddenFixPath, OPEN_FIX_PR_OPERATION_ID } from "./fix-pr.js";
 export {
   LIST_IMAGE_UPDATES_OPERATION_ID,
   OPEN_BUMP_PR_OPERATION_ID,
@@ -229,6 +231,7 @@ export const operationRegistry = createRegistry([
   knowledgeCaptureDecision,
   knowledgeUndoCapture,
   forgeOpenRunbookChange,
+  forgeOpenFixPr,
   inboxOpenResearch,
   vmPropose,
   imageOpenBumpPr,

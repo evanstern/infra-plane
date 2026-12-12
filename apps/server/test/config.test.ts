@@ -418,6 +418,39 @@ describe("loadConfig", () => {
         expect(c.change?.repos).toEqual(["example/infra"]);
       });
 
+      it("reads IP_AGENT_PR_REPOS separately from IP_CHANGE_REPOS, with a daily cap default of 10 (spec 117)", () => {
+        const c = loadConfig({
+          ...base,
+          IP_CHANGE_REPOS: "example/runbooks",
+          IP_AGENT_PR_REPOS: "example/infra, example/docs",
+          IP_GITHUB_TOKEN: "ghp-tok",
+        });
+        expect(c.agentPr?.repos).toEqual(["example/infra", "example/docs"]);
+        expect(c.change?.repos).toEqual(["example/runbooks"]);
+        expect(c.agentPrDailyMax).toBe(10);
+        expect(loadConfig({ ...base, IP_AGENT_PR_DAILY_MAX: "0" }).agentPrDailyMax).toBe(0);
+        expect(loadConfig(base).agentPr).toBeNull();
+      });
+
+      it("refuses agent PR repositories without a token, a malformed entry, a duplicate, and a bad cap", () => {
+        expect(failure({ ...base, IP_AGENT_PR_REPOS: "example/infra" }).message).toContain(
+          "IP_GITHUB_TOKEN",
+        );
+        const bad = failure({ ...base, IP_AGENT_PR_REPOS: "secretish", IP_GITHUB_TOKEN: "t" });
+        expect(bad.message).toContain("IP_AGENT_PR_REPOS");
+        expect(bad.message).not.toContain("secretish");
+        expect(
+          failure({
+            ...base,
+            IP_AGENT_PR_REPOS: "example/infra,example/infra",
+            IP_GITHUB_TOKEN: "t",
+          }).message,
+        ).toContain("listed twice");
+        expect(failure({ ...base, IP_AGENT_PR_DAILY_MAX: "-1" }).message).toContain(
+          "IP_AGENT_PR_DAILY_MAX",
+        );
+      });
+
       it("refuses change repositories without a token, a malformed entry, and a bare token", () => {
         expect(failure({ ...base, IP_CHANGE_REPOS: "example/infra" }).message).toContain(
           "IP_GITHUB_TOKEN",
