@@ -9,6 +9,7 @@ import { agentRoutes } from "./api/agents.js";
 import { alertsMachineRoutes, alertsRoutes } from "./api/alerts.js";
 import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
+import { backupSkipRoutes } from "./api/backup-skip.js";
 import { backupRoutes } from "./api/backups.js";
 import { catalogRoutes, coverageRoutes } from "./api/catalog.js";
 import { dependencyRoutes } from "./api/dependencies.js";
@@ -81,6 +82,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/agents", agentRoutes());
   app.route("/assist", assistRoutes());
   app.route("/backups", backupRoutes());
+  app.route("/backup-skip", backupSkipRoutes());
   app.route("/coverage", coverageRoutes());
   app.route("/deploys", deployRoutes());
   app.route("/network", networkRoutes());

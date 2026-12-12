@@ -31,6 +31,7 @@ export type RecordType =
   | "drift-check"
   | "reconcile-setting"
   | "host-access"
+  | "backup-skip"
   | "network-sync"
   | "dns-managed"
   | "incident"

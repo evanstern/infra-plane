@@ -1,6 +1,12 @@
 // Backups on Proxmox VE (spec 030, research R3). Reads storages and vzdump tasks; starts vzdump.
-import type { HypervisorBackup, PrecheckResult, TaskRef, VmRef } from "@infra-plane/core";
-import { includedDisks, isPhysical } from "./backup-disks.js";
+import type {
+  HypervisorBackup,
+  PrecheckResult,
+  TaskRef,
+  VmBackupDisk,
+  VmRef,
+} from "@infra-plane/core";
+import { backupDiskFacts, includedDisks, isPhysical } from "./backup-disks.js";
 import type { PveClient } from "./client.js";
 import { vmPath } from "./snapshots.js";
 
@@ -110,19 +116,31 @@ export const listBackups = async (client: PveClient): Promise<HypervisorBackup[]
   return [...found.values()];
 };
 
-/** Starts vzdump for one VM and returns its UPID. */
+/**
+ * Starts vzdump for one VM and returns its UPID. With a fleecing storage (spec 081 D12) guest
+ * writes during the backup go to that local storage first; without one the request is as before.
+ * The app never sends `bwlimit`: Proxmox accepts it only with Sys.Modify on `/` (D14).
+ */
 export const backup = async (
   client: PveClient,
   ref: VmRef,
   opts: { storage: string; mode: "snapshot" },
+  fleecingStorage?: string,
 ): Promise<TaskRef> =>
   String(
     await client.post(`/nodes/${encodeURIComponent(ref.node)}/vzdump`, {
       vmid: ref.vmid,
       storage: opts.storage,
       mode: opts.mode,
+      ...(fleecingStorage === undefined
+        ? {}
+        : { fleecing: `enabled=1,storage=${fleecingStorage}` }),
     }),
   );
+
+/** The disks of a VM as a backup sees them (spec 081 D4). No volume or device path is returned. */
+export const backupDisks = async (client: PveClient, ref: VmRef): Promise<VmBackupDisk[]> =>
+  backupDiskFacts(((await client.get(`${vmPath(ref)}/config`)) ?? {}) as Record<string, unknown>);
 
 const GIB = 1024 ** 3;
 const RESERVE_CAP = 10 * GIB;
@@ -147,17 +165,33 @@ export const precheckBackup = async (
   client: PveClient,
   ref: VmRef,
   storage: string,
+  fleecingStorage?: string,
 ): Promise<PrecheckResult> => {
   const row = (await backupStorageRows(client, ref.node)).find((s) => s.storage === storage);
   if (row === undefined) return no(`storage "${storage}" is not a backup storage on ${ref.node}`);
 
+  // Spec 081 D13: with fleecing on, its storage must be active on the node (a read of every
+  // storage, not only the backup ones).
+  if (fleecingStorage !== undefined) {
+    const all = ((await client.get(`/nodes/${encodeURIComponent(ref.node)}/storage`)) ??
+      []) as StorageRow[];
+    const f = all.find((s) => s.storage === fleecingStorage);
+    if (f === undefined || !on(f.active) || !on(f.enabled)) {
+      return no(`fleecing storage "${fleecingStorage}" is not an active storage on ${ref.node}`);
+    }
+  }
+
   const vmScope = `/vms/${ref.vmid}`;
   const storageScope = `/storage/${storage}`;
+  const fleecingScope = fleecingStorage === undefined ? null : `/storage/${fleecingStorage}`;
   const missing = [
     ...((await heldOn(client, vmScope))["VM.Backup"] ? [] : [`VM.Backup on ${vmScope}`]),
     ...((await heldOn(client, storageScope))["Datastore.AllocateSpace"]
       ? []
       : [`Datastore.AllocateSpace on ${storageScope}`]),
+    ...(fleecingScope === null || (await heldOn(client, fleecingScope))["Datastore.AllocateSpace"]
+      ? []
+      : [`Datastore.AllocateSpace on ${fleecingScope}`]),
   ];
   if (missing.length > 0) {
     return no(

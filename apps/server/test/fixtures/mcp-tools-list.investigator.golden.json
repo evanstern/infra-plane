@@ -391,6 +391,20 @@
     }
   },
   {
+    "name": "backup_skip_list",
+    "description": "Lists the disks a VM backup must always skip: VM, disk, the reason, where each entry comes from (the skip file or the app), whether it is enabled, and what the VM shows for it: marked (backup=0 is set in Proxmox), unmarked (a backup plan for the VM is refused until an administrator sets backup=0 as root), not-found or unknown. The list never holds a device path.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "gateway_upstreams_list",
     "description": "Lists the MCP servers behind infra-plane's auth gateway: name, URL, whether it is enabled, its tool policy (readOnly, allowList or all), the tools it last listed, where each setting comes from (the config file or the app) and a status: ok, disabled or header-missing:<NAME>. Header values are never shown, only the names of the environment variables that hold them.",
     "inputSchema": {

@@ -10,6 +10,7 @@ import type {
   AlertService,
   AuditService,
   BackupService,
+  BackupSkipService,
   CatalogService,
   ConsoleSessions,
   CoverageService,
@@ -95,6 +96,8 @@ export interface ApiServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** The backup skip list (spec 081); the server always builds it. */
+  readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
   readonly gateway?: GatewayService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */

@@ -116,6 +116,8 @@ describe("the request", () => {
       (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
     );
     expect(records.map((o) => o.id).sort()).toEqual([
+      "backup_skip_remove",
+      "backup_skip_set",
       "expiry_windows_set",
       "forge_open_runbook_change",
       "gateway_upstream_disable",

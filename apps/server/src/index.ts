@@ -81,6 +81,10 @@ const createHypervisor = (config: Config): HypervisorPort => {
     ...(pve.caFile !== undefined ? { ca: readFileSync(pve.caFile, "utf8") } : {}),
     // The console-only user (spec 062); read once from the environment by the configuration.
     ...(pve.console !== undefined ? { console: pve.console } : {}),
+    // Fleecing (spec 081 D12): sent with a backup only when a storage is named.
+    ...(config.backup.fleecingStorage !== undefined
+      ? { fleecingStorage: config.backup.fleecingStorage }
+      : {}),
   });
 };
 

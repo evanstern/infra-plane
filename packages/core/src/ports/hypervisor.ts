@@ -70,6 +70,23 @@ export interface HypervisorBackup {
   readonly verification: "ok" | "failed" | null;
 }
 
+/**
+ * One disk of a VM as a backup sees it (spec 081 D4). It carries no volume and no device path: a
+ * path holds a disk's serial number, so only `physical` says that the volume is a device.
+ */
+export interface VmBackupDisk {
+  /** The hypervisor's disk key, for example "scsi1". */
+  readonly key: string;
+  /** Bytes, or null when the hypervisor reports no readable size. */
+  readonly sizeBytes: number | null;
+  /** A backup of the VM includes this disk. */
+  readonly included: boolean;
+  /** The disk's own `backup` option: "off" excludes it, "on" includes it, null when not set. */
+  readonly backupOption: "on" | "off" | null;
+  /** The volume is a physical device or a raw path. */
+  readonly physical: boolean;
+}
+
 export interface HypervisorCapabilities {
   readonly power: { readonly start: boolean; readonly shutdown: boolean; readonly reboot: boolean };
   readonly snapshots: {
@@ -245,6 +262,11 @@ export interface HypervisorPort {
   backup(ref: VmRef, opts: { storage: string; mode: "snapshot" }): Promise<TaskRef>;
   taskStatus(task: TaskRef): Promise<TaskState>;
   taskLog(task: TaskRef, opts: { fromLine: number }): Promise<TaskLogPage>;
+  /**
+   * Spec 081. The disks of a VM as a backup sees them, in key order; read only. Absent when the
+   * adapter cannot say, and the gate then skips the skip-list check.
+   */
+  backupDisks?(ref: VmRef): Promise<readonly VmBackupDisk[]>;
   /** Present when capabilities().resources. Throws NotFound for a missing VM. */
   vmResources?(ref: VmRef): Promise<VmResources>;
   /** Present when capabilities().metrics. Throws NotFound for a missing VM. */

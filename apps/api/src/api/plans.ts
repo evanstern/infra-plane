@@ -166,12 +166,19 @@ export const planRoutes = (): Hono<ApiEnv> => {
           planVersion: asRecord(raw).planVersion,
           // Where the operator decided (spec 040); written only when the request names it.
           ...(asRecord(raw).via === undefined ? {} : { via: asRecord(raw).via }),
+          // Spec 081 D10: the plan warnings the operator overrides, written to the audit entry.
+          ...(asRecord(raw).overrideWarnings === undefined
+            ? {}
+            : { overrideWarnings: asRecord(raw).overrideWarnings }),
         },
       },
       async (actor) => {
         parseInput(planIdParamSchema, c.req.param());
-        const { planVersion, via } = parseInput(planDecisionRequestSchema, raw);
-        const opts = via === undefined ? {} : { via };
+        const { planVersion, via, overrideWarnings } = parseInput(planDecisionRequestSchema, raw);
+        const opts = {
+          ...(via === undefined ? {} : { via }),
+          ...(overrideWarnings === undefined || decision === "reject" ? {} : { overrideWarnings }),
+        };
         const session = c.get("session");
         const { gate } = c.get("services");
         const plan =

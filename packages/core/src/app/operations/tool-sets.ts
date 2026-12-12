@@ -50,6 +50,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_host_hygiene",
     "list_host_hygiene",
     "host_access_list",
+    "backup_skip_list",
     "list_expiry",
     "gateway_upstreams_list",
     "list_drills",
@@ -140,6 +141,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "postmortem_edit",
   "postmortem_file",
   "postmortem_unfile",
+  // Backup skip list (spec 081): an operator edits which disks a VM backup skips.
+  "backup_skip_set",
+  "backup_skip_remove",
   // Expiry windows (spec 065): an operator tunes when an item is noticed and when a push goes out.
   "expiry_windows_set",
   // MCP gateway (spec 077): an operator edits which servers sit behind the gateway.
@@ -223,6 +227,7 @@ export const portFeatures = (
         | "hygiene"
         | "hostAccess"
         | "incidents"
+        | "backupSkip"
         | "expiry"
         | "gateway"
         | "alerts"
@@ -272,6 +277,8 @@ export const portFeatures = (
     : {}),
   // The incident service exists whenever the record store does (spec 066).
   ...(services.incidents ? { incidents: { configured: true } } : {}),
+  // The skip list exists on the server whatever the hypervisor (spec 081).
+  ...(services.backupSkip ? { backupSkip: { configured: true } } : {}),
   // The expiry service exists when an expiry source is configured (spec 065).
   ...(services.expiry ? { expiry: { configured: true } } : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).

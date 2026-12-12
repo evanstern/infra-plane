@@ -144,12 +144,16 @@ function PlanView({
     return () => clearInterval(id);
   }, [plan.status, reload]);
 
-  async function decide(decision: "approve" | "reject", version: number) {
+  async function decide(
+    decision: "approve" | "reject",
+    version: number,
+    overrideWarnings?: string[],
+  ) {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      await decidePlan(planId, decision, version, csrf);
+      await decidePlan(planId, decision, version, csrf, undefined, overrideWarnings);
       await reload();
     } catch (e) {
       if (e instanceof ApiError && (e.code === "stale-version" || e.status === 409)) {
@@ -224,7 +228,7 @@ function PlanView({
         plan={plan}
         nowMs={nowMs}
         busy={busy}
-        onApprove={(version) => void decide("approve", version)}
+        onApprove={(version, overrides) => void decide("approve", version, overrides)}
         onReject={() => void decide("reject", plan.version)}
         actions={
           plan.status === "approved" ? (

@@ -26,6 +26,7 @@ import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
+import type { BackupSkipService } from "../backups/skip-list.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
@@ -80,6 +81,8 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
   readonly hostAccess?: HostAccessService;
+  /** The backup skip list (spec 081); always present on the server. */
+  readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); always present on the server, with or without upstreams. */
   readonly gateway?: GatewayService;
   /** The restore-drill service; present when drills are configured (spec 049). */

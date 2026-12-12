@@ -2,6 +2,7 @@
 
 import { getAlertGroup, listAlertGroups, listDetectors } from "./alerts.js";
 import { queryAudit, verifyAudit } from "./audit.js";
+import { backupSkipList, backupSkipRemove, backupSkipSet } from "./backup-skip.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
@@ -146,6 +147,9 @@ export const operationRegistry = createRegistry([
   hostAccessDisable,
   hostAccessEnable,
   hostAccessReset,
+  backupSkipList,
+  backupSkipSet,
+  backupSkipRemove,
   listExpiry,
   expirySetWindows,
   gatewayUpstreamsList,

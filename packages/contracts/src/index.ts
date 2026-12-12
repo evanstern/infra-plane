@@ -7,6 +7,7 @@ export * from "./agent-runs.js";
 export * from "./alerts.js";
 export * from "./assist.js";
 export * from "./audit.js";
+export * from "./backup-skip.js";
 export * from "./backups.js";
 export * from "./capture.js";
 export * from "./catalog.js";

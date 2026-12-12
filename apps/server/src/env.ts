@@ -11,6 +11,7 @@ import type {
   AlertService,
   AuditService,
   BackupService,
+  BackupSkipService,
   CatalogService,
   ConsoleSessions,
   CoverageService,
@@ -107,6 +108,8 @@ export interface AppDeps {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
   readonly hostAccess?: HostAccessService;
+  /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
+  readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
   readonly gateway?: GatewayService;
   /** The demo's in-process MCP upstream, built at start-up so its control port and the app share it. */
