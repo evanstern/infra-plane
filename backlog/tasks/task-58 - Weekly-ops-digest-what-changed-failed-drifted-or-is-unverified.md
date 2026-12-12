@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:57:05Z'
+updated_date: '2026-12-12T01:06:44Z'
 labels:
   - placeholder
   - roadmap
@@ -55,4 +55,7 @@ Spec specs/054-weekly-digest. Phase 1 core, job, API; phase 2 web, e2e, screens.
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on the Agents page under Reports, with a Timeline row when a digest is written (docs/design/product/SPEC.md sections 10, 14.4). No design-system additions.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1 (T001-T005) done: 63d8eaa..0a92ffb. Full check 134/135 (store-postgres needs Docker). agent-report record (written once with put), digest.weekly job (effect record) with late-bound report service, five sections through existing services, LLM overviews with citations checked per section, /api/agents/reports, timeline kind report.written. Coverage keeps no history, so Drifted lists gaps open now.
 <!-- SECTION:NOTES:END -->
