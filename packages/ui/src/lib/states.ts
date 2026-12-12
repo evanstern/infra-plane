@@ -18,7 +18,8 @@ export type Family =
   | "Backup flag"
   | "Restore proof"
   | "Check"
-  | "Coverage";
+  | "Coverage"
+  | "Hygiene";
 
 export type Hue =
   | "ok"
@@ -68,7 +69,10 @@ export type IconKey =
   | "Activity"
   | "BellOff"
   | "SquareX"
-  | "CircleMinus";
+  | "CircleMinus"
+  | "ArrowUpCircle"
+  | "ShieldAlert"
+  | "RotateCcw";
 
 export interface StateEntry {
   readonly family: Family;
@@ -181,6 +185,16 @@ export const STATES: readonly StateEntry[] = [
   entry("Coverage", "gap", "SquareX", "action", "solid"),
   entry("Coverage", "not-applicable", "CircleMinus", "neutral", "pale", {
     label: "not applicable",
+  }),
+
+  // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
+  entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),
+  entry("Hygiene", "updates", "ArrowUpCircle", "info", "mid", { label: "updates pending" }),
+  entry("Hygiene", "security", "ShieldAlert", "action", "solid", { label: "security updates" }),
+  entry("Hygiene", "reboot", "RotateCcw", "action", "solid", { label: "reboot required" }),
+  entry("Hygiene", "unknown", "CircleHelp", "unknown", "pale", {
+    label: "not collected",
+    dashed: true,
   }),
 ];
 
