@@ -10,11 +10,18 @@ import {
   goldenSetSchema,
   type ThresholdFailure,
 } from "@infra-plane/contracts";
-import { checkThresholds, createQa, type EvalRunResult, runGoldenSet } from "@infra-plane/core";
+import {
+  checkThresholds,
+  createInventoryService,
+  createQa,
+  type EvalRunResult,
+  runGoldenSet,
+} from "@infra-plane/core";
 import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createFakeSource, DEMO_CORPUS, DEMO_SOURCE_NAME } from "@infra-plane/source-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
+import { buildEntityNames } from "./entity-names.js";
 import { fakeHistorySource } from "./history-wiring.js";
 import { fakeNotesSource } from "./mcp-sources-wiring.js";
 import { realQaFactories } from "./qa-wiring.js";
@@ -67,7 +74,10 @@ export const runDemoEval = async (
   const store = createMemoryStore();
   const docs = createFakeSource({ name: DEMO_SOURCE_NAME, kind: "document", items: DEMO_CORPUS });
   for (const id of options.removeItems ?? []) docs.removeItem(id);
-  const live = realQaFactories.sourceHypervisor(createFakeHypervisor(), {
+  const hypervisor = createFakeHypervisor();
+  const inventory = createInventoryService(hypervisor, { clock: () => new Date() });
+  await inventory.refreshNow();
+  const live = realQaFactories.sourceHypervisor(hypervisor, {
     uiBaseUrl: "http://localhost:8080",
   });
   const qa = createQa({
@@ -75,6 +85,8 @@ export const runDemoEval = async (
     llm: createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }),
     // The demo notes are a personal source: only a case that declares it searches them (spec 071).
     sources: [docs, fakeHistorySource(), fakeNotesSource(), live],
+    // The names the app passes (spec 091): the fake estate's VM and node names.
+    entityNames: buildEntityNames({ inventory }),
     sourceDeadlineMs: 2_000,
     maxTurns: 10,
     clock: () => new Date(),
