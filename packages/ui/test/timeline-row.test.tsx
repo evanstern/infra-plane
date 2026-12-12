@@ -80,6 +80,13 @@ describe("TimelineRow", () => {
     expect(screen.queryByRole("link", { name: /Open:/ })).toBeNull();
   });
 
+  it("links a share entity to its estate page", () => {
+    row({ entity: "share:nas-a/media", link: null });
+    expect(screen.getByRole("link", { name: "share:nas-a/media" }).getAttribute("href")).toBe(
+      "/estate/shares/nas-a/media",
+    );
+  });
+
   it("does not link an entity that has no page", () => {
     row({ entity: "service:db", link: null });
     expect(screen.getByText("service:db").closest("a")).toBeNull();

@@ -109,4 +109,13 @@ describe("entity keys", () => {
     expect(entityKindOf("stack:h/s")).toBe("stack");
     expect(entityKindOf("workload:h/w")).toBe("workload");
   });
+
+  it("parses the share key by instance and share, and refuses a key without both", () => {
+    expect(parseEntityKey("share:nas-a/media")).toBe("share:nas-a/media");
+    expect(parseEntityKey("share:nas-a/media/sub")).toBe("share:nas-a/media/sub");
+    for (const bad of ["share:", "share:media", "share:nas-a/", "share:/media"]) {
+      expect(parseEntityKey(bad)).toBeNull();
+    }
+    expect(entityKindOf("share:nas-a/media")).toBe("share");
+  });
 });

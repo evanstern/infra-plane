@@ -1,0 +1,114 @@
+[
+  {
+    "name": "list_storage",
+    "description": "Lists the storage instances (adapter, reachable, last read time, error code), the mount probes, and every share with its volume, use, quota, Capacity state (ok, filling, full, unknown), fill date and the client mounts that use it with their probed state. `instance` keeps only that instance's shares. An unreachable instance keeps its last good read.",
+    "effect": "read",
+    "hints": {
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "requires": {
+      "port": "storage",
+      "feature": "configured"
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "instance": {
+          "description": "Only this storage instance's shares.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_share",
+    "description": "Reads one share: its volume, use and quota, Capacity state and fill date, the client mounts with their probed state, and its forecast with the samples behind it. `share` is <instance>/<share> or the entity key share:<instance>/<share>.",
+    "effect": "read",
+    "hints": {
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "requires": {
+      "port": "storage",
+      "feature": "configured"
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "share": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The share, <instance>/<share>, from list_storage."
+        }
+      },
+      "required": ["share"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_storage_forecast",
+    "description": "Reads the capacity forecast of one subject: a share (share:<instance>/<share>), a volume (volume:<instance>/<id>) or a VM disk (vm:<vmid>/disk). It is the least-squares line of used bytes over the window: samples, span, slope per day, the date it reaches the total, percent used and the Capacity state; with the samples behind it.",
+    "effect": "read",
+    "hints": {
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "requires": {
+      "port": "storage",
+      "feature": "configured"
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "description": "share:<instance>/<share>, volume:<instance>/<id> or vm:<vmid>/disk."
+        }
+      },
+      "required": ["subject"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "propose_remount",
+    "description": "Plans a remount of one declared client mount (host and mount point, as list_storage shows them). Nothing changes until an operator approves the plan in the UI and apply_change runs it; the apply unmounts the mount lazily, mounts it again and probes it. Refused when the mount is not declared or its probe cannot remount.",
+    "effect": "change",
+    "hints": {
+      "readOnly": false,
+      "destructive": false,
+      "idempotent": false
+    },
+    "requires": {
+      "port": "storage",
+      "feature": "remount"
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The client host, as declared."
+        },
+        "mountPoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The mount point on that host, for example /mnt/media."
+        }
+      },
+      "required": ["host", "mountPoint"],
+      "additionalProperties": false
+    }
+  }
+]

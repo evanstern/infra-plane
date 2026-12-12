@@ -10,7 +10,7 @@ import type {
 } from "@infra-plane/contracts";
 
 export interface PillSpec {
-  family: "VM" | "Step" | "Verification";
+  family: "VM" | "Step" | "Verification" | "Check" | "Capacity";
   state: string;
   detail?: string;
 }

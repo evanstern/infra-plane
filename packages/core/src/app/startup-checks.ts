@@ -23,6 +23,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "host-facts": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
+  "capacity-sample": ["conditionalWrite"],
   // Written once and never updated (D1): no compare-and-set, but it must not be a lossy store.
   "agent-report": ["conditionalWrite"],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.

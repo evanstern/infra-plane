@@ -44,6 +44,18 @@
       "path": "packages/health-fake"
     },
     {
+      "path": "packages/storage-fake"
+    },
+    {
+      "path": "packages/mount-fake"
+    },
+    {
+      "path": "packages/storage-synology"
+    },
+    {
+      "path": "packages/mount-ssh"
+    },
+    {
       "path": "packages/runtime-docker"
     },
     {
@@ -99,6 +111,9 @@
     },
     {
       "path": "packages/source-health"
+    },
+    {
+      "path": "packages/source-storage"
     },
     {
       "path": "packages/source-alerts"
