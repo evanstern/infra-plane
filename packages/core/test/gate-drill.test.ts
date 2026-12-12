@@ -27,7 +27,9 @@ const backupOf = (
 
 const CHECKS = [{ kind: "boot" }, { kind: "agent" }, { kind: "file", path: "/etc/app.conf" }];
 
-const setup = (over: { checks?: unknown } = {}): { h: Harness; drill: StubDrill } => {
+const setup = (
+  over: { checks?: unknown; resolveSecret?: (name: string) => string | undefined } = {},
+): { h: Harness; drill: StubDrill } => {
   const drill = createStubDrill();
   let h!: Harness;
   h = makeHarness({
@@ -37,6 +39,7 @@ const setup = (over: { checks?: unknown } = {}): { h: Harness; drill: StubDrill 
         checks: (over.checks ?? CHECKS) as never,
         bootTimeoutSec: 120,
       }),
+      ...(over.resolveSecret ? { resolveSecret: over.resolveSecret } : {}),
       backups: {
         state: () => stubDrillBackups(h.store, h.now).state(),
         recordDrillProof: (planId, key, input) =>
@@ -126,7 +129,7 @@ describe("drill.run plan", () => {
 
   it("refuses when the adapter cannot restore the backup kind", async () => {
     const { h, drill } = setup();
-    drill.capabilities = () => ({ sources: [], checks: ["boot"] });
+    drill.capabilities = () => ({ sources: [], checks: ["boot"], exec: false });
     expect(await codeOf(planRun(h))).toBe("unsupported");
   });
 
@@ -181,6 +184,94 @@ describe("drill.run apply", () => {
     expect(proof?.outcome).toBe("failed");
     expect(proof?.checks).toContain("file /etc/app.conf: failed");
     expect(drill.live.size).toBe(0);
+  });
+
+  const APP_CHECKS = [
+    { kind: "boot" },
+    { kind: "agent" },
+    { kind: "database", engine: "postgres", query: "select 1", runAs: "postgres" },
+    { kind: "http", url: "http://localhost:8080/health", required: false },
+  ];
+
+  it("a failed advisory check is listed and the proof still passes (spec 067 D6)", async () => {
+    const { h, drill } = setup({ checks: APP_CHECKS });
+    drill.checkStatus.http = "failed";
+    const done = await run(h, await planRun(h));
+    expect(done.outcome).toBe("succeeded");
+    const [proof] = await proofs(h);
+    expect(proof?.outcome).toBe("passed");
+    expect(proof?.checks).toContain("http http://localhost:8080/health: failed (advisory)");
+    expect(proof?.checks).toContain("database postgres: passed");
+  });
+
+  it("a failed required in-guest check fails the proof", async () => {
+    const { h, drill } = setup({ checks: APP_CHECKS });
+    drill.checkStatus.database = "failed";
+    await run(h, await planRun(h));
+    const [proof] = await proofs(h);
+    expect(proof?.outcome).toBe("failed");
+  });
+
+  it("the plan preview lists each new check and how it logs in", async () => {
+    const { h } = setup({
+      checks: [
+        ...APP_CHECKS,
+        {
+          kind: "database",
+          engine: "mysql",
+          query: "select 1",
+          secret: { env: "MYSQL_DRILL_PASSWORD" },
+        },
+      ],
+    });
+    const plan = await planRun(h);
+    expect(plan.expectedResult).toContain("as local user postgres");
+    expect(plan.expectedResult).toContain("with secret MYSQL_DRILL_PASSWORD");
+    expect(plan.expectedResult).toContain("advisory");
+  });
+
+  it("refuses to plan in-guest checks when the adapter has no exec", async () => {
+    const { h, drill } = setup({ checks: APP_CHECKS });
+    drill.exec = false;
+    expect(await codeOf(planRun(h))).toBe("unsupported");
+  });
+
+  it("resolves a secret at apply time, hands it to the probe only, and stores it nowhere", async () => {
+    const value = "pw-value-for-the-test-1234";
+    const { h, drill } = setup({
+      checks: [
+        { kind: "boot" },
+        { kind: "agent" },
+        {
+          kind: "database",
+          engine: "postgres",
+          query: "select 1",
+          secret: { env: "PG_DRILL_PASSWORD" },
+        },
+      ],
+      resolveSecret: (n) => (n === "PG_DRILL_PASSWORD" ? value : undefined),
+    });
+    const plan = await planRun(h);
+    const done = await run(h, plan);
+    expect(drill.secretsSeen).toEqual([{ PG_DRILL_PASSWORD: value }]);
+    const everything = JSON.stringify([
+      plan,
+      done,
+      await proofs(h),
+      await h.store.query("audit", {}, { limit: 500 }),
+    ]);
+    expect(everything).not.toContain(value);
+    expect(everything).toContain("PG_DRILL_PASSWORD");
+  });
+
+  it("an unset secret reaches the probe as no value", async () => {
+    const { h, drill } = setup({
+      checks: [
+        { kind: "database", engine: "postgres", query: "select 1", secret: { env: "NOPE" } },
+      ],
+    });
+    await run(h, await planRun(h));
+    expect(drill.secretsSeen).toEqual([{}]);
   });
 
   it("bounds the stored check results", async () => {

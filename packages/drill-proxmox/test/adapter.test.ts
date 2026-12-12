@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import { DRILL_MARKER_TAG, isPortError } from "@infra-plane/core";
 import { describe, expect, it } from "vitest";
 import { createProxmoxDrillTarget, type ProxmoxDrillTargetOptions } from "../src/index.js";
-import { BACKUP_VOLID, createFakePve, NODE, ordinaryVm, sequence } from "./fixtures/fake-pve.js";
+import {
+  BACKUP_VOLID,
+  type Call,
+  createFakePve,
+  NODE,
+  ordinaryVm,
+  sequence,
+} from "./fixtures/fake-pve.js";
 
 const RANGE = { from: 9900, to: 9902 };
 const BACKUP = {
@@ -301,5 +308,192 @@ describe("proxmox drill: capacity", () => {
     const { fx, port } = make();
     await port.hasFreeId();
     expect(fx.calls.every((c) => c.method === "GET")).toBe(true);
+  });
+});
+
+const commandOf = (call: Call | undefined): string[] => (call?.params?.command ?? []) as string[];
+
+describe("proxmox drill: exec (spec 067)", () => {
+  const PROGRAMS = {
+    psql: (_args: string[], env: string | undefined) =>
+      env?.includes("PGPASSWORD")
+        ? { exitcode: 0, out: "1824\n" }
+        : { exitcode: 2, err: "fe_sendauth: no password supplied" },
+    curl: () => ({ exitcode: 0, out: "ok\n200" }),
+    slow: () => ({ exitcode: 0, out: "done\n" }),
+  };
+  const setup = async (over: (fx: ReturnType<typeof createFakePve>) => void = () => {}) => {
+    const fx = createFakePve();
+    fx.restoredPrograms = PROGRAMS;
+    over(fx);
+    let t = Date.now();
+    const { port } = make(fx, {
+      now: () => t,
+      sleep: async (ms) => {
+        t += ms;
+      },
+    });
+    const target = await port.prepare(BACKUP, { planId: "p" });
+    await port.start(target);
+    fx.calls.length = 0;
+    return { fx, port, target };
+  };
+  const pgCheck = {
+    kind: "database",
+    engine: "postgres",
+    query: "select count(*) from orders",
+    runAs: "postgres",
+    retrySec: 0,
+  } as const;
+
+  it("declares the exec capability and the new check kinds", () => {
+    const { port } = make();
+    expect(port.capabilities().exec).toBe(true);
+    expect(port.capabilities().checks).toEqual(
+      expect.arrayContaining(["command", "http", "database"]),
+    );
+  });
+
+  it("posts exec with the argv as a list, then polls exec-status until exited", async () => {
+    const { fx, port, target } = await setup((f) => {
+      f.execPolls = 2;
+    });
+    const res = await port.probe(
+      target,
+      [{ kind: "http", url: "http://localhost:8080/health", retrySec: 0 }],
+      later(),
+    );
+    expect(res[0]).toMatchObject({ status: "passed", detail: "status 200" });
+    const base = `/nodes/${NODE}/qemu/9900/agent`;
+    expect(sequence(fx.calls)).toEqual([
+      `POST ${base}/exec`,
+      `GET ${base}/exec-status`,
+      `GET ${base}/exec-status`,
+      `GET ${base}/exec-status`,
+    ]);
+    expect(fx.calls[0]?.params).toEqual({
+      command: [
+        "curl",
+        "-sS",
+        "-m",
+        "30",
+        "-w",
+        "\\n%{http_code}",
+        "--",
+        "http://localhost:8080/health",
+      ],
+    });
+  });
+
+  it("passes a secret only in the input data, through a wrapper that reads it", async () => {
+    const secret = "pg-secret-value-xyz";
+    const { fx, port, target } = await setup();
+    const res = await port.probe(
+      target,
+      [{ ...pgCheck, secret: { env: "PG_DRILL_PASSWORD" } }],
+      later(),
+      { PG_DRILL_PASSWORD: secret },
+    );
+    expect(res[0]).toMatchObject({ status: "passed", detail: "1 row, first value 1824" });
+    const exec = fx.calls.find((c) => c.path.endsWith("/agent/exec"));
+    const command = exec?.params?.command as string[];
+    expect(command.slice(0, 2)).toEqual(["/bin/sh", "-c"]);
+    expect(command.slice(3)).toEqual([
+      "sh",
+      "runuser",
+      "-u",
+      "postgres",
+      "--",
+      "psql",
+      "-X",
+      "-w",
+      "-A",
+      "-t",
+      "-q",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-F",
+      "\t",
+      "-c",
+      "select count(*) from orders",
+    ]);
+    expect(exec?.params?.["input-data"]).toBe(`${secret}\n`);
+    // Nowhere else: not in any other parameter, path, or the result.
+    const rest = JSON.stringify([
+      fx.calls.map((c) => [c.path, { ...c.params, "input-data": undefined }]),
+      res,
+    ]);
+    expect(rest).not.toContain(secret);
+  });
+
+  it("a command without an environment sends no input data", async () => {
+    const { fx, port, target } = await setup();
+    await port.probe(
+      target,
+      [{ kind: "database", engine: "postgres", query: "select 1", retrySec: 0 }],
+      later(),
+    );
+    const exec = fx.calls.find((c) => c.path.endsWith("/agent/exec"));
+    expect(exec?.params).not.toHaveProperty("input-data");
+    expect(commandOf(exec)[0]).toBe("psql");
+  });
+
+  it("a program that does not exist is a failed check naming it, not an error", async () => {
+    const { port, target } = await setup((f) => {
+      f.restoredPrograms = {};
+    });
+    const res = await port.probe(target, [pgCheck], later());
+    expect(res[0]).toMatchObject({ status: "failed", detail: "psql not found" });
+  });
+
+  it("falls back to wget when curl does not exist", async () => {
+    const { fx, port, target } = await setup((f) => {
+      f.restoredPrograms = { wget: () => ({ exitcode: 0, out: "ok", err: "  HTTP/1.1 200 OK\n" }) };
+    });
+    const res = await port.probe(
+      target,
+      [{ kind: "http", url: "http://127.0.0.1/", retrySec: 0 }],
+      later(),
+    );
+    expect(res[0]?.status).toBe("passed");
+    const execs = fx.calls.filter((c) => c.path.endsWith("/agent/exec"));
+    expect(commandOf(execs[0])[0]).toBe("curl");
+    expect(commandOf(execs[1])[0]).toBe("wget");
+  });
+
+  it("times out an attempt that never exits", async () => {
+    const { port, target } = await setup((f) => {
+      f.execPolls = 1_000_000;
+    });
+    const res = await port.probe(
+      target,
+      [{ kind: "command", argv: ["slow"], retrySec: 0, timeoutSec: 3 }],
+      later(),
+    );
+    expect(res[0]).toMatchObject({ status: "failed", detail: "timed out after 3 s" });
+  });
+
+  it("marks in-guest checks not-run when the agent check failed", async () => {
+    const { port, target } = await setup((f) => {
+      f.restoredAgent = false;
+    });
+    const res = await port.probe(target, [{ kind: "agent" }, pgCheck], new Date(Date.now() + 20));
+    expect(res.map((r) => r.status)).toEqual(["failed", "not-run"]);
+  });
+
+  it("without an agent check, an unanswered exec fails after the retry window", async () => {
+    const { port, target } = await setup((f) => {
+      f.restoredAgent = false;
+    });
+    const res = await port.probe(target, [{ ...pgCheck, retrySec: 6 }], later());
+    expect(res[0]).toMatchObject({ status: "failed", detail: "the guest agent did not answer" });
+  });
+
+  it("refuses an exec on a target outside the pool before any request", async () => {
+    const { fx, port } = await setup();
+    await expect(port.probe({ id: "100", label: "x" }, [pgCheck], later())).rejects.toSatisfy(
+      forbidden,
+    );
+    expect(fx.calls).toHaveLength(0);
   });
 });

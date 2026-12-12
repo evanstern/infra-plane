@@ -149,6 +149,9 @@ export const startHarness = async (
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
     drillPort?: import("@infra-plane/core").DrillTargetPort;
+    /** Declared drill checks per subject (spec 067) and the environment secret references read. */
+    drillDeclarations?: readonly import("../src/config.js").DrillSubjectEntry[];
+    drillEnv?: Readonly<Record<string, string | undefined>>;
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
@@ -257,7 +260,19 @@ export const startHarness = async (
     sources: config.dependencySources,
   });
   const drills = opts.drillPort
-    ? buildDrills(config, { store, clock, port: opts.drillPort })
+    ? buildDrills(
+        opts.drillDeclarations
+          ? {
+              ...config,
+              drill: {
+                source: "fake",
+                declarationsFile: null,
+                declarations: opts.drillDeclarations,
+              },
+            }
+          : config,
+        { store, clock, port: opts.drillPort, ...(opts.drillEnv ? { env: opts.drillEnv } : {}) },
+      )
     : null;
   const deployService = opts.deploy
     ? createDeployService({
@@ -293,6 +308,7 @@ export const startHarness = async (
           drill: {
             port: drills.port,
             checksFor: (subject: string) => drills.service.checksFor(subject),
+            resolveSecret: drills.resolveSecret,
             backups,
           },
         }
