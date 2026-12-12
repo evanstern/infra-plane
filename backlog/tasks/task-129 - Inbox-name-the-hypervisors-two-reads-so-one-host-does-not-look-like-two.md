@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T06:01:00Z'
-updated_date: '2026-12-12T06:48:00Z'
+updated_date: '2026-12-12T06:50:00Z'
 labels: []
 dependencies: []
 priority: medium
@@ -32,6 +32,8 @@ Found 2026-12-12 in production. The Inbox quiet panel lists two sources, both na
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Reopened 2026-12-12: production shows Hypervisor: VMs. apps/server/src/index.ts builds its own inbox service for the production process and does not pass hypervisorLabel; only the app.ts fallback, which the tests use, does.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
