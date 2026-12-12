@@ -35,7 +35,7 @@
 
 ## Phase 4: Server and API
 
-- [ ] T011 Config `profiles[]` in the IaC file, demo profile for `IP_IAC=fake`; wiring; routes; demo compose; tests
+- [x] T011 Config `profiles[]` in the IaC file, demo profile for `IP_IAC=fake`; wiring; routes; demo compose; tests
 
 ## Phase 5: Web
 

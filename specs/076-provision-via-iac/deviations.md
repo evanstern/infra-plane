@@ -1,4 +1,4 @@
-# Deviations and judgment calls: spec 076, phases 1 to 3 (T001 to T010)
+# Deviations and judgment calls: spec 076, phases 1 to 6 (T001 to T014)
 
 Each entry is a call the spec set left open or a place the build departs from its wording.
 
@@ -55,6 +55,46 @@ Each entry is a call the spec set left open or a place the build departs from it
 - **D20. The redaction test runs the real terraform adapter** against the fake script from the
   iac-terraform fixtures (reached by a relative path from `apps/server/test`), with a git-initialised
   workspace in a temp dir.
+
+## Phase 4 (T011)
+
+- **D21. Where the terraform keys live.** `apply`, `planTtlSec` and `planDir` belong to the runner,
+  not to one workspace (the adapter has one `apply` flag and one plan store), so they sit in a
+  top-level `terraform` object of the IaC file: `{ "terraform": { "apply": true, "planTtlSec": 600,
+  "planDir": "/var/lib/infra-plane/plans" } }`. `applyTimeoutSec` and `copyExclude` are workspace
+  keys, as the adapter has them. `apply` defaults to false, so an existing file cannot start
+  applying.
+- **D22. Profile checks at start-up.** A profile is parsed on its own, so a problem names
+  `profiles[i] "<id>"`, the field path and `docs/provisioning.md`. A profile must name a workspace
+  of the same file and a repository listed in `IP_CHANGE_REPOS` (a pull request needs the write
+  token). A missing template is not a start-up error (the forge is not read at start-up): the
+  profile is listed as unavailable with the path, as the service already does.
+- **D23. Merges are read with the change token.** The history side of `IP_HISTORY_REPOS` is not
+  required: pull request state is read through `createGithubForge` with `IP_HISTORY_*` when set,
+  else with the `IP_CHANGE_REPOS` token and API root, so one write token is enough for a profile.
+- **D24. The web form's confirm card.** `POST /api/provisioning/propose` prepares the card through
+  `createVmProposer` (core), a copy of spec 075's `createImageBumpProposer` for `vm_propose`: a
+  one-turn conversation of the operator holds the pending confirmation; the existing confirm
+  route settles it. `vm_propose` gained no new input.
+- **D25. The demo has its own forge pair.** `IP_IAC=fake` builds a demo change forge
+  (`createDemoForgeChange`, now also holding the demo VM and cloud-init templates) and an empty
+  fake history forge, not the capture wiring's, so provisioning pull request numbers start at 1 and
+  do not collide with the demo history's pull requests. Merging is `ProvisioningDemo.merge`: it
+  records the pull request merged in the history fake with merge commit `demo-merge-<n>` and
+  commits the file into the fake checkout. `IP_PROVISIONING_CONTROL_PORT` (demo compose: 9507)
+  exposes `POST /pulls/<n>/merge` and `/close`; it is refused without `IP_IAC=fake`.
+- **D26. Demo apply.** The fake runner's `onApply` reads `name`, `node`, `cores` and `memory` from
+  the rendered demo file and calls `addVm` on the shared fake hypervisor. The demo profile lives in
+  `apps/server/src/provisioning-wiring.ts`; its workspace is the demo runner's `compute`.
+- **D27. Runners are shared.** The drift checks and provisioning use the same runner instances
+  (`buildDriftChecks` takes `runners`), so a demo apply and a drift check see one checkout.
+- **D28. API errors.** `audited` answers a `ProvisioningError` with its registry code (400 for
+  `vm.field_invalid`, 409 for `vm.name_taken`, and so on) and `details.field`; without a profile
+  the routes answer empty lists, and a preview or propose is 422 `unsupported`. The templates route
+  is `GET /api/hypervisor/templates` answering `{ supported, templates }`.
+- **D29. The vm-proposals.read schedule.** The job kind is offered with a profile; no schedule is
+  created by default (as for every other job kind). An operator creates one on the Schedules page,
+  and the quickstart and the e2e walk do the same, then "Run now".
 
 ## What phase 4 must wire
 

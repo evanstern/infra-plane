@@ -90,6 +90,9 @@ services:
       # packages/mount-fake).
       - "127.0.0.1:9504:9504"
       - "127.0.0.1:9505:9505"
+      # Out-of-band control of the demo forge's merge (spec 076: POST /pulls/<number>/merge marks
+      # a fake pull request merged and commits its file into the demo checkout).
+      - "127.0.0.1:9507:9507"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -153,6 +156,10 @@ services:
       # (placeholder resource names). Nothing runs and no repository is read. Reconcile is switched
       # per stack in the app (quickstart 3).
       IP_IAC: fake
+      # Provision a VM through IaC (spec 076): with IP_IAC=fake the demo has one profile (demo-vm),
+      # its template seeded in the demo forge, and an apply that adds the VM to the fake
+      # hypervisor. Nothing runs and no repository or forge is contacted.
+      IP_PROVISIONING_CONTROL_PORT: "9507"
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake

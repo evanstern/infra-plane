@@ -37,6 +37,7 @@ import type {
   KnowledgeStorePort,
   LogService,
   NetworkService,
+  ProvisioningService,
   Qa,
   QaCapture,
   QaConfirmations,
@@ -49,6 +50,7 @@ import type {
   SecretsService,
   StorageService,
   TimelineService,
+  VmProposer,
   VmResourcesService,
   VmTranscodesService,
 } from "@infra-plane/core";
@@ -117,6 +119,12 @@ export interface AppDeps {
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */
   readonly network?: NetworkService;
+  /** Provision a VM through IaC (spec 076); createApp builds it from the configuration when omitted. */
+  readonly provisioning?: ProvisioningService;
+  /** The `vm-proposals.read` job kind (spec 076); built with the service and given to the scheduler. */
+  readonly provisioningJob?: JobKind;
+  /** The IaC runners provisioning and the drift checks share (spec 076). */
+  readonly iacRunners?: readonly import("@infra-plane/core").IacRunnerPort[];
   /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
   readonly catalogHolder?: { current: CatalogService | undefined };
   /** The `network.read` job kind; present with the network service. */
@@ -181,6 +189,8 @@ export interface AppServices extends AppDeps {
   readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit, backup, schedule-run and report sources. */
   readonly timeline: TimelineService;
+  /** Prepares the confirm card of "Open draft PR" (spec 076); only useful with `provisioning`. */
+  readonly vmProposals: VmProposer;
   /** The dependency map and blast radius (spec 055); wired whenever the hypervisor is. */
   readonly dependencies?: DependencyService;
   /** Agent reports: weekly digests (spec 054). */

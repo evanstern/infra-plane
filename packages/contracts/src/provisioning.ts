@@ -431,3 +431,10 @@ export const hvTemplateViewSchema = z.object({
   clones: z.array(z.number().int()).nullable(),
 });
 export type HvTemplateView = z.infer<typeof hvTemplateViewSchema>;
+
+/** GET /api/hypervisor/templates: `supported` is false when the hypervisor cannot list templates. */
+export const hvTemplatesResponseSchema = z.object({
+  supported: z.boolean(),
+  templates: z.array(hvTemplateViewSchema),
+});
+export type HvTemplatesResponse = z.infer<typeof hvTemplatesResponseSchema>;

@@ -50,6 +50,7 @@ import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
+import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
@@ -148,6 +149,7 @@ const main = async (): Promise<void> => {
     drillJob,
     deploys,
     network: networkWiring,
+    provisioning: provisioningWiring,
     deployRunners,
     monitoring,
     storage,
@@ -280,6 +282,7 @@ const main = async (): Promise<void> => {
       ...(drift ? { drift } : {}),
       ...(deploys ? { deploys } : {}),
       ...(deployRunners ? { deployRunners } : {}),
+      ...(provisioningWiring ? { runners: provisioningWiring.runners } : {}),
     }) ?? undefined;
   const driftChecks = driftChecksBuilt?.service;
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
@@ -324,6 +327,7 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -375,6 +379,7 @@ const main = async (): Promise<void> => {
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
+    ...(provisioningWiring ? { provisioningJob: provisioningWiring.job } : {}),
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -388,7 +393,14 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined, network),
+    timeline: buildTimeline(
+      store,
+      backups,
+      alerts !== undefined,
+      deploys ?? undefined,
+      network,
+      provisioningWiring?.service,
+    ),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
@@ -399,6 +411,7 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
     scheduler,
     ...(logs ? { logs } : {}),
     ...(runtime ? { runtime } : {}),
@@ -432,6 +445,13 @@ const main = async (): Promise<void> => {
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    ...(provisioningWiring
+      ? {
+          provisioning: provisioningWiring.service,
+          provisioningJob: provisioningWiring.job,
+          iacRunners: provisioningWiring.runners,
+        }
+      : {}),
     catalogHolder,
     ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
@@ -447,6 +467,8 @@ const main = async (): Promise<void> => {
     scheduler,
     reportBinding,
   });
+  // Demo only: a port that merges a fake pull request (IP_IAC=fake; spec 076 quickstart step 3).
+  const provisioningControl = await startConfiguredProvisioningControl(provisioningWiring?.demo);
   backups.start();
   const stopTicker = startTicker({
     service: scheduler,
@@ -490,6 +512,7 @@ const main = async (): Promise<void> => {
     void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();
+    void provisioningControl?.close();
     void logsControl?.close();
     server.close(() => {
       void drain([gate.idle(), qaService.idle()], SHUTDOWN_GRACE_MS)

@@ -31,6 +31,7 @@ import type {
   KeepRule,
   LogService,
   NetworkService,
+  ProvisioningService,
   Qa,
   QaCapture,
   QaConfirmations,
@@ -43,6 +44,7 @@ import type {
   SecretsService,
   StorageService,
   TimelineService,
+  VmProposer,
   VmResourcesService,
   VmTranscodesService,
 } from "@infra-plane/core";
@@ -106,6 +108,10 @@ export interface ApiServices {
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records; absent when no instance is configured (spec 074). */
   readonly network?: NetworkService;
+  /** Provision a VM through IaC; absent when no profile is configured (spec 076). */
+  readonly provisioning?: ProvisioningService;
+  /** Prepares the confirm card of "Open draft PR" (spec 076). */
+  readonly vmProposals: VmProposer;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
