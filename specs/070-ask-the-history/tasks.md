@@ -2,11 +2,11 @@
 
 ## Phase 1: Port, adapters, source
 
-- [ ] T001 Port and types; tests
-- [ ] T002 Fake forge adapter with demo commits and pull requests
-- [ ] T003 GitHub adapter with base URL, deadlines, rate-limit mapping; contract tests on fixtures
-- [ ] T004 History context source (search, fetch, versions, stale, cache); tests
-- [ ] T005 Untrusted-text test (D6)
+- [x] T001 Port and types; tests
+- [x] T002 Fake forge adapter with demo commits and pull requests
+- [x] T003 GitHub adapter with base URL, deadlines, rate-limit mapping; contract tests on fixtures
+- [x] T004 History context source (search, fetch, versions, stale, cache); tests
+- [x] T005 Untrusted-text test (D6)
 
 ## Phase 2: Wiring, profile, evals, docs
 
