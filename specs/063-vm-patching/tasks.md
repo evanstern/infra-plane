@@ -11,6 +11,6 @@ Commit as `TASK-104 T0xx: <summary>`. Tests first.
 ## Phase 2: Web
 
 - [x] T003 Web tests, then build: hygiene section actions, not-set-up state, inbox secondary action, plan card package list and reboot hand-off
-- [ ] T004 e2e (not run locally)
+- [x] T004 e2e (not run locally)
 - [ ] T005 Screenshots into `specs/063-vm-patching/screens/`
 - [ ] T006 `pnpm check` and record totals
