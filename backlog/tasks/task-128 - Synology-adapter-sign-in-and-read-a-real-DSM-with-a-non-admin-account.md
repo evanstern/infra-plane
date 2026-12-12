@@ -1,0 +1,29 @@
+---
+id: TASK-128
+title: 'Synology adapter: sign in and read a real DSM with a non-admin account'
+status: In Progress
+assignee:
+  - '@claude'
+created_date: '2026-12-12T05:50:00Z'
+labels:
+  - storage
+dependencies: []
+priority: high
+ordinal: 122000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Found 2026-12-12 on the first read of a real NAS (DSM 7.1.1). DSM refuses the login with error 402 because the adapter sends a session name that is no DSM application. Without it the login succeeds. DSM then refuses SYNO.Storage.CGI.Storage and SYNO.Core.Share with error 105, because the account is not an administrator. File Station's list_share answers with the shares the account may read and the volume's total and free space. docs/storage.md tells the operator to use a non-admin account, so the feature cannot work as documented. Spec: specs/074-synology-non-admin
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The login sends no session name
+- [ ] #2 When DSM refuses the admin calls with 105, volumes and shares are read through File Station
+- [ ] #3 An administrator account still reads volume health, quotas and share use
+- [ ] #4 The fixture server answers as the real DSM did for both kinds of account
+- [ ] #5 docs/storage.md says what a non-admin account gives and which application rights it needs
+- [ ] #6 The built adapter reads the real NAS, read-only
+<!-- AC:END -->
