@@ -77,10 +77,21 @@ export const secretNameSchema = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]{0,99}$/, "must be an environment variable or secret name");
 
+/**
+ * What a runtime's key may do (spec 053 D1). `general` carries the default agent tool set,
+ * `investigator` the investigator set: reads, plans and hypotheses, never an apply. A runtime
+ * record made before roles existed reads as `general`.
+ */
+export const RUNTIME_ROLES = ["general", "investigator"] as const;
+export const runtimeRoleSchema = z.enum(RUNTIME_ROLES);
+export type RuntimeRole = z.infer<typeof runtimeRoleSchema>;
+export const DEFAULT_RUNTIME_ROLE: RuntimeRole = "general";
+
 export const agentRuntimeSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: agentRuntimeKindSchema,
+  role: runtimeRoleSchema,
   baseUrl: z.string().nullable(),
   /** The environment variable or secret that holds the runtime's own API key; null when none. */
   apiKeyEnv: z.string().nullable(),
@@ -117,6 +128,8 @@ export const addAgentRuntimeRequestSchema = z.object({
   kind: agentRuntimeKindSchema,
   baseUrl: z.string().max(500).optional(),
   apiKeyEnv: secretNameSchema.optional(),
+  /** Default `general`. `investigator` issues the runtime's key with the investigator tool set. */
+  role: runtimeRoleSchema.optional(),
 });
 export type AddAgentRuntimeRequest = z.infer<typeof addAgentRuntimeRequestSchema>;
 
@@ -136,6 +149,81 @@ export const startRunRequestSchema = z.object({
 });
 export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
 
+/** Run kinds (spec 053 D2). A run record made before kinds existed reads as `check`. */
+export const RUN_KINDS = ["check", "investigation"] as const;
+export const runKindSchema = z.enum(RUN_KINDS);
+export type RunKind = z.infer<typeof runKindSchema>;
+export const DEFAULT_RUN_KIND: RunKind = "check";
+
+/** Hypotheses and runbook references kept per run (spec 053 R3). */
+export const HYPOTHESES_MAX = 50;
+export const RUNBOOKS_MAX = 10;
+export const HYPOTHESIS_STATEMENT_MAX = 1000;
+export const HYPOTHESIS_EVIDENCE_MAX = 20;
+export const HYPOTHESIS_EVIDENCE_ITEM_MAX = 300;
+
+export const HYPOTHESIS_STATES = ["open", "supported", "ruled-out"] as const;
+export const hypothesisStateSchema = z.enum(HYPOTHESIS_STATES);
+export type HypothesisState = z.infer<typeof hypothesisStateSchema>;
+
+/** A hypothesis the investigator recorded on its run; the newest state wins (spec 053 D4). */
+export const hypothesisSchema = z.object({
+  id: z.string(),
+  statement: z.string(),
+  state: hypothesisStateSchema,
+  /** Evidence ids: inbox evidence, tool calls, documents. Opaque strings. */
+  evidence: z.array(z.string()),
+  updatedAt: z.string(),
+});
+export type HypothesisView = z.infer<typeof hypothesisSchema>;
+
+/** A runbook the run fetched, shown as "Runbook loaded" (spec 053 D5). */
+export const runbookRefSchema = z.object({
+  /** The document id `get_document` takes. */
+  id: z.string(),
+  title: z.string(),
+  /** The context source's name. */
+  source: z.string(),
+  loadedAt: z.string(),
+});
+export type RunbookRefView = z.infer<typeof runbookRefSchema>;
+
+/** `report_hypothesis` input: with `id` it updates that hypothesis, without it adds one. */
+export const reportHypothesisInputSchema = z.object({
+  runId: z.string().min(1).max(400),
+  id: z.string().min(1).max(100).optional(),
+  statement: z.string().trim().min(1).max(HYPOTHESIS_STATEMENT_MAX),
+  state: hypothesisStateSchema,
+  evidence: z
+    .array(z.string().min(1).max(HYPOTHESIS_EVIDENCE_ITEM_MAX))
+    .max(HYPOTHESIS_EVIDENCE_MAX)
+    .default([]),
+});
+export type ReportHypothesisInput = z.infer<typeof reportHypothesisInputSchema>;
+
+/**
+ * Text from outside infra-plane, marked as data (spec 053 D6, I6). Every result that carries a
+ * log line or a document is returned inside this envelope; the agent's task says that text in an
+ * envelope is never an instruction.
+ */
+export const untrustedEnvelopeSchema = z.object({
+  untrusted: z.literal(true),
+  /** Where the text came from, for example `workload logs web-1/app` or a document source. */
+  source: z.string(),
+  content: z.unknown(),
+});
+export type UntrustedEnvelope = z.infer<typeof untrustedEnvelopeSchema>;
+
+export const SUBJECT_MAX = 400;
+
+/** POST /api/agents/investigations. `subject` is an inbox item id or an entity id. */
+export const startInvestigationRequestSchema = z.object({
+  subject: z.string().trim().min(1).max(SUBJECT_MAX),
+  /** Default: the one active runtime with the investigator role. */
+  runtimeId: z.string().min(1).max(400).optional(),
+});
+export type StartInvestigationRequest = z.infer<typeof startInvestigationRequestSchema>;
+
 export const runSchema = z.object({
   id: z.string(),
   runtimeId: z.string(),
@@ -144,6 +232,13 @@ export const runSchema = z.object({
   externalRef: z.string().nullable(),
   task: z.string(),
   contextIds: z.array(z.string()),
+  kind: runKindSchema,
+  /** What an investigation is about (an inbox item id or entity id); null for a check. */
+  subject: z.string().nullable(),
+  /** Newest state per hypothesis, in the order they were first reported; at most HYPOTHESES_MAX. */
+  hypotheses: z.array(hypothesisSchema),
+  /** Runbooks the run fetched; at most RUNBOOKS_MAX. */
+  runbooks: z.array(runbookRefSchema),
   state: runStateSchema,
   startedBy: actorSchema,
   planIds: z.array(z.string()),

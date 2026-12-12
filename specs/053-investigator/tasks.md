@@ -2,7 +2,7 @@
 
 ## Phase 1: Core, MCP, API
 
-- [ ] T001 Contracts: run kind and subject, hypothesis, runbook ref, untrusted envelope,
+- [x] T001 Contracts: run kind and subject, hypothesis, runbook ref, untrusted envelope,
       runtime role; tests
 - [ ] T002 Core: `agent.investigator` tool set; runtime role on add issues the key with it
 - [ ] T003 Core: untrusted envelope on get_workload_logs, get_task_log and the new document
