@@ -45,3 +45,32 @@ Recorded by the implementer of phases 1 to 3 (T001 to T008).
   (22 to 24, 27 to 29, 21 to 23). The operations are offered when `services.dependencies` exists
   (`requires: { port: "dependencies", feature: "graph" }`), which the server wires whenever the
   hypervisor is configured.
+
+Recorded by the implementer of phases 3b to 6 (T008a to T014).
+
+- **D12. A named source whose port is absent reports `missing`; a source left out reports nothing.**
+  `createDependencyService` takes `enabled` (the config list). Without it every built-in source is
+  built as before. With it, a source not named is not read and not listed; a named `catalog` with no
+  catalog port gets a source that fails with "The service catalog is not configured." (the runtime
+  and hypervisor sources already fail on their own when unconfigured). `loadConfig` yields
+  `dependencySources: string[] | null` (null when unset or blank).
+- **D13. No top-bar section for the map.** `sections.ts` lists the top-bar links; adding a "Map"
+  link would change the bar the shell tests and e2e pin, and `/estate/map` already belongs to the
+  Estate section (`sectionFor`). The map is linked from the Estate page (next to "Nodes and VMs"
+  and in its loading state) instead. The `available` flag is untouched.
+- **D14. Blast radius in the chat block is on the `full` variant only.** The `row` and `compact`
+  variants carry no approve control and no steps; the compact (destructive) block links to the plan
+  page, where the card shows the list. `blastRadius` is optional on the `full` payload.
+- **D15. Edit-form datalist is not wired.** `ServiceForm` takes an optional `knownServices` prop that
+  offers catalog names while writing a dependency, but no caller passes it yet; any name is accepted
+  and the tabs show "unknown service". Wiring needs the catalog list on the edit page.
+- **D16. "Unknown service" is decided in the tab, not the API.** The tab compares a `service:<name>`
+  target with the catalog list it reads (`getServices`); when that read fails the tag is left off.
+- **D17. Map selection rides `?entity=<key>`** so the `estate.map` profile's context (an optional
+  dependency entity key) sees it. The map highlights from `GET /api/blast-radius` (default action:
+  the entity goes away); workloads have no column, so the highlighted count can be lower than the
+  list's count, which includes workloads.
+- **D18. e2e step 5 (asking the assistant) is not walked.** It needs the model; the same answer is
+  covered by the `get_blast_radius` tool tests (T006, T008). e2e could not be run here.
+- **D19. Tests T009 to T012 were run red first** (component, tab, form, map and profile suites were
+  written before their code and failed on the missing import or behaviour).

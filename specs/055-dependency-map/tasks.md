@@ -47,4 +47,4 @@
 ## Phase 6: E2E and docs
 
 - [x] T013 e2e/dependencies.spec.ts (quickstart 1 to 4; sign in with returnTo at the target page)
-- [ ] T014 docs per FR-015: `docs/dependencies.md` (one section per source: reads, config key, example, verify), service catalog `dependsOn` in `docs/service-catalog.md`, README
+- [x] T014 docs per FR-015: `docs/dependencies.md` (one section per source: reads, config key, example, verify), service catalog `dependsOn` in `docs/service-catalog.md`, README
