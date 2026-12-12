@@ -59,8 +59,8 @@ export const RUN_EVENT_TYPES = [
   "error",
 ] as const;
 
-/** Adapter kinds. `hermes` is the first real adapter (phase 2). */
-export const AGENT_RUNTIME_KINDS = ["fake", "hermes"] as const;
+/** Adapter kinds. `hermes` is the first real adapter (phase 2); `paperclip` and `openclaw` follow (spec 079). */
+export const AGENT_RUNTIME_KINDS = ["fake", "hermes", "paperclip", "openclaw"] as const;
 export const agentRuntimeKindSchema = z.enum(AGENT_RUNTIME_KINDS);
 export type AgentRuntimeKind = z.infer<typeof agentRuntimeKindSchema>;
 
@@ -100,6 +100,8 @@ export const agentRuntimeSchema = z.object({
   keyPrefix: z.string(),
   createdAt: z.string(),
   revokedAt: z.string().nullable(),
+  /** What the adapter can do; null when the adapter cannot be built (a missing key variable). */
+  capabilities: agentRuntimeCapabilitiesSchema.nullable().optional(),
 });
 export type AgentRuntimeView = z.infer<typeof agentRuntimeSchema>;
 
@@ -118,6 +120,15 @@ export const createdAgentRuntimeSchema = z.object({
   mcpUrl: z.string(),
 });
 export type CreatedAgentRuntime = z.infer<typeof createdAgentRuntimeSchema>;
+
+/** POST /api/agents/runtimes/:id/check: a cheap read on the runtime. `detail` never holds a secret. */
+export const agentRuntimeCheckSchema = z.object({
+  ok: z.boolean(),
+  /** `Reachable`, or the failure's port code, for example `Unreachable` or `Forbidden`. */
+  status: z.string(),
+  detail: z.string(),
+});
+export type AgentRuntimeCheck = z.infer<typeof agentRuntimeCheckSchema>;
 
 export const revokedAgentRuntimeSchema = z.object({ runtime: agentRuntimeSchema });
 export type RevokedAgentRuntime = z.infer<typeof revokedAgentRuntimeSchema>;

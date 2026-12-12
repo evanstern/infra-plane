@@ -16,7 +16,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useCsrf } from "~/components/vm-actions";
 import {
   type AgentRuntime,
+  type AgentRuntimeCheck,
   addAgentRuntime,
+  checkAgentRuntime,
   formatTime,
   listAgentRuntimes,
   revokeAgentRuntime,
@@ -36,6 +38,15 @@ const ROLES: readonly { value: RuntimeRole; label: string; hint: string }[] = [
 ];
 
 const roleLabel = (role: RuntimeRole): string => ROLES.find((r) => r.value === role)?.label ?? role;
+
+/** What an adapter can do, as short words: how events arrive, then cancel and resume. */
+export const capabilityWords = (c: NonNullable<AgentRuntime["capabilities"]>): string[] => [
+  c.stream ? "streams events" : "polls events",
+  ...(c.cancel ? ["cancel"] : []),
+  ...(c.resume ? ["resume"] : []),
+];
+
+type CheckState = { pending: true } | { pending: false; result: AgentRuntimeCheck | null };
 
 const needsBaseUrl = (kind: AgentRuntimeKind): boolean => kind !== "fake";
 
@@ -59,6 +70,7 @@ export function AgentRuntimesSettings() {
     null,
   );
   const [copied, setCopied] = useState(false);
+  const [checks, setChecks] = useState<Record<string, CheckState>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -114,6 +126,23 @@ export function AgentRuntimesSettings() {
       setError(messageOf(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function onCheck(id: string) {
+    setChecks((c) => ({ ...c, [id]: { pending: true } }));
+    try {
+      const result = await checkAgentRuntime(id, csrf);
+      setChecks((c) => ({ ...c, [id]: { pending: false, result } }));
+    } catch (e) {
+      // A failed call shows as not reachable; the message never holds a secret.
+      setChecks((c) => ({
+        ...c,
+        [id]: {
+          pending: false,
+          result: { ok: false, status: "Unreachable", detail: messageOf(e) },
+        },
+      }));
     }
   }
 
@@ -271,6 +300,7 @@ export function AgentRuntimesSettings() {
                 <TableHead>Name</TableHead>
                 <TableHead>Kind</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead>Capabilities</TableHead>
                 <TableHead>Base URL</TableHead>
                 <TableHead>Key variable</TableHead>
                 <TableHead>Agent key</TableHead>
@@ -285,6 +315,9 @@ export function AgentRuntimesSettings() {
                   <TableCell className="font-medium">{r.name}</TableCell>
                   <TableCell className="mono">{r.kind}</TableCell>
                   <TableCell data-slot="runtime-role">{roleLabel(r.role)}</TableCell>
+                  <TableCell data-slot="runtime-capabilities" className="text-sm">
+                    {r.capabilities ? capabilityWords(r.capabilities).join(", ") : "-"}
+                  </TableCell>
                   <TableCell className="mono">{r.baseUrl ?? "-"}</TableCell>
                   <TableCell className="mono">{r.apiKeyEnv ?? "-"}</TableCell>
                   <TableCell className="mono">{r.keyPrefix}</TableCell>
@@ -294,16 +327,29 @@ export function AgentRuntimesSettings() {
                   </TableCell>
                   <TableCell className="text-right">
                     {r.revokedAt ? null : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        aria-label={`Revoke ${r.name}`}
-                        onClick={() => void onRevoke(r.id)}
-                      >
-                        Revoke
-                      </Button>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <CheckResult state={checks[r.id]} name={r.name} />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busy || checks[r.id]?.pending === true}
+                          aria-label={`Check ${r.name}`}
+                          onClick={() => void onCheck(r.id)}
+                        >
+                          Check
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          aria-label={`Revoke ${r.name}`}
+                          onClick={() => void onRevoke(r.id)}
+                        >
+                          Revoke
+                        </Button>
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>
@@ -313,5 +359,28 @@ export function AgentRuntimesSettings() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function CheckResult({ state, name }: { state: CheckState | undefined; name: string }) {
+  if (!state) return null;
+  if (state.pending) {
+    return (
+      <span role="status" className="text-xs text-fg-muted">
+        Checking...
+      </span>
+    );
+  }
+  const r = state.result;
+  if (!r) return null;
+  return (
+    <span
+      role="status"
+      data-slot="runtime-check"
+      aria-label={`Check result for ${name}`}
+      className={`text-xs ${r.ok ? "text-fg-muted" : "text-destructive"}`}
+    >
+      {r.ok ? r.status : `${r.status}: ${r.detail}`}
+    </span>
   );
 }

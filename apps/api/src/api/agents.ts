@@ -6,6 +6,7 @@
 // GET  /api/agents/runtimes               → { runtimes, kinds }
 // POST /api/agents/runtimes { name, kind, baseUrl?, apiKeyEnv? } → 201 { runtime, secret, mcpUrl }
 // POST /api/agents/runtimes/:id/revoke    → { runtime }
+// POST /api/agents/runtimes/:id/check     → { ok, status, detail }   (spec 079 D4)
 // GET  /api/agents/runs ?state&cursor     → { runs, nextCursor }
 // POST /api/agents/runs { task, runtimeId?, contextIds?, idempotencyKey? } → 201 RunView
 // POST /api/agents/investigations { subject, runtimeId? } → 201 RunView (the open one when there is)
@@ -18,6 +19,7 @@
 import {
   type AgentReportList,
   type AgentReportView,
+  type AgentRuntimeCheck,
   type AgentRuntimeList,
   addAgentRuntimeRequestSchema,
   agentRuntimeIdParamSchema,
@@ -56,8 +58,15 @@ export const agentRoutes = (): Hono<ApiEnv> => {
     audited(c, "agent.runtime.list", {}, async () => {
       const { agentRuntimes } = c.get("services");
       const runtimes = await agentRuntimes.list();
+      // What each adapter can do (spec 079 D4); null for a revoked runtime or one that cannot be built.
+      const views = await Promise.all(
+        runtimes.map(async (r) => ({
+          ...agentRuntimeView(r),
+          capabilities: r.revokedAt === null ? await agentRuntimes.capabilities(r.id) : null,
+        })),
+      );
       return c.json({
-        runtimes: runtimes.map(agentRuntimeView),
+        runtimes: views,
         kinds: agentRuntimes.kinds(),
       } as DeepReadonly<AgentRuntimeList>);
     }),
@@ -104,6 +113,18 @@ export const agentRoutes = (): Hono<ApiEnv> => {
       const runtime = await c.get("services").agentRuntimes.revoke(id);
       if (!runtime) throw new GateError("not-found", "no such agent runtime");
       return c.json({ runtime: agentRuntimeView(runtime) } as DeepReadonly<RevokedAgentRuntime>);
+    });
+  });
+
+  // A cheap read on the runtime (spec 079 D4). The answer names a port code and fixed text; the
+  // runtime's key never reaches it.
+  r.post("/runtimes/:id/check", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "agent.runtime.check", { target: { agentRuntimeId: id } }, async () => {
+      parseInput(agentRuntimeIdParamSchema, c.req.param());
+      const out = await c.get("services").agentRuntimes.check(id);
+      if (!out) throw new GateError("not-found", "no such agent runtime");
+      return c.json(out satisfies DeepReadonly<AgentRuntimeCheck>);
     });
   });
 
