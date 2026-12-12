@@ -647,6 +647,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/mount-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/mount-ssh:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/runtime-docker:
     dependencies:
       '@infra-plane/core':
@@ -747,6 +767,26 @@ importers:
       '@infra-plane/runtime-fake':
         specifier: workspace:*
         version: link:../runtime-fake
+
+  packages/storage-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/storage-synology:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/store-memory:
     dependencies:

@@ -210,6 +210,15 @@ describe("deployment file", () => {
     ).toBe(false);
   });
 
+  it("refuses a mount point with a .. segment", () => {
+    expect(
+      storageConfigFileSchema.safeParse({
+        ...file,
+        mounts: [{ ...file.mounts[0], mountPoint: "/mnt/../etc" }],
+      }).success,
+    ).toBe(false);
+  });
+
   it("names a credential by environment variable, never by value", () => {
     expect(mountProbeConfigSchema.safeParse(file.probes[0]).success).toBe(true);
     expect(

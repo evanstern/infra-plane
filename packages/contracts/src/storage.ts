@@ -150,7 +150,10 @@ export type StorageReport = z.infer<typeof storageReportSchema>;
 /** The params of the `storage.remount` gate action family. */
 export const remountParamsSchema = z.object({
   host: z.string().min(1),
-  mountPoint: z.string().regex(/^\/[A-Za-z0-9._/-]+$/),
+  mountPoint: z
+    .string()
+    .regex(/^\/[A-Za-z0-9._/-]+$/)
+    .refine((s) => !s.split("/").includes("..")),
   share: z.string().min(1),
 });
 export type RemountParams = z.infer<typeof remountParamsSchema>;
@@ -169,6 +172,7 @@ const instanceNameSchema = z
 
 /** A mount point is checked before any adapter uses it (research R4). */
 export const MOUNT_POINT_RE = /^\/[A-Za-z0-9._/-]+$/;
+const safeMountPoint = (s: string): boolean => !s.split("/").includes("..");
 
 export const storageInstanceConfigSchema = z.object({
   name: instanceNameSchema,
@@ -203,7 +207,7 @@ export type MountProbeConfig = z.infer<typeof mountProbeConfigSchema>;
 export const declaredMountSchema = z.object({
   host: z.string().min(1),
   vm: z.number().int().positive().optional(),
-  mountPoint: z.string().regex(MOUNT_POINT_RE),
+  mountPoint: z.string().regex(MOUNT_POINT_RE).refine(safeMountPoint),
   /** `<instance>/<share>`. */
   share: z.string().regex(/^[^/\s]+\/.+$/),
   mode: mountModeSchema.default("rw"),

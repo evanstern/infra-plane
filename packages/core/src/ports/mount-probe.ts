@@ -28,6 +28,13 @@ export interface ProbedMount {
   readonly at: Date;
 }
 
+/** The only mount points an adapter may put on a command line (research R4). */
+const SAFE_MOUNT_POINT = /^\/[A-Za-z0-9._/-]+$/;
+
+/** True for an absolute path of safe characters with no `..` segment. */
+export const isSafeMountPoint = (mountPoint: string): boolean =>
+  SAFE_MOUNT_POINT.test(mountPoint) && !mountPoint.split("/").includes("..");
+
 export interface MountProbePort {
   /** The probe name from configuration. */
   readonly name: string;

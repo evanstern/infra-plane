@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|agent-runtime-fake|agent-runtime-hermes)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|agent-runtime-fake|agent-runtime-hermes)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -107,6 +107,11 @@ const PURE_ADAPTERS = [
   { dir: "packages/health-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/health-gatus", testOnly: new Set(["vitest"]) },
   { dir: "packages/metrics-beszel", testOnly: new Set(["vitest"]) },
+  // Spec 060 (ADR-0032): the storage and mount-probe adapters import the core port and nothing else.
+  { dir: "packages/storage-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/mount-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/storage-synology", testOnly: new Set(["vitest"]) },
+  { dir: "packages/mount-ssh", testOnly: new Set(["vitest"]) },
 ];
 const isAllowedForPureAdapter = (spec) => spec === "@infra-plane/core";
 for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {
