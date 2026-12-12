@@ -48,8 +48,16 @@ describe("entity keys", () => {
       host: "docker-example-01",
       id: "c1",
     });
+    expect(parseHealthEntityKey("share:nas-a/media")).toEqual({
+      kind: "share",
+      instance: "nas-a",
+      name: "media",
+    });
     for (const bad of [
       "",
+      "share:nas-a",
+      "share:/media",
+      "share:nas-a/",
       "vm:0",
       "vm:abc",
       "vm:-1",

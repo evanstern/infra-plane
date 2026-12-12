@@ -14,6 +14,7 @@ import {
   type MetricsSourcePort,
   type PlacementRules,
   type RuntimeInventoryService,
+  type StorageService,
   type Vm,
 } from "@infra-plane/core";
 import {
@@ -40,6 +41,8 @@ export interface HealthWiringOptions {
   readonly runtime?: RuntimeInventoryService;
   /** The hypervisor's VMs, for placing checks and hosts by VM name. */
   readonly vms?: { snapshot(): { readonly vms: readonly Vm[] } };
+  /** The storage service (spec 060); its `storage` check source joins the report. */
+  readonly storage?: StorageService;
   /** Where each source's credential variables are read from. Default: process.env. */
   readonly env?: Env;
   /**
@@ -84,7 +87,9 @@ const optionsOf = (s: HealthSourceConfig) => ({
 /** The health service for the configuration, or null when no source and no runtime is configured. */
 export const buildHealth = (config: Config, options: HealthWiringOptions): BuiltHealth | null => {
   const hc = config.health;
-  if (hc === null && !options.runtime && !options.extraCheckSource) return null;
+  if (hc === null && !options.runtime && !options.storage && !options.extraCheckSource) {
+    return null;
+  }
   const env = options.env ?? process.env;
   const checkSources: CheckSourceConfig[] = [];
   const metricsSources: MetricsSourceConfig[] = [];
@@ -123,6 +128,7 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
       }
     }
   }
+  if (options.storage) checkSources.push({ port: options.storage.checkSource() });
   const extra = options.extraCheckSource?.(metricsSources.map((m) => m.port)) ?? null;
   if (extra) checkSources.push(extra);
   const service = createHealthService(

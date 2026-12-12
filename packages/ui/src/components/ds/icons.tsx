@@ -16,10 +16,14 @@ import {
   CirclePause,
   CircleX,
   Clock,
+  FileText,
   FileX,
+  GitCompareArrows,
   Hand,
+  HardDrive,
   History,
   Hourglass,
+  Lightbulb,
   LoaderCircle,
   Lock,
   LockOpen,
@@ -33,6 +37,7 @@ import {
   SkipForward,
   SquareX,
   TrendingDown,
+  TrendingUp,
   TriangleAlert,
 } from "lucide-react";
 import type { IconKey } from "../../lib/states";
@@ -142,6 +147,11 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   RotateCcw,
   Send,
   Hand,
+  TrendingUp,
+  HardDrive,
+  FileText,
+  Lightbulb,
+  GitCompareArrows,
 };
 
 /** Draws the icon for a state-table key. The icon is decorative: the label carries the meaning. */

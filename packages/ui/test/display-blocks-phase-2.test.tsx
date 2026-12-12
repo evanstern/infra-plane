@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CHART_SERIES, CHART_THRESHOLD_STROKE } from "../src/components/ds/chart-block";
+import { CHART_SERIES, CHART_THRESHOLD_STROKE, chartRows } from "../src/components/ds/chart-block";
 import {
   DIAGRAM_NARROW_PX,
   DiagramBlock,
@@ -121,6 +121,42 @@ describe("chart block", () => {
     expect(details?.hasAttribute("open")).toBe(false);
     expect(within(details as HTMLElement).getByText("Data table")).toBeTruthy();
     expect(details?.querySelector("table")).toBeTruthy();
+  });
+  it("names each series in a legend row above the plot", () => {
+    const { container } = render(<DisplayBlock part={chart} />);
+    const legend = container.querySelector("[data-slot=chart-legend]");
+    expect(legend).toBeTruthy();
+    expect(legend?.querySelectorAll("svg line")).toHaveLength(2);
+  });
+  it("places points by timestamp: rows carry the epoch, so equal time is equal width", () => {
+    const { rows, timeScale } = chartRows([
+      { label: "A", points: [{ t: "2026-12-01T00:00:00.000Z", v: 1 }] },
+      {
+        label: "B",
+        points: [
+          { t: "2027-01-10T00:00:00.000Z", v: 2 },
+          { t: "2026-12-01T00:00:00.000Z", v: 1 },
+        ],
+      },
+    ]);
+    expect(timeScale).toBe(true);
+    expect(rows.map((r) => r.x)).toEqual([
+      Date.parse("2026-12-01T00:00:00.000Z"),
+      Date.parse("2027-01-10T00:00:00.000Z"),
+    ]);
+  });
+  it("falls back to a category axis when a label is not a date", () => {
+    const { rows, timeScale } = chartRows([
+      {
+        label: "A",
+        points: [
+          { t: "mon", v: 1 },
+          { t: "tue", v: 2 },
+        ],
+      },
+    ]);
+    expect(timeScale).toBe(false);
+    expect(rows.map((r) => r.x)).toEqual(["mon", "tue"]);
   });
   it("uses the chart tokens and gives the second series a different dash", () => {
     // happy-dom has no layout, so Recharts draws no SVG here; the styles are what is checked.

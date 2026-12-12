@@ -23,5 +23,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "host-access",
   "agent-runtime",
   "agent-run",
+  "capacity-sample",
   "agent-report",
+  "eval-run",
 ];

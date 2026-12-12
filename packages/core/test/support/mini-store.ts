@@ -60,7 +60,7 @@ export const createMiniStore = (): MiniStore => {
     if (f.from && r.createdAt < f.from) return false;
     if (f.to && r.createdAt > f.to) return false;
     return Object.entries(f.where ?? {}).every(([k, v]) =>
-      Array.isArray(v) ? v.includes(r[k]) : r[k] === v,
+      Array.isArray(v) ? v.includes(r[k]) : (r[k] ?? null) === v,
     );
   };
 

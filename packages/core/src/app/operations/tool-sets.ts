@@ -32,6 +32,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_workload_logs",
     "get_health_report",
     "get_entity_health",
+    "list_storage",
+    "get_share",
+    "get_storage_forecast",
+    "propose_remount",
     "get_drift",
     "get_host_hygiene",
     "list_host_hygiene",
@@ -158,6 +162,7 @@ export const portFeatures = (
         | "runtime"
         | "health"
         | "catalog"
+        | "storage"
         | "dependencies"
         | "hygiene"
         | "hostAccess"
@@ -173,6 +178,15 @@ export const portFeatures = (
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The storage service exists when storage is configured; `remount` says a probe can remount (spec 060).
+  ...(services.storage
+    ? {
+        storage: {
+          configured: true,
+          remount: services.storage.probes().some((p) => p.remount),
+        },
+      }
+    : {}),
   // The drift service exists when a desired-state source is configured (spec 056).
   ...(services.drift ? { drift: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).

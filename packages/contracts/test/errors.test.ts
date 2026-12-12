@@ -61,6 +61,10 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "dependencies.bad_entity": [400, false],
   "dependencies.not_found": [404, false],
   "agent.run_finished": [409, false],
+  "storage.bad_share": [400, false],
+  "storage.unknown_share": [404, false],
+  "storage.unknown_instance": [404, false],
+  "storage.no_remount": [409, false],
   "drift.not_found": [404, false],
 };
 

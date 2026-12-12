@@ -41,6 +41,7 @@ import {
 } from "./schedules.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
+import { getShare, getStorageForecast, listStorage, proposeRemount } from "./storage.js";
 import { listTimeline } from "./timeline.js";
 import { uiOperations } from "./ui.js";
 import { whoami } from "./whoami.js";
@@ -76,6 +77,10 @@ export const operationRegistry = createRegistry([
   getWorkloadLogs,
   getHealthReport,
   getEntityHealth,
+  listStorage,
+  getShare,
+  getStorageForecast,
+  proposeRemount,
   getDrift,
   getHostHygiene,
   listHostHygiene,
