@@ -75,6 +75,8 @@ export const inboxQuietJson = (q: InboxQuiet): InboxQuietView => ({
   sources: q.sources.map((s) => ({
     name: s.name,
     kind: s.kind,
+    reads: s.reads,
+    label: s.label,
     check: s.check,
     lastReadAt: isoOrNull(s.lastReadAt),
     reason: s.reason,

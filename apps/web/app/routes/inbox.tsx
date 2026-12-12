@@ -161,7 +161,7 @@ function InboxView({ loaderData }: { loaderData: { list: InboxList; quiet: Inbox
           <p className="text-sm text-fg-muted">{needsYou(total)}</p>
           {quiet && quietChecks !== null ? (
             <p data-slot="quiet-line" className="mt-2 text-xs text-fg-muted tree:hidden">
-              {`${quietChecks} checks quiet, ${quiet.reporting.up} of ${quiet.reporting.total} sources reporting. `}
+              {`${quietChecks} checks quiet, ${quiet.reporting.up} of ${quiet.reporting.total} reads answered. `}
               <Link to="/estate" className="text-fg-accent underline-offset-2 hover:underline">
                 Coverage and reports
               </Link>

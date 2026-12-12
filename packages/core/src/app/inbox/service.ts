@@ -85,6 +85,10 @@ export type CheckState = "up" | "down" | "silent";
 export interface SourceLine {
   readonly name: string;
   readonly kind: "hypervisor" | "archive";
+  /** What the line reads: the live inventory, or a backup source. One host can have both. */
+  readonly reads: "inventory" | "backups";
+  /** What the operator sees: the product and what is read, for example "Proxmox: VMs". */
+  readonly label: string;
   readonly check: CheckState;
   /** Last successful read; null when there has been none. */
   readonly lastReadAt: Date | null;
@@ -139,6 +143,8 @@ export interface InboxServiceOptions {
   readonly clock: () => Date;
   readonly backups: Pick<BackupService, "state" | "refreshNow">;
   readonly inventory: Pick<InventoryService, "snapshot">;
+  /** The hypervisor product named in the Quiet panel, for example "Proxmox". Absent: "Hypervisor". */
+  readonly hypervisorLabel?: string;
   /** The agent runs held in input-required, for `run.waiting` (spec 052). Absent: none. */
   readonly runs?: Pick<AgentRunService, "waiting">;
   /** The health service (spec 045); without it the check kinds collect nothing. */
@@ -420,10 +426,13 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       }
 
       const inv = ctx.inventory;
+      const product = opts.hypervisorLabel ?? "Hypervisor";
       const sources: SourceLine[] = [
         {
           name: "hypervisor",
           kind: "hypervisor",
+          reads: "inventory",
+          label: `${product}: VMs`,
           check: inv.confirmedAt === null ? "silent" : inv.stale ? "down" : "up",
           lastReadAt: inv.confirmedAt,
           reason:
@@ -439,6 +448,13 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
           return {
             name: s.name,
             kind: s.kind,
+            reads: "backups",
+            label:
+              s.kind === "hypervisor"
+                ? `${product}: backups`
+                : s.name === "archive"
+                  ? "Backup archive"
+                  : `Backup archive: ${s.name}`,
             check,
             lastReadAt: s.lastReadAt,
             reason: check === "down" ? s.error : check === "silent" ? "no report yet" : null,
