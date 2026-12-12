@@ -82,6 +82,12 @@
       "path": "../../packages/source-runtime"
     },
     {
+      "path": "../../packages/drill-fake"
+    },
+    {
+      "path": "../../packages/drill-proxmox"
+    },
+    {
       "path": "../../packages/health-fake"
     },
     {

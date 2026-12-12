@@ -10,6 +10,7 @@ import {
   type PlanRecord,
   type PlanStep,
   type PlanTarget,
+  type StepKind,
 } from "../domain/plan.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 
@@ -35,6 +36,11 @@ export interface ActionFamily {
   /** The noun used in operator-facing messages: "VM" or "workload". */
   readonly noun: string;
   owns(action: PlanAction): boolean;
+  /**
+   * Step kinds the gate still runs after an earlier step did not succeed (spec 049). Every other
+   * step is skipped then. Absent for the VM and workload families, so their behaviour is unchanged.
+   */
+  readonly alwaysRun?: readonly StepKind[];
   /**
    * Validate params, check capability, locate the target, run prechecks, capture the fingerprint
    * (creating the target counter) and build the steps. Throws GateError for every refusal.

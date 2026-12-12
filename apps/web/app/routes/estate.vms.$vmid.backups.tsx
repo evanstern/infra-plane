@@ -1,7 +1,10 @@
+import { useParams } from "react-router";
 import { BackupSubjectView } from "~/components/backup-subject";
+import { DrillsSection } from "~/components/backups/drills-section";
 import { SignInCard } from "~/components/sign-in-card";
 import { isSignedOut } from "~/lib/api";
 import { loadBackupSubject } from "~/lib/backup-subject";
+import { useNowMs } from "~/lib/use-now";
 import { vmTabView } from "~/lib/views";
 import type { Route } from "./+types/estate.vms.$vmid.backups";
 
@@ -22,6 +25,16 @@ export function HydrateFallback() {
 }
 
 export default function VmBackupsTab({ loaderData }: Route.ComponentProps) {
+  const nowMs = useNowMs() || Date.now();
+  const params = useParams();
   if (isSignedOut(loaderData)) return <SignInCard />;
-  return <BackupSubjectView loaderData={loaderData} embedded />;
+  const vmid = Number(params.vmid);
+  return (
+    <div className="space-y-6">
+      <BackupSubjectView loaderData={loaderData} embedded />
+      {loaderData.detail && Number.isInteger(vmid) ? (
+        <DrillsSection subject={`vm:${vmid}`} vmid={vmid} nowMs={nowMs} />
+      ) : null}
+    </div>
+  );
 }

@@ -26,6 +26,7 @@ import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
 import type { DocumentService } from "../documents.js";
+import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -55,6 +56,8 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** The restore-drill service; present when drills are configured (spec 049). */
+  readonly drills?: DrillService;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */

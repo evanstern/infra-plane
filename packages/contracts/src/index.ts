@@ -9,6 +9,7 @@ export * from "./backups.js";
 export * from "./catalog.js";
 export * from "./coverage.js";
 export * from "./display.js";
+export * from "./drills.js";
 export * from "./errors.js";
 export * from "./health.js";
 export * from "./host-hygiene.js";
