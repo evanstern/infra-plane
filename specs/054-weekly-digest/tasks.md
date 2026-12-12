@@ -16,5 +16,5 @@
 - [x] T006 Web: Reports section on Agents, report page with citation chips and fact links,
       suggested weekly schedule, Write now, Timeline row
 - [x] T007 e2e: Write now, open from Reports and from the Timeline
-- [ ] T008 Screens: Reports section and report page; 1440 and 390; light and dark
+- [x] T008 Screens: Reports section and report page; 1440 and 390; light and dark
 - [ ] T009 Biome, `pnpm check`, token check, deny-list
