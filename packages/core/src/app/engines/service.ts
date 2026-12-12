@@ -6,14 +6,17 @@
 import type {
   EngineCapabilityRow,
   EngineDetail,
+  EngineFetchResult,
   EngineList,
+  EngineSearchResult,
   EngineSummary,
   EngineVersions,
 } from "@infra-plane/contracts";
 import { parseAnswerRecord } from "../../domain/answer.js";
+import { CHUNK_SIZE } from "../../domain/chunk.js";
 import type { ContextSourcePort, SourceCapabilities } from "../../ports/context-source.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
-import { observeSource } from "./observe.js";
+import { errorCode, observeSource } from "./observe.js";
 import {
   createEngineCallLog,
   ENGINE_CALL_KEEP_MS,
@@ -59,6 +62,14 @@ export interface ContextEngineService {
   /** Null when no engine has the name. */
   get(name: string): Promise<EngineDetail | null>;
   bindInbox(reader: EngineInboxReader): void;
+  /**
+   * Try a search (spec 083 D1): one query against one engine, once, under the engine's own
+   * deadline. No routing, no fusion, no other engine. Null when no engine has the name. A failure
+   * or a timeout is an outcome in the result; it never throws.
+   */
+  trySearch(name: string, query: string): Promise<EngineSearchResult | null>;
+  /** Fetch one item of one engine (spec 083 D3), the content cut to an answer chunk. */
+  tryFetch(name: string, id: string): Promise<EngineFetchResult | null>;
 }
 
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -115,6 +126,21 @@ export const createContextEngineService = (opts: EngineServiceOptions): ContextE
   const log: EngineCallLog = createEngineCallLog(store);
   const byName = new Map(opts.engines.map((e) => [e.name, e]));
   let inbox: EngineInboxReader | null = null;
+  // The observed port of each engine, so a tried call is an ordinary recorded engine call.
+  const observed = new Map<string, ContextSourcePort>();
+  const observedPort = (engine: EngineRegistration): ContextSourcePort => {
+    let port = observed.get(engine.name);
+    if (!port) {
+      port = observeSource(engine.port, {
+        clock,
+        record: (call) => {
+          void log.record(call);
+        },
+      });
+      observed.set(engine.name, port);
+    }
+    return port;
+  };
 
   const deadlineOf = (e: EngineRegistration): number => e.deadlineMs ?? opts.searchDeadlineMs;
 
@@ -212,12 +238,7 @@ export const createContextEngineService = (opts: EngineServiceOptions): ContextE
     observe(port) {
       const engine = byName.get(port.name);
       if (!engine || engine.port !== port) return port;
-      return observeSource(port, {
-        clock,
-        record: (call) => {
-          void log.record(call);
-        },
-      });
+      return observedPort(engine);
     },
     async list() {
       const [citations, needs] = await Promise.all([
@@ -246,11 +267,73 @@ export const createContextEngineService = (opts: EngineServiceOptions): ContextE
         engine: summarise(engine, calls, citations, needs),
         capabilities: capabilityRows(engine.port.capabilities()),
         latency: { ...latencyOf(timed), searches: searches.length },
+        lastAnsweredAt: calls.find((c) => c.op === "search" && c.outcome === "ok")?.at ?? null,
         runsOn: null,
       };
     },
     bindInbox(reader) {
       inbox = reader;
+    },
+    async trySearch(name, query) {
+      const engine = byName.get(name);
+      if (!engine) return null;
+      const started = clock().getTime();
+      const deadline = new Date(started + deadlineOf(engine));
+      try {
+        const found = await observedPort(engine).search(query, deadline);
+        return {
+          hits: found.map((h, i) => ({
+            rank: h.rank >= 1 ? h.rank : i + 1,
+            id: h.id,
+            title: h.title,
+            snippet: h.snippet,
+          })),
+          ms: Math.max(0, clock().getTime() - started),
+          outcome: "ok",
+          error: null,
+        };
+      } catch (err) {
+        const { timedOut, code } = errorCode(err);
+        return {
+          hits: [],
+          ms: Math.max(0, clock().getTime() - started),
+          outcome: timedOut ? "timed-out" : "failed",
+          error: code,
+        };
+      }
+    },
+    async tryFetch(name, id) {
+      const engine = byName.get(name);
+      if (!engine) return null;
+      const started = clock().getTime();
+      const deadline = new Date(started + deadlineOf(engine));
+      try {
+        const item = await observedPort(engine).fetch(id, deadline);
+        const ms = Math.max(0, clock().getTime() - started);
+        if (!item) return { item: null, ms, outcome: "ok", error: null };
+        return {
+          item: {
+            id: item.id,
+            title: item.title,
+            version: item.ref.version,
+            updatedAt: item.updatedAt.toISOString(),
+            url: item.ref.url,
+            content: item.content.slice(0, CHUNK_SIZE),
+            truncated: item.content.length > CHUNK_SIZE,
+          },
+          ms,
+          outcome: "ok",
+          error: null,
+        };
+      } catch (err) {
+        const { timedOut, code } = errorCode(err);
+        return {
+          item: null,
+          ms: Math.max(0, clock().getTime() - started),
+          outcome: timedOut ? "timed-out" : "failed",
+          error: code,
+        };
+      }
     },
   };
 };
