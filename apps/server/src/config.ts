@@ -804,6 +804,7 @@ const RESERVED_SOURCE_NAMES: readonly string[] = [
   "runtime",
   "health",
   "alerts",
+  "storage",
   "history",
 ];
 /** The name `IP_FAKE_SOURCE=true` gives the fake personal notes source. */

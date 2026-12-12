@@ -73,6 +73,7 @@ describe("MCP sources configuration", () => {
   it("refuses duplicate names, built-in names and the demo name", () => {
     expect(problemsOf([entry, entry])).toContain("duplicate source name");
     expect(problemsOf([{ ...entry, name: "akashic" }])).toContain("used by a built-in source");
+    expect(problemsOf([{ ...entry, name: "storage" }])).toContain("used by a built-in source");
     expect(() => load([{ ...entry, name: "notes" }], { ...env, IP_FAKE_SOURCE: "true" })).toThrow(
       /IP_FAKE_SOURCE/,
     );
