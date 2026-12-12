@@ -79,7 +79,10 @@ describe("a service drill's unpack check (spec 082)", () => {
   it("is listed first on the plan card, before the file check", () => {
     const plan = drillPlan();
     plan.steps = [
-      { ...(plan.steps[0] as PlanDetailView["steps"][number]), params: steps[0]?.params },
+      {
+        ...(plan.steps[0] as PlanDetailView["steps"][number]),
+        params: steps[0]?.params as Record<string, unknown>,
+      },
     ];
     render(
       <MemoryRouter>
