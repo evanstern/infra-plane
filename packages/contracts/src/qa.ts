@@ -192,6 +192,8 @@ export const sourcesEventDataSchema = z.object({
   searched: z.array(z.string()),
   timedOut: z.array(z.string()),
   failed: z.array(z.string()),
+  /** Personal sources the operator switched on for the turn (spec 071); absent on older turns. */
+  optedIn: z.array(z.string()).optional(),
 });
 export type SourcesEventData = z.infer<typeof sourcesEventDataSchema>;
 export const abstainEventDataSchema = z.object({

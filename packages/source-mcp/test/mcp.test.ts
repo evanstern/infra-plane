@@ -157,6 +157,20 @@ describe("source-mcp over scripted replies", () => {
     await s.close();
   });
 
+  it("tells a missed deadline from other failures in its status", async () => {
+    const { src, fake } = makeFake();
+    expect(src.status().lastSearch).toBeNull();
+    fake.setSlow(true);
+    await expect(src.search("spare disk", new Date(Date.now() + 150))).rejects.toMatchObject({
+      code: "Unreachable",
+    });
+    expect(src.status().lastSearch).toMatchObject({ ok: false, timedOut: true });
+    fake.setSlow(false);
+    await src.search("spare disk", soon());
+    expect(src.status().lastSearch).toMatchObject({ ok: true, timedOut: false });
+    await fake.close();
+  });
+
   it("maps a not-found tool error on fetch to a miss", async () => {
     const { s, src } = make();
     s.reply.fetch = { text: "document not found", isError: true };

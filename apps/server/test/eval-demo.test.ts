@@ -15,7 +15,7 @@ const thresholds = parseThresholds(
 describe("the demo golden set", () => {
   it("holds answer cases with mustCite and abstain cases", () => {
     expect(set.cases.length).toBeGreaterThanOrEqual(8);
-    expect(set.cases.length).toBeLessThanOrEqual(16);
+    expect(set.cases.length).toBeLessThanOrEqual(20);
     expect(set.cases.some((c) => c.expect === "answer" && c.mustCite.length > 0)).toBe(true);
     expect(set.cases.some((c) => c.expect === "abstain")).toBe(true);
   });
@@ -45,6 +45,29 @@ describe("the demo golden set", () => {
       ]),
     );
     expect(result.totals.citations.reasons.parse ?? 0).toBe(0);
+  });
+
+  it("searches the personal notes only for the case that opts in (spec 071)", async () => {
+    const on = set.cases.find((c) => c.id === "personal-notes-on");
+    const off = set.cases.find((c) => c.id === "personal-notes-off");
+    expect(on?.personalSources).toBe(true);
+    expect(on?.mustCite).toContain("notes:note-spare");
+    // Same words, no opt-in: the notes are not searched, so nothing is found to cite.
+    expect(off?.personalSources).toBeUndefined();
+    expect(off?.expect).toBe("abstain");
+    expect(set.cases.filter((c) => c.personalSources === true).map((c) => c.id)).toEqual([
+      "personal-notes-on",
+    ]);
+    // With the opt-in removed from the first case, it no longer finds the notes.
+    const stripped = {
+      ...set,
+      cases: set.cases.map((c) =>
+        c.id === "personal-notes-on" ? { ...c, personalSources: false } : c,
+      ),
+    };
+    const outcome = await runDemoEval(stripped, thresholds);
+    expect(outcome.result.cases.find((c) => c.caseId === "personal-notes-on")?.passed).toBe(false);
+    expect(outcome.result.cases.find((c) => c.caseId === "personal-notes-off")?.passed).toBe(true);
   });
 
   it("fails, naming the cases, when a required citation is dropped", async () => {

@@ -193,4 +193,22 @@ describe("runGoldenSet", () => {
     expect(seen.sort()).toEqual(["backups", "coffee"]);
     expect(r.cases).toHaveLength(2);
   });
+
+  it("opts in to personal sources only for a case that declares it (spec 071)", async () => {
+    const h = makeQa({ answer: answers });
+    const asked: (boolean | undefined)[] = [];
+    const qa: Qa = {
+      ...h.qa,
+      claim: (actor, input) => {
+        asked.push(input.personalSources);
+        return h.qa.claim(actor, input);
+      },
+    };
+    await runGoldenSet(
+      deps(h, { qa }),
+      set(backups, { ...coffee, id: "coffee-on", personalSources: true }, coffee),
+      { concurrency: 1 },
+    );
+    expect(asked).toEqual([false, true, false]);
+  });
 });

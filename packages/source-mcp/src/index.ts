@@ -57,7 +57,12 @@ export interface McpSourceOptions {
 /** Outcome of the last search, for Settings > Sources (D8). */
 export interface McpSourceStatus {
   /** Null before the first search. */
-  readonly lastSearch: { readonly ok: boolean; readonly at: Date } | null;
+  readonly lastSearch: {
+    readonly ok: boolean;
+    /** True when the search failed by passing its deadline rather than by an error reply. */
+    readonly timedOut: boolean;
+    readonly at: Date;
+  } | null;
 }
 
 /** The adapter's concrete type: the core port plus the last search outcome (not part of the port). */
@@ -83,6 +88,9 @@ const fetchReply = z.object({
 
 /** A tool error that means "no such document" rather than "the server is broken". */
 const NOT_FOUND = /not[\s_-]*found|no such|does not exist|unknown (id|document)/i;
+
+/** The client words a missed deadline this way (see client.ts). */
+const DEADLINE_MESSAGE = /passed its deadline/;
 
 const webUrl = (raw: string | null | undefined): string | null => {
   if (!raw) return null;
@@ -197,10 +205,14 @@ export const createMcpSource = (options: McpSourceOptions): McpSource => {
     async search(query, deadline): Promise<SourceHit[]> {
       try {
         const hits = await searchHits(query, deadline);
-        lastSearch = { ok: true, at: new Date(clock()) };
+        lastSearch = { ok: true, timedOut: false, at: new Date(clock()) };
         return hits;
       } catch (err) {
-        lastSearch = { ok: false, at: new Date(clock()) };
+        lastSearch = {
+          ok: false,
+          timedOut: err instanceof PortError && DEADLINE_MESSAGE.test(err.message),
+          at: new Date(clock()),
+        };
         throw err;
       }
     },
