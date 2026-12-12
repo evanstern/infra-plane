@@ -1,3 +1,4 @@
+import { planLogLineFrameSchema, planLogTruncatedFrameSchema } from "@infra-plane/contracts";
 import { AuditRow } from "@infra-plane/ui/components/ds/audit-row";
 import { type LogLine, LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { ACTION_TEXT, PlanCard } from "@infra-plane/ui/components/ds/plan-card";
@@ -93,14 +94,30 @@ function PlanView({
     setLines([]);
     setTruncatedAfter([]);
     const source = new EventSource(`/api/plans/${encodeURIComponent(planId)}/log`);
+    // A frame that is not JSON, or does not match its contract, is skipped.
+    const frame = <T,>(
+      schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } },
+      event: Event,
+    ): T | null => {
+      try {
+        const parsed = schema.safeParse(JSON.parse((event as MessageEvent<string>).data));
+        return parsed.success ? parsed.data : null;
+      } catch {
+        return null;
+      }
+    };
     source.addEventListener("line", (event) => {
-      const line = JSON.parse((event as MessageEvent<string>).data) as LogLine;
-      setLines((prev) => [...prev, line]);
+      const line = frame(planLogLineFrameSchema, event);
+      if (line) setLines((prev) => [...prev, line]);
     });
     source.addEventListener("truncated", (event) => {
-      const { after } = JSON.parse((event as MessageEvent<string>).data) as { after: number };
-      setTruncatedAfter((prev) => (prev.includes(after) ? prev : [...prev, after]));
+      const parsed = frame(planLogTruncatedFrameSchema, event);
+      if (parsed) {
+        const { after } = parsed;
+        setTruncatedAfter((prev) => (prev.includes(after) ? prev : [...prev, after]));
+      }
     });
+    // The end frame carries nothing the page shows: it ends the stream however it parses.
     source.addEventListener("end", () => {
       source.close();
       void reload();

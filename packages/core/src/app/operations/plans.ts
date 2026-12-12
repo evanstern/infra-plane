@@ -94,21 +94,26 @@ export const planChange = defineOperation({
           ? "plan to clean up a drill VM"
           : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
-  run: async ({ services, actor }, args) =>
-    view(
-      await gated(() =>
-        services.gate.planChange(
-          { actor, surface: "mcp" },
-          {
-            action: args.action,
-            ...(args.vmid !== undefined ? { vmid: args.vmid } : {}),
-            ...(args.host !== undefined ? { host: args.host } : {}),
-            ...(args.workloadId !== undefined ? { workloadId: args.workloadId } : {}),
-            params: args.params ?? {},
-          },
-        ),
+  run: async ({ services, actor }, args) => {
+    const plan = await gated(() =>
+      services.gate.planChange(
+        { actor, surface: "mcp" },
+        {
+          action: args.action,
+          ...(args.vmid !== undefined ? { vmid: args.vmid } : {}),
+          ...(args.host !== undefined ? { host: args.host } : {}),
+          ...(args.workloadId !== undefined ? { workloadId: args.workloadId } : {}),
+          params: args.params ?? {},
+        },
       ),
-    ),
+    );
+    // The run holds on the plan the agent just made (spec 060 D1). A failure here never fails
+    // the plan: the plan stands.
+    if (actor.kind === "agent" && services.agentRuns) {
+      await services.agentRuns.recordPlan(actor.keyId, plan.id).catch(() => undefined);
+    }
+    return view(plan);
+  },
 });
 
 export const getPlan = defineOperation({
