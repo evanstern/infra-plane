@@ -1,10 +1,11 @@
 ---
 id: TASK-42
 title: 'Host hygiene: OS patch status, reboot-required flags, accounts and SSH keys'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:54Z'
+updated_date: '2026-12-12T00:01:05Z'
 labels:
   - placeholder
   - roadmap
@@ -37,8 +38,26 @@ ordinal: 41000
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A host-facts port with fake and SSH adapters collects patches, reboot flag, accounts and SSH keys, read-only, secrets named by environment variables only
+- [ ] #2 Collection runs as the hygiene.collect scheduler job; one failing host does not fail the run
+- [ ] #3 The Hygiene state family is in the state table and the token check passes
+- [ ] #4 VM and node Health tabs show a hygiene section; the Hygiene report lists hosts and a cross-host key table
+- [ ] #5 Security updates or a pending reboot raise a hygiene.attention inbox item that clears when fixed
+- [ ] #6 No key body, password hash or secret appears in any record, log or response
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/048-host-hygiene (D1-D8; operator: agentless SSH, report only). Phase 1 T001-T002 port, adapters, config; phase 2 T003-T004 core, job, inbox, operations, API; phase 3 T005-T009 state family, web, e2e, screenshots, check. Branch based on TASK-38 until PR 55 merges.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives as the hygiene section of the Health tab on VM and node pages, the host section of the Hygiene report, and an inbox item kind under When you can (docs/design/product/SPEC.md sections 6.2, 7.2, 7.3). Needs a state family this design does not define; propose it in this card's spec (docs/design/design-system/additions-proposal.md section 5).
+
+Operator 2026-12-11 (decision cards): collection agentless over SSH (host-access port, SSH adapter, read-only account, key via deployment config); report only, patching is a later card.
 <!-- SECTION:NOTES:END -->
