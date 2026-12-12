@@ -423,6 +423,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "iac.apply":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -573,6 +574,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "iac.apply":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -623,6 +625,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "iac.apply":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -972,6 +975,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "vm.disk.grow":
         case "route.sync":
         case "dns.sync":
+        case "iac.apply":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";

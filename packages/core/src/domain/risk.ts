@@ -31,4 +31,6 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   // A route or record sync is read back and reverted by syncing the repository again (ADR-0062).
   "route.sync": false,
   "dns.sync": false,
+  // Destroy or replace is made risky by a typed reason on the plan, not a VM snapshot (ADR-0064).
+  "iac.apply": false,
 };

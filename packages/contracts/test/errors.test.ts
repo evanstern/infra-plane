@@ -82,6 +82,13 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "routes.up_to_date": [409, false],
   "dns.up_to_date": [409, false],
   "network.unknown_instance": [404, false],
+  "vm.name_taken": [409, false],
+  "vm.field_invalid": [400, false],
+  "vm.template_missing": [409, false],
+  "iac.behind": [409, false],
+  "iac.plan_stale": [409, false],
+  "iac.plan_failed": [502, false],
+  "iac.apply_unsupported": [422, false],
 };
 
 describe("error registry", () => {
