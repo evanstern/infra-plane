@@ -48,6 +48,10 @@ export const buildAnswerMessages = (input: {
   readonly planOutput?: boolean;
   /** What the view is for, and its limit (spec 042); added as view rules. */
   readonly viewNote?: string;
+  /** Spec 092: the view's plan kinds, for the rule on a turn with a profile. */
+  readonly viewPlanKinds?: readonly string[];
+  /** Spec 092: steps of this turn the view refused, one line each; not sources. */
+  readonly refused?: readonly string[];
 }): ChatMessage[] => {
   const messages: ChatMessage[] = [
     {
@@ -57,6 +61,7 @@ export const buildAnswerMessages = (input: {
         ...(input.toolOutput ? [TOOL_OUTPUT_RULE] : []),
         ...(input.planOutput ? [PLAN_RULE] : []),
         ...(input.viewNote ? [`The operator's view: ${input.viewNote}`] : []),
+        ...(input.viewPlanKinds ? [viewRefusalRule(input.viewPlanKinds)] : []),
       ].join("\n"),
     },
   ];
@@ -66,7 +71,11 @@ export const buildAnswerMessages = (input: {
   }
   messages.push({
     role: "user",
-    content: `Sources:\n\n${input.chunks.map(renderChunk).join("\n\n")}\n\nQuestion: ${input.question}`,
+    content: `Sources:\n\n${input.chunks.map(renderChunk).join("\n\n")}${
+      input.refused && input.refused.length > 0
+        ? `\n\nRefused this turn:\n${input.refused.map((r) => `- ${r}`).join("\n")}`
+        : ""
+    }\n\nQuestion: ${input.question}`,
   });
   return messages;
 };
@@ -88,6 +97,13 @@ export const SHOW_PROMPT_RULE =
  */
 export const PLAN_RULE =
   "8. Never call a plan safe to approve, and never approve, apply or confirm anything yourself. Approval is the operator's own decision: say what the plan holds and that the operator approves it.";
+
+/**
+ * Spec 092: on a turn with a profile. A call refused as not allowed on this view is stated in one
+ * sentence with the page named in the refusal; no plan kind the view lacks is offered.
+ */
+export const viewRefusalRule = (planKinds: readonly string[]): string =>
+  `10. When a call was refused as not allowed on this view, say so in one sentence and name the page from the refusal; never offer to draft, propose or apply a plan kind this view does not allow. The plan kinds this view allows: ${planKinds.join(", ") || "none"}.`;
 
 /** Messages for the tool phase: the question and the titles of what retrieval already found. */
 export const buildToolMessages = (input: {

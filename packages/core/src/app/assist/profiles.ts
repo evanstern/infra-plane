@@ -308,3 +308,9 @@ export const profileOrBase = (id: AssistProfileId | undefined): AssistProfile =>
   getAssistProfile(id ?? "base") as AssistProfile;
 
 export { ASSIST_PROFILE_IDS };
+
+/** Names of the views whose profile allows a plan kind (spec 092); empty when none does. */
+export const profilesAllowingPlanKind = (kind: string): string[] =>
+  ASSIST_PROFILES.filter((p) => (p.writes.planKinds as readonly string[]).includes(kind)).map(
+    (p) => p.name,
+  );
