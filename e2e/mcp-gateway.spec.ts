@@ -126,20 +126,35 @@ test.describe("MCP auth gateway", () => {
     await expect(table.getByText("ui", { exact: true })).toHaveCount(0);
 
     // Taking restart_thing out of allowTools (Settings -> MCP servers) refuses it; Reset undoes it.
+    // The list takes one tool per line, and Save is asynchronous: wait for the form to close
+    // before calling, and Reset in `finally` so a failure cannot leave the override behind for the
+    // stories that follow.
     await page.goto("/settings");
     await row(page, "demo").getByRole("button", { name: "Edit" }).click();
-    await section(page).getByLabel("Allowed tools").fill("echo, stats");
-    await page.getByRole("button", { name: "Save server" }).click();
-    const blocked = await gw(
-      key,
-      "demo",
-      "tools/call",
-      { name: "restart_thing", arguments: { name: "x" } },
-      5,
-    );
-    expect(errCode(blocked)).toBe("gateway.tool_not_allowed");
-    await row(page, "demo").getByRole("button", { name: "Reset" }).click();
-    await page.getByRole("button", { name: "Reset to file values" }).click();
+    try {
+      await section(page).getByLabel("Allowed tools").fill("echo\nstats");
+      await page.getByRole("button", { name: "Save server" }).click();
+      await expect(page.getByRole("button", { name: "Save server" })).toHaveCount(0);
+      const blocked = await gw(
+        key,
+        "demo",
+        "tools/call",
+        { name: "restart_thing", arguments: { name: "x" } },
+        5,
+      );
+      expect(errCode(blocked)).toBe("gateway.tool_not_allowed");
+    } finally {
+      await page.goto("/settings");
+      await expect(row(page, "demo")).toBeVisible();
+      const reset = row(page, "demo").getByRole("button", { name: "Reset" });
+      if (await reset.isVisible()) {
+        await reset.click();
+        const confirm = page.getByRole("button", { name: "Reset to file values" });
+        await confirm.click();
+        await expect(confirm).toHaveCount(0);
+        await expect(reset).toHaveCount(0);
+      }
+    }
     const again = await gw(
       key,
       "demo",
