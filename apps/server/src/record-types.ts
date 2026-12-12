@@ -27,6 +27,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "agent-report",
   "deploy",
   "eval-run",
+  "research-item",
   "drift-check",
   "reconcile-setting",
   "expiry-reading",

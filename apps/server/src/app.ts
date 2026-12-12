@@ -26,6 +26,7 @@ import {
   createInboxService,
   createInventoryService,
   createQa,
+  createQaCapture,
   createQaConfirmations,
   createQaReview,
   type DeployRunners,
@@ -50,6 +51,7 @@ import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
+import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDeployWiring } from "./deploy-wiring.js";
@@ -497,6 +499,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
+  const capture = deps.capture ?? buildCaptureServices(deps.config);
   // The central log store (spec 061): the configured service, and its live Q&A source when this
   // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
   const builtLogs = deps.logs
@@ -568,6 +571,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,
+    ...(capture.knowledgeStore ? { knowledgeStore: capture.knowledgeStore } : {}),
+    ...(capture.forgeChange ? { forgeChange: capture.forgeChange } : {}),
+    qaCapture: createQaCapture({
+      store: deps.store,
+      registry: operationRegistry,
+      services: () => services,
+      llm: qaPorts.llm,
+      clock: deps.clock,
+    }),
     qaConfirmations:
       deps.qaConfirmations ??
       createQaConfirmations({

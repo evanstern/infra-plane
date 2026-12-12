@@ -94,3 +94,15 @@ export const DEMO_PULL_REQUESTS: readonly ForgePullRequest[] = [
     url: `https://example.internal/${DEMO_FORGE_REPO}/pull/15`,
   },
 ];
+
+/** The demo runbook file a runbook change can replace (spec 072); the same file the demo docs name. */
+export const DEMO_RUNBOOK_PATH = "runbooks/demo-web.md";
+
+export const DEMO_RUNBOOK_CONTENT = [
+  "# Backup runbook",
+  "",
+  "Backups of demo-web and demo-db run nightly at 02:00.",
+  "Restores take ten minutes per VM.",
+  "Review this runbook every quarter.",
+  "",
+].join("\n");

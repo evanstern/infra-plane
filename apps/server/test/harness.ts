@@ -145,6 +145,8 @@ export const startHarness = async (
     coverage?: CoverageService;
     /** The drift service (spec 056); absent means no desired-state source. */
     drift?: DriftService;
+    /** Knowledge capture ports (spec 072); absent means createApp builds them from the config. */
+    capture?: import("../src/capture-wiring.js").CaptureServices;
     /** The secret inventory (spec 057); absent means no secret source. */
     secrets?: SecretsService;
     /** Deploy runners and the declared sources they read (spec 058); absent means deploys are off. */
@@ -375,6 +377,7 @@ export const startHarness = async (
     ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(deployService ? { deploys: deployService } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
+    ...(opts.capture ? { capture: opts.capture } : {}),
     ...(opts.recordRegistry
       ? {
           qaConfirmations: createQaConfirmations({

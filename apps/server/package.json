@@ -33,6 +33,8 @@
     "@infra-plane/hypervisor-proxmox": "workspace:*",
     "@infra-plane/identity-fake": "workspace:*",
     "@infra-plane/identity-oidc": "workspace:*",
+    "@infra-plane/knowledge-akashic": "workspace:*",
+    "@infra-plane/knowledge-fake": "workspace:*",
     "@infra-plane/llm-fake": "workspace:*",
     "@infra-plane/llm-openai": "workspace:*",
     "@infra-plane/logs-fake": "workspace:*",

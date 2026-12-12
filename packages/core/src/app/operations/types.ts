@@ -18,7 +18,9 @@ import type {
 import type { z } from "zod";
 import type { Actor } from "../../domain/audit.js";
 import type { KeepRule } from "../../domain/safety-snapshots.js";
+import type { ForgeChangePort } from "../../ports/forge-change.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
+import type { KnowledgeStorePort } from "../../ports/knowledge-store.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
@@ -105,6 +107,16 @@ export interface OperationServices {
   readonly agentRuns?: AgentRunService;
   /** Runbook search and document reads over the document sources (spec 053 D5). */
   readonly documents?: DocumentService;
+  /** Where lessons and decisions are written (spec 072 D3); absent: those captures are off. */
+  readonly knowledgeStore?: KnowledgeStorePort;
+  /** The forge write side and the repositories a runbook change may target (spec 072 D4, D6). */
+  readonly forgeChange?: ForgeChangeConfig;
+}
+
+export interface ForgeChangeConfig {
+  readonly port: ForgeChangePort;
+  /** `owner/name` of every repository a runbook change may target. */
+  readonly repos: readonly string[];
 }
 
 /** What an operation touches (ADR-0022 decision 5). */
@@ -243,6 +255,26 @@ export interface RecordPreview {
   readonly summary: string;
   /** True when the write needs a reason, which the audit entry keeps. */
   readonly reasonRequired: boolean;
+  /** Knowledge capture (spec 072): the exact entry the write would create. */
+  readonly entry?: KnowledgePreviewEntry;
+  /** Runbook change (spec 072): the file change as a `diff` display payload. */
+  readonly diff?: DiffPayload;
+  /** A line the confirmation shows after the summary, for example what Undo cannot do. */
+  readonly note?: string;
+}
+
+/** The exact lesson or decision a capture would write, before it has an id or an author. */
+export interface KnowledgePreviewEntry {
+  readonly type: "lesson" | "decision";
+  readonly title: string;
+  readonly body: string;
+  readonly tags: readonly string[];
+  readonly sources: readonly { readonly ref: string; readonly title?: string | undefined }[];
+  /** Decisions only. */
+  readonly context?: string;
+  readonly options?: readonly string[];
+  readonly choice?: string;
+  readonly reasons?: readonly string[];
 }
 
 /** The operation that undoes a `record` write, with its input built from the original call. */
@@ -327,6 +359,13 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly preview?: (ctx: OperationContext, input: I) => Promise<RecordPreview>;
   /** `record` operations only: how to undo the write; absent means no Undo. */
   readonly inverse?: OperationInverse<I, O>;
+  /** How long after the write Undo is offered, in ms (spec 072: 15 minutes); absent: no limit. */
+  readonly undoWindowMs?: number;
+  /**
+   * `record` operations only: where the write's result lives (spec 072): a pull request URL or the
+   * new entry's URN. The confirmation's settled line shows it. A null result shows none.
+   */
+  readonly settledLink?: (result: O) => { readonly href: string; readonly label: string } | null;
   readonly audit?: OperationAudit<I, O>;
   run(ctx: OperationContext, input: I): Promise<O>;
 }

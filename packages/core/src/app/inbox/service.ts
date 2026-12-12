@@ -4,7 +4,8 @@
 // Dispositions are `inbox-disposition` records, one per item id, written with compare-and-set.
 // The service does not write audit entries: each surface audits its own calls (the UI route's
 // `audited` wrapper, the operation invoker), like the write gate, so nothing is audited twice.
-import type { Actor } from "../../domain/audit.js";
+import { type Actor, actorKeyOf } from "../../domain/audit.js";
+import { newId } from "../../domain/ids.js";
 import {
   type ActiveDisposition,
   activeDispositionOf,
@@ -23,6 +24,12 @@ import {
   validateUntil,
 } from "../../domain/inbox.js";
 import { effectiveStatus, GateError, type PlanRecord } from "../../domain/plan.js";
+import {
+  RESEARCH_QUESTION_MAX,
+  RESEARCH_SCHEMA_VERSION,
+  RESEARCH_SOURCES_MAX,
+  type ResearchItemRecord,
+} from "../../domain/research.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
@@ -115,6 +122,20 @@ export interface InboxService {
   dismiss(actor: Actor, id: string, input: { reason: unknown }): Promise<InboxItemDetail>;
   /** Returns a snoozed or dismissed item to its group. */
   undo(actor: Actor, id: string): Promise<InboxItemDetail>;
+  /**
+   * Opens a `research.open` item for an abstained question (spec 072 D5). The same question of the
+   * same conversation opens one item, however many times it is asked for. Throws GateError
+   * bad-input and not-operator.
+   */
+  openResearch(
+    actor: Actor,
+    input: {
+      readonly conversationId: string;
+      readonly question: string;
+      readonly sourcesSearched: readonly string[];
+      readonly abstainReason: string;
+    },
+  ): Promise<InboxItemDetail>;
   quiet(): Promise<InboxQuiet>;
   counts(): Promise<InboxCounts>;
 }
@@ -347,6 +368,49 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
     async undo(actor, id) {
       requireActor(actor);
       return write(actor, id, "cleared", "undone", null);
+    },
+
+    async openResearch(actor, input) {
+      requireActor(actor);
+      const question = input.question.trim();
+      if (question === "" || question.length > RESEARCH_QUESTION_MAX) {
+        throw new GateError("bad-input", "the question is empty or too long");
+      }
+      if (input.conversationId.trim() === "" || input.abstainReason.trim() === "") {
+        throw new GateError("bad-input", "a conversation and an abstain reason are required");
+      }
+      if (input.sourcesSearched.length > RESEARCH_SOURCES_MAX) {
+        throw new GateError("bad-input", "too many sources listed");
+      }
+      const found = await store.query<ResearchItemRecord>(
+        "research-item",
+        { where: { conversationId: input.conversationId } },
+        { limit: PAGE },
+      );
+      let record = found.items.find((r) => r.question === question);
+      if (!record) {
+        record = {
+          id: newId("research"),
+          version: 1,
+          createdAt: clock(),
+          schema: RESEARCH_SCHEMA_VERSION,
+          state: "open",
+          conversationId: input.conversationId,
+          question,
+          sourcesSearched: [...input.sourcesSearched],
+          abstainReason: input.abstainReason,
+          createdBy: actorKeyOf(actor),
+        };
+        try {
+          await store.put("research-item", record);
+        } catch (e) {
+          if (isPortError(e, "Unreachable")) {
+            throw new GateError("unreachable", "record store unreachable; try again");
+          }
+          throw e;
+        }
+      }
+      return detailOf(`research.open:${record.id}`);
     },
 
     async counts() {

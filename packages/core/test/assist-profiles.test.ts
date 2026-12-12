@@ -162,13 +162,18 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
     expect(records.sort()).toEqual(
       [
         "expiry_windows_set",
+        "forge_open_runbook_change",
         "host_access_disable",
         "host_access_enable",
         "host_access_reset",
         "host_access_set",
         "inbox_dismiss",
+        "inbox_open_research",
         "inbox_snooze",
         "inbox_undo",
+        "knowledge_capture_decision",
+        "knowledge_capture_lesson",
+        "knowledge_undo_capture",
         "schedule_create",
         "schedule_delete",
         "schedule_pause",
