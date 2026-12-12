@@ -108,7 +108,7 @@
   },
   "reservedHues": {
     "warn": {
-      "states": ["destructive"],
+      "states": ["destructive", "full"],
       "files": [
         "packages/ui/src/styles/tokens.css",
         "packages/ui/src/lib/states.ts",
@@ -125,7 +125,17 @@
   "viewSets": [
     {
       "name": "Inbox",
-      "families": ["Plan", "Incident", "Backup flag", "Expiry", "Check", "Run", "Drift", "Update"]
+      "families": [
+        "Plan",
+        "Incident",
+        "Backup flag",
+        "Expiry",
+        "Check",
+        "Run",
+        "Drift",
+        "Update",
+        "Capacity"
+      ]
     },
     {
       "name": "Coverage matrix",

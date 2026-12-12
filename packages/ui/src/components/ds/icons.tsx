@@ -17,6 +17,7 @@ import {
   Clock,
   FileX,
   Hand,
+  HardDrive,
   History,
   Hourglass,
   LoaderCircle,
@@ -30,6 +31,7 @@ import {
   SkipForward,
   SquareX,
   TrendingDown,
+  TrendingUp,
   TriangleAlert,
 } from "lucide-react";
 import type { IconKey } from "../../lib/states";
@@ -136,6 +138,8 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   CircleMinus,
   Send,
   Hand,
+  TrendingUp,
+  HardDrive,
 };
 
 /** Draws the icon for a state-table key. The icon is decorative: the label carries the meaning. */

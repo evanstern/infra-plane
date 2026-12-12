@@ -19,7 +19,8 @@ export type Family =
   | "Restore proof"
   | "Check"
   | "Coverage"
-  | "Run";
+  | "Run"
+  | "Capacity";
 
 export type Hue =
   | "ok"
@@ -71,7 +72,9 @@ export type IconKey =
   | "SquareX"
   | "CircleMinus"
   | "Send"
-  | "Hand";
+  | "Hand"
+  | "TrendingUp"
+  | "HardDrive";
 
 export interface StateEntry {
   readonly family: Family;
@@ -193,6 +196,13 @@ export const STATES: readonly StateEntry[] = [
   entry("Run", "completed", "CircleCheck:filled", "ok", "mid"),
   entry("Run", "failed", "CircleX:filled", "danger", "solid"),
   entry("Run", "canceled", "Ban", "neutral", "pale"),
+
+  // Capacity (spec 060): "will storage fill". `full` is warn, not danger: danger is reserved for
+  // failure and refusal, and a full disk is a state to act on before it fails.
+  entry("Capacity", "ok", "Circle:filled", "ok", "mid"),
+  entry("Capacity", "filling", "TrendingUp", "info", "mid"),
+  entry("Capacity", "full", "HardDrive", "warn", "solid"),
+  entry("Capacity", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
 ];
 
 /**
