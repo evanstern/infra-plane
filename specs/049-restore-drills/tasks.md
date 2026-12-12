@@ -1,0 +1,21 @@
+# Tasks: Restore drills
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md). Task TASK-40, spec 049.
+Commit each task as `TASK-40 T0xx: <summary>`. Tests first where behaviour changes.
+
+## Phase 1: Port, adapters, config
+
+- [ ] T001 Tests: drill-target contracts; `drill-fake` (pass, missing file, no agent, failed teardown); `drill-proxmox` request sequence against recorded fixtures, out-of-range and missing-marker refusals, link-down on every NIC; config parsing and refusals
+- [ ] T002 Port, `packages/drill-fake`, `packages/drill-proxmox`, config (`IP_DRILL*`, `IP_DRILLS_FILE`), ADR, `docs/restore-drills.md`
+
+## Phase 2: Gate family, proof, job, inbox, operations, API
+
+- [ ] T003 Tests: always-run steps in the gate (the VM and workload families unchanged), `drill.run` and `drill.cleanup` plan and apply paths (pass, failed check, failed restore, failed teardown, drift on a pruned backup, pool full), proof author `drill`, `drill.propose` job, `drill.leftover` kind, `backup.unproven` second action, `list_drills`, API
+- [ ] T004 Build: gate `alwaysRun`, `gate-drill.ts`, proof author, job kind, inbox kinds, operation (MCP golden), API routes, server wiring, demo compose
+
+## Phase 3: Web
+
+- [ ] T005 Web tests, then the build: Drills section on the VM Backups tab, "by drill" in the proof list, leftover evidence body, the "Plan a drill" action, not-configured state
+- [ ] T006 `e2e/drills.spec.ts` (not run locally); gallery count if it changes
+- [ ] T007 Screenshots into `specs/049-restore-drills/screens/`
+- [ ] T008 `pnpm check` and record totals

@@ -3,10 +3,11 @@ id: TASK-40
 title: >-
   Restore drills: restore a backup into a throwaway target, verify it, record
   the proof
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:54Z'
+updated_date: '2026-12-12T01:04:56Z'
 labels:
   - placeholder
   - roadmap
@@ -39,6 +40,17 @@ ordinal: 39000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A drill is a gated plan that restores a backup into an isolated throwaway target, checks it, records a proof and tears the target down,The tear-down step runs even when an earlier step fails; a failed tear-down raises a drill.leftover inbox item with a clean-up plan,The drill port refuses any target outside the configured pool or without the drill marker,A drill.propose schedule proposes plans for stale or unproven declared subjects and never applies one,The VM Backups tab shows a Drills section and drill proofs show by drill with a plan link,The Proxmox adapter is proven against recorded fixtures; no live hypervisor write happens in this card
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 049 (specs/049-restore-drills): DrillTargetPort with drill-fake and drill-proxmox, drill.run/drill.cleanup action family with always-run teardown, drill proofs, drill.propose job (propose only), Drills section on the Backups tab, drill.leftover inbox kind, list_drills. Three phases dispatched to sonnet.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
