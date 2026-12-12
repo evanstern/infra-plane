@@ -21,6 +21,9 @@ export interface HostAccessFormState {
   /** The drill account (spec 082): the user that owns the drill base folder, and its key's name. */
   drillUser: string;
   drillKey: string;
+  /** The runbook account (spec 119): the user a runbook's host command runs as, and its key's name. */
+  runbookUser: string;
+  runbookKey: string;
   /** One known_hosts line per row. */
   knownHosts: string;
 }
@@ -36,6 +39,8 @@ export const EMPTY_HOST_FORM: HostAccessFormState = {
   patchKey: "",
   drillUser: "",
   drillKey: "",
+  runbookUser: "",
+  runbookKey: "",
   knownHosts: "",
 };
 
@@ -53,6 +58,8 @@ export function formFromHost(host: HostAccessView | null): HostAccessFormState {
     patchKey: host.patch?.keyRef?.name ?? "",
     drillUser: host.drill?.user ?? "",
     drillKey: host.drill?.keyRef?.name ?? "",
+    runbookUser: host.runbook?.user ?? "",
+    runbookKey: host.runbook?.keyRef?.name ?? "",
     knownHosts: host.knownHosts.join("\n"),
   };
 }
@@ -73,6 +80,7 @@ function fieldOf(path: readonly PropertyKey[]): string {
   if (a === "hygiene") return b === "keyRef" ? "hygieneKey" : b === "sudo" ? "sudo" : "hygieneUser";
   if (a === "patch") return b === "keyRef" ? "patchKey" : "patchUser";
   if (a === "drill") return b === "keyRef" ? "drillKey" : "drillUser";
+  if (a === "runbook") return b === "keyRef" ? "runbookKey" : "runbookUser";
   return a ?? "form";
 }
 
@@ -113,6 +121,12 @@ export function fieldsFromForm(
   if ((drillUser === "") !== (drillKey === "")) {
     errors[drillUser === "" ? "drillUser" : "drillKey"] =
       "Archive drills need both a user and a key variable name, or neither.";
+  }
+  const runbookUser = form.runbookUser.trim();
+  const runbookKey = form.runbookKey.trim();
+  if ((runbookUser === "") !== (runbookKey === "")) {
+    errors[runbookUser === "" ? "runbookUser" : "runbookKey"] =
+      "Host commands need both a user and a key variable name, or neither.";
   }
   const known = lines(form.knownHosts);
   if (known.length === 0 && (host === null || host.knownHostsPath === null)) {
@@ -179,6 +193,23 @@ export function fieldsFromForm(
     next.drill = drill;
   }
 
+  if (runbookUser === "" && runbookKey === "") {
+    delete next.runbook;
+  } else {
+    const runbook = { ...(base.runbook ?? {}) };
+    if (host === null || runbookUser !== (host.runbook?.user ?? "") || runbook.user !== undefined) {
+      runbook.user = runbookUser;
+    }
+    if (
+      host === null ||
+      runbookKey !== (host.runbook?.keyRef?.name ?? "") ||
+      runbook.keyRef !== undefined
+    ) {
+      runbook.keyRef = { kind: "env", name: runbookKey };
+    }
+    next.runbook = runbook;
+  }
+
   if (known.length > 0) next.knownHosts = known;
   else delete next.knownHosts;
 
@@ -216,6 +247,7 @@ export function overrideNames(overrides: HostAccessFields): string[] {
   if (overrides.hygiene?.sudo !== undefined) names.push("the sudo setting");
   if (overrides.patch !== undefined) names.push("the patch account");
   if (overrides.drill !== undefined) names.push("the drill account");
+  if (overrides.runbook !== undefined) names.push("the runbook account");
   if (overrides.knownHosts !== undefined) names.push("the known-hosts lines");
   if (overrides.enabled === false) names.push("the disabled setting");
   return names;
