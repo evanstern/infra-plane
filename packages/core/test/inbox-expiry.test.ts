@@ -29,6 +29,7 @@ const setup = (health?: Pick<HealthService, "report">) => {
     tunnelDownAfterMinutes: 30,
   });
   const inbox = createInboxService({
+    hypervisorLabel: "Test hypervisor",
     store,
     clock: () => now,
     backups: { state: () => emptyBackups(), refreshNow: async () => undefined } as never,
