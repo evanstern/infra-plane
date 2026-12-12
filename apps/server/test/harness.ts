@@ -15,6 +15,8 @@ import {
   createAuditService,
   createBackupService,
   createDeployService,
+  createExpiryCollectJob,
+  createExpiryService,
   createGate,
   createHostAccessService,
   createInventoryService,
@@ -23,6 +25,8 @@ import {
   type DesiredStatePort,
   type DetectorService,
   type DriftService,
+  type ExpiryService,
+  type ExpirySourcePort,
   type Gate,
   GateError,
   type HealthService,
@@ -85,6 +89,8 @@ export interface Harness {
   readonly health: HealthService | null;
   /** Host hygiene (spec 048): the service, job kind and port, when the harness was given a port. */
   readonly hygiene: BuiltHygiene | null;
+  /** Expiry watch (spec 065): the service, when the harness was given sources. */
+  readonly expiry: ExpiryService | null;
   /** Restore drills (spec 049): the service, job kind and port, when the harness was given a port. */
   readonly drills: BuiltDrills | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
@@ -121,6 +127,8 @@ export const startHarness = async (
       alerts: AlertService;
       detectors?: DetectorService;
     };
+    /** Expiry sources (spec 065); absent means expiry watch is off. */
+    expirySources?: readonly ExpirySourcePort[];
     /** A host-facts port (spec 048); absent means host hygiene is off. */
     hygienePort?: HostFactsPort;
     /** The environment host access reads key variables from (spec 064); default: none set. */
@@ -298,6 +306,9 @@ export const startHarness = async (
       })
     : null;
   if (hostAccess && opts.hygienePort) hostAccess.bindFacts(opts.hygienePort);
+  const expiry = opts.expirySources
+    ? createExpiryService({ store, clock, sources: opts.expirySources })
+    : null;
   const scheduler = buildScheduler({
     jobServices: reportBinding.services,
     store,
@@ -309,6 +320,7 @@ export const startHarness = async (
     clock,
     timeZone: config.timeZone,
     ...(hygiene ? { hygieneJob: hygiene.job } : {}),
+    ...(expiry ? { expiryJob: createExpiryCollectJob(expiry) } : {}),
     ...(drills ? { drillJob: drills.job({ gate, backups }) } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
@@ -340,6 +352,7 @@ export const startHarness = async (
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(hygiene ? { hygiene: hygiene.service } : {}),
+    ...(expiry ? { expiry } : {}),
     ...(hostAccess ? { hostAccess } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
@@ -390,6 +403,7 @@ export const startHarness = async (
     agent,
     health: opts.health ?? null,
     hygiene,
+    expiry,
     drills,
     advance: (ms) => {
       offset += ms;

@@ -116,6 +116,7 @@ describe("the request", () => {
       (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
     );
     expect(records.map((o) => o.id).sort()).toEqual([
+      "expiry_windows_set",
       "host_access_disable",
       "host_access_enable",
       "host_access_reset",
