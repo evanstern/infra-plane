@@ -31,6 +31,7 @@ export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
 export * from "./types.js";
 export * from "./ui.js";
+export { untrusted, unwrapUntrusted } from "./untrusted.js";
 
 /** Every operation, in the order tools/list has always shown them. */
 export const operationRegistry = createRegistry([

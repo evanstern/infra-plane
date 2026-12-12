@@ -5,7 +5,7 @@
 - [x] T001 Contracts: run kind and subject, hypothesis, runbook ref, untrusted envelope,
       runtime role; tests
 - [x] T002 Core: `agent.investigator` tool set; runtime role on add issues the key with it
-- [ ] T003 Core: untrusted envelope on get_workload_logs, get_task_log and the new document
+- [x] T003 Core: untrusted envelope on get_workload_logs, get_task_log and the new document
       tools (agent and chat surfaces); tests on every listed tool
 - [ ] T004 Core: `find_runbook`, `get_document` over the context-source port;
       `report_hypothesis` scoped to the caller runtime's own open run; bounds
