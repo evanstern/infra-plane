@@ -4,7 +4,7 @@ title: 'More agent-runtime adapters: OpenClaw and Paperclip'
 status: Done
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T10:47:55Z'
+updated_date: '2026-12-12T13:12:15Z'
 labels:
   - roadmap
   - slice
@@ -45,6 +45,8 @@ Spec 079 (specs/079-more-agent-runtimes). Evan 2026-12-12 09:53Z: Paperclip firs
 Evidence: contract and unit tests pass for both adapters; pnpm check green except store-postgres (needs Docker); full e2e on native demo stack 200 passed, 2 skipped (fake runtime); e2e/paperclip.spec.ts 2 passed on a Paperclip stack from a fresh db. Deviations: specs/079-more-agent-runtimes/deviations.md.
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
