@@ -49,6 +49,7 @@ async function createKey(
   await page.getByLabel("Name", { exact: true }).fill(name);
   if (upstreams) await page.getByLabel("MCP servers (optional)").fill(upstreams);
   if (ext) await page.getByLabel("Pass-through tools (optional)").fill(ext);
+  await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
   await page.getByRole("button", { name: "Create key" }).click();
   await expect(page.getByText(`Key created: ${name}`)).toBeVisible();
   const key = (await page.locator("code").first().textContent())?.trim() ?? "";
