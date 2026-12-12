@@ -2,9 +2,9 @@
 
 ## Phase 1: Core
 
-- [ ] T001 `recordPlan` in the run service, with tests (SC1; zero and several open runs; unknown key)
-- [ ] T002 `plan_change` reports the plan for agent actors; a failure there never fails the plan
-- [ ] T003 The one-hold-per-plan guard, with a test (SC2)
+- [x] T001 `recordPlan` in the run service, with tests (SC1; zero and several open runs; unknown key)
+- [x] T002 `plan_change` reports the plan for agent actors; a failure there never fails the plan
+- [x] T003 The one-hold-per-plan guard, with a test (SC2)
 
 ## Phase 2: Adapter
 
