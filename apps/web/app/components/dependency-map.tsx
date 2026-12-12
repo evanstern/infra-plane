@@ -131,7 +131,8 @@ export function DependencyMap({ graph }: { graph: DependencyGraphView }) {
                 />
               ))}
             </svg>
-            <div role="group" aria-label="Dependency map">
+            <fieldset className="m-0 min-w-0 border-0 p-0">
+              <legend className="sr-only">Dependency map</legend>
               {layout.columns.map((c, col) =>
                 c.entities.map((x, row) => {
                   const state = stateOf(x.key);
@@ -163,7 +164,7 @@ export function DependencyMap({ graph }: { graph: DependencyGraphView }) {
                   );
                 }),
               )}
-            </div>
+            </fieldset>
           </div>
           <p className="text-xs text-fg-muted">
             Solid lines: runs on or placed on. Dashed lines: a shared volume or network, or a
