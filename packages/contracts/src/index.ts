@@ -11,6 +11,7 @@ export * from "./backups.js";
 export * from "./catalog.js";
 export * from "./coverage.js";
 export * from "./dependencies.js";
+export * from "./deploys.js";
 export * from "./display.js";
 export * from "./drift.js";
 export * from "./drills.js";

@@ -33,6 +33,12 @@ const desired = (id: string, refs: DeclaredSecretRef[], fail = false): DesiredSt
       issues: [],
     };
   },
+  async revision() {
+    throw new PortError("Unsupported", "no files");
+  },
+  async files() {
+    throw new PortError("Unsupported", "no files");
+  },
 });
 
 const future = () => new Date(Date.now() + 5000);

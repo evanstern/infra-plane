@@ -4,9 +4,58 @@
 // at all. Everything else is in sync.
 import { createFakeDesiredState, type FakeDesiredState } from "./fake.js";
 
+/** The two revisions of the demo shop (spec 058): web 4.1.0, then web 4.2.0 (the declared one). */
+export const DEMO_SHOP_REVISIONS = {
+  first: "shop-rev-1",
+  second: "shop-rev-2",
+} as const;
+
+/** The two revisions of the demo proxy (spec 058): caddy 2, then caddy 2.7 (the declared one). */
+export const DEMO_PROXY_REVISIONS = {
+  first: "proxy-rev-1",
+  second: "proxy-rev-2",
+} as const;
+
+const proxyCompose = (tag: string): string =>
+  ["services:", "  edge:", `    image: registry.example.internal/mirror/caddy:${tag}`, ""].join(
+    "\n",
+  );
+
+const shopCompose = (tag: string): string =>
+  [
+    "services:",
+    "  web:",
+    `    image: registry.example.internal/shop/web:${tag}`,
+    "  worker:",
+    `    image: registry.example.internal/shop/worker:${tag}`,
+    "",
+  ].join("\n");
+
 export const createDemoDesiredState = (id = "demo-repo"): FakeDesiredState =>
   createFakeDesiredState({
     id,
+    revisions: {
+      "docker-example-01/shop": [
+        {
+          revision: DEMO_SHOP_REVISIONS.first,
+          files: [{ path: "shop/compose.yaml", content: shopCompose("4.1.0") }],
+        },
+        {
+          revision: DEMO_SHOP_REVISIONS.second,
+          files: [{ path: "shop/compose.yaml", content: shopCompose("4.2.0") }],
+        },
+      ],
+      "docker-example-01/proxy": [
+        {
+          revision: DEMO_PROXY_REVISIONS.first,
+          files: [{ path: "proxy/compose.yaml", content: proxyCompose("2") }],
+        },
+        {
+          revision: DEMO_PROXY_REVISIONS.second,
+          files: [{ path: "proxy/compose.yaml", content: proxyCompose("2.7") }],
+        },
+      ],
+    },
     stacks: [
       {
         host: "docker-example-01",

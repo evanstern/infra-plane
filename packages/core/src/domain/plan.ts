@@ -9,6 +9,7 @@
 // Date, so a Date field would compare as a string on one store and a Date on another.
 import {
   type BlastRadiusView,
+  type DeployPreview,
   type DrillPlanTarget,
   type ErrorCode,
   PLAN_ACTIONS,
@@ -16,6 +17,7 @@ import {
   type PlanOutcome,
   type PlanStatus,
   type PlanStepKind,
+  type StackPlanTarget,
   type StepStatus,
 } from "@infra-plane/contracts";
 import type { Actor } from "./audit.js";
@@ -27,6 +29,7 @@ export {
   type PlanAction,
   type PlanOutcome,
   type PlanStatus,
+  type StackPlanTarget,
   type StepStatus,
 };
 /** A step's kind: a plan action, or one of the drill family's own steps (spec 049). */
@@ -74,11 +77,21 @@ export interface MountPlanTarget {
   readonly vmid: number | null;
 }
 
-export type PlanTarget = VmPlanTarget | WorkloadPlanTarget | MountPlanTarget | DrillPlanTarget;
+export type PlanTarget =
+  | VmPlanTarget
+  | WorkloadPlanTarget
+  | MountPlanTarget
+  | DrillPlanTarget
+  | StackPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
 export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind === "drill";
+export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
+
+/** The name a plan's target goes by: a VM's name, a workload's, a drill target's or `<stack>`. */
+export const planTargetName = (t: PlanTarget): string =>
+  t.kind === "workload" ? t.workloadName : t.kind === "stack" ? t.stack : t.name;
 
 export interface PlanRecord {
   readonly id: string;
@@ -103,6 +116,8 @@ export interface PlanRecord {
   readonly outcomeMessage: string | null;
   /** What the plan touches, computed once when it was made (spec 055); absent on older plans. */
   readonly blastRadius?: BlastRadiusView;
+  /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
+  readonly previews?: readonly DeployPreview[];
   readonly [field: string]: unknown;
 }
 
@@ -152,6 +167,9 @@ export type GateErrorCode = Extract<
   | "dependencies.not_found"
   | "agent.run_finished"
   | "secrets.bad_entity"
+  | "deploy.no_runner"
+  | "deploy.up_to_date"
+  | "deploy.bad_entity"
   | "storage.bad_share"
   | "storage.unknown_share"
   | "storage.unknown_instance"

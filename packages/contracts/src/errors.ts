@@ -215,6 +215,22 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That is not a valid stack or service key.",
   },
+  // Deploy a stack (spec 058).
+  "deploy.no_runner": {
+    status: 409,
+    retryable: false,
+    message: "No deploy runner serves that stack.",
+  },
+  "deploy.up_to_date": {
+    status: 409,
+    retryable: false,
+    message: "The stack already runs the declared revision.",
+  },
+  "deploy.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid stack key (host/stack).",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

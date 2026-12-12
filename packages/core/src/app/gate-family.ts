@@ -3,6 +3,7 @@
 // params, locating the target and its prechecks, the fingerprint and its drift fields, the
 // per-target counter, and running one step. The VM family is the gate's original handling,
 // moved behind this interface with no change in behaviour.
+import type { DeployPreview } from "@infra-plane/contracts";
 import type { PlanFingerprint } from "../domain/fingerprint.js";
 import {
   GateError,
@@ -31,6 +32,8 @@ export interface PlannedChange {
   readonly fingerprint: PlanFingerprint;
   readonly destructive: boolean;
   readonly expectedResult: string;
+  /** Stack plans (spec 058): the previews the plan shows, stored on the plan record. */
+  readonly previews?: readonly DeployPreview[];
 }
 
 export interface ActionFamily {
@@ -55,6 +58,11 @@ export interface ActionFamily {
   driftFields(planned: PlanFingerprint, current: PlanFingerprint | null): string[];
   /** Runs one step to a final status. Never retries the action call itself. */
   runStep(plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]>;
+  /**
+   * Called by start-up recovery for a plan left applying, after its steps were closed, so a family
+   * can close what it left open (spec 058: a deploy record still running). Never throws.
+   */
+  recovered?(plan: PlanRecord): Promise<void>;
 }
 
 /** The input of `planChange`, shared by every family. */
@@ -63,6 +71,8 @@ export interface PlanInput {
   readonly vmid?: number;
   readonly host?: string;
   readonly workloadId?: string;
+  /** Stack actions (spec 058): with `host`, the stack. */
+  readonly stack?: string;
   readonly params?: Readonly<Record<string, unknown>>;
 }
 

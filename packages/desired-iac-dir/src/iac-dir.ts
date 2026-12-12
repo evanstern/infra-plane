@@ -2,6 +2,8 @@
 // the deployment keeps fresh) through a layout manifest of path patterns and a host-name map. It
 // makes no assumption about the repository's shape. Read only: it never writes, never runs a
 // command, and never follows a symbolic link out of the root.
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import {
@@ -12,6 +14,9 @@ import {
   type DesiredStatePort,
   type DesiredStateRole,
   PortError,
+  type StackFile,
+  type StackRef,
+  type StackRevision,
 } from "@infra-plane/core";
 import { readCompose } from "./compose.js";
 import { type CompiledPattern, compilePattern } from "./layout.js";
@@ -34,6 +39,57 @@ export interface IacDirOptions {
 }
 
 const DEFAULT_MAX_FILE_BYTES = 1_048_576;
+const GIT_REVISION = /^[0-9a-f]{7,64}$/;
+const GIT_TIMEOUT_MS = 15_000;
+
+/** Runs git as an argument vector (no shell) in `root`; resolves its stdout or rejects. */
+const git = (root: string, args: readonly string[], maxBuffer: number): Promise<string> =>
+  new Promise((resolve, reject) => {
+    execFile(
+      "git",
+      ["-C", root, ...args],
+      {
+        env: { PATH: process.env.PATH ?? "", GIT_TERMINAL_PROMPT: "0" },
+        timeout: GIT_TIMEOUT_MS,
+        maxBuffer,
+        encoding: "utf8",
+      },
+      (err, stdout) => (err ? reject(err) : resolve(stdout)),
+    );
+  });
+
+/** The commit `.git/HEAD` names, read from the files (HEAD, the ref, packed refs); null if unreadable. */
+const readHead = async (root: string): Promise<string | null> => {
+  try {
+    const head = (await readFile(`${root}/.git/HEAD`, "utf8")).trim();
+    if (/^[0-9a-f]{40,64}$/.test(head)) return head;
+    const m = /^ref:\s*(\S+)$/.exec(head);
+    if (!m?.[1]) return null;
+    const ref = m[1];
+    try {
+      const v = (await readFile(`${root}/.git/${ref}`, "utf8")).trim();
+      if (/^[0-9a-f]{40,64}$/.test(v)) return v;
+    } catch {
+      // a packed ref
+    }
+    const packed = await readFile(`${root}/.git/packed-refs`, "utf8");
+    for (const line of packed.split("\n")) {
+      const [sha, name] = line.trim().split(" ");
+      if (name === ref && sha && /^[0-9a-f]{40,64}$/.test(sha)) return sha;
+    }
+  } catch {
+    // not a readable checkout
+  }
+  return null;
+};
+
+const isGitRoot = async (root: string): Promise<boolean> => {
+  try {
+    return (await stat(`${root}/.git`)).isDirectory();
+  } catch {
+    return false;
+  }
+};
 
 interface Match {
   readonly path: readonly string[];
@@ -109,8 +165,109 @@ export const createIacDirDesiredState = (opts: IacDirOptions): DesiredStatePort 
     units: true,
   });
 
+  /** The repository paths of the files that declare one stack, in path order. */
+  const stackPaths = async (ref: StackRef): Promise<string[]> => {
+    const out = new Set<string>();
+    for (const p of patterns) {
+      for (const m of await walk(p)) {
+        if (m.host === ref.host && m.stack === ref.stack) out.add(m.path.join("/"));
+      }
+    }
+    return [...out].sort();
+  };
+
+  const requireRoot = async (): Promise<void> => {
+    try {
+      if ((await stat(opts.root)).isDirectory()) return;
+    } catch {
+      // falls through
+    }
+    throw new PortError("Unreachable", `root directory ${opts.root} cannot be read`);
+  };
+
+  const gitFile = async (rev: string, path: string): Promise<string | null> => {
+    try {
+      return await git(opts.root, ["show", `${rev}:${path}`], maxBytes);
+    } catch {
+      return null;
+    }
+  };
+
+  const diskFiles = async (paths: readonly string[]): Promise<StackFile[]> => {
+    const files: StackFile[] = [];
+    for (const path of paths) {
+      try {
+        if ((await stat(`${opts.root}/${path}`)).size > maxBytes) continue;
+        files.push({ path, content: await readFile(`${opts.root}/${path}`, "utf8") });
+      } catch {
+        // an unreadable file is left out; list() reports it
+      }
+    }
+    return files;
+  };
+
+  const contentHash = (files: readonly StackFile[]): string => {
+    const h = createHash("sha256");
+    for (const f of files) h.update(`${f.path}\0${f.content}\0`);
+    return h.digest("hex");
+  };
+
+  const known = async (ref: StackRef): Promise<string[]> => {
+    await requireRoot();
+    const paths = await stackPaths(ref);
+    if (paths.length === 0) {
+      throw new PortError("NotFound", `no file under the root declares ${ref.host}/${ref.stack}`);
+    }
+    return paths;
+  };
+
   return {
     describe,
+    async revision(ref): Promise<StackRevision> {
+      const paths = await known(ref);
+      if (await isGitRoot(opts.root)) {
+        const head = await readHead(opts.root);
+        if (head) return { revision: head, kind: "git", history: true };
+      }
+      return {
+        revision: contentHash(await diskFiles(paths)),
+        kind: "content-hash",
+        history: false,
+      };
+    },
+    async files(ref, revision): Promise<readonly StackFile[]> {
+      const paths = await known(ref);
+      if (await isGitRoot(opts.root)) {
+        if (!GIT_REVISION.test(revision)) {
+          throw new PortError("NotFound", "that is not a revision of this repository");
+        }
+        try {
+          await git(opts.root, ["cat-file", "-e", `${revision}^{commit}`], 1024);
+        } catch {
+          throw new PortError("NotFound", `no revision ${revision} in the repository`);
+        }
+        const files: StackFile[] = [];
+        for (const path of paths) {
+          const content = await gitFile(revision, path);
+          if (content !== null) files.push({ path, content });
+        }
+        if (files.length === 0) {
+          throw new PortError(
+            "NotFound",
+            `${ref.host}/${ref.stack} has no declared file at revision ${revision}`,
+          );
+        }
+        return files;
+      }
+      const files = await diskFiles(paths);
+      if (contentHash(files) !== revision) {
+        throw new PortError(
+          "Unsupported",
+          "this source is not a git checkout and keeps no history",
+        );
+      }
+      return files;
+    },
     async list(): Promise<DesiredStateList> {
       // A missing root is a source that cannot be read at all, not an empty one.
       try {
