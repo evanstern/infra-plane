@@ -49,6 +49,22 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
 };
 
 /**
+ * The investigator's agent set (spec 053 D1): every `read` operation of the default set, plus
+ * `plan_change` (it may propose a plan, never apply one), and the three investigation tools.
+ * No `apply_change`, no inbox or catalog writes: the only record it can write is a hypothesis on
+ * its own open run. A runtime added with the investigator role gets a key with this set.
+ */
+export const INVESTIGATOR_TOOL_SET: ToolSet = {
+  id: "agent.investigator",
+  operations: [
+    ...DEFAULT_AGENT_TOOL_SET.operations.filter((id) => id !== "apply_change"),
+    "find_runbook",
+    "get_document",
+    "report_hypothesis",
+  ],
+};
+
+/**
  * Registered operations the default agent set leaves out on purpose: record operations an
  * operator performs through the web app and API, not an agent through a key. Spec 034 keeps
  * agents read-only on the Inbox until the agent write posture is decided (TASK-93, TASK-94).
@@ -89,6 +105,7 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
 /** The tool sets a key can name. */
 export const toolSets: ReadonlyMap<string, ToolSet> = new Map([
   [DEFAULT_AGENT_TOOL_SET.id, DEFAULT_AGENT_TOOL_SET],
+  [INVESTIGATOR_TOOL_SET.id, INVESTIGATOR_TOOL_SET],
 ]);
 
 /** Port name to that port's `capabilities()` object. */
