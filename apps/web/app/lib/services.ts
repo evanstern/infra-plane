@@ -120,6 +120,8 @@ export interface ServiceFormState {
   /** The subject key, or the reason when `backupKind` is "none". */
   backupValue: string;
   notes: string;
+  /** Declared service links (spec 055); carried through a save until the form edits them. */
+  dependsOn: { service: string; label: string }[];
 }
 
 /** The form's starting state: an entry's values, or empty for a new service. */
@@ -135,6 +137,7 @@ export function formFromEntry(entry: CatalogEntryView | null): ServiceFormState 
       backupKind: "undeclared",
       backupValue: "",
       notes: "",
+      dependsOn: [],
     };
   }
   const p = entry.placement;
@@ -159,6 +162,7 @@ export function formFromEntry(entry: CatalogEntryView | null): ServiceFormState 
     docs: entry.docs.map((d) => ({ title: d.title, ref: d.ref })),
     ...backup,
     notes: entry.notes,
+    dependsOn: entry.dependsOn.map((d) => ({ service: d.service, label: d.label })),
   };
 }
 
@@ -239,6 +243,7 @@ export function entryFromForm(form: ServiceFormState, expectedVersion: number | 
       docs,
       backup,
       notes,
+      dependsOn: form.dependsOn.map((d) => ({ service: d.service, label: d.label })),
       expectedVersion,
     },
   };

@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
+import { blastRadiusSchema } from "./dependencies.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 
 export const PLAN_STATUSES = [
@@ -114,6 +115,8 @@ export const planSchema = z.object({
   approvalId: z.string().nullable(),
   outcome: planOutcomeSchema.nullable(),
   outcomeMessage: z.string().nullable(),
+  /** What the plan touches, computed when it was made (spec 055); absent on older plans. */
+  blastRadius: blastRadiusSchema.optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 
