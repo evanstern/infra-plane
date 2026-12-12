@@ -1,6 +1,7 @@
 export * from "./backup-source.js";
 export * from "./check-source.js";
 export * from "./context-source.js";
+export * from "./desired-state.js";
 export * from "./errors.js";
 export * from "./hypervisor.js";
 export * from "./identity.js";
