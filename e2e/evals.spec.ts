@@ -1,0 +1,67 @@
+// End-to-end walk of answer-quality evals (specs/068-answer-evals, SC3), against the demo stack:
+//   docker compose -f deploy/compose.demo.yaml up -d --build --wait
+// The demo stack runs the fake model and the fake document source (IP_LLM_KIND=fake,
+// IP_FAKE_SOURCE=true), so the repo's `demo` golden set is offered with no further setting and its
+// numbers are deterministic. Run it from Settings > Answer quality, see the rates and the case
+// table, and open one case's answer. CI only.
+import { expect, type Page, test } from "@playwright/test";
+
+const WIDE = { width: 1440, height: 900 };
+
+async function signIn(page: Page, returnTo: string): Promise<void> {
+  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+}
+
+test.describe("answer quality", () => {
+  test("runs the demo set from Settings and shows its metrics and cases", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/settings");
+
+    await expect(page.getByRole("heading", { name: "Answer quality", level: 2 })).toBeVisible();
+
+    // The demo set is offered, with its case count.
+    const sets = page.getByRole("table", { name: "Golden sets", exact: true });
+    const demo = sets.locator("[data-slot=eval-set][data-set=demo]");
+    await expect(demo).toBeVisible();
+    await expect(demo).toContainText("demo");
+
+    await page.getByRole("button", { name: "Run demo", exact: true }).click();
+
+    // The run shows at once and the page follows it until it ends.
+    const runs = page.getByRole("table", { name: "Eval runs", exact: true });
+    const row = runs.locator("[data-slot=eval-run]").first();
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("data-state", "finished", { timeout: 90_000 });
+
+    // The four rates are numbers, and with the fakes every case passes.
+    for (const label of [
+      "Citation precision",
+      "Citation recall",
+      "Abstention accuracy",
+      "Judge-verified",
+    ]) {
+      await expect(runs.getByRole("columnheader", { name: label })).toBeVisible();
+    }
+    await expect(row).toContainText("100%");
+    await expect(row).not.toContainText("n/a");
+
+    // The case table lists each case with its outcome and links the answer.
+    const cases = page.getByRole("table", { name: "Cases of the run", exact: true });
+    const caseRows = cases.locator("[data-slot=eval-case]");
+    await expect(caseRows.first()).toBeVisible();
+    expect(await caseRows.count()).toBeGreaterThan(3);
+    await expect(caseRows.locator("xpath=self::*[@data-passed='false']")).toHaveCount(0);
+    await expect(cases.getByRole("cell", { name: "restart-procedure" })).toBeVisible();
+    await expect(cases).toContainText("Abstained");
+
+    // The trend of the set reads as text beside each line.
+    await expect(page.getByRole("region", { name: "Trend of demo" })).toContainText("100%");
+
+    // A case's answer opens by its conversation id.
+    await cases.getByRole("link", { name: "Open answer" }).first().click();
+    await page.waitForURL(/\/ask\/[^/]+$/);
+    await expect(page.getByRole("heading", { name: "Ask", exact: true })).toBeVisible();
+  });
+});

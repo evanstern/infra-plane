@@ -1,0 +1,269 @@
+// The eval service (spec 068, D5): the golden sets a deployment offers, and runs of them started by
+// an operator. A run is asked through the same Qa service the chat uses (`runGoldenSet`), stored
+// as an `eval-run` record that grows as cases are scored, and ends finished, cancelled or failed.
+//
+// Starting returns at once with the record in state `running`; the run goes on in the background.
+// One run at a time: each case costs real model calls, so a second start is refused, not queued.
+// The record holds scores and answer ids only, never question or answer text. A run the process
+// did not finish (a restart) is closed as failed the next time it is read, since nothing owns it.
+// Like the report service it does not audit: the API route audits its own calls.
+import {
+  EVAL_RUN_SCHEMA_VERSION,
+  type EvalRunList,
+  type EvalRunRecord,
+  type EvalRunSummary,
+  type EvalRunView,
+  type EvalSetSummary,
+  type GoldenSet,
+} from "@infra-plane/contracts";
+import type { Actor } from "../../domain/audit.js";
+import { newId } from "../../domain/ids.js";
+import { GateError } from "../../domain/plan.js";
+import type { Page, PageResult, RecordStorePort } from "../../ports/record-store.js";
+import type { Qa } from "../qa.js";
+import { type EvalRunOptions, runGoldenSet } from "./runner.js";
+import { scoreTotals } from "./score.js";
+
+export type { EvalRunRecord };
+
+export interface EvalService {
+  /** The sets on offer, by name. */
+  sets(): EvalSetSummary[];
+  /**
+   * Starts a run of the named set and returns its record (state `running`) without waiting.
+   * Operator only (not-operator); GateError not-found for an unknown set, precheck-failed while
+   * another run is going.
+   */
+  start(actor: Actor, setName: string): Promise<EvalRunRecord>;
+  /** Newest first; `set` narrows to one set's runs. Throws GateError bad-input for a bad cursor. */
+  list(page?: Page, filter?: { readonly set?: string }): Promise<PageResult<EvalRunRecord>>;
+  /** Throws GateError not-found. */
+  get(id: string): Promise<EvalRunRecord>;
+  /**
+   * Stops a running run and returns its closed record. Operator only; not-found for no such run,
+   * precheck-failed for a run that already ended.
+   */
+  cancel(actor: Actor, id: string): Promise<EvalRunRecord>;
+  /** Resolves when no run is going; for shutdown and tests. */
+  idle(): Promise<void>;
+}
+
+export interface EvalServiceOptions {
+  readonly store: RecordStorePort;
+  readonly qa: Qa;
+  readonly clock: () => Date;
+  readonly sets: readonly GoldenSet[];
+  /** Overrides for the runner (concurrency, deadlines); tests shorten them. */
+  readonly runOptions?: Pick<EvalRunOptions, "concurrency" | "caseDeadlineMs">;
+}
+
+const PAGE = 100;
+const MAX_PAGES = 100;
+const LIST_LIMIT = 50;
+
+export const evalSetSummary = (set: GoldenSet): EvalSetSummary => ({
+  name: set.name,
+  description: set.description ?? null,
+  caseCount: set.cases.length,
+});
+
+export const evalRunSummaryView = (r: EvalRunRecord): EvalRunSummary => ({
+  runId: r.id,
+  set: r.set,
+  state: r.state,
+  startedAt: r.startedAt,
+  finishedAt: r.finishedAt,
+  caseCount: r.caseCount,
+  totals: r.totals,
+});
+
+export const evalRunView = (r: EvalRunRecord): EvalRunView => ({
+  ...evalRunSummaryView(r),
+  cases: r.cases,
+});
+
+export const evalRunListView = (page: PageResult<EvalRunRecord>): EvalRunList => ({
+  runs: page.items.map(evalRunSummaryView),
+  nextCursor: page.nextCursor,
+});
+
+interface Active {
+  readonly controller: AbortController;
+  readonly done: Promise<void>;
+}
+
+export const createEvalService = (opts: EvalServiceOptions): EvalService => {
+  const { store, clock, qa } = opts;
+  const byName = new Map(opts.sets.map((s) => [s.name, s]));
+  const active = new Map<string, Active>();
+
+  const requireOperator = (actor: Actor, what: string): void => {
+    if (actor.kind !== "operator") {
+      throw new GateError("not-operator", `only an operator can ${what}`);
+    }
+  };
+
+  const load = async (id: string): Promise<EvalRunRecord> => {
+    const r = await store.get<EvalRunRecord>("eval-run", id);
+    if (!r) throw new GateError("not-found", `no such eval run: ${id}`);
+    return r;
+  };
+
+  /** Writes `next` over `prev`; the version counts every write of the record. */
+  const write = async (prev: EvalRunRecord, patch: Partial<EvalRunRecord>) => {
+    const next: EvalRunRecord = { ...prev, ...patch, version: prev.version + 1 };
+    await store.compareAndSet("eval-run", prev.id, prev.version, next);
+    return next;
+  };
+
+  /** A run no live task owns was cut off by a restart: close it as failed. */
+  const reconcile = async (r: EvalRunRecord): Promise<EvalRunRecord> => {
+    if (r.state !== "running" || active.has(r.id)) return r;
+    try {
+      return await write(r, {
+        state: "failed",
+        finishedAt: clock().toISOString(),
+        totals: r.cases.length > 0 ? scoreTotals(r.cases) : null,
+      });
+    } catch {
+      // Another reader closed it first; read what it wrote.
+      return load(r.id);
+    }
+  };
+
+  const all = async (set?: string): Promise<EvalRunRecord[]> => {
+    const out: EvalRunRecord[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const res = await store.query<EvalRunRecord>(
+        "eval-run",
+        set === undefined ? {} : { where: { set } },
+        { limit: PAGE, ...(cursor !== undefined ? { cursor } : {}) },
+      );
+      out.push(...res.items);
+      if (res.nextCursor === null) break;
+      cursor = res.nextCursor;
+    }
+    return out.sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1),
+    );
+  };
+
+  const run = async (
+    actor: Actor,
+    set: GoldenSet,
+    first: EvalRunRecord,
+    controller: AbortController,
+  ): Promise<void> => {
+    let current = first;
+    // Case scores arrive from concurrent workers; the record is written one at a time.
+    let chain: Promise<void> = Promise.resolve();
+    try {
+      const result = await runGoldenSet({ qa, store, actor, clock }, set, {
+        ...opts.runOptions,
+        signal: controller.signal,
+        onCase: (score) => {
+          chain = chain.then(async () => {
+            current = await write(current, { cases: [...current.cases, score] });
+          });
+          chain.catch(() => undefined);
+        },
+      });
+      await chain.catch(() => undefined);
+      await write(current, {
+        state: result.state,
+        finishedAt: result.finishedAt,
+        cases: result.cases,
+        totals: result.totals,
+      });
+    } catch {
+      await chain.catch(() => undefined);
+      await write(current, {
+        state: "failed",
+        finishedAt: clock().toISOString(),
+        totals: current.cases.length > 0 ? scoreTotals(current.cases) : null,
+      }).catch(() => undefined);
+    }
+  };
+
+  return {
+    sets: () => [...byName.values()].map(evalSetSummary),
+
+    async start(actor, setName) {
+      requireOperator(actor, "start an eval run");
+      const set = byName.get(setName);
+      if (!set) throw new GateError("not-found", `no such eval set: ${setName}`);
+      if (active.size > 0) {
+        throw new GateError("precheck-failed", "an eval run is already going; wait or cancel it");
+      }
+      const now = clock();
+      const record: EvalRunRecord = {
+        id: newId("eval-run"),
+        version: 1,
+        createdAt: now,
+        schema: EVAL_RUN_SCHEMA_VERSION,
+        set: set.name,
+        actor,
+        state: "running",
+        startedAt: now.toISOString(),
+        finishedAt: null,
+        caseCount: set.cases.length,
+        cases: [],
+        totals: null,
+      };
+      // Registered before the first await, so a second start sees this one.
+      const controller = new AbortController();
+      let release: () => void = () => undefined;
+      const done = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      active.set(record.id, { controller, done });
+      try {
+        await store.put("eval-run", record);
+      } catch (err) {
+        active.delete(record.id);
+        release();
+        throw err;
+      }
+      void run(actor, set, record, controller).finally(() => {
+        active.delete(record.id);
+        release();
+      });
+      return record;
+    },
+
+    async list(page, filter = {}) {
+      const limit = Math.min(Math.max(1, page?.limit ?? LIST_LIMIT), PAGE);
+      const offset = page?.cursor === undefined ? 0 : Number.parseInt(page.cursor, 10);
+      if (!Number.isInteger(offset) || offset < 0) {
+        throw new GateError("bad-input", "the cursor is not valid");
+      }
+      const runs = await all(filter.set);
+      const items = await Promise.all(runs.slice(offset, offset + limit).map(reconcile));
+      return {
+        items,
+        nextCursor: offset + limit < runs.length ? String(offset + limit) : null,
+      };
+    },
+
+    async get(id) {
+      return reconcile(await load(id));
+    },
+
+    async cancel(actor, id) {
+      requireOperator(actor, "cancel an eval run");
+      const r = await reconcile(await load(id));
+      const live = active.get(id);
+      if (r.state !== "running" || !live) {
+        throw new GateError("precheck-failed", "the eval run has already ended");
+      }
+      live.controller.abort();
+      await live.done;
+      return load(id);
+    },
+
+    async idle() {
+      await Promise.all([...active.values()].map((a) => a.done));
+    },
+  };
+};

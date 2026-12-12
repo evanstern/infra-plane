@@ -127,6 +127,8 @@ export const startHarness = async (
     timeZone?: string;
     /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
     agentRuntime?: "fake";
+    /** Extra config variables, such as IP_FAKE_SOURCE and IP_LLM_KIND for the demo eval set. */
+    configEnv?: Record<string, string>;
     /** Cap on stored task-log lines per step (spec 051 reaches the truncated frame with it). */
     taskLogMaxLines?: number;
   } = {},
@@ -153,6 +155,7 @@ export const startHarness = async (
     IP_HYPERVISOR: "fake",
     ...(opts.timeZone ? { IP_TIMEZONE: opts.timeZone } : {}),
     ...(opts.agentRuntime ? { IP_AGENT_RUNTIME: opts.agentRuntime } : {}),
+    ...(opts.configEnv ?? {}),
   });
   const identity = await createOidcIdentity({
     issuerUrl: config.oidc.issuer,

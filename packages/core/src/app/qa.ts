@@ -229,6 +229,11 @@ export interface Qa {
       readonly context?: unknown;
       /** "Leave this view out": base context, the view's tools stay. */
       readonly leftOut?: boolean | undefined;
+      /**
+       * `eval`: the turn belongs to an answer-quality run (spec 068). Its conversation is tagged and
+       * left out of review lists. No surface sets this; only the eval runner does.
+       */
+      readonly tag?: "eval" | undefined;
     },
   ): Promise<TurnClaim>;
   run(claim: TurnClaim, emit?: QaEmit, runOpts?: QaRunOptions): Promise<TurnResult>;
@@ -316,6 +321,7 @@ export const createQa = (opts: QaOptions): Qa => {
             runningAnswerId: answerId,
             firstQuestion: truncateQuestion(question),
             lastTurnAt: at.toISOString(),
+            ...(input.tag ? { tag: input.tag } : {}),
           };
           await tx.put("conversation", conversation);
         } else {
