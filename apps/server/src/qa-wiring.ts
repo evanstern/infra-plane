@@ -9,8 +9,10 @@
 import type {
   AlertService,
   BackupService,
+  ContextEngineService,
   ContextSourcePort,
   DetectorViewsSource,
+  EngineRegistration,
   HealthService,
   HypervisorPort,
   LlmProviderPort,
@@ -126,6 +128,14 @@ export interface QaPorts {
   readonly maxTurns: number;
   /** Token budget for each level-3 judge call. */
   readonly judgeMaxTokens: number;
+  /**
+   * The external context engines among `sources` (spec 082 D1): Akashic when configured, each MCP
+   * source, and in the demo the scripted document source and the notes. Built-in sources are never
+   * listed. Absent: no engine.
+   */
+  readonly engines?: readonly EngineRegistration[];
+  /** Set by `withEngines`: the service that observes and reports the engines. */
+  readonly engineService?: ContextEngineService;
   /** Demo only: the scripted document source, for its control port. Absent otherwise. */
   readonly fakeSource?: FakeSource;
   /** Probes behind `/readyz`. */
@@ -166,25 +176,42 @@ export const buildQaPorts = (
   }
 
   const sources: ContextSourcePort[] = [];
+  const engines: EngineRegistration[] = [];
+  const engine = (adapter: string, port: ContextSourcePort, deadlineMs?: number): void => {
+    engines.push({
+      name: port.name,
+      adapter,
+      port,
+      ...(deadlineMs !== undefined ? { deadlineMs } : {}),
+    });
+  };
   let fakeSource: FakeSource | undefined;
   let akashic: Probe | undefined;
   if (config.fakeSource) {
     // Demo only: a scripted document source stands in for Akashic (IP_FAKE_SOURCE).
     fakeSource = createFakeSource({ name: DEMO_SOURCE_NAME, kind: "document", items: DEMO_CORPUS });
     sources.push(fakeSource);
+    engine("akashic", fakeSource);
     // The demo's commits and pull requests ride along with the demo documents (spec 070 D5).
     sources.push(fakeHistorySource());
     // The demo's personal notes: searched only when the operator opts in (spec 071).
-    sources.push(fakeNotesSource());
+    const notes = fakeNotesSource();
+    sources.push(notes);
+    engine("source-mcp", notes);
   } else if (config.akashic) {
     const adapter = factories.sourceAkashic(config.akashic, config.sourceDeadlineMs);
     sources.push(adapter);
+    engine("akashic", adapter);
     akashic = adapter.probe?.bind(adapter);
   }
   // Commits and pull requests of the configured repositories (spec 070), next to the documents.
   if (config.history) sources.push(factories.sourceHistory(config.history));
   // MCP search/fetch servers from IP_MCP_SOURCES_FILE (spec 071), after the other documents.
-  for (const entry of config.mcpSources) sources.push(factories.sourceMcp(entry));
+  for (const entry of config.mcpSources) {
+    const adapter = factories.sourceMcp(entry);
+    sources.push(adapter);
+    engine("source-mcp", adapter, entry.timeoutMs);
+  }
   // The hypervisor connection is always configured, so the live-state source is always on.
   sources.push(factories.sourceHypervisor(hypervisor, { uiBaseUrl: config.publicUrl }));
   // Backup state is live too, so it follows the hypervisor source (spec 030, R9).
@@ -210,6 +237,7 @@ export const buildQaPorts = (
   return {
     llm,
     sources,
+    engines,
     sourceDeadlineMs: config.sourceDeadlineMs,
     maxTurns: config.qaMaxTurns,
     judgeMaxTokens: config.qaJudgeMaxTokens,

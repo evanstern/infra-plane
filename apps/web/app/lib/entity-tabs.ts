@@ -9,7 +9,7 @@
 //      only when the entity has something to show there. The frame hides ids that are missing.
 // Nothing in the shell, the header or the frame changes.
 
-export type EntityKind = "node" | "vm" | "stack" | "service" | "share";
+export type EntityKind = "node" | "vm" | "stack" | "service" | "share" | "engine";
 
 export interface EntityTab {
   id: string;
@@ -67,6 +67,10 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "dependencies", label: "Dependencies", path: "dependencies" },
     { id: "changes", label: "Changes", path: "changes" },
   ],
+  // Spec 082 (SPEC 7.4): Overview, Corpus, Retrieval, Health, Changes, Settings. Only Overview is
+  // built; TASK-138 adds Retrieval, TASK-139 Health and Changes, TASK-141 Settings, each by one
+  // entry here, and Corpus follows the adapter's own report (TASK-143).
+  engine: [{ id: "overview", label: "Overview", path: "" }],
 };
 
 /** The tabs to show, in list order: those whose id the entity's loader reported as having content. */

@@ -28,6 +28,8 @@ export type Family =
   | "Provenance"
   | "Secret"
   | "Network"
+  | "Engine"
+  | "Capability"
   | "Incident";
 
 export type Hue =
@@ -274,6 +276,19 @@ export const STATES: readonly StateEntry[] = [
   entry("Network", "conflict", "CircleX", "action", "solid"),
   entry("Network", "unmanaged", "Lock", "neutral", "pale"),
   entry("Network", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
+  // Engine (spec 082, additions-proposal 5a.1): a context engine's state from infra-plane's own
+  // search calls. `slow` and `unreachable` are the flags; no amber, no red.
+  entry("Engine", "reachable", "Circle:filled", "ok", "mid"),
+  entry("Engine", "slow", "Hourglass", "info", "mid"),
+  entry("Engine", "unreachable", "CircleAlert", "action", "solid"),
+  entry("Engine", "not-searched", "CircleDashed", "neutral", "pale", { label: "not searched yet" }),
+
+  // Capability (spec 082, additions-proposal 5a.2): what an adapter reports through capabilities().
+  entry("Capability", "reported", "CircleCheck:ring", "ok", "mid"),
+  entry("Capability", "in-part", "CircleMinus", "info", "mid", { label: "in part" }),
+  entry("Capability", "not-reported", "CircleDashed", "neutral", "pale", { label: "not reported" }),
+  entry("Capability", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
 
   // Incident (additions-proposal §1.2, spec 066): an open incident needs action; an acknowledged
   // one is being worked; a resolved one is settled.

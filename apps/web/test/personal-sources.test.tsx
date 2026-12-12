@@ -1,33 +1,32 @@
-// Spec 071 D4: personal is a label. The composer has no choice, the Sources line marks a personal
-// source, and Settings > Sources lists it.
+// Spec 071 D4: personal is a label. The composer has no choice and the Sources line marks a
+// personal source. Spec 082: the personal marks come from the engine list, an engine's name links to
+// its page, and Settings points at the Estate.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AskScreen } from "../app/components/ask-screen";
 import { TurnView } from "../app/components/qa-conversation";
-import { SourcesSection } from "../app/components/settings/sources-section";
+import { EnginesLinkSection } from "../app/components/settings/engines-link-section";
 import { sourceLabel } from "../app/lib/personal-sources";
 import { turnFromAnswer } from "../app/lib/qa-review";
 import { resetSession } from "../app/lib/qa-session";
 import { applyEvent, newTurn } from "./qa-turn-fixture";
 import { DONE_FRAME, wireFrames } from "./qa-wire";
 
-const notes = {
-  name: "notes",
+const engineRow = (name: string, personal: boolean) => ({
+  name,
+  adapter: "source-mcp",
+  personal,
   kind: "document",
-  personal: true,
-  versionBasis: "as-indexed",
-  lastOutcome: "never",
-  lastAt: null,
-} as const;
-const docs = {
-  ...notes,
-  name: "wiki",
-  personal: false,
-  lastOutcome: "ok",
-  lastAt: "2026-05-01T10:00:00.000Z",
-};
+  state: "not-searched",
+  lastSearch: null,
+  versions: "as-indexed",
+  citations: { count: 0, answersCiting: 0, answers: 0 },
+  needsYou: 0,
+});
+const notes = engineRow("notes", true);
+const docs = engineRow("wiki", false);
 
 const stream = () =>
   wireFrames([
@@ -36,12 +35,14 @@ const stream = () =>
     ["done", { answerId: "a1", cutOff: false }],
   ]) + DONE_FRAME;
 
-function stubFetch(sources: unknown) {
+function stubFetch(engines: ReturnType<typeof engineRow>[] | null) {
   const posts: Record<string, unknown>[] = [];
   const mock = vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = String(input);
-    if (url.endsWith("/api/settings/sources")) {
-      return sources === null ? new Response("no", { status: 500 }) : Response.json({ sources });
+    if (url.endsWith("/api/engines")) {
+      return engines === null
+        ? new Response("no", { status: 500 })
+        : Response.json({ engines, adapters: engines.length > 0 ? 1 : 0 });
     }
     if (url.endsWith("/api/qa/conversations"))
       return Response.json({ items: [], nextCursor: null });
@@ -116,6 +117,11 @@ describe("the Sources line", () => {
         "Sources searched: docs, notes (personal)",
       ),
     );
+    // An engine's name is a link to its page; docs is not an engine here, so it is plain.
+    expect(screen.getByRole("link", { name: "notes" }).getAttribute("href")).toBe(
+      "/estate/engines/notes",
+    );
+    expect(screen.queryByRole("link", { name: "docs" })).toBeNull();
     cleanup();
 
     const stored = turnFromAnswer({
@@ -150,31 +156,59 @@ describe("the Sources line", () => {
   });
 });
 
-describe("Settings > Sources", () => {
-  it("lists each configured source with its kind, personal flag, version basis and last search", async () => {
+describe("Settings", () => {
+  const renderSection = () => {
+    const router = createMemoryRouter([{ path: "/", element: <EnginesLinkSection /> }]);
+    return render(<RouterProvider router={router} />);
+  };
+
+  it("points at the Estate when an engine is configured, and lists no source", async () => {
     stubFetch([notes, docs]);
-    render(<SourcesSection />);
-    const table = await screen.findByRole("table", { name: "Configured sources" });
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(2);
-    expect(
-      within(rows[0] as HTMLElement)
-        .getAllByRole("cell")
-        .map((c) => c.textContent),
-    ).toEqual(["notes", "Documents", "Yes", "As indexed", "Not searched yet"]);
-    expect(within(rows[1] as HTMLElement).getByText(/^Answered, /)).toBeTruthy();
+    renderSection();
+    const link = await screen.findByRole("link", { name: "Open the context engines" });
+    expect(link.getAttribute("href")).toBe("/estate/engines");
+    expect(screen.getByText(/Context engines are now in the Estate\./)).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("is absent with no source, and says so when the read fails", async () => {
+  it("is absent with no engine, and when the read fails", async () => {
     stubFetch([]);
-    const { container } = render(<SourcesSection />);
+    const { container } = renderSection();
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
-    expect(container.querySelector("[data-slot=sources-settings]")).toBeNull();
+    expect(container.querySelector("[data-slot=engines-link]")).toBeNull();
     cleanup();
     stubFetch(null);
-    render(<SourcesSection />);
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "The configured sources could not be read.",
+    const failed = renderSection();
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    expect(failed.container.querySelector("[data-slot=engines-link]")).toBeNull();
+  });
+});
+
+describe("An engine that did not answer", () => {
+  it("is named under Not searched with its reason; a built-in source keeps its own line", async () => {
+    stubFetch([notes, docs]);
+    const turn = applyEvent(newTurn("k", "q"), {
+      type: "sources",
+      data: {
+        searched: ["docs", "notes", "wiki", "hypervisor"],
+        timedOut: ["wiki", "hypervisor"],
+        failed: ["notes"],
+      },
+    });
+    const router = createMemoryRouter([{ path: "/", element: <TurnView turn={turn} /> }]);
+    const { container } = render(<RouterProvider router={router} />);
+    await waitFor(() =>
+      expect(container.querySelector("[data-slot=sources-not-searched]")?.textContent).toBe(
+        "Not searched: wiki (did not answer in time), notes (personal) (failed)",
+      ),
     );
+    expect(container.querySelector("[data-slot=sources-timed-out]")?.textContent).toBe(
+      "Did not respond in time: hypervisor",
+    );
+    expect(
+      within(container.querySelector("[data-slot=sources-not-searched]") as HTMLElement)
+        .getByRole("link", { name: "wiki" })
+        .getAttribute("href"),
+    ).toBe("/estate/engines/wiki");
   });
 });

@@ -8,6 +8,7 @@ import {
   type BackupSkipEntry,
   backupSkipFileSchema,
   DEPENDENCY_SOURCES,
+  ENGINE_NAME_RESERVED,
   type ExpiryConfigFile,
   evalIdSchema,
   expiryConfigFileSchema,
@@ -26,6 +27,7 @@ import {
   networkFileSchema,
   type ProvisioningProfile,
   provisioningProfileSchema,
+  RESERVED_ENGINE_NAMES,
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
@@ -1783,6 +1785,9 @@ const readMcpSources = (
     if (seen.has(s.name)) add(at, "duplicate source name");
     seen.add(s.name);
     if (RESERVED_SOURCE_NAMES.includes(s.name)) add(at, "name is used by a built-in source");
+    if ((RESERVED_ENGINE_NAMES as readonly string[]).includes(s.name)) {
+      add(at, `name is reserved for the Add engine address (${ENGINE_NAME_RESERVED})`);
+    }
     if (fakeSourceOn && s.name === FAKE_NOTES_SOURCE_NAME) {
       add(at, `name is used by the demo source (IP_FAKE_SOURCE=true)`);
     }

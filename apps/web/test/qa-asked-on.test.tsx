@@ -46,6 +46,8 @@ describe("Asked on", () => {
       "base",
       "estate.changes",
       "estate.drift",
+      "estate.engine",
+      "estate.engines",
       "estate.map",
       "estate.report.backups",
       "estate.vm",
