@@ -173,3 +173,105 @@ export const engineFetchResultSchema = z.object({
   ...tryOutcomeShape,
 });
 export type EngineFetchResult = z.infer<typeof engineFetchResultSchema>;
+
+// ---- Retrieval tab (spec 084) ----
+
+/** Why an answer routed an engine and did not cite it (spec 084 D7). */
+export const RETRIEVAL_REASONS = [
+  "no-hit",
+  "not-in-time",
+  "failed",
+  "not-searched-unreachable",
+] as const;
+export const retrievalReasonSchema = z.enum(RETRIEVAL_REASONS);
+export type RetrievalReason = z.infer<typeof retrievalReasonSchema>;
+
+/** The newest freshness check of a cited document (spec 084 D1, D5); null: never checked. */
+export const RETRIEVAL_CHECKS = ["fresh", "stale", "gone", "unknown", "as-of"] as const;
+export const retrievalCheckSchema = z.enum(RETRIEVAL_CHECKS);
+export type RetrievalCheck = z.infer<typeof retrievalCheckSchema>;
+
+const count = z.number().int().min(0);
+
+/** One day of the 14-day chart; `day` is a calendar date in the deployment's time zone. */
+export const retrievalDaySchema = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  citations: count,
+});
+export type RetrievalDay = z.infer<typeof retrievalDaySchema>;
+
+/** A document cited from the engine in the last 7 days. Titles and versions only, never content. */
+export const retrievalDocumentSchema = z.object({
+  itemId: z.string(),
+  title: z.string(),
+  /** The newest version cited. */
+  version: z.string(),
+  citations: count,
+  /** The newest freshness check of this document; null when none was made. */
+  check: retrievalCheckSchema.nullable(),
+  /** The newest answer that cited it. */
+  answerId: z.string(),
+  conversationId: z.string(),
+});
+export type RetrievalDocument = z.infer<typeof retrievalDocumentSchema>;
+
+/** Golden cases that expect this engine, from the latest finished run of each set (spec 084 D6). */
+export const retrievalEvaluationSchema = z.object({
+  /** Cases in the configured sets whose `mustCite` names this engine. */
+  expectedCases: count,
+  /** Of those, the ones scored in the latest finished run of their set. */
+  cases: count,
+  passed: count,
+  /** Supported citations over judged citations of those cases; null with none judged. */
+  citationPrecision: z.number().min(0).max(1).nullable(),
+  /** The newest finished run among those sets; null when none of them has run. */
+  lastRunAt: z.iso.datetime({ offset: true }).nullable(),
+  /** The sets that hold such a case. */
+  sets: z.array(z.string()),
+});
+export type RetrievalEvaluation = z.infer<typeof retrievalEvaluationSchema>;
+
+/** An answer that routed the engine and did not cite it. The question is the operator's own. */
+export const retrievalMissSchema = z.object({
+  answerId: z.string(),
+  conversationId: z.string(),
+  /** The first 120 characters of the question. */
+  question: z.string(),
+  at: z.iso.datetime({ offset: true }),
+  reason: retrievalReasonSchema,
+});
+export type RetrievalMiss = z.infer<typeof retrievalMissSchema>;
+
+/** GET /api/engines/:engine/retrieval. Every number is counted from infra-plane's own records. */
+export const engineRetrievalSchema = z.object({
+  engine: z.string(),
+  /** The deployment's IANA zone (IP_TIMEZONE); the days of the chart are days in it. */
+  timeZone: z.string(),
+  stats: z.object({
+    /** Answers (state answered, 7 days) and those citing the engine at least once. */
+    answers: count,
+    answersCiting: count,
+    citations: count,
+    stale: count,
+    gone: count,
+    /** Answers in which the engine was routed and timed out. */
+    timeouts: count,
+    latency: z.object({
+      medianMs: count.nullable(),
+      p95Ms: count.nullable(),
+      searches: count,
+    }),
+  }),
+  /**
+   * When the oldest stored freshness check in the window was made: the stale and gone figures count
+   * from here (checks are stored when an answer's citations are checked). Null: none stored yet.
+   */
+  countingFrom: z.iso.datetime({ offset: true }).nullable(),
+  /** 14 days, oldest first, the last being today. */
+  perDay: z.array(retrievalDaySchema),
+  mostCited: z.array(retrievalDocumentSchema),
+  /** Null: no golden case expects this engine. */
+  evaluation: retrievalEvaluationSchema.nullable(),
+  didNotHelp: z.array(retrievalMissSchema),
+});
+export type EngineRetrieval = z.infer<typeof engineRetrievalSchema>;

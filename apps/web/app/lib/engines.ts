@@ -75,3 +75,50 @@ export function unreachableText(lastAnsweredAt: string | null, nowMs: number): s
 
 /** What a fetch that found nothing says (D3). */
 export const GONE_TEXT = "Gone: the engine no longer has this item.";
+
+// ---- Retrieval (spec 084) ----
+
+/** The share of answers that cite the engine, as a whole percentage; null with no answer. */
+export function sharePercent(answersCiting: number, answers: number): number | null {
+  return answers === 0 ? null : Math.round((100 * answersCiting) / answers);
+}
+
+/** The Overview's At a glance line for the Retrieval tab (D8). */
+export function retrievalGlanceText(c: EngineSummary["citations"]): string {
+  const share = sharePercent(c.answersCiting, c.answers);
+  return share === null ? "no answers this week" : `cited in ${share}% of answers this week`;
+}
+
+/** The reasons an answer did not use the engine (D7), in words. */
+export const MISS_REASON_TEXT: Record<string, string> = {
+  "no-hit": "No hit",
+  "not-in-time": "Not in time",
+  failed: "Failed",
+  "not-searched-unreachable": "Not searched: unreachable",
+};
+
+/** The meta line under the tab's heading: what the figures count and from when the checks count. */
+export function retrievalMetaText(timeZone: string, countingFrom: string | null): string {
+  const base = `Counted from this deployment's answers and calls: the stats cover 7 days, the chart 14 days, days in ${timeZone}.`;
+  const checks =
+    countingFrom === null
+      ? " No citation has been checked yet, so stale and gone count from the first check."
+      : ` Stale and gone count from ${countingFrom.slice(0, 10)}, when the first citation check was stored.`;
+  return base + checks;
+}
+
+/** The newest freshness check of a cited document, in words. */
+export function checkText(check: string | null): string {
+  switch (check) {
+    case null:
+      return "not checked";
+    case "fresh":
+      return "current";
+    case "as-of":
+      return "as of citation";
+    case "unknown":
+      return "version unknown";
+    default:
+      return check;
+  }
+}

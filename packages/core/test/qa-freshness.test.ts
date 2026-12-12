@@ -205,3 +205,18 @@ describe("answerFreshness", () => {
     expect(out[1]).toMatchObject({ state: "unknown", versionBasis: null });
   });
 });
+
+describe("freshness is stored for the Retrieval tab (spec 084 D1)", () => {
+  it("keeps the newest check per handle on the answer record when a check runs", async () => {
+    const { ask, makeQa, readAnswer } = await import("./support/qa-harness.js");
+    const h = makeQa({ answer: () => ["Backups run nightly [S1]. "] });
+    const t = await ask(h, "when do backups run?");
+    await t.level3;
+    const id = t.claim.answer.id;
+    expect((await readAnswer(h, id)).freshness).toBeUndefined();
+    const entries = await h.qa.freshness(operator, id);
+    expect(entries.length).toBeGreaterThan(0);
+    const stored = (await readAnswer(h, id)).freshness ?? [];
+    expect(stored.map((c) => [c.handle, c.state])).toEqual(entries.map((e) => [e.handle, e.state]));
+  });
+});

@@ -68,6 +68,7 @@ import {
   type EngineDetail,
   type EngineFetchResult,
   type EngineList,
+  type EngineRetrieval,
   type EngineSearchResult,
   type EngineSummary,
   type EntityHealthView,
@@ -81,6 +82,7 @@ import {
   engineDetailSchema,
   engineFetchResultSchema,
   engineListSchema,
+  engineRetrievalSchema,
   engineSearchResultSchema,
   entityHealthSchema,
   errorEnvelopeSchema,
@@ -1224,6 +1226,15 @@ export function getEngines(): Promise<EngineList> {
 export function getEngine(name: string): Promise<EngineDetail | null> {
   return orAbsent(
     () => request(`/api/engines/${encodeURIComponent(name)}`, null, engineDetailSchema),
+    null,
+  );
+}
+
+/** The Retrieval tab (spec 084); null when no engine has the name. */
+export function getEngineRetrieval(name: string): Promise<EngineRetrieval | null> {
+  return orAbsent(
+    () =>
+      request(`/api/engines/${encodeURIComponent(name)}/retrieval`, null, engineRetrievalSchema),
     null,
   );
 }

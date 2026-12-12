@@ -117,6 +117,22 @@ citation. The assistant on an engine's page has the same two reads as the tools 
 and `fetch_engine_item`; with an engine configured, an agent key sees them too, under the same
 tool-set rules as the other read tools.
 
+**Retrieval** is the engine page's second tab: whether the engine earns its place, counted by
+infra-plane from its own answer and engine-call records, so it reads the same for Akashic, a thin
+MCP engine and an unreachable one (no call is made of the engine to draw it). Over 7 days it shows
+the share of answers that cite the engine, its citations, how many of them were last checked stale
+or gone, answers it timed out for, and its search latency (the same median and p95 as the
+Overview); a 14-day chart of citations per day (days in `IP_TIMEZONE`, with a table of the same
+numbers); the ten most cited documents (title, newest version cited, count, newest freshness check,
+a link to the newest answer); the evaluation results of the golden cases that expect the engine (a
+case whose `mustCite` has an entry `<engine>:<item>`, from the latest finished run of each set in
+`IP_EVAL_SETS`; none: an empty state); and up to 20 answers where the engine was routed and not
+cited, with the reason (no hit, not in time, failed, or not searched because it was unreachable) and
+a link to the answer. It shows titles, versions, counts and your own questions, never document
+text. Stale and gone come from freshness checks, which are made when an answer's citations are
+opened; the newest result per citation is stored on the answer record from then on, so those two
+figures count from the date the tab states and nothing is back-filled.
+
 ## Check that it works
 
 1. Restart the server. A problem in the file stops start-up with a message that names

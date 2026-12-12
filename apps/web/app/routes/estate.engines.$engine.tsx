@@ -16,7 +16,7 @@ export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Context engine ${params.engine} - infra-plane` }];
 }
 
-// The engine's frame: its header and tab list. Only the Overview exists in this card.
+// The engine's frame: its header and tab list. Overview and Retrieval.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => ({
     detail: await getEngine(params.engine),
@@ -34,7 +34,7 @@ export function HydrateFallback() {
   );
 }
 
-const TABS = ["overview"];
+const TABS = ["overview", "retrieval"];
 
 export default function EngineLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;

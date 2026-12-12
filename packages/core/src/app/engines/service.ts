@@ -8,14 +8,16 @@ import type {
   EngineDetail,
   EngineFetchResult,
   EngineList,
+  EngineRetrieval,
   EngineSearchResult,
   EngineSummary,
   EngineVersions,
 } from "@infra-plane/contracts";
-import { parseAnswerRecord } from "../../domain/answer.js";
+import { type AnswerRecord, parseAnswerRecord } from "../../domain/answer.js";
 import { CHUNK_SIZE } from "../../domain/chunk.js";
 import type { ContextSourcePort, SourceCapabilities } from "../../ports/context-source.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
+import type { EvalService } from "../evals/service.js";
 import { errorCode, observeSource } from "./observe.js";
 import {
   createEngineCallLog,
@@ -23,6 +25,7 @@ import {
   type EngineCallLog,
   type EngineCallRecord,
 } from "./records.js";
+import { buildRetrieval, retrievalSince } from "./retrieval.js";
 import {
   DEFAULT_ENGINE_STATE_RULES,
   deriveEngineState,
@@ -48,7 +51,12 @@ export interface EngineServiceOptions {
   /** The search deadline of an engine that has no own (the Q&A source deadline). */
   readonly searchDeadlineMs: number;
   readonly rules?: EngineStateRules;
+  /** The deployment's IANA zone (IP_TIMEZONE): the days of the Retrieval chart. Default UTC. */
+  readonly timeZone?: string;
 }
+
+/** What the Retrieval tab reads of the answer-quality evals (spec 084 D6). */
+export type EngineEvalReader = Pick<EvalService, "goldenSets" | "list">;
 
 /** What the engine's Inbox items are read from; bound once the Inbox exists (spec 082 D7). */
 export type EngineInboxReader = () => Promise<readonly { entity: { kind: string; id: string } }[]>;
@@ -62,6 +70,14 @@ export interface ContextEngineService {
   /** Null when no engine has the name. */
   get(name: string): Promise<EngineDetail | null>;
   bindInbox(reader: EngineInboxReader): void;
+  /** Binds the evals the Retrieval tab's Evaluation card reads; without them it reads as none. */
+  bindEvals(evals: EngineEvalReader): void;
+  /**
+   * The Retrieval tab (spec 084 D2): how answers used the engine, counted from the answer records
+   * of the last 14 days and the engine-call records. It calls no engine, so it reads the same for
+   * an engine that is unreachable. Null when no engine has the name.
+   */
+  retrieval(name: string, now?: Date): Promise<EngineRetrieval | null>;
   /**
    * Try a search (spec 083 D1): one query against one engine, once, under the engine's own
    * deadline. No routing, no fusion, no other engine. Null when no engine has the name. A failure
@@ -126,6 +142,8 @@ export const createContextEngineService = (opts: EngineServiceOptions): ContextE
   const log: EngineCallLog = createEngineCallLog(store);
   const byName = new Map(opts.engines.map((e) => [e.name, e]));
   let inbox: EngineInboxReader | null = null;
+  let evals: EngineEvalReader | null = null;
+  const timeZone = opts.timeZone ?? "UTC";
   // The observed port of each engine, so a tried call is an ordinary recorded engine call.
   const observed = new Map<string, ContextSourcePort>();
   const observedPort = (engine: EngineRegistration): ContextSourcePort => {
@@ -273,6 +291,57 @@ export const createContextEngineService = (opts: EngineServiceOptions): ContextE
     },
     bindInbox(reader) {
       inbox = reader;
+    },
+    bindEvals(reader) {
+      evals = reader;
+    },
+    async retrieval(name, at) {
+      const engine = byName.get(name);
+      if (!engine) return null;
+      const now = at ?? clock();
+      const from = retrievalSince(now, timeZone);
+      const answers: AnswerRecord[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await store.query(
+          "answer",
+          { from },
+          cursor === undefined ? { limit: 200 } : { limit: 200, cursor },
+        );
+        for (const raw of page.items) {
+          try {
+            answers.push(parseAnswerRecord(raw));
+          } catch {
+            // A record that fails its schema is not counted.
+          }
+        }
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      // Only the records are read: no call is made of the engine itself.
+      const calls = await callsOf(engine);
+      const reader = evals;
+      return buildRetrieval({
+        engine: name,
+        deadlineMs: deadlineOf(engine),
+        rules,
+        now,
+        timeZone,
+        answers,
+        calls,
+        evals: reader
+          ? {
+              sets: reader.goldenSets(),
+              latestRun: async (set) => {
+                try {
+                  const page = await reader.list({ limit: 50 }, { set });
+                  return page.items.find((r) => r.state === "finished") ?? null;
+                } catch {
+                  return null;
+                }
+              },
+            }
+          : null,
+      });
     },
     async trySearch(name, query) {
       const engine = byName.get(name);
