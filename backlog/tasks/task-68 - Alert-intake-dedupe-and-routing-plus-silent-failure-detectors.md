@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:01:02Z'
+updated_date: '2026-12-12T00:08:30Z'
 labels:
   - placeholder
   - roadmap
@@ -57,4 +57,7 @@ Spec 059 (specs/059-alerts-and-detectors). Phases: 1 ADR-0029, contracts, ports;
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Feeds the Inbox: alerts become items after dedupe, and alerts of one incident are one item. Alerts are rows on the Timeline; notification routing is in Settings (docs/design/product/SPEC.md sections 6.2, 9, 12). No new family here; the Incident family is TASK-70's.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 1+2, T001-T006; served= from the implementer's report, transcript not readable on this host)
 <!-- SECTION:NOTES:END -->
