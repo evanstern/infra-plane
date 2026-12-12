@@ -3,7 +3,7 @@
 **Input**: [spec.md](spec.md), [plan.md](plan.md). Task TASK-123, spec 096.
 Commit each task as `TASK-123 T0xx: <summary>`. Tests first.
 
-- [ ] T001 ADR-0081 (Proposed) and README row
+- [x] T001 ADR-0081 (Proposed) and README row
 - [ ] T002 `docs/help/` operator guides from the real UI
 - [ ] T003 Tests, then build: source-app-docs package
 - [ ] T004 Tests, then build: server config and wiring, Dockerfile, prompt rule, web label

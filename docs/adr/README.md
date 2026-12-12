@@ -67,3 +67,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                  | Proposed           |
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                 | Proposed           |
 | [0080](0080-chat-approval-without-raw-change.md)       | Chat approval of a non-destructive plan without opening the raw change               | Accepted           |
+| [0081](0081-bundled-app-docs-source.md)                | A bundled app-docs context source                                                    | Proposed           |
