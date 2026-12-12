@@ -44,6 +44,12 @@ export interface FakePve extends PveClient {
   readonly poolOf: Map<number, string>;
   /** Polls of the next restore task that read "running" before it ends. */
   restorePolls: number;
+  /**
+   * When set, a config POST answers with a task and applies the change only when the task ends,
+   * after this many polls. A string other than "OK" makes the task fail and the change is dropped.
+   */
+  configPolls: number | null;
+  configExit: string;
   /** Polls of status/current that read "stopped" after a start before "running". */
   bootPolls: number;
 }
@@ -56,6 +62,7 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
   const vms = new Map(seed.map((v) => [v.vmid, v]));
   const tasks = new Map<string, string>();
   const running = new Map<string, number>();
+  const pending = new Map<string, () => void>();
   let bootLeft = 0;
   let macSeq = 0;
 
@@ -96,6 +103,8 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
     grants: null,
     poolOf: new Map(),
     restorePolls: 0,
+    configPolls: null,
+    configExit: "OK",
     bootPolls: 0,
 
     async get(path, query) {
@@ -118,6 +127,8 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
           running.set(id, left - 1);
           return { status: "running" };
         }
+        if ((tasks.get(id) ?? "OK") === "OK") pending.get(id)?.();
+        pending.delete(id);
         return {
           status: "stopped",
           exitstatus: tasks.get(decodeURIComponent(task[1] ?? "")) ?? "OK",
@@ -181,8 +192,16 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
       const vm = vmFrom(path);
       authorize(vm.vmid);
       if (path.endsWith("/config")) {
-        for (const [k, v] of Object.entries(form ?? {})) vm.config[k] = String(v);
-        return null;
+        const apply = (): void => {
+          for (const [k, v] of Object.entries(form ?? {})) vm.config[k] = String(v);
+        };
+        if (fx.configPolls === null) {
+          apply();
+          return null;
+        }
+        const id = newTask("qmconfig", vm.vmid, fx.configExit, fx.configPolls);
+        pending.set(id, apply);
+        return id;
       }
       if (path.endsWith("/status/start")) {
         vm.status = "running";

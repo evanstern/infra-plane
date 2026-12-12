@@ -133,7 +133,7 @@ Only VMs in the id range. In order, for one drill:
    that names the plan. With `IP_DRILL_MEMORY_MIB`, lowers `memory` to the limit and sets
    `balloon` to 0 when the VM has more memory.
 5. Before starting: checks the id is in range, the tag is present and every network link is
-   down and no passthrough device is present, and refuses otherwise. Then starts the VM.
+   down, no passthrough device is present and the memory is not above `IP_DRILL_MEMORY_MIB`, and refuses otherwise. Then starts the VM.
 6. Reads the VM status and pings the guest agent while the VM boots, and reads each declared file
    through the guest agent. These are reads; nothing is written in the guest.
 7. Tear-down: checks the id is in range and the tag is present, stops the VM hard, and destroys it

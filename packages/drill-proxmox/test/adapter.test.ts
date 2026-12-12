@@ -354,6 +354,40 @@ describe("proxmox drill: pool, memory, passthrough and restore time (spec 080)",
     expect(writes.at(-1)?.params).toEqual({ memory: 4096, balloon: 0 });
   });
 
+  it("waits for the config tasks, so the memory is applied before any start", async () => {
+    const fx = createFakePve();
+    fx.restoredConfig = { ...fx.restoredConfig, memory: "32768" };
+    fx.configPolls = 3;
+    const { port } = make(fx, { memoryMib: 4096 });
+    const t = await port.prepare(BACKUP, { planId: "p" });
+    expect(fx.vms.get(9900)?.config.memory).toBe("4096");
+    expect(fx.vms.get(9900)?.config.net0).toMatch(/link_down=1$/);
+    expect(fx.vms.get(9900)?.config.tags).toContain(DRILL_MARKER_TAG);
+    await expect(port.start(t)).resolves.toBeUndefined();
+  });
+
+  it("removes the VM when a config task fails", async () => {
+    const fx = createFakePve();
+    fx.configPolls = 1;
+    fx.configExit = "config failed";
+    const { port } = make(fx);
+    await expect(port.prepare(BACKUP, { planId: "p" })).rejects.toSatisfy((e: unknown) =>
+      isPortError(e, "Invalid"),
+    );
+    expect(fx.vms.size).toBe(0);
+  });
+
+  it("start refuses a VM above the memory limit", async () => {
+    const fx = createFakePve();
+    fx.restoredConfig = { ...fx.restoredConfig, memory: "2048" };
+    const { port } = make(fx, { memoryMib: 4096 });
+    const t = await port.prepare(BACKUP, { planId: "p" });
+    const vm = fx.vms.get(9900);
+    if (vm) vm.config.memory = "8192";
+    await expect(port.start(t)).rejects.toSatisfy(forbidden);
+    expect(fx.vms.get(9900)?.status).toBe("stopped");
+  });
+
   it("SC3: leaves a VM at or under the limit alone, and reads current=<n>", async () => {
     for (const memory of ["2048", "4096", "current=1024"]) {
       const fx = createFakePve();

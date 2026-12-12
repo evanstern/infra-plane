@@ -167,6 +167,14 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
     }
   };
 
+  /** Writes config keys, and waits for the task when Proxmox answers with a UPID (null: applied). */
+  const setConfig = async (vmid: number, form: Record<string, string | number>): Promise<void> => {
+    const answer = await client.post(`${vmPath(vmid)}/config`, form);
+    if (typeof answer === "string" && answer.startsWith("UPID:")) {
+      await waitTask(answer, "configure");
+    }
+  };
+
   const resources = async (): Promise<ResourceRow[]> =>
     ((await client.get("/cluster/resources", { type: "vm" })) ?? []) as ResourceRow[];
 
@@ -305,20 +313,20 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
           if (NET_KEY.test(k) && typeof v === "string") nets[k] = withLinkDown(v);
         }
         if (Object.keys(nets).length > 0) {
-          await client.post(`${vmPath(vmid)}/config`, nets);
+          await setConfig(vmid, nets);
         }
         // Then the marker: the tag teardown looks for, and a description naming the plan.
         const tags = [
           ...(typeof config.tags === "string" ? config.tags.split(/[;,]/).filter(Boolean) : []),
           DRILL_MARKER_TAG,
         ].join(";");
-        await client.post(`${vmPath(vmid)}/config`, {
+        await setConfig(vmid, {
           tags,
           description: drillMarkerDescription(o.planId),
         });
         // Last: cut the memory of a VM above the limit, and turn the balloon off.
         if (memoryMib !== undefined && memoryOf(config.memory) > memoryMib) {
-          await client.post(`${vmPath(vmid)}/config`, { memory: memoryMib, balloon: 0 });
+          await setConfig(vmid, { memory: memoryMib, balloon: 0 });
         }
       } catch (err) {
         // The VM was created by this call, inside the pool, and has never started; remove it so a
@@ -339,6 +347,9 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
           "Forbidden",
           `target ${vmid} passes host devices through (${devices.join(", ")})`,
         );
+      }
+      if (memoryMib !== undefined && memoryOf(config.memory) > memoryMib) {
+        throw new PortError("Forbidden", `target ${vmid} is above the memory limit (not applied)`);
       }
       for (const [k, v] of Object.entries(config)) {
         if (NET_KEY.test(k) && !(typeof v === "string" && linkIsDown(v))) {

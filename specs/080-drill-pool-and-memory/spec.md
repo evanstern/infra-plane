@@ -22,7 +22,7 @@
 - **D2. Memory limit.** `IP_DRILL_MEMORY_MIB` (optional, whole number, 512 to 1048576). When the
   restored VM has more memory than the limit, the adapter sets `memory` to the limit and `balloon` to 0
   before the start. A VM at or under the limit is not changed. Unset: no change, as before. The
-  adapter reads `memory` as a number, as a numeric string, or as `current=<n>`; absent means 512.
+  adapter reads `memory` as a number, as a numeric string, or as `current=<n>`; absent means 512. Every config write in `prepare` waits for its task when Proxmox answers with a UPID, so the limit is applied before any start; `start` refuses a VM above the limit with `Forbidden`.
 - **D3. Passthrough.** After the restore, a `hostpciN` key, or a `usbN` key whose value is not a
   `spice` device, stops the drill: the VM is destroyed and the error is `Invalid`, naming the keys and
   not their values. `start` makes the same check and refuses with `Forbidden`.
