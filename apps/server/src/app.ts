@@ -401,6 +401,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       backups,
       inventory: domain.inventory,
+      hypervisorLabel: deps.config.hypervisor.kind === "proxmox" ? "Proxmox" : "Demo hypervisor",
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
