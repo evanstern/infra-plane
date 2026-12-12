@@ -16,14 +16,15 @@ It is lane A of wave 3 (spec block 063 to 067, ADR block 0042 to 0049).
 
 ## Operator answers
 
-Asked once by decision cards on 2026-12-12. Until Evan answers, this spec follows each card's
-recommended option, and this section is updated when he does.
+Asked once by decision cards. Evan answered both on 2026-12-12 at 03:13Z.
 
 - **Patch account:** a separate account and key, held in Vaultwarden and supplied through
   deployment config. sudo lets it run one fixed patch script and nothing else. The hygiene
-  account stays read-only. *(recommended; pending)*
+  account stays read-only. Evan: "the answer for US should be separate patch account", and
+  which account applies patches must be configurable in the app as well as through config or
+  env vars. This card ships the config route (D3); TASK-113 adds editing host access in the app.
 - **Patch windows:** none. A patch plan applies when the operator approves and applies it.
-  *(recommended; pending)*
+
 - **Already decided:** patching is a change to disk state, so under Evan's TASK-64 answer it is
   a risky action. The guard takes a safety snapshot of the VM first.
 

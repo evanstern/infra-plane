@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T00:55:28Z'
-updated_date: '2026-12-12T03:12:46Z'
+updated_date: '2026-12-12T03:34:02Z'
 labels:
   - roadmap
   - slice
@@ -41,3 +41,12 @@ ordinal: 102000
 <!-- SECTION:PLAN:BEGIN -->
 Spec 063 (specs/063-vm-patching): HostActionsPort (patch only) with fake and SSH adapters (separate patch account, fixed sudo script), host.patch plan kind (risky: safety snapshot first; drift on pending set; re-collect after), reboot as a separate vm.reboot plan, hygiene section and inbox actions. Two phases dispatched to sonnet.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Operator answers 2026-12-12 03:13Z: patch account = separate account (Evan: 'the answer for US should be separate patch account'; it must also be configurable in the app, not only config/env — carded as TASK-107); no patch windows.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Correction: the in-app host access card is TASK-113 (107-112 were taken by other lanes).
+<!-- SECTION:NOTES:END -->
