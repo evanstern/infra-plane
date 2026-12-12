@@ -7,6 +7,7 @@ import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
+import { deployFailed } from "./kinds/deploy-failed.js";
 import { driftDetected } from "./kinds/drift-detected.js";
 import { drillLeftover } from "./kinds/drill-leftover.js";
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
@@ -21,6 +22,7 @@ export type { CollectContext, InboxKind } from "./types.js";
 export const INBOX_KINDS: readonly InboxKind[] = [
   planPending,
   drillLeftover,
+  deployFailed,
   backupVerificationFailed,
   backupRestoreFailed,
   backupNoBackup,

@@ -28,6 +28,7 @@ import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
 import type { DependencyService } from "../dependencies/service.js";
+import type { DeployService } from "../deploys.js";
 import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
@@ -64,6 +65,8 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
+  /** The deploy records; present when deploy runners are configured (spec 058). */
+  readonly deploys?: DeployService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
   readonly safetyKeepRule?: KeepRule;
   /** The service catalog; present when one is configured (spec 046). */

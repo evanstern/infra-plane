@@ -1,6 +1,7 @@
 // The Inbox kind registry's types (spec 034 D1). A kind turns facts the core already holds into
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
 import type {
+  DeployRecordView,
   DriftReport,
   HealthReportView,
   HygieneReportView,
@@ -35,6 +36,8 @@ export interface CollectContext {
   readonly drillLeftovers?: readonly DrillLeftover[];
   /** Restore drills are configured (spec 049): the unproven item then offers "Plan a drill". */
   readonly drillsConfigured?: boolean;
+  /** Stacks whose latest deploy failed (spec 058); absent when deploys are not configured. */
+  readonly failedDeploys?: readonly DeployRecordView[];
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

@@ -1140,6 +1140,10 @@ export const createGate = (opts: GateOptions): Gate => {
     async applyChange(caller, id, applyOpts = {}) {
       const waitSec = Math.min(Math.max(applyOpts.waitSec ?? DEFAULT_WAIT_SEC, 0), MAX_WAIT_SEC);
       const plan = await withExpiry(await load(id));
+      // A deploy changes a host: an operator applies it. An agent may plan one, never apply it.
+      if (isStackPlanAction(plan.action) && caller.actor.kind !== "operator") {
+        throw new GateError("not-operator", "only an operator can apply a deploy");
+      }
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;
 

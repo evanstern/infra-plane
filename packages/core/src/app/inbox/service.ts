@@ -27,6 +27,7 @@ import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
+import type { DeployService } from "../deploys.js";
 import type { DriftService } from "../drift.js";
 import type { DrillService } from "../drills/service.js";
 import type { HealthService } from "../health.js";
@@ -128,6 +129,8 @@ export interface InboxServiceOptions {
   readonly hygiene?: Pick<HygieneService, "report">;
   /** The restore-drill service (spec 049); without it no drill item or action appears. */
   readonly drills?: Pick<DrillService, "leftovers">;
+  /** The deploy records (spec 058); without them the deploy kind collects nothing. */
+  readonly deploys?: Pick<DeployService, "failures">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -196,6 +199,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
             drillLeftovers: await opts.drills.leftovers().catch(() => []),
           }
         : {}),
+      ...(opts.deploys ? { failedDeploys: await opts.deploys.failures().catch(() => []) } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

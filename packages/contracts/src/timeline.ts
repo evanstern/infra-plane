@@ -19,6 +19,9 @@ export const TIMELINE_KINDS = [
   "schedule.run",
   "schedule.change",
   "report.written",
+  "deploy.started",
+  "deploy.succeeded",
+  "deploy.failed",
 ] as const;
 export const timelineKindSchema = z.enum(TIMELINE_KINDS);
 export type TimelineKind = z.infer<typeof timelineKindSchema>;
