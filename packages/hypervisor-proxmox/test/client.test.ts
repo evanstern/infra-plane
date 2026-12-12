@@ -132,3 +132,37 @@ describe("pve client error mapping", () => {
     }
   });
 });
+
+describe("pve client delete", () => {
+  it("sends DELETE with its parameters in the query string and no body", async () => {
+    const seen = { method: "", url: "", body: "" };
+    const server = createServer((req, res) => {
+      seen.method = req.method ?? "";
+      seen.url = req.url ?? "";
+      req.on("data", (c: Buffer) => {
+        seen.body += c.toString();
+      });
+      req.on("end", () => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ data: "UPID:n:0:0:0:qmdestroy:1:u@pve:" }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const addr = server.address();
+    if (addr === null || typeof addr === "string") throw new Error("no port");
+    try {
+      const out = await createPveClient({
+        baseUrl: `http://127.0.0.1:${addr.port}`,
+        tokenId: FIXTURE_TOKEN_ID,
+        tokenSecret: FIXTURE_TOKEN_SECRET,
+      }).delete("/nodes/n/qemu/9900", { purge: 1, "destroy-unreferenced-disks": 1 });
+      expect(out).toBe("UPID:n:0:0:0:qmdestroy:1:u@pve:");
+      expect(seen.method).toBe("DELETE");
+      expect(seen.url).toBe("/api2/json/nodes/n/qemu/9900?purge=1&destroy-unreferenced-disks=1");
+      expect(seen.body).toBe("");
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+});
