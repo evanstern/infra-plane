@@ -17,7 +17,7 @@
 
 ## Phase 1
 
-- [ ] T001 Port and contract suite; fake (D1)
+- [x] T001 Port and contract suite; fake (D1)
 - [ ] T002 Command adapter over host access (D2); SC1
 - [ ] T003 Gate family `cert`, expiry re-check (D3); SC2
 - [ ] T004 Inbox and web Renew (D4)

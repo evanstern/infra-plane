@@ -2,6 +2,11 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
+import {
+  certRenewalFingerprintSchema,
+  certRenewalPlanTargetSchema,
+  isCertRenewPlanAction,
+} from "./cert-renewal.js";
 import { blastRadiusSchema } from "./dependencies.js";
 import {
   deployPreviewSchema,
@@ -57,6 +62,7 @@ export const PLAN_ACTIONS = [
   "iac.apply",
   "ext.call",
   "host.command",
+  "cert.renew",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -155,6 +161,7 @@ export const planTargetSchema = z.union([
   iacPlanTargetSchema,
   extPlanTargetSchema,
   hostCommandPlanTargetSchema,
+  certRenewalPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -207,6 +214,7 @@ export const planFingerprintSchema = z.union([
   iacFingerprintSchema,
   extFingerprintSchema,
   hostCommandFingerprintSchema,
+  certRenewalFingerprintSchema,
 ]);
 
 /**
@@ -420,6 +428,25 @@ export const refinePlanChange = (
     }
     if (v.host === undefined) {
       ctx.addIssue({ code: "custom", path: ["host"], message: `host is required for ${v.action}` });
+    }
+  } else if (isCertRenewPlanAction(v.action)) {
+    // A renewal names the expiry item in params.item (spec 111); no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.item (an expiry item id), not ${k}`,
+        });
+      }
+    }
+    const item = v.params?.item;
+    if (typeof item !== "string" || item.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "item"],
+        message: `${v.action} takes params.item, the expiry item to renew`,
+      });
     }
   } else if (isExtPlanAction(v.action)) {
     // A pass-through call names its server and tool in params (spec 078 D5); no VM, host or workload.

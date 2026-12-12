@@ -38,4 +38,6 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "ext.call": false,
   // A command has no snapshot and no inverse that infra-plane knows (ADR-0075); the plan says so.
   "host.command": false,
+  // A renewal runs the operator's declared commands; nothing to snapshot or undo (ADR-0094).
+  "cert.renew": false,
 };

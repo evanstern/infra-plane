@@ -113,6 +113,7 @@ export * from "./app/web-context.js";
 export * from "./domain/answer.js";
 export * from "./domain/audit.js";
 export * from "./domain/backups.js";
+export * from "./domain/cert-renewal.js";
 export * from "./domain/chunk.js";
 export * from "./domain/citation-checks.js";
 export * from "./domain/deploy-redact.js";

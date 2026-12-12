@@ -20,6 +20,7 @@ export const TIMELINE_KINDS = [
   "schedule.change",
   "runbook.run",
   "storage.remount",
+  "cert.renewed",
   "report.written",
   "deploy.started",
   "deploy.succeeded",

@@ -475,6 +475,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "cert.renew":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -628,6 +629,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "cert.renew":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -684,6 +686,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "cert.renew":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -1084,6 +1087,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "iac.apply":
         case "ext.call":
         case "host.command":
+        case "cert.renew":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
