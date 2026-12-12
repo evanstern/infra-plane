@@ -138,6 +138,7 @@ const TAB_LABELS: Record<string, string> = {
   changes: "Changes",
   logs: "Logs",
   health: "Health",
+  dependencies: "Dependencies",
   overview: "Overview",
 };
 

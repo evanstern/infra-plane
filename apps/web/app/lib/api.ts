@@ -23,6 +23,10 @@ import {
   confirmationViewSchema,
   coverageSchema,
   createdAgentKeySchema,
+  type DependenciesResponse,
+  type DependencyGraphView,
+  dependenciesResponseSchema,
+  dependencyGraphSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
@@ -557,4 +561,22 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   if (typeof details !== "object" || details === null) return null;
   const parsed = catalogEntrySchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
+}
+
+// ---- Dependency map (spec 055) ----
+
+export type { DependenciesResponse, DependencyGraphView };
+
+/** GET /api/dependencies?entity=<key>: what the entity needs and what needs it. */
+export function getDependencies(key: string): Promise<DependenciesResponse> {
+  return request(
+    `/api/dependencies?entity=${encodeURIComponent(key)}`,
+    null,
+    dependenciesResponseSchema,
+  );
+}
+
+/** GET /api/map: the whole graph, entities and edges, with the sources that were missing. */
+export function getDependencyMap(): Promise<DependencyGraphView> {
+  return request("/api/map", null, dependencyGraphSchema);
 }

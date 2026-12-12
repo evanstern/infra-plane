@@ -37,7 +37,7 @@
 ## Phase 4: Web, plans and tabs
 
 - [x] T009 `BlastRadiusList` (additions §4.6) on the plan page and in the plan block (collapsed after five); gallery entry; tests
-- [ ] T010 Dependencies tab on stack and service (entity-tabs, nested routes, hidden without edges); tests
+- [x] T010 Dependencies tab on stack and service (entity-tabs, nested routes, hidden without edges); tests
 - [ ] T011 "Depends on" rows on the service edit form (self-reference refused, unknown service kept); tests
 
 ## Phase 5: Web, map

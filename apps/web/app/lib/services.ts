@@ -93,12 +93,15 @@ export function serviceTabs(has: {
   health: boolean;
   logs: boolean;
   docs: boolean;
+  /** The entity has a dependency edge (spec 055). */
+  dependencies?: boolean;
 }): string[] {
   return [
     "overview",
     ...(has.backups ? ["backups"] : []),
     ...(has.health ? ["health"] : []),
     "changes",
+    ...(has.dependencies ? ["dependencies"] : []),
     ...(has.logs ? ["logs"] : []),
     ...(has.docs ? ["docs"] : []),
   ];
