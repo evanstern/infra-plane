@@ -44,6 +44,7 @@ import type { InventoryService } from "../inventory.js";
 import type { NetworkService } from "../network/service.js";
 import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
+import { withIncidentBodies } from "./kinds/incident-open.js";
 import { INBOX_KINDS } from "./kinds.js";
 import type { CollectContext, InboxKind, StorageFact } from "./types.js";
 
@@ -167,6 +168,8 @@ export interface InboxServiceOptions {
   readonly deploys?: Pick<DeployService, "failures">;
   /** The network service (spec 074); without it `network.out-of-sync` collects nothing. */
   readonly network?: Pick<NetworkService, "drift">;
+  /** The "Declare incident" suggestion threshold in ms (spec 066 D3); default 15 minutes. */
+  readonly incidentSuggestAfterMs?: number;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -262,10 +265,14 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
         : {}),
       ...(opts.deploys ? { failedDeploys: await opts.deploys.failures().catch(() => []) } : {}),
       ...(opts.network ? { networkDrift: await opts.network.drift().catch(() => []) } : {}),
+      ...(opts.incidentSuggestAfterMs !== undefined
+        ? { incidentSuggestAfterMs: opts.incidentSuggestAfterMs }
+        : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));
-    return { now, ctx, items: rank(collected.flat()) };
+    const all = await withIncidentBodies(collected.flat(), store);
+    return { now, ctx, items: rank(all) };
   };
 
   const detailOf = async (id: string): Promise<InboxItemDetail> => {

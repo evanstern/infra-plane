@@ -41,6 +41,7 @@ import {
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
+import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
@@ -49,6 +50,7 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildDriftChecks } from "./iac-wiring.js";
+import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -324,6 +326,17 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    incidentSuggestAfterMs: config.incident.suggestAfterMinutes * 60_000,
+  });
+  const capture = buildCaptureServices(config);
+  // Incidents (spec 066): built here so the scheduler can offer the `incident.draft` job.
+  const incidentsBuilt = buildIncidents(config, {
+    store,
+    clock,
+    audit,
+    inbox,
+    llm: qaPortsBase.llm,
+    knowledgeStore: capture.knowledgeStore,
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -375,6 +388,7 @@ const main = async (): Promise<void> => {
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
+    incidentJob: incidentsBuilt.job,
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -394,6 +408,7 @@ const main = async (): Promise<void> => {
     qaService,
     qaReview: createQaReview(store),
     inbox,
+    incidents: incidentsBuilt.service,
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
@@ -444,6 +459,9 @@ const main = async (): Promise<void> => {
     qa: qaPorts,
     qaService,
     inbox,
+    incidents: incidentsBuilt.service,
+    incidentJob: incidentsBuilt.job,
+    capture,
     scheduler,
     reportBinding,
   });

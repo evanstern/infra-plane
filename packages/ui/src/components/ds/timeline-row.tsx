@@ -16,6 +16,7 @@ import {
   Network,
   Rocket,
   ShieldCheck,
+  Siren,
   Wrench,
 } from "lucide-react";
 import { Link } from "react-router";
@@ -45,6 +46,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "deploy.failed": { icon: Rocket, label: "Deploy failed" },
   "network.synced": { icon: Network, label: "Routes or DNS synced" },
   "network.sync-failed": { icon: Network, label: "Routes or DNS sync failed" },
+  incident: { icon: Siren, label: "Incident" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

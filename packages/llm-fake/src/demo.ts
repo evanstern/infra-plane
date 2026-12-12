@@ -2,6 +2,7 @@
 // and writes a cited answer from them, so the handle numbers always match what was supplied.
 // Judge calls get a word-overlap verdict. No network, no randomness.
 import {
+  INCIDENT_DRAFT_PROMPT_START,
   type LlmCapabilities,
   type LlmProviderPort,
   type LlmStreamEnd,
@@ -258,6 +259,65 @@ const demoCaptureDraft = (system: string, user: string): string => {
   });
 };
 
+interface DraftSource {
+  readonly handle: string;
+  readonly kind: string;
+  readonly label: string;
+}
+
+/** The numbered sources of an incident draft prompt (spec 066 D9), in order. */
+const incidentSources = (user: string): DraftSource[] =>
+  [...user.matchAll(/^\[(S\d+)\] kind=(\S+) id=\S+ at=\S+\n([^\n]*)$/gm)].map((m) => ({
+    handle: m[1] as string,
+    kind: m[2] as string,
+    label: m[3] as string,
+  }));
+
+/**
+ * The scripted postmortem draft of the demo and the tests (spec 066 D9): one JSON object with the
+ * seven sections, built from the sources in the prompt, so every handle it cites was supplied.
+ * Each section cites what it states; the cause is the one sentence the model owns, marked
+ * `[inferred]`. Deterministic: the same prompt gives the same draft.
+ */
+export const demoPostmortemDraft = (user: string): string => {
+  const src = incidentSources(user);
+  const first = src[0];
+  const at = (h: DraftSource | undefined): string => (h ? ` [${h.handle}]` : "");
+  const title = /^Incident: "(.*)"$/m.exec(user)?.[1] ?? "The incident";
+  const resolved = src.find((s) => s.label.startsWith("Resolved"));
+  const acked = src.find((s) => s.label.startsWith("Acknowledged"));
+  const alerts = src.filter((s) => s.kind === "alert");
+  const notes = src.filter((s) => s.kind === "note");
+  const clip = (t: string): string => t.replace(/[.\s]+$/, "");
+  const lines = (l: string[]): string => l.join(" ");
+  return JSON.stringify({
+    summary: lines([
+      `${clip(title)} was declared${at(first)}.`,
+      ...(resolved ? [`${clip(resolved.label)}${at(resolved)}.`] : []),
+    ]),
+    impact: lines(
+      alerts.length > 0
+        ? alerts.map((a) => `${clip(a.label)}${at(a)}.`)
+        : [`No alert is recorded for this incident${at(first)}.`],
+    ),
+    timeline: lines(src.slice(0, 8).map((s) => `${clip(s.label)}${at(s)}.`)),
+    cause: lines([
+      resolved
+        ? `The fix named in the resolution points at the cause${at(resolved)} [inferred]`
+        : `The records do not name a cause${at(first)} [inferred]`,
+    ]).replace(/ \[inferred\]$/, ". [inferred]"),
+    "went-well": acked
+      ? `${clip(acked.label)}${at(acked)}.`
+      : `Nobody acknowledged the incident before it was resolved${at(first)}.`,
+    "what-to-change": lines(
+      notes.length > 0
+        ? notes.map((n) => `${clip(n.label)}${at(n)}.`)
+        : [`No note proposes a change${at(first)}.`],
+    ),
+    "follow-ups": `Review the incident with the team and record what to change${at(first)}.`,
+  });
+};
+
 const pause = (ms: number, deadline: Date): Promise<void> =>
   new Promise((resolve, reject) => {
     const remaining = deadline.getTime() - Date.now();
@@ -367,6 +427,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
       const m = /^Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(user);
       await pause(judgeDelay, req.deadline);
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
+      return { stopReason: "stop" };
+    }
+    if (req.messages[0]?.content.startsWith(INCIDENT_DRAFT_PROMPT_START)) {
+      yield demoPostmortemDraft(user);
       return { stopReason: "stop" };
     }
     if (req.messages[0]?.content.includes(DRAFT_MARKER)) {

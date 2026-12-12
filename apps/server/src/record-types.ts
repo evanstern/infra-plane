@@ -32,4 +32,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "research-item",
   "drift-check",
   "reconcile-setting",
+  "incident",
+  "postmortem",
 ];

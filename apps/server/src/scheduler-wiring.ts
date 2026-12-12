@@ -37,6 +37,8 @@ export interface SchedulerWiringDeps {
   readonly drillJob?: JobKind;
   /** The `network.read` job kind; present only when a proxy or DNS instance is configured (spec 074). */
   readonly networkJob?: JobKind;
+  /** The `incident.draft` job kind (spec 066). */
+  readonly incidentJob?: JobKind;
   /** The `drift.check` job kind; present when a desired-state source or an IaC workspace is configured (spec 073). */
   readonly driftCheckJob?: JobKind;
 }
@@ -94,6 +96,7 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
         ...(d.drillJob ? [d.drillJob] : []),
         ...(d.networkJob ? [d.networkJob] : []),
         ...(d.driftCheckJob ? [d.driftCheckJob] : []),
+        ...(d.incidentJob ? [d.incidentJob] : []),
       ],
       sources: buildSourceProbes(d),
       ...(d.jobServices ? { services: d.jobServices } : {}),

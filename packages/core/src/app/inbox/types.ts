@@ -59,6 +59,11 @@ export interface CollectContext {
   readonly failedDeploys?: readonly DeployRecordView[];
   /** Proxy and DNS instances out of sync with the repository (spec 074); absent without a network service. */
   readonly networkDrift?: readonly InstanceDrift[];
+  /**
+   * How long a critical alert group stays open before its item offers "Declare incident" (spec 066
+   * D3). Absent: the 15 minute default.
+   */
+  readonly incidentSuggestAfterMs?: number;
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

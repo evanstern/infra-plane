@@ -7,7 +7,7 @@ import { newId, parseId } from "./ids.js";
 
 export const KNOWLEDGE_SCHEMA_VERSION = 1 as const;
 
-export const KNOWLEDGE_TYPES = ["lesson", "decision"] as const;
+export const KNOWLEDGE_TYPES = ["lesson", "decision", "postmortem"] as const;
 export type KnowledgeType = (typeof KNOWLEDGE_TYPES)[number];
 
 export const TITLE_MAX = 200;
@@ -75,9 +75,23 @@ export const decisionRecordSchema = z.object({
 });
 export type DecisionRecord = z.infer<typeof decisionRecordSchema>;
 
+/**
+ * A postmortem filed from an incident (spec 066 D10). Its URN is `urn:infra-plane:postmortem:<incident
+ * id>`; it has no conversation, so `incidentId` takes its place.
+ */
+const { conversationId: _conversation, ...commonNoConversation } = common;
+export const postmortemRecordSchema = z.object({
+  id: urnOf("postmortem"),
+  type: z.literal("postmortem"),
+  ...commonNoConversation,
+  incidentId: z.string().min(1).max(200),
+});
+export type PostmortemRecord = z.infer<typeof postmortemRecordSchema>;
+
 export const knowledgeRecordSchema = z.discriminatedUnion("type", [
   lessonRecordSchema,
   decisionRecordSchema,
+  postmortemRecordSchema,
 ]);
 export type KnowledgeRecord = z.infer<typeof knowledgeRecordSchema>;
 
@@ -109,15 +123,15 @@ export const newKnowledgeUrn = (type: KnowledgeType): string => newId(type);
 /** The type a knowledge URN names, or null when it is not a lesson or decision URN. */
 export const knowledgeTypeOfUrn = (urn: string): KnowledgeType | null => {
   const type = parseId(urn)?.type;
-  return type === "lesson" || type === "decision" ? type : null;
+  return type === "lesson" || type === "decision" || type === "postmortem" ? type : null;
 };
 
 /** The record a draft becomes once the operator confirms it. */
 export const recordFromDraft = (
   draft: KnowledgeDraft,
   meta: { readonly id: string; readonly createdBy: string; readonly createdAt: Date },
-): KnowledgeRecord =>
-  knowledgeRecordSchema.parse({
+): LessonRecord | DecisionRecord =>
+  z.discriminatedUnion("type", [lessonRecordSchema, decisionRecordSchema]).parse({
     ...draft,
     id: meta.id,
     schema: KNOWLEDGE_SCHEMA_VERSION,

@@ -713,6 +713,54 @@
     }
   },
   {
+    "name": "list_incidents",
+    "description": "Lists incidents, newest first: each has a title, severity, status (open, acknowledged or resolved), entities, when it was declared, acknowledged and resolved, and how many members and notes it has. `status` keeps one state, `entity` one entity key, `window` the ones active or resolved within the last N hours or days, for example 7d.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["open", "acknowledged", "resolved"]
+        },
+        "entity": {
+          "type": "string",
+          "pattern": "^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\\/.+|workload:[^/]+\\/.+|share:[^/]+\\/.+)$"
+        },
+        "window": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,2}[hd]$"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_incident",
+    "description": "Reads one incident by id: its members (alert groups, Inbox items, Timeline events), notes, linked plans, the resolution, the evidence from its alerts, its events as one Timeline group, and where its postmortem is filed, if it is.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "The incident id, from list_incidents."
+        }
+      },
+      "required": ["id"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "schedule_list",
     "description": "Lists the schedules infra-plane runs: title, job kind, cadence in words, next run, whether it is paused, and its newest run. Also lists the job kinds a schedule can run.",
     "inputSchema": {

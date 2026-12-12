@@ -72,6 +72,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_alert_groups",
     "get_alert_group",
     "list_detectors",
+    "list_incidents",
+    "get_incident",
     "schedule_list",
     "schedule_runs",
   ],
@@ -118,6 +120,21 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_disable",
   "host_access_enable",
   "host_access_reset",
+  // Incidents (spec 066 D6, SC-004): an operator declares, acknowledges, notes, resolves, edits
+  // and files; no agent key changes an incident. `incident_note_remove`, `incident_delete` and
+  // `postmortem_unfile` are the inverses the Undo of a note, a declaration and a filing call.
+  "incident_declare",
+  "incident_acknowledge",
+  "incident_note_add",
+  "incident_note_remove",
+  "incident_members_set",
+  "incident_plan_link",
+  "incident_resolve",
+  "incident_reopen",
+  "incident_delete",
+  "postmortem_edit",
+  "postmortem_file",
+  "postmortem_unfile",
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
@@ -189,6 +206,7 @@ export const portFeatures = (
         | "dependencies"
         | "hygiene"
         | "hostAccess"
+        | "incidents"
         | "alerts"
         | "detectors"
         | "drills"
@@ -232,6 +250,8 @@ export const portFeatures = (
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
     : {}),
+  // The incident service exists whenever the record store does (spec 066).
+  ...(services.incidents ? { incidents: { configured: true } } : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
   ...(services.logs
     ? {

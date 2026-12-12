@@ -9,6 +9,8 @@ import {
   createAuditEventSource,
   createBackupEventSource,
   createDeployEventSource,
+  createIncidentEventSource,
+  createIncidentGrouper,
   createNetworkEventSource,
   createReportEventSource,
   createReportService,
@@ -43,7 +45,9 @@ export const buildTimeline = (
       ...(alerts ? [createAlertEventSource(store)] : []),
       ...(deploys ? [createDeployEventSource(deploys)] : []),
       ...(network ? [createNetworkEventSource(network)] : []),
+      createIncidentEventSource(store),
     ],
+    decorate: createIncidentGrouper(store),
   });
 
 /** A label for the digest record; the model name or "fake", never a URL or a key. */

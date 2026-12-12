@@ -9,6 +9,8 @@ import type { EvidenceRow, InboxGroup, InboxItem } from "../../../domain/inbox.j
 import type { RecordStorePort } from "../../../ports/record-store.js";
 import { alertGroupFingerprint } from "../../alerts/routing.js";
 import { type AlertGroupRecord, type AlertRecord, alertGroupItemId } from "../../alerts/types.js";
+import { incidentGroupIds } from "../../incidents/service.js";
+import { DEFAULT_INCIDENT_SUGGEST_AFTER_MINUTES } from "../../incidents/types.js";
 import type { CollectContext, InboxKind } from "../types.js";
 import { checkHref, HEALTH_REPORT, pageOf } from "./check-common.js";
 
@@ -49,6 +51,11 @@ const itemOf = async (
   );
   const members = alerts.length + checks.length;
   if (members === 0) return null;
+  // D3: a critical alert open longer than the threshold offers "Declare incident".
+  const after = ctx.incidentSuggestAfterMs ?? DEFAULT_INCIDENT_SUGGEST_AFTER_MINUTES * 60_000;
+  const suggest = alerts.some(
+    (a) => a.severity === "critical" && ctx.now.getTime() - Date.parse(a.firstSeen) > after,
+  );
 
   const id = alertGroupItemId(g.id);
   const page = pageOf(g.entity, ctx);
@@ -102,8 +109,9 @@ const itemOf = async (
     action: page
       ? { label: "Open the Health tab", href: `${page.href}/health` }
       : { label: "Open the alerts", href: `/inbox/${encodeURIComponent(id)}` },
-    secondary:
-      g.entity !== null && checks[0]
+    secondary: suggest
+      ? { label: "Declare incident", href: `/inbox/${encodeURIComponent(id)}?declare=incident` }
+      : g.entity !== null && checks[0]
         ? { label: "Open the check", href: checkHref(checks[0].id) }
         : null,
     evidence,
@@ -118,8 +126,12 @@ export const alertGroup: InboxKind = {
   async collect(ctx) {
     const store = ctx.store;
     if (!store) return [];
+    // D4: a group an open incident holds is carried by the incident's item (SPEC 6.2).
+    const held = await incidentGroupIds(store);
     const items = await Promise.all(
-      (await openAlertGroups(store)).map((g) => itemOf(g, ctx, store)),
+      (await openAlertGroups(store))
+        .filter((g) => !held.has(g.id))
+        .map((g) => itemOf(g, ctx, store)),
     );
     return items.filter((i): i is InboxItem => i !== null);
   },

@@ -41,6 +41,7 @@ import type { HealthService } from "../health.js";
 import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InboxService } from "../inbox/service.js";
+import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { LogService } from "../logs/service.js";
 import type { NetworkService } from "../network/service.js";
@@ -98,6 +99,8 @@ export interface OperationServices {
   /** The network service; present when proxy or DNS instances are configured (spec 074). */
   readonly network?: NetworkService;
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents?: IncidentService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
   /** The alert service; present when `IP_ALERTS_FILE` or the demo configures alerts (spec 059). */
