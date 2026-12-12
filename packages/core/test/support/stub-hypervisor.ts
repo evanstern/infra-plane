@@ -3,6 +3,10 @@
 import { PortError, type PortErrorCode } from "../../src/ports/errors.js";
 import type {
   ConsoleHandle,
+  HvBridge,
+  HvNode,
+  HvStorage,
+  HvTemplate,
   HypervisorAction,
   HypervisorBackup,
   HypervisorCapabilities,
@@ -82,6 +86,11 @@ export interface StubHypervisor extends HypervisorPort {
   resizeRef: string | null;
   /** What `openConsole` answers (caps.console); set by a test. */
   consoleOpener: ((ref: VmRef) => Promise<ConsoleHandle>) | null;
+  /** Spec 076: what listNodes, listTemplates, listStorages and listBridges answer (caps.templates...). */
+  nodeList: HvNode[];
+  templateList: HvTemplate[];
+  storageList: HvStorage[];
+  bridgeList: HvBridge[];
 }
 
 const mkVm = (vmid: number, name: string, status: Vm["status"]): Vm => ({
@@ -136,6 +145,13 @@ export const createStubHypervisor = (): StubHypervisor => {
     },
     resizeRef: null,
     consoleOpener: null,
+    nodeList: [],
+    templateList: [],
+    storageList: [],
+    bridgeList: [],
+    listTemplates: async () => [...stub.templateList],
+    listStorages: async () => [...stub.storageList],
+    listBridges: async () => [...stub.bridgeList],
     backupList: [],
     caps: {
       power: { start: true, shutdown: true, reboot: true },
@@ -146,7 +162,7 @@ export const createStubHypervisor = (): StubHypervisor => {
     },
     precheckResult: () => ({ ok: true }),
     capabilities: () => stub.caps,
-    listNodes: async () => [],
+    listNodes: async () => [...stub.nodeList],
     listVms: async () => [...vms.values()].map((v) => ({ ...v, configDigest: null })),
     getVm: async (ref) => {
       const v = vms.get(ref.vmid);

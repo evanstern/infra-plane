@@ -43,6 +43,8 @@ export interface SchedulerWiringDeps {
   readonly imageUpdatesJob?: JobKind;
   /** The `drift.check` job kind; present when a desired-state source or an IaC workspace is configured (spec 073). */
   readonly driftCheckJob?: JobKind;
+  /** The `vm-proposals.read` job kind; present when a provisioning profile is configured (spec 076). */
+  readonly provisioningJob?: JobKind;
 }
 
 /** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
@@ -99,6 +101,7 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
         ...(d.drillJob ? [d.drillJob] : []),
         ...(d.networkJob ? [d.networkJob] : []),
         ...(d.driftCheckJob ? [d.driftCheckJob] : []),
+        ...(d.provisioningJob ? [d.provisioningJob] : []),
         ...(d.imageUpdatesJob ? [d.imageUpdatesJob] : []),
       ],
       sources: buildSourceProbes(d),

@@ -22,6 +22,8 @@ import {
   mcpUpstreamFileEntrySchema,
   type NetworkFile,
   networkFileSchema,
+  type ProvisioningProfile,
+  provisioningProfileSchema,
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
@@ -377,6 +379,18 @@ export interface IacWorkspaceSettings {
   /** Names of environment variables the tool may see; their values are redacted from output. */
   readonly env?: readonly string[];
   readonly timeoutSec?: number;
+  /** Longest an apply may run, in seconds (spec 076). */
+  readonly applyTimeoutSec?: number;
+  /** Names skipped when a speculative plan copies the root (spec 076). */
+  readonly copyExclude?: readonly string[];
+}
+
+/** The terraform runner's own keys (spec 076, docs/iac-runners.md): the apply capability and saved plans. */
+export interface IacTerraformSettings {
+  /** The runner may apply a saved plan. Default false: plan and drift check only. */
+  readonly apply: boolean;
+  readonly planTtlSec?: number;
+  readonly planDir?: string;
 }
 
 /** IaC drift (spec 073): none, the demo's fake workspaces, or an IaC file. */
@@ -388,6 +402,9 @@ export type IacConfig =
       readonly workspaces: readonly IacWorkspaceSettings[];
       /** `host/stack` keys opted in to reconcile by configuration (docs/drift-checks.md). */
       readonly reconcile: readonly string[];
+      /** Provisioning profiles (spec 076, docs/provisioning.md). */
+      readonly profiles: readonly ProvisioningProfile[];
+      readonly terraform: IacTerraformSettings;
     };
 
 export interface Config {
@@ -1030,6 +1047,7 @@ const SECRETS_DOC = "docs/secrets.md";
 const DEPLOY_DOC = "docs/deploy-runners.md";
 
 const IAC_DOC = "docs/iac-runners.md";
+const PROVISIONING_DOC = "docs/provisioning.md";
 const DRIFT_CHECKS_DOC = "docs/drift-checks.md";
 
 const envName = z
@@ -1133,10 +1151,42 @@ const iacFileSchema = z
               .min(1, whole("seconds from 1 to 86400"))
               .max(86400, whole("seconds from 1 to 86400"))
               .optional(),
+            applyTimeoutSec: z
+              .number(whole("seconds from 1 to 86400"))
+              .int(whole("seconds from 1 to 86400"))
+              .min(1, whole("seconds from 1 to 86400"))
+              .max(86400, whole("seconds from 1 to 86400"))
+              .optional(),
+            copyExclude: z
+              .array(
+                z
+                  .string()
+                  .min(1, "must not be empty")
+                  .refine(
+                    (n) => !n.includes("/") && n !== "..",
+                    "must be a file or directory name",
+                  ),
+              )
+              .optional(),
           })
           .strict(),
       )
       .default([]),
+    terraform: z
+      .object({
+        apply: z.boolean({ error: "must be true or false" }).default(false),
+        planTtlSec: z
+          .number(whole("seconds from 1 to 86400"))
+          .int(whole("seconds from 1 to 86400"))
+          .min(1, whole("seconds from 1 to 86400"))
+          .max(86400, whole("seconds from 1 to 86400"))
+          .optional(),
+        planDir: z.string().min(1, "must not be empty").optional(),
+      })
+      .strict()
+      .default({ apply: false }),
+    /** Provisioning profiles; each is checked on its own so a problem names its profile. */
+    profiles: z.array(z.unknown()).default([]),
     reconcile: z
       .array(
         z
@@ -1149,7 +1199,7 @@ const iacFileSchema = z
 
 /** Keys an adapter may use besides `id` and `adapter`. */
 const IAC_ADAPTER_KEYS = {
-  terraform: ["root", "binary", "varFiles", "env", "timeoutSec"],
+  terraform: ["root", "binary", "varFiles", "env", "timeoutSec", "applyTimeoutSec", "copyExclude"],
   fake: [],
 } as const;
 
@@ -2481,6 +2531,7 @@ const readIacFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   hasDeploy: boolean,
+  changeRepos: readonly string[] | null,
   problems: string[],
 ): Extract<IacConfig, { source: "file" }> | null => {
   const start = problems.length;
@@ -2500,6 +2551,8 @@ const readIacFile = (
       if (top === "workspaces" && typeof i === "number") {
         const rest = issue.path.slice(2).join(".");
         add(`workspaces[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else if (top === "profiles" && typeof i === "number") {
+        add(`profiles[${i}]: `, issue.message, PROVISIONING_DOC);
       } else if (top === "reconcile" && typeof i === "number") {
         add(`reconcile[${i}]: `, issue.message, DRIFT_CHECKS_DOC);
       } else {
@@ -2509,7 +2562,7 @@ const readIacFile = (
     }
     return null;
   }
-  const { workspaces: list, reconcile } = parsed.data;
+  const { workspaces: list, reconcile, terraform: tf } = parsed.data;
   if (list.length === 0 && reconcile.length === 0) {
     add("", "list at least one workspace, or a reconcile entry");
   }
@@ -2545,9 +2598,57 @@ const readIacFile = (
       ...(w.varFiles !== undefined ? { varFiles: w.varFiles } : {}),
       ...(w.env !== undefined ? { env: w.env } : {}),
       ...(w.timeoutSec !== undefined ? { timeoutSec: w.timeoutSec } : {}),
+      ...(w.applyTimeoutSec !== undefined ? { applyTimeoutSec: w.applyTimeoutSec } : {}),
+      ...(w.copyExclude !== undefined ? { copyExclude: w.copyExclude } : {}),
     });
   });
-  return problems.length > start ? null : { source: "file", file, workspaces, reconcile };
+  // Provisioning profiles (spec 076): each is parsed on its own, then checked against the file's
+  // workspaces and the repositories a change may target.
+  const profiles: ProvisioningProfile[] = [];
+  const profileIds = new Set<string>();
+  parsed.data.profiles.forEach((raw, i) => {
+    const one = provisioningProfileSchema.safeParse(raw);
+    if (!one.success) {
+      const id =
+        typeof raw === "object" && raw !== null && typeof (raw as { id?: unknown }).id === "string"
+          ? ` "${(raw as { id: string }).id}"`
+          : "";
+      for (const issue of one.error.issues) {
+        const where = issue.path.join(".");
+        add(`profiles[${i}]${id}: ${where}${where ? ": " : ""}`, issue.message, PROVISIONING_DOC);
+      }
+      return;
+    }
+    const p = one.data;
+    const at = `profiles[${i}] "${p.id}": `;
+    if (profileIds.has(p.id)) add(at, "profile id is listed twice", PROVISIONING_DOC);
+    profileIds.add(p.id);
+    if (!workspaces.some((w) => w.id === p.workspace)) {
+      add(at, `workspace "${p.workspace}" is not a workspace of this file`, PROVISIONING_DOC);
+    }
+    if (changeRepos === null || !changeRepos.includes(p.repo)) {
+      add(
+        at,
+        `repo ${p.repo} is not listed in IP_CHANGE_REPOS (a pull request needs a write token for it)`,
+        PROVISIONING_DOC,
+      );
+    }
+    profiles.push(p);
+  });
+  return problems.length > start
+    ? null
+    : {
+        source: "file",
+        file,
+        workspaces,
+        reconcile,
+        profiles,
+        terraform: {
+          apply: tf.apply,
+          ...(tf.planTtlSec !== undefined ? { planTtlSec: tf.planTtlSec } : {}),
+          ...(tf.planDir !== undefined ? { planDir: tf.planDir } : {}),
+        },
+      };
 };
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -3169,7 +3270,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
     iac = { source: "fake" };
   } else if (iacFile !== undefined) {
-    iac = readIacFile(iacFile, read, values, deploy !== null, problems);
+    iac = readIacFile(iacFile, read, values, deploy !== null, change?.repos ?? null, problems);
   }
   let network: NetworkConfig | null = null;
   const networkFile = e.IP_NETWORK_FILE;

@@ -142,8 +142,8 @@ The parked cards (78, 81, 82, 83, 85, 87) stay parked.
 | B    | TASK-53  |      | not started |            |     |         |                                                                                          |
 | C    | TASK-60  | 073  | merged      | sonnet x2  | #78 | ecae1c6 | Operator: Terraform/OpenTofu, with reconcile; ADR-0061                                   |
 | C    | TASK-62  | 074  | merged      | sonnet x2  | #85 | 0a2a880 | Operator: Traefik files + Pi-hole; ADR-0062; follow-up TASK-132                          |
-| C    | TASK-61  | 075  | merging     | sonnet x2  | #88 |         | Operator: Renovate PRs + registry check; ADR-0063                                        |
-| C    | TASK-63  |      | not started |            |     |         |                                                                                          |
+| C    | TASK-61  | 075  | merged      | sonnet x2  | #88 | 5d23fbc | Operator: Renovate PRs + registry check; ADR-0063                                        |
+| C    | TASK-63  | 076  | merging     | sonnet x2  |     |         | Operator: draft PR, then apply by plan; ADR-0064                                         |
 | D    | TASK-73  |      | not started |            |     |         |                                                                                          |
 | D    | TASK-102 |      | not started |            |     |         |                                                                                          |
 | D    | TASK-55  |      | not started |            |     |         |                                                                                          |

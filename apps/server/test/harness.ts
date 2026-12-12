@@ -65,6 +65,7 @@ import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import { buildDriftChecks } from "../src/iac-wiring.js";
 import { buildImageUpdatesWiring } from "../src/image-updates-wiring.js";
+import { buildProvisioningWiring, type ProvisioningWiring } from "../src/provisioning-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
@@ -102,6 +103,8 @@ export interface Harness {
   readonly expiry: ExpiryService | null;
   /** Restore drills (spec 049): the service, job kind and port, when the harness was given a port. */
   readonly drills: BuiltDrills | null;
+  /** Provision a VM through IaC (spec 076): built when the config has a profile (IP_IAC=fake). */
+  readonly provisioning: ProvisioningWiring | null;
   /** The audit service and console sessions the app serves (spec 062), for the websocket tests. */
   readonly audit: ReturnType<typeof createAuditService>;
   readonly consoleSessions: ConsoleSessions;
@@ -271,6 +274,8 @@ export const startHarness = async (
       })
     : null;
   const network = opts.network?.({ store, clock });
+  // Provision a VM through IaC (spec 076): built from the config (IP_IAC), with the gate's apply family.
+  const provisioning = buildProvisioningWiring(config, { store, clock, hypervisor });
   const gate = createGate({
     store,
     hypervisor,
@@ -287,6 +292,7 @@ export const startHarness = async (
         }
       : {}),
     ...(network ? { network: { network } } : {}),
+    ...(provisioning ? { iac: { provisioning: provisioning.service } } : {}),
     pollMs: 10,
     ...(opts.diskCeilingGiB !== undefined ? { diskCeilingGiB: opts.diskCeilingGiB } : {}),
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
@@ -330,6 +336,7 @@ export const startHarness = async (
     ...(opts.drift ? { drift: opts.drift } : {}),
     ...(deployService ? { deploys: deployService } : {}),
     ...(opts.deploy ? { deployRunners: opts.deploy.runners } : {}),
+    ...(provisioning ? { runners: provisioning.runners } : {}),
   });
   // Host access (spec 064): over the harness store, with the harness's own facts port for "test".
   const hostAccess = opts.hygienePort
@@ -367,6 +374,7 @@ export const startHarness = async (
     ...(expiry ? { expiryJob: createExpiryCollectJob(expiry) } : {}),
     ...(drills ? { drillJob: drills.job({ gate, backups }) } : {}),
     ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
+    ...(provisioning ? { provisioningJob: provisioning.job } : {}),
     ...(imageUpdates ? { imageUpdatesJob: imageUpdates.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
@@ -414,6 +422,13 @@ export const startHarness = async (
     ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(deployService ? { deploys: deployService } : {}),
     ...(network ? { network } : {}),
+    ...(provisioning
+      ? {
+          provisioning: provisioning.service,
+          provisioningJob: provisioning.job,
+          iacRunners: provisioning.runners,
+        }
+      : {}),
     ...(imageUpdates ? { imageUpdates: imageUpdates.service } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.capture ? { capture: opts.capture } : {}),
@@ -461,6 +476,7 @@ export const startHarness = async (
     hygiene,
     expiry,
     drills,
+    provisioning,
     audit,
     consoleSessions,
     clock,

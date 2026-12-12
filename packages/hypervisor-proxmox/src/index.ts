@@ -14,6 +14,7 @@ import * as actions from "./actions.js";
 import * as backups from "./backups.js";
 import { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
 import { type ConsoleCredential, openConsole } from "./console.js";
+import * as pickers from "./pickers.js";
 import * as resources from "./resources.js";
 import * as snapshots from "./snapshots.js";
 import * as tasks from "./tasks.js";
@@ -43,6 +44,9 @@ const BASE_CAPABILITIES: HypervisorCapabilities = {
   metrics: true,
   resizeDisk: true,
   console: false,
+  templates: true,
+  storages: true,
+  bridges: true,
 };
 
 interface ResourceRow {
@@ -154,6 +158,10 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     vmResources: (ref) => resources.vmResources(client, ref, clock()),
     vmMetrics: (ref, timeframe) => resources.vmMetrics(client, ref, timeframe, clock()),
     resizeDisk: (ref, disk, newSizeGiB) => resources.resizeDisk(client, ref, disk, newSizeGiB),
+
+    listTemplates: () => pickers.listTemplates(client),
+    listStorages: () => pickers.listStorages(client),
+    listBridges: () => pickers.listBridges(client),
 
     async openConsole(ref): Promise<ConsoleHandle> {
       if (opts.console === undefined) {

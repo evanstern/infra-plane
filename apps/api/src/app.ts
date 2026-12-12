@@ -28,6 +28,7 @@ import { logsRoutes } from "./api/logs.js";
 import { mcpUpstreamRoutes } from "./api/mcp-upstreams.js";
 import { networkRoutes } from "./api/network.js";
 import { planRoutes } from "./api/plans.js";
+import { hypervisorRoutes, provisioningRoutes, vmProposalRoutes } from "./api/provisioning.js";
 import { qaRoutes } from "./api/qa.js";
 import { runtimeRoutes } from "./api/runtime.js";
 import { scheduleRoutes } from "./api/schedules.js";
@@ -93,6 +94,9 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/hygiene", hygieneRoutes());
   app.route("/expiry", expiryRoutes());
   app.route("/host-access", hostAccessRoutes());
+  app.route("/hypervisor", hypervisorRoutes());
+  app.route("/provisioning", provisioningRoutes());
+  app.route("/vm-proposals", vmProposalRoutes());
   app.route("/image-updates", imageUpdateRoutes());
   app.route("/image-update-checks", imageUpdateCheckRoutes());
   app.route("/inbox", inboxRoutes());

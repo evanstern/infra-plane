@@ -7,6 +7,7 @@ import {
   isGateError,
   isQaError,
   isTimelineError,
+  ProvisioningError,
 } from "@infra-plane/core";
 import type { Context } from "hono";
 import { operatorActor } from "../auth/session.js";
@@ -59,6 +60,15 @@ export const audited = async (
     if (isGateError(err)) {
       await audit.record({ ...base, outcome: "refused", reason: err.message });
       return sendError(c, err.code, err.message, err.details);
+    }
+    if (err instanceof ProvisioningError) {
+      await audit.record({ ...base, outcome: "refused", reason: err.message });
+      return sendError(
+        c,
+        err.code,
+        err.message,
+        err.field !== null ? { field: err.field } : undefined,
+      );
     }
     if (isQaError(err)) {
       await audit.record({ ...base, outcome: "refused", reason: err.message });

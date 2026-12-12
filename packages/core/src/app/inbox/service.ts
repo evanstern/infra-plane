@@ -44,6 +44,7 @@ import type { HygieneService } from "../hygiene/service.js";
 import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { NetworkService } from "../network/service.js";
+import type { ProvisioningService } from "../provisioning/service.js";
 import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import { INBOX_KINDS } from "./kinds.js";
@@ -171,6 +172,8 @@ export interface InboxServiceOptions {
   readonly deploys?: Pick<DeployService, "failures">;
   /** The network service (spec 074); without it `network.out-of-sync` collects nothing. */
   readonly network?: Pick<NetworkService, "drift">;
+  /** The provisioning service (spec 076); without it `vm.proposal` collects nothing. */
+  readonly provisioning?: Pick<ProvisioningService, "list">;
   /** The image-updates service (spec 075); without it `image.update` collects nothing. */
   readonly imageUpdates?: Pick<ImageUpdatesService, "active" | "absorbedBy">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
@@ -269,6 +272,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
         : {}),
       ...(opts.deploys ? { failedDeploys: await opts.deploys.failures().catch(() => []) } : {}),
       ...(opts.network ? { networkDrift: await opts.network.drift().catch(() => []) } : {}),
+      ...(opts.provisioning ? { vmProposals: await opts.provisioning.list().catch(() => []) } : {}),
       ...(opts.imageUpdates
         ? {
             imageUpdates: await opts.imageUpdates.active().catch(() => []),
