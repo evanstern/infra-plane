@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:52:23Z'
+updated_date: '2026-12-12T00:56:03Z'
 labels:
   - placeholder
   - roadmap
@@ -64,6 +64,9 @@ Phase 1 (T001-T006) done: 4640425..baa904b. Full check 134/135 (store-postgres n
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 (T007-T011) done: 297b480..c116a55. Full check 134/135 (store-postgres needs Docker). New Hypothesis state family (gallery 66). start_investigation offered in the inbox.item and estate.vm profiles. Fix: chooseRuntime prefers the general runtime when no role is asked. Screens reviewed. e2e/investigator.spec.ts proven by CI.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merge of main (TASK-38) resolved in d5ae22d; investigator golden gains schedule_list and schedule_runs (26 tools), default golden equals main.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
