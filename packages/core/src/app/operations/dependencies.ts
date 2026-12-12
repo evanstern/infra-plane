@@ -63,11 +63,7 @@ export const getBlastRadius = defineOperation({
     "as gone (unavailable). `complete` is false when a source could not be read; `missing` says which.",
   input: z.object({
     entity: entityInput,
-    // A patch takes nothing with it (a reboot it needs is its own plan), so there is nothing to ask.
-    action: planActionSchema
-      .exclude(["host.patch"])
-      .optional()
-      .describe("A plan action, for example vm.reboot."),
+    action: planActionSchema.optional().describe("A plan action, for example vm.reboot."),
   }),
   output: blastRadiusSchema,
   effect: "read",

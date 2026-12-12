@@ -583,7 +583,8 @@
             "workload.restart",
             "workload.stop",
             "drill.run",
-            "drill.cleanup"
+            "drill.cleanup",
+            "host.patch"
           ]
         }
       },
