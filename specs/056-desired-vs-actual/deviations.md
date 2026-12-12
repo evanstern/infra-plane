@@ -93,3 +93,9 @@
 - **D20. Docs.** `docs/desired-state.md` documents the `iac-dir` `host` key and the `fake` adapter
   in the file as well as the shortcut, the same as the config schema; the Estate page, the command
   bar and the `get_drift` tool are named under "Turn it on".
+- **D21. The Reports link row is on the loaded Estate page too (supersedes D19).** The Backups,
+  Health and Drift links now come from one component (`apps/web/app/components/estate-reports-nav.tsx`),
+  rendered by both the route's `HydrateFallback` and the loaded `EstateView`, so the links stay
+  after the page loads. The command bar's Reports group is unchanged. `web` test
+  `estate-coverage.test.tsx` asserts the row on the loaded page; no e2e spec asserted the old
+  behaviour, so e2e is untouched.

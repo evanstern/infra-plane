@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/compon
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { Link } from "react-router";
 import { CoverageMatrix } from "~/components/coverage-matrix";
+import { EstateReportsNav } from "~/components/estate-reports-nav";
 import { NodeVmTable, nodePath } from "~/components/node-vms";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
@@ -52,17 +53,7 @@ export function HydrateFallback() {
   return (
     <section>
       <h1 className="text-2xl font-semibold">Estate</h1>
-      <nav aria-label="Reports" className="flex gap-4 text-sm">
-        <Link to="/estate/reports/backups" className="underline-offset-2 hover:underline">
-          Backups report
-        </Link>
-        <Link to="/estate/reports/health" className="underline-offset-2 hover:underline">
-          Health report
-        </Link>
-        <Link to="/estate/reports/drift" className="underline-offset-2 hover:underline">
-          Drift report
-        </Link>
-      </nav>
+      <EstateReportsNav />
       <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
     </section>
   );
@@ -89,6 +80,7 @@ function EstateView({
     <section className="space-y-6">
       <TreeButton />
       <h1 className="text-2xl font-semibold">Estate</h1>
+      <EstateReportsNav />
 
       {stale ? (
         <p

@@ -118,4 +118,19 @@ describe("Estate Reports row (spec 056)", () => {
       ["Drift report", "/estate/reports/drift"],
     ]);
   });
+
+  it("keeps the same links on the loaded page (D21)", async () => {
+    renderPage({ coverage: { columns: [], rows: [], sources: [] }, catalog });
+    await screen.findByRole("link", { name: "node-example-01" });
+    const row = screen.getByRole("navigation", { name: "Reports" });
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Backups report", "/estate/reports/backups"],
+      ["Health report", "/estate/reports/health"],
+      ["Drift report", "/estate/reports/drift"],
+    ]);
+  });
 });
