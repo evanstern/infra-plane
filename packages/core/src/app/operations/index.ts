@@ -8,6 +8,7 @@ import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
 import { getDrift } from "./drift.js";
 import { listDrills } from "./drills.js";
+import { expirySetWindows, listExpiry } from "./expiry.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
 import {
   hostAccessDisable,
@@ -98,6 +99,8 @@ export const operationRegistry = createRegistry([
   hostAccessDisable,
   hostAccessEnable,
   hostAccessReset,
+  listExpiry,
+  expirySetWindows,
   listDrills,
   listDeploys,
   queryAudit,

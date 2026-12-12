@@ -6,7 +6,7 @@ Commit as `TASK-41 T0xx: <summary>`. Tests first.
 ## Phase 1: Port, adapters, readings, inbox, detector
 
 - [x] T001 Tests: port contract over the fake; `tls` adapter against a local TLS server (valid, expiring intermediate, connect error, timeout); `rdap` against fixtures (expiration event, 404, bootstrap lookup, override); `tailscale` against fixtures (expires, keyExpiryDisabled, lastSeen, 401); config schema and errors naming `docs/expiry.md`; `expiry.collect` job and records (stale on failure, 30 kept); states and windows; Inbox kinds moving with time; `expiry` detector pushes once per threshold and clears on renewal; window record layered over the file, operator-only, audited
-- [ ] T002 Build: port, four adapter packages, config and wiring, job kind, records, states, Inbox kinds, detector kind, operations (`list_expiry`, `expiry.windows.set`), goldens, ADR-0044, `docs/expiry.md`, `docs/deploy.md` rows, demo compose
+- [x] T002 Build: port, four adapter packages, config and wiring, job kind, records, states, Inbox kinds, detector kind, operations (`list_expiry`, `expiry.windows.set`), goldens, ADR-0044, `docs/expiry.md`, `docs/deploy.md` rows, demo compose
 
 ## Phase 2: Web
 

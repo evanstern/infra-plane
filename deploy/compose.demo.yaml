@@ -90,6 +90,9 @@ services:
       # packages/mount-fake).
       - "127.0.0.1:9504:9504"
       - "127.0.0.1:9505:9505"
+      # Out-of-band control of the fake expiry source (spec 065: advance time, renew an item, set a
+      # tunnel; see packages/expiry-fake).
+      - "127.0.0.1:9507:9507"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -130,6 +133,10 @@ services:
       IP_STORAGE: fake
       IP_STORAGE_CONTROL_PORT: "9504"
       IP_MOUNT_CONTROL_PORT: "9505"
+      # Expiry watch (spec 065): a fake source with a certificate in each state, a domain, a VPN
+      # key and two tunnels, collected every five minutes. The control port moves its dates.
+      IP_EXPIRY: fake
+      IP_EXPIRY_CONTROL_PORT: "9507"
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
       # Desired vs actual (spec 056): a fake declared source for the demo stacks, with one image

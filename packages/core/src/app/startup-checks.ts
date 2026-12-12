@@ -31,6 +31,9 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   deploy: ["conditionalWrite"],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.
   "eval-run": ["conditionalWrite"],
+  // Expiry readings are a ring of slots overwritten with compare-and-set; the windows are one record (spec 065).
+  "expiry-reading": ["conditionalWrite"],
+  "expiry-windows": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

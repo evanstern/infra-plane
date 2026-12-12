@@ -19,6 +19,7 @@ import type {
   DriftService,
   DrillService,
   EvalService,
+  ExpiryService,
   Gate,
   HealthService,
   HostAccessService,
@@ -76,6 +77,10 @@ export interface AppDeps {
   readonly health?: HealthService;
   /** Storage service; absent when no storage is configured (spec 060). Start-up builds and starts it. */
   readonly storage?: StorageService;
+  /** Expiry watch (spec 065); absent when no expiry source is configured. Start-up builds it to seed its schedule. */
+  readonly expiry?: ExpiryService;
+  /** The `expiry.collect` job kind (spec 065), built with the expiry service and given to the scheduler. */
+  readonly expiryJob?: JobKind;
   /** Alert service; absent when alerts are not configured (spec 059). Start-up builds and starts it. */
   readonly alerts?: AlertService;
   /** Detector service, the `detectors` health source; absent with the alert service. */

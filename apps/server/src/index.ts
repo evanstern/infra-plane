@@ -13,8 +13,10 @@ import {
   type Qa,
   type RecordRouting,
   recoverQa,
+  seedExpirySchedule,
   startTicker,
 } from "@infra-plane/core";
+import { type ExpiryControl, startExpiryControl } from "@infra-plane/expiry-fake";
 import {
   createFakeHypervisor,
   type FakeControl,
@@ -143,6 +145,8 @@ const main = async (): Promise<void> => {
     monitoring,
     storage,
     builtStorage,
+    expiry,
+    builtExpiry,
     hostPorts,
   } = buildDomainServices({
     config,
@@ -182,6 +186,21 @@ const main = async (): Promise<void> => {
     throw new Error(
       "IP_STORAGE_CONTROL_PORT and IP_MOUNT_CONTROL_PORT are only allowed with IP_STORAGE=fake",
     );
+  }
+  // Demo only: the fake expiry source has a control port that moves its dates and tunnels, so a
+  // demo or an e2e run can make time pass (spec 065 quickstart).
+  let expiryControl: ExpiryControl | null = null;
+  const expiryControlPort = process.env.IP_EXPIRY_CONTROL_PORT;
+  if (expiryControlPort) {
+    if (!builtExpiry || builtExpiry.fakes.length === 0) {
+      throw new Error("IP_EXPIRY_CONTROL_PORT is only allowed with IP_EXPIRY=fake");
+    }
+    const port = Number(expiryControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_EXPIRY_CONTROL_PORT must be a port number");
+    }
+    expiryControl = await startExpiryControl(builtExpiry.fakes, port, clock);
+    console.log(`fake expiry control listening on :${expiryControl.port}`);
   }
   // Health (spec 045) is built with the domain services (buildMonitoring): sources joined with the
   // runtime inventory, the hypervisor's VMs, the detectors and the storage check source (spec 060).
@@ -296,6 +315,7 @@ const main = async (): Promise<void> => {
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(expiry ? { expiry } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
     ...(secrets ? { secrets } : {}),
@@ -347,8 +367,13 @@ const main = async (): Promise<void> => {
     timeZone: config.timeZone,
     jobServices: reportBinding.services,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
+    ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
     ...(drillJob ? { drillJob } : {}),
   });
+  // Expiry watch (spec 065): the collect schedule exists from the first start (never re-created).
+  if (builtExpiry && (await seedExpirySchedule(scheduler, store, builtExpiry.collectEvery))) {
+    console.log("seeded the expiry.collect schedule");
+  }
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
     console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
@@ -398,6 +423,8 @@ const main = async (): Promise<void> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(expiry ? { expiry } : {}),
+    ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
     ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
@@ -435,6 +462,7 @@ const main = async (): Promise<void> => {
     health?.stop();
     storage?.stop();
     void storageControl?.close();
+    void expiryControl?.close();
     void mountControl?.close();
     alerts?.stop();
     void alertsControl?.close();

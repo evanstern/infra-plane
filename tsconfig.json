@@ -68,6 +68,18 @@
       "path": "packages/secrets-vaultwarden"
     },
     {
+      "path": "packages/expiry-fake"
+    },
+    {
+      "path": "packages/expiry-tls"
+    },
+    {
+      "path": "packages/expiry-rdap"
+    },
+    {
+      "path": "packages/expiry-tailscale"
+    },
+    {
       "path": "packages/storage-fake"
     },
     {

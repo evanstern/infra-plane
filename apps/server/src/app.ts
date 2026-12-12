@@ -31,6 +31,7 @@ import {
   type DeployService,
   type DetectorService,
   type DrillService,
+  type ExpiryService,
   type Gate,
   type HealthService,
   type HygieneService,
@@ -55,6 +56,7 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
+import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
@@ -109,6 +111,7 @@ export const buildDomainServices = (
     | "runtime"
     | "health"
     | "storage"
+    | "expiry"
     | "dependencyWiring"
     | "alerts"
     | "detectors"
@@ -127,6 +130,10 @@ export const buildDomainServices = (
   storage: StorageService | null;
   /** The storage adapters built here, for the demo control ports; absent when `deps.storage` was given. */
   builtStorage: BuiltStorage | null;
+  /** Null when no expiry source is configured (spec 065). Start-up seeds its schedule. */
+  expiry: ExpiryService | null;
+  /** The expiry sources built here, for the demo control port and the `expiry.collect` job kind. */
+  builtExpiry: BuiltExpiry | null;
   /** The dependency map (spec 055); hand it to createApp so the catalog is bound to it. */
   dependencyWiring: DependencyWiring;
   /** Null when alerts are not configured. Start-up starts and stops it. */
@@ -172,6 +179,11 @@ export const buildDomainServices = (
         vmMetrics: () => healthRef?.report().metrics ?? [],
       });
   const storage = deps.storage ?? builtStorage?.service ?? null;
+  // Expiry watch (spec 065): the sources, their service and the collect job kind.
+  const builtExpiry = deps.expiry
+    ? null
+    : buildExpiry(deps.config, { clock: deps.clock, store: deps.store, inventory });
+  const expiry = deps.expiry ?? builtExpiry?.service ?? null;
   const monitoring =
     deps.health && (deps.alerts || deps.config.alerts === null)
       ? null
@@ -180,6 +192,7 @@ export const buildDomainServices = (
           store: deps.store,
           backups,
           vms: inventory,
+          ...(expiry ? { expiry } : {}),
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
         });
@@ -239,6 +252,8 @@ export const buildDomainServices = (
     monitoring,
     storage,
     builtStorage,
+    expiry,
+    builtExpiry,
     dependencyWiring,
     alerts,
     detectors,
@@ -285,6 +300,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
     storage?: StorageService | null;
+    expiry?: ExpiryService | null;
+    builtExpiry?: BuiltExpiry | null;
     dependencyWiring?: DependencyWiring;
     alerts?: AlertService | null;
     detectors?: DetectorService | null;
@@ -298,6 +315,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       : buildDomainServices(deps);
   const runtime = deps.runtime ?? domain.runtime ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
+  const expiry: ExpiryService | undefined = deps.expiry ?? domain.expiry ?? undefined;
   const dependencyWiring =
     deps.dependencyWiring ??
     domain.dependencyWiring ??
@@ -359,6 +377,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           vms: domain.inventory,
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
+          ...(expiry ? { expiry } : {}),
         });
   const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
   const alerts = deps.alerts ?? domain.alerts ?? monitoring?.alerts ?? null;
@@ -408,6 +427,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(secrets ? { secrets } : {}),
       ...(deploys ? { deploys } : {}),
       ...(hygiene ? { hygiene } : {}),
+      ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
@@ -501,6 +521,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(expiry ? { expiry } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
@@ -543,6 +564,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         timeZone: deps.config.timeZone,
         jobServices: reports.jobServices(),
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
+        ...((deps.expiryJob ?? domain.builtExpiry?.job)
+          ? { expiryJob: (deps.expiryJob ?? domain.builtExpiry?.job) as JobKind }
+          : {}),
         ...(drillJob ? { drillJob } : {}),
       }),
     timeline,

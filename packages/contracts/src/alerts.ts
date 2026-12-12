@@ -10,7 +10,7 @@ export const ALERT_RESOLUTIONS = ["sender", "stale"] as const;
 export const GROUP_STATES = ["open", "closed"] as const;
 export const INTAKE_FORMATS = ["generic", "alertmanager"] as const;
 export const NOTIFIER_KINDS = ["gotify", "fake"] as const;
-export const DETECTOR_KIND_NAMES = ["heartbeat", "activity", "freshness"] as const;
+export const DETECTOR_KIND_NAMES = ["heartbeat", "activity", "freshness", "expiry"] as const;
 export const NOTIFICATION_REASONS = ["opened", "escalated", "repeat", "resolved", "test"] as const;
 export const NOTIFICATION_OUTCOMES = ["sent", "failed"] as const;
 export const DETECTOR_STATES = ["up", "down", "silent"] as const;
@@ -257,10 +257,24 @@ export const freshnessDetectorSchema = z.object({
   event: timelineKindSchema,
   within: durationSchema,
 });
+/**
+ * `expiry { subject, threshold }` (spec 065 D9): one threshold of one expiry item or tunnel. The
+ * expiry service declares these itself, one per item and threshold, so a push goes out once per
+ * threshold; a file may also declare one by hand. `subject` is an item or tunnel id from the
+ * Expiry report.
+ */
+export const expiryDetectorSchema = z.object({
+  ...detectorBase,
+  kind: z.literal("expiry"),
+  subject: z.string().min(1),
+  /** `soon`: inside the soon window; `expired`: past `notAfter`; `down`: a tunnel not seen. */
+  threshold: z.enum(["soon", "expired", "down"]),
+});
 export const detectorConfigSchema = z.union([
   heartbeatDetectorSchema,
   activityDetectorSchema,
   freshnessDetectorSchema,
+  expiryDetectorSchema,
 ]);
 export type DetectorConfig = z.infer<typeof detectorConfigSchema>;
 

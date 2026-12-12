@@ -325,6 +325,18 @@ importers:
       '@infra-plane/drill-proxmox':
         specifier: workspace:*
         version: link:../../packages/drill-proxmox
+      '@infra-plane/expiry-fake':
+        specifier: workspace:*
+        version: link:../../packages/expiry-fake
+      '@infra-plane/expiry-rdap':
+        specifier: workspace:*
+        version: link:../../packages/expiry-rdap
+      '@infra-plane/expiry-tailscale':
+        specifier: workspace:*
+        version: link:../../packages/expiry-tailscale
+      '@infra-plane/expiry-tls':
+        specifier: workspace:*
+        version: link:../../packages/expiry-tls
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake
@@ -694,6 +706,46 @@ importers:
       '@infra-plane/hypervisor-proxmox':
         specifier: workspace:*
         version: link:../hypervisor-proxmox
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/expiry-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/expiry-rdap:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/expiry-tailscale:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/expiry-tls:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*

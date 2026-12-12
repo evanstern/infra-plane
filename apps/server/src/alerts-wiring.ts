@@ -24,6 +24,7 @@ import {
   type DetectorService,
   detectorHealthSource,
   type EventSource,
+  type ExpiryService,
   type HealthService,
   type HeartbeatRecord,
   type NotifierRuntime,
@@ -78,6 +79,8 @@ export interface AlertsWiringOptions extends HealthWiringOptions {
   readonly store: RecordStorePort;
   /** The backup service, for the Timeline the freshness detectors read. */
   readonly backups: BackupService;
+  /** The expiry service (spec 065): its items and tunnels get `expiry` detectors of their own. */
+  readonly expiry?: Pick<ExpiryService, "report">;
 }
 
 export interface BuiltMonitoring {
@@ -187,19 +190,20 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
   const health =
     buildHealth(config, {
       ...options,
-      ...(parts && declared.length > 0
+      ...(parts && (declared.length > 0 || options.expiry)
         ? {
             extraCheckSource: (metrics) => {
               detectors = createDetectorService({
                 store: options.store,
                 clock: options.clock,
                 detectors: declared,
+                ...(options.expiry ? { expiry: options.expiry } : {}),
                 metrics,
                 ...(options.runtime ? { runtime: options.runtime } : {}),
                 timeline: timelineFor(options.store, options.backups, true),
                 intervalSec: hc?.pollSeconds ?? 60,
               });
-              return detectorHealthSource(detectors, declared);
+              return detectorHealthSource(detectors, declared, options.expiry !== undefined);
             },
           }
         : {}),
@@ -214,6 +218,7 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
       store: options.store,
       clock: options.clock,
       detectors: [],
+      ...(options.expiry ? { expiry: options.expiry } : {}),
     });
   const d = parts.config.defaults;
   const alerts = createAlertService({

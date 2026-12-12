@@ -154,6 +154,22 @@ export const ERROR_CODES = {
     retryable: false,
     message: "Those host access settings are not valid.",
   },
+  // Expiry watch (spec 065).
+  "expiry.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The expiry windows changed; reload and try again.",
+  },
+  "expiry.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those expiry windows are not valid.",
+  },
+  "expiry.not_configured": {
+    status: 409,
+    retryable: false,
+    message: "No expiry source is configured.",
+  },
   // Dependency map and blast radius (spec 055).
   "dependencies.bad_entity": {
     status: 400,

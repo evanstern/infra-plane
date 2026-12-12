@@ -45,6 +45,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_host_hygiene",
     "list_host_hygiene",
     "host_access_list",
+    "list_expiry",
     "list_drills",
     "list_deploys",
     "query_audit",
@@ -111,6 +112,8 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_disable",
   "host_access_enable",
   "host_access_reset",
+  // Expiry windows (spec 065): an operator tunes when an item is noticed and when a push goes out.
+  "expiry_windows_set",
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
@@ -175,6 +178,7 @@ export const portFeatures = (
         | "dependencies"
         | "hygiene"
         | "hostAccess"
+        | "expiry"
         | "alerts"
         | "detectors"
         | "drills"
@@ -214,6 +218,8 @@ export const portFeatures = (
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
     : {}),
+  // The expiry service exists when an expiry source is configured (spec 065).
+  ...(services.expiry ? { expiry: { configured: true } } : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
   ...(services.logs
     ? {
