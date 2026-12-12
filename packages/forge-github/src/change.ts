@@ -46,6 +46,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
     path: string,
     body: unknown,
     deadline: Date,
+    bearer: string | undefined = options.token,
   ): Promise<{ status: number; json: unknown }> => {
     const ms = deadline.getTime() - clock();
     if (ms <= 0) throw new PortError("Unreachable", "github call past its deadline");
@@ -58,7 +59,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
           "X-GitHub-Api-Version": "2022-11-28",
           "User-Agent": "infra-plane",
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-          ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(ms),
@@ -121,9 +122,24 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
       return Buffer.from(c.content.replace(/\n/g, ""), "base64").toString("utf8");
     },
 
-    async openPullRequest(req, deadline): Promise<OpenedPullRequest> {
+    async openPullRequest(req, deadline, wopts): Promise<OpenedPullRequest> {
       const { repo } = req;
-      const ref = await call(
+      // Spec 115: a per-call credential replaces the configured token for this one write.
+      const bearer = wopts?.credential ? wopts.credential.reveal() : options.token;
+      const callAs = (
+        method: "GET" | "POST",
+        path: string,
+        payload: unknown,
+        until: Date,
+      ): Promise<{ status: number; json: unknown }> => call(method, path, payload, until, bearer);
+      const writeAs = async (path: string, payload: unknown, what: string, until: Date) => {
+        const r = await callAs("POST", path, payload, until);
+        if (r.status === 404)
+          throw new PortError("NotFound", `github has no repository for ${what}`);
+        if (r.status === 422) throw new PortError("Invalid", `github refused the ${what}`);
+        return r.json;
+      };
+      const ref = await callAs(
         "GET",
         `/repos/${repo}/git/ref/heads/${segments(req.base)}`,
         undefined,
@@ -132,7 +148,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
       if (ref.status === 404)
         throw new PortError("NotFound", "the repository or base is not there");
       const baseSha = parse(refBody, ref.json, "base ref").object.sha;
-      const baseCommit = await call(
+      const baseCommit = await callAs(
         "GET",
         `/repos/${repo}/git/commits/${baseSha}`,
         undefined,
@@ -146,7 +162,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
       for (const f of req.files) {
         const blob = parse(
           shaOf,
-          await write(
+          await writeAs(
             `/repos/${repo}/git/blobs`,
             { content: f.content, encoding: "utf-8" },
             "blob",
@@ -158,7 +174,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
       }
       const tree = parse(
         shaOf,
-        await write(
+        await writeAs(
           `/repos/${repo}/git/trees`,
           { base_tree: baseTree, tree: entries },
           "tree",
@@ -168,7 +184,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
       );
       const commit = parse(
         shaOf,
-        await write(
+        await writeAs(
           `/repos/${repo}/git/commits`,
           { message: req.title, tree: tree.sha, parents: [baseSha] },
           "commit",
@@ -176,7 +192,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
         ),
         "commit",
       );
-      const created = await call(
+      const created = await callAs(
         "POST",
         `/repos/${repo}/git/refs`,
         { ref: `refs/heads/${req.branch}`, sha: commit.sha },
@@ -187,7 +203,7 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
       if (created.status === 404) throw new PortError("NotFound", "the repository is not there");
       const pull = parse(
         pullBody,
-        await write(
+        await writeAs(
           `/repos/${repo}/pulls`,
           {
             title: req.title,

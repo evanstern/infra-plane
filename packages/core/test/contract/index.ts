@@ -111,3 +111,11 @@ export {
   type StorageHarness,
   storageContract,
 } from "./storage.contract.js";
+export {
+  type CredentialBrokerHarness,
+  credentialBrokerContract,
+} from "./credential-broker.contract.js";
+export {
+  type RootSecretHarness,
+  rootSecretContract,
+} from "./root-secret.contract.js";
