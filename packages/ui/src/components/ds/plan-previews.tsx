@@ -1,6 +1,7 @@
 import {
   type DeployPreview,
   type DeployPreviewKind,
+  parseIacPlanTable,
   parseRecordTable,
 } from "@infra-plane/contracts";
 import { cn } from "../../lib/utils";
@@ -13,6 +14,7 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "dry-run": "Dry run",
   "route-diff": "Route diff",
   "record-table": "DNS records",
+  "iac-plan": "IaC plan",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -23,6 +25,8 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
   "route-diff": "The route files the repository declares against the files the proxy serves now.",
   "record-table":
     "The DNS records the repository declares against the records the server holds now.",
+  "iac-plan":
+    "The saved plan the IaC tool made for the workspace. Applying runs exactly this plan; nothing has been changed yet.",
 };
 
 export interface ParsedDiff {
@@ -132,6 +136,49 @@ function RecordTable({ text }: { text: string }) {
   );
 }
 
+/** The rows of an `iac-plan` preview: the action and the resource address. */
+function IacTable({ text }: { text: string }) {
+  const rows = parseIacPlanTable(text);
+  if (rows.length === 0) {
+    return (
+      <pre
+        data-slot="preview-text"
+        className="m-0 rounded-md bg-bg-sunken p-2 font-mono text-sm break-all whitespace-pre-wrap"
+      >
+        {text === "" ? "The preview is empty." : text}
+      </pre>
+    );
+  }
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <table data-slot="iac-plan-table" className="w-full border-collapse text-left text-sm">
+        <thead className="bg-bg-sunken text-fg-muted">
+          <tr>
+            <th scope="col" className="px-2 py-1 font-medium">
+              Action
+            </th>
+            <th scope="col" className="px-2 py-1 font-medium">
+              Resource
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr
+              key={`${r.action}\u0000${r.addr}`}
+              data-op={r.action}
+              className="border-t border-border"
+            >
+              <td className="px-2 py-1">{r.action}</td>
+              <td className="mono px-2 py-1 break-all">{r.addr}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function PreviewBody({ preview }: { preview: DeployPreview }) {
   if (!preview.ok) {
     return (
@@ -146,6 +193,7 @@ function PreviewBody({ preview }: { preview: DeployPreview }) {
     );
   }
   if (preview.kind === "record-table") return <RecordTable text={preview.text} />;
+  if (preview.kind === "iac-plan") return <IacTable text={preview.text} />;
   const asDiff = preview.kind !== "dry-run" ? parseUnifiedDiff(preview.text) : null;
   if (asDiff && asDiff.files.length > 0) {
     return (

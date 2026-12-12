@@ -181,6 +181,7 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
         "schedule_update",
         "start_investigation",
         "update_service",
+        "vm_propose",
       ].sort(),
     );
     for (const op of records) expect(OPERATOR_ONLY_OPERATIONS).toContain(op);
