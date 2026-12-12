@@ -136,6 +136,33 @@ export interface StackFingerprint {
   readonly targetCounter: number;
 }
 
+/**
+ * Fingerprint of a network plan (spec 074, R5): a hash of the instance's sorted live state, a hash
+ * of the declared state it was compared with, and the per-target counter.
+ */
+export interface NetworkFingerprint {
+  readonly instance: string;
+  readonly role: "proxy" | "dns";
+  readonly liveHash: string;
+  readonly desiredHash: string;
+  readonly targetCounter: number;
+}
+
+export const NETWORK_DRIFT_FIELDS = [
+  "liveHash",
+  "desiredHash",
+  "targetCounter",
+] as const satisfies readonly (keyof NetworkFingerprint)[];
+
+/** Names of the drift fields that differ; an instance that is no longer configured (null) is ["missing"]. */
+export const networkDriftFields = (
+  planned: NetworkFingerprint,
+  current: NetworkFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return NETWORK_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
 /** What a plan's fingerprint can be. */
 export type PlanFingerprint =
   | Fingerprint
@@ -143,7 +170,8 @@ export type PlanFingerprint =
   | MountFingerprint
   | DrillFingerprint
   | HostPatchFingerprint
-  | StackFingerprint;
+  | StackFingerprint
+  | NetworkFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
   "pendingHash",

@@ -28,6 +28,9 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "agent-report": ["conditionalWrite"],
   // A running deploy is updated as events arrive (spec 058).
   deploy: ["conditionalWrite"],
+  // One record per applied network sync, and the managed names of a DNS instance (spec 074).
+  "network-sync": ["conditionalWrite"],
+  "dns-managed": ["conditionalWrite"],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.
   "eval-run": ["conditionalWrite"],
 };
