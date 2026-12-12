@@ -1,9 +1,11 @@
 ---
 id: TASK-113
 title: 'Edit host access in the app: hygiene and patch accounts per host'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T03:33:52Z'
+updated_date: '2026-12-12T03:46:03Z'
 labels:
   - roadmap
   - slice
@@ -23,3 +25,24 @@ ordinal: 105000
 
 **Open questions for the spec:** how a key reaches the server when set in the app (a secret reference resolved from env or a secrets source, never pasted); whether app edits may remove file-defined targets or only override fields; relation to TASK-74 (realm configuration as data).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Hosts can be added and edited in Settings, stored as audited records layered over the hosts file, with each field's source shown
+- [ ] #2 Keys are referenced by env-var name only and resolved at use; no key value appears in any response, log or audit entry
+- [ ] #3 Changes apply on the next collection or patch without a restart; IP_HYGIENE=ssh works with no hosts file
+- [ ] #4 File-only deployments behave as before
+- [ ] #5 host_access_list is offered to agents; host access writes are operator-only with preview and inverse
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 064 (specs/064-host-access-settings): host-access records layered over the hosts file (per-field source), keys by env-var name resolved at use, IP_HYGIENE=ssh without a file, SSH adapters over a target provider (no restart), audited operator-only record operations, Settings > Host access. Two phases dispatched to sonnet.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Operator answer 2026-12-12 03:45Z (decision card): keys chosen by env var or secret name; never pasted or stored.
+<!-- SECTION:NOTES:END -->
