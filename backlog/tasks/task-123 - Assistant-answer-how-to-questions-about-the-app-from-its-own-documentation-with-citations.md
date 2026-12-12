@@ -3,9 +3,11 @@ id: TASK-123
 title: >-
   Assistant: answer how-to questions about the app from its own documentation,
   with citations
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T04:59:00Z'
+updated_date: '2026-12-12T22:18:57Z'
 labels:
   - assistant
   - cited-qa
@@ -27,3 +29,9 @@ Operator idea 2026-12-12, live test 5. The documents that describe how each page
 - [ ] #3 A how-to answer names the page where the task is done and can offer to go there
 - [ ] #4 An eval case covers the live question: how do I create a schedule
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 096, ADR-0081 (Proposed until Evan's card pick; recommended: bundled app-docs source, on by default). docs/help operator guides; packages/source-app-docs reading them by section, version = app version; IP_APP_DOCS on|off; prompt rule to name the page and offer to go there; demo eval case 'How do I create a schedule?'. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
