@@ -14,3 +14,11 @@
 - [x] T007 Demo golden cases (on and off); `pnpm eval:demo`
 - [x] T008 Docs: `docs/mcp-sources.md`, deploy variables
 - [x] T009 e2e; screens 1440 and 390, light and dark; Biome, `pnpm check`, token check
+
+## Phase 3: Per-deployment personal sources (operator's answer, 2026-12-12)
+
+- [ ] T010 Remove the per-question opt-in: `personalSources` request field, operator-only
+      filter, `sources.optedIn`, the composer toggle, golden-case `personalSources` and the off
+      case; a configured personal source is searched for everyone; `personal` stays a label
+      (Settings > Sources, "(personal)" on the Sources line); update docs, plan, e2e, screens
+- [ ] T011 Merge main (TASK-50 merged state); `pnpm check`, eval:demo, token check

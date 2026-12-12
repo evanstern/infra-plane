@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T04:32:14Z'
+updated_date: '2026-12-12T04:48:15Z'
 labels:
   - placeholder
   - roadmap
@@ -62,4 +62,8 @@ Product design (TASK-96): No new screen. Shows in the sources line of Ask and th
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Phase 1 (T001-T004) done; check baseline only (store-postgres).
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Operator answers 2026-12-12 04:33Z (decision cards): Open Brain via the generic MCP search/fetch adapter; personal sources per deployment (configured = searched, people and agents alike). Phase 2 had built the recommended per-question toggle; phase 3 (T010-T011) removes it.
 <!-- SECTION:NOTES:END -->
