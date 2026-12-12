@@ -12,5 +12,14 @@ Commit as `TASK-104 T0xx: <summary>`. Tests first.
 
 - [x] T003 Web tests, then build: hygiene section actions, not-set-up state, inbox secondary action, plan card package list and reboot hand-off
 - [x] T004 e2e (not run locally)
-- [ ] T005 Screenshots into `specs/063-vm-patching/screens/`
-- [ ] T006 `pnpm check` and record totals
+- [x] T005 Screenshots into `specs/063-vm-patching/screens/`
+- [x] T006 `pnpm check` and record totals
+
+## Totals (T006)
+
+`pnpm check --continue`: 166 of 167 turbo tasks succeeded. The one failure is
+`@infra-plane/store-postgres#test` (no database in the container; 37 tests skipped), the allowed
+failure. Tests passed across all other packages: 4191, including web 724, server 543, core 1484,
+contracts 231, ui 308, host-ssh 102, host-fake 24. New in this phase: `apps/web/test/patching.test.tsx`
+(13), `packages/ui/test/plan-card-patch.test.tsx` (5), and core tests for the inbox secondary action
+and the `patchable` flag (4).

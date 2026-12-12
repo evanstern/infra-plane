@@ -237,7 +237,13 @@ export const startHarness = async (
   const alertServices = opts.alerts?.({ store, clock, backups });
   const reportBinding = createReportBinding();
   const hygiene = opts.hygienePort
-    ? buildHygiene(config, { clock, store, inventory, port: opts.hygienePort })
+    ? buildHygiene(config, {
+        clock,
+        store,
+        inventory,
+        port: opts.hygienePort,
+        ...(opts.hostActionsPort ? { actions: opts.hostActionsPort } : {}),
+      })
     : null;
   const scheduler = buildScheduler({
     jobServices: reportBinding.services,
