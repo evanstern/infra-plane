@@ -1,9 +1,11 @@
 ---
 id: TASK-121
 title: 'Timeline: text search, and rows that name what changed'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T04:59:00Z'
+updated_date: '2026-12-12T20:33:10Z'
 labels:
   - web
 dependencies: []
@@ -24,3 +26,9 @@ Operator feedback 2026-12-12, live test 5. The task was to find one named snapsh
 - [ ] #3 The assistant on the Timeline view finds an event by a name inside its parameters
 - [ ] #4 A row shows the display name of the actor when one is known
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/099-timeline-search: action+parameter summaries, params on events, q search with scan cap, list_timeline q, actor display names, web search field.
+<!-- SECTION:PLAN:END -->
