@@ -31,9 +31,9 @@ import {
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
 import { buildMonitoring } from "./alerts-wiring.js";
-import { seedDemoDeploys } from "./deploy-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { seedDemoDeploys } from "./deploy-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
 

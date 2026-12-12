@@ -47,10 +47,10 @@ replace them with your own, and keep real names out of any public repository.
 
 Set one of these in the deployment's environment:
 
-| Variable         | Meaning                                                                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IP_DEPLOY_FILE` | Path of the deploy file described below. Start-up is refused, naming the key and this page, when the file is not valid. Needs `IP_DESIRED_STATE_FILE`.       |
-| `IP_DEPLOY`      | `fake`. Demo only: two fake runners for the demo's shop and proxy stacks. Refused when `NODE_ENV=production` or when `IP_DEPLOY_FILE` is set.                 |
+| Variable         | Meaning                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `IP_DEPLOY_FILE` | Path of the deploy file described below. Start-up is refused, naming the key and this page, when the file is not valid. Needs `IP_DESIRED_STATE_FILE`. |
+| `IP_DEPLOY`      | `fake`. Demo only: two fake runners for the demo's shop and proxy stacks. Refused when `NODE_ENV=production` or when `IP_DEPLOY_FILE` is set.          |
 
 A deploy reads the declared files and revisions from the desired-state sources, so set up
 [`desired-state.md`](desired-state.md) first and keep the Compose files of the stacks you want to
@@ -82,24 +82,24 @@ in the file.
 }
 ```
 
-| Key       | Required | Meaning                                         |
-| --------- | -------- | ----------------------------------------------- |
+| Key       | Required | Meaning                                        |
+| --------- | -------- | ---------------------------------------------- |
 | `runners` | yes      | A list of at least one runner, in match order. |
 
 A runner has these keys; the rest belong to one kind each and are listed in its section. A key set
 on a kind that does not use it is an error.
 
-| Key           | Required | Meaning                                                                                                                                                                                             |
-| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Key           | Required | Meaning                                                                                                                                                                                            |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`          | yes      | Unique within the file. Starts with a letter or digit; letters, digits, `_`, `.` and `-` only. Shown on plans and in the history.                                                                  |
-| `kind`        | yes      | `ansible`, `compose`, `script` or `fake`.                                                                                                                                                           |
-| `stacks`      | yes      | Globs over `<host>/<stack>`; `*` matches any run of characters. Each must contain a `/`. At least one.                                                                                              |
+| `kind`        | yes      | `ansible`, `compose`, `script` or `fake`.                                                                                                                                                          |
+| `stacks`      | yes      | Globs over `<host>/<stack>`; `*` matches any run of characters. Each must contain a `/`. At least one.                                                                                             |
 | `env`         | no       | Names of environment variables of the infra-plane process that the command may see (for example `ANSIBLE_CONFIG`). Their values are redacted from output. Nothing else is inherited except `PATH`. |
-| `tokenEnv`    | no       | A variable name, or a list of them, holding tokens the command needs. Passed and redacted like `env`; each must be set at start-up, else start-up is refused.                                       |
-| `redact`      | no       | A list of regular expressions; every match in the output, previews and stored events is replaced by `***`.                                                                                          |
-| `deadlineSec` | no       | Longest a deploy may run, in seconds (1 to 86400). Default 900. The process group is killed when it passes and the deploy ends failed.                                                              |
-| `keyFile`     | no       | Path of an SSH key or similar, as the infra-plane process sees it. Available to the templates as `{keyFile}`. Only the path is used; the key is never read by infra-plane.                          |
-| `cwd`         | no       | The working directory of the command.                                                                                                                                                               |
+| `tokenEnv`    | no       | A variable name, or a list of them, holding tokens the command needs. Passed and redacted like `env`; each must be set at start-up, else start-up is refused.                                      |
+| `redact`      | no       | A list of regular expressions; every match in the output, previews and stored events is replaced by `***`.                                                                                         |
+| `deadlineSec` | no       | Longest a deploy may run, in seconds (1 to 86400). Default 900. The process group is killed when it passes and the deploy ends failed.                                                             |
+| `keyFile`     | no       | Path of an SSH key or similar, as the infra-plane process sees it. Available to the templates as `{keyFile}`. Only the path is used; the key is never read by infra-plane.                         |
+| `cwd`         | no       | The working directory of the command.                                                                                                                                                              |
 
 `kind: "fake"` takes only `id`, `kind` and `stacks`.
 
@@ -134,15 +134,15 @@ outcome.
 
 ### Keys
 
-| Key              | Required | Meaning                                                                                                                              |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `playbook`       | yes      | Path of the playbook, templated.                                                                                                     |
-| `command`        | no       | The program, as a list. Default `["ansible-playbook"]`. Use it for a wrapper or a virtualenv path.                                   |
-| `inventory`      | no       | Path of the inventory, templated; passed as `-i`.                                                                                    |
-| `extraVars`      | no       | One `--extra-vars` value, templated, for example `stack={stack} host={host} revision={revision}`.                                    |
-| `args`           | no       | More arguments, templated, put last (for example `["--limit", "{host}"]`).                                                           |
+| Key              | Required | Meaning                                                                                                                               |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `playbook`       | yes      | Path of the playbook, templated.                                                                                                      |
+| `command`        | no       | The program, as a list. Default `["ansible-playbook"]`. Use it for a wrapper or a virtualenv path.                                    |
+| `inventory`      | no       | Path of the inventory, templated; passed as `-i`.                                                                                     |
+| `extraVars`      | no       | One `--extra-vars` value, templated, for example `stack={stack} host={host} revision={revision}`.                                     |
+| `args`           | no       | More arguments, templated, put last (for example `["--limit", "{host}"]`).                                                            |
 | `stdoutCallback` | no       | Sets `ANSIBLE_STDOUT_CALLBACK` for the child (for example `json_lines`), so output arrives as structured events when the plugin does. |
-| `previews`       | no       | `["check-diff"]` (the default) or `[]` to turn the check-mode preview off, for a playbook that does not support `--check`.           |
+| `previews`       | no       | `["check-diff"]` (the default) or `[]` to turn the check-mode preview off, for a playbook that does not support `--check`.            |
 
 ### Example
 
@@ -232,12 +232,12 @@ makes sufficient); infra-plane records the revision it was asked to deploy.
 
 ### Keys
 
-| Key          | Required | Meaning                                                                                                      |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `directory`  | yes      | The stack's directory on the host, templated, for example `/srv/stacks/{stack}`.                             |
-| `command`    | no       | The Compose program, as a list. Default `["docker", "compose"]`; `["docker-compose"]` for the old binary.    |
-| `transport`  | no       | An argument prefix that carries the command to the host, templated. Default none (run here).                 |
-| `deployArgs` | no       | Arguments after the project directory, templated. Default `["up", "-d", "--remove-orphans"]`.                |
+| Key          | Required | Meaning                                                                                                   |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------- |
+| `directory`  | yes      | The stack's directory on the host, templated, for example `/srv/stacks/{stack}`.                          |
+| `command`    | no       | The Compose program, as a list. Default `["docker", "compose"]`; `["docker-compose"]` for the old binary. |
+| `transport`  | no       | An argument prefix that carries the command to the host, templated. Default none (run here).              |
+| `deployArgs` | no       | Arguments after the project directory, templated. Default `["up", "-d", "--remove-orphans"]`.             |
 
 ### Example
 
@@ -293,11 +293,11 @@ The exit code decides the outcome: 0 is `succeeded`.
 
 ### Keys
 
-| Key          | Required | Meaning                                                                                                                  |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `command`    | yes      | The program and its leading arguments, as a list, templated. The first element is the program.                           |
-| `args`       | no       | More arguments, templated.                                                                                               |
-| `dryRunArgs` | no       | Appended after `args` for the dry-run preview. Setting it turns the **Dry run** preview on; unset, none is offered.      |
+| Key          | Required | Meaning                                                                                                             |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `command`    | yes      | The program and its leading arguments, as a list, templated. The first element is the program.                      |
+| `args`       | no       | More arguments, templated.                                                                                          |
+| `dryRunArgs` | no       | Appended after `args` for the dry-run preview. Setting it turns the **Dry run** preview on; unset, none is offered. |
 
 ### Example
 
@@ -418,18 +418,18 @@ with the default script. It takes no other key. `kind: "fake"` is refused when
 
 ## Troubleshooting
 
-| Symptom                                                | Likely cause and fix                                                                                                          |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| No Deploy button; the Overview names this page         | No runner's `stacks` glob matches `<host>/<stack>`, or `IP_DEPLOY_FILE` is unset in the running container's environment.      |
-| Start-up refused: `... is not valid JSON`              | The file is not valid JSON. Comments and trailing commas are not allowed.                                                     |
-| Start-up refused: `tokenEnv ... is not set`           | The variable named by `tokenEnv` is not in the container's environment.                                                       |
-| Start-up refused: `set IP_DESIRED_STATE_FILE`          | Deploys read the declared files from the desired-state sources. Configure one ([`desired-state.md`](desired-state.md)).       |
-| Deploy says "Up to date"                               | The declared revision is the one that last deployed successfully. Commit the change, or roll back to an earlier revision.     |
-| Plan refused: `deploy.no_runner`                       | No runner serves that stack. Add a glob to a runner's `stacks`.                                                               |
-| Plan refused: no desired-state source holds the files  | The stack is not declared by a source with files (the `catalog` adapter holds none). Use an `iac-dir` source.                 |
-| Roll back to this is disabled                          | The declared source is not a git checkout, so it cannot serve an old revision. Point `iac-dir` `root` at a checkout.          |
-| Compose diff says "No earlier deploy is recorded"      | The stack has no recorded successful deploy: every declared line is shown as added. It is a first deploy through infra-plane. |
-| Check-mode diff shows a failure                        | The runner's check mode failed (the reason is shown). For ansible, a task that does not support `--check`; set `previews: []`. |
-| Apply refused as stale                                 | The declared revision or a running image changed after the plan was made. Make a new plan.                                    |
-| A deploy ends `failed` with "ran past its deadline"    | Raise `deadlineSec`, or fix the slow step.                                                                                    |
-| A deploy ends `failed` with "could not start"          | The program in `command` is not on the infra-plane process's `PATH` or not executable. Use an absolute path.                  |
+| Symptom                                               | Likely cause and fix                                                                                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| No Deploy button; the Overview names this page        | No runner's `stacks` glob matches `<host>/<stack>`, or `IP_DEPLOY_FILE` is unset in the running container's environment.       |
+| Start-up refused: `... is not valid JSON`             | The file is not valid JSON. Comments and trailing commas are not allowed.                                                      |
+| Start-up refused: `tokenEnv ... is not set`           | The variable named by `tokenEnv` is not in the container's environment.                                                        |
+| Start-up refused: `set IP_DESIRED_STATE_FILE`         | Deploys read the declared files from the desired-state sources. Configure one ([`desired-state.md`](desired-state.md)).        |
+| Deploy says "Up to date"                              | The declared revision is the one that last deployed successfully. Commit the change, or roll back to an earlier revision.      |
+| Plan refused: `deploy.no_runner`                      | No runner serves that stack. Add a glob to a runner's `stacks`.                                                                |
+| Plan refused: no desired-state source holds the files | The stack is not declared by a source with files (the `catalog` adapter holds none). Use an `iac-dir` source.                  |
+| Roll back to this is disabled                         | The declared source is not a git checkout, so it cannot serve an old revision. Point `iac-dir` `root` at a checkout.           |
+| Compose diff says "No earlier deploy is recorded"     | The stack has no recorded successful deploy: every declared line is shown as added. It is a first deploy through infra-plane.  |
+| Check-mode diff shows a failure                       | The runner's check mode failed (the reason is shown). For ansible, a task that does not support `--check`; set `previews: []`. |
+| Apply refused as stale                                | The declared revision or a running image changed after the plan was made. Make a new plan.                                     |
+| A deploy ends `failed` with "ran past its deadline"   | Raise `deadlineSec`, or fix the slow step.                                                                                     |
+| A deploy ends `failed` with "could not start"         | The program in `command` is not on the infra-plane process's `PATH` or not executable. Use an absolute path.                   |

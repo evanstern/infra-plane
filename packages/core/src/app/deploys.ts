@@ -6,14 +6,14 @@
 import {
   DEPLOY_LAST_EVENTS,
   type DeployOutcome,
-  type DeployRunnerInfo,
   type DeployRecordView,
+  type DeployRunnerInfo,
   type RunnerEventView,
 } from "@infra-plane/contracts";
 import { newId } from "../domain/ids.js";
 import { redactSecrets } from "../domain/redact.js";
-import { isPortError } from "../ports/errors.js";
 import type { DesiredStatePort } from "../ports/desired-state.js";
+import { isPortError } from "../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { DeployRunners } from "./deploy-runners.js";
 import type { DeployJournal } from "./gate-stack.js";
