@@ -4,7 +4,7 @@ title: Pass-through MCP tools (level 3) behind the auth gateway
 status: Done
 assignee: []
 created_date: '2026-12-11T19:44:33Z'
-updated_date: '2026-12-12T10:07:57Z'
+updated_date: '2026-12-12T12:46:44Z'
 labels:
   - roadmap
   - assistant
@@ -49,6 +49,8 @@ Spec 078 plan.md/tasks.md T001-T012: contracts, gateway ext catalog and callExt,
 Spec 078 (specs/078-pass-through-tools). No open questions: card scope + capabilities.md + TASK-73 default-policy card settle them. ADR-0071.
 
 Built per specs/078-pass-through-tools; deviations in deviations.md. Check green (303 tasks), full e2e 202 passed on the native demo stack after merging main. Screenshots in /mnt/project-files/lane-d-passthrough/.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
