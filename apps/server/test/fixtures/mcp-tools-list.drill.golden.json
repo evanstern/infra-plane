@@ -69,7 +69,7 @@
   },
   {
     "name": "plan_change",
-    "description": "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup ({targetId}; no vmid; removes a throwaway VM a drill left behind). Plans expire.",
+    "description": "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), snapshot.delete ({names}: 1 to 20 snapshot names of the VM; destructive, so an operator approves it on the plan page only), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup ({targetId}; no vmid; removes a throwaway VM a drill left behind). Plans expire.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -82,6 +82,7 @@
             "vm.reboot",
             "snapshot.create",
             "snapshot.rollback",
+            "snapshot.delete",
             "vm.backup",
             "workload.restart",
             "workload.stop",
@@ -244,7 +245,7 @@
   },
   {
     "name": "list_snapshots",
-    "description": "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent.",
+    "description": "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent, and whether it is a safety snapshot (infra-plane took it before a risky change), the plan that took it (planId) and whether it is past the keep rule (pastKeepRule).",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -561,6 +562,7 @@
             "vm.reboot",
             "snapshot.create",
             "snapshot.rollback",
+            "snapshot.delete",
             "vm.backup",
             "workload.restart",
             "workload.stop",

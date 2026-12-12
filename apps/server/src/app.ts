@@ -378,6 +378,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     }),
     agentKeys,
     ...agent,
+    safetyKeepRule: deps.config.safetySnapshots,
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
     backups,
@@ -412,6 +413,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       buildScheduler({
         store: deps.store,
         hypervisor: deps.hypervisor,
+        gate: deps.gate ?? domain.gate,
+        safetyRule: deps.config.safetySnapshots,
         backups,
         probes: qaPorts.probes,
         clock: deps.clock,

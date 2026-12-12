@@ -229,6 +229,8 @@ const main = async (): Promise<void> => {
   const scheduler = buildScheduler({
     store,
     hypervisor,
+    gate,
+    safetyRule: config.safetySnapshots,
     backups,
     probes: qaPorts.probes,
     clock,
