@@ -125,7 +125,17 @@
   "viewSets": [
     {
       "name": "Inbox",
-      "families": ["Plan", "Incident", "Backup flag", "Expiry", "Check", "Run", "Drift", "Update"]
+      "families": [
+        "Plan",
+        "Incident",
+        "Backup flag",
+        "Expiry",
+        "Check",
+        "Run",
+        "Drift",
+        "Update",
+        "Hygiene"
+      ]
     },
     {
       "name": "Coverage matrix",
