@@ -18,15 +18,15 @@ It builds on TASK-38 (scheduler) and TASK-39 (backup proof). It is in lane A of 
 
 ## Operator answers
 
-Asked once by decision cards on 2026-12-12. Until Evan answers, this spec follows the
-recommended option of each card, and the section is updated with his answers.
+Asked once by decision cards. Evan answered all three on 2026-12-12 at 01:13Z, each with the
+recommended option.
 
 - **Approval.** Each drill is a plan that the operator approves. A schedule proposes drills;
-  it never runs one. *(recommended; pending)*
+  it never runs one.
 - **Isolation.** The restored VM's network links are set down before it first starts.
-  *(recommended; pending)*
+ 
 - **Pass criteria.** The VM boots, the guest agent answers, and every declared file check
-  passes. Database and app checks come later. *(recommended; pending)*
+  passes. Database and app checks come later.
 
 ## Context
 
@@ -64,8 +64,8 @@ throwaway target, check it, write the proof, and remove the target, through the 
       SHA-256 the adapter computes).
     - `teardown` stops the VM hard and destroys it with its disks, after checking the range and
       the marker.
-  - An isolated-bridge option is not built. If Evan picks it, the adapter gains an
-    `isolation` setting and this spec is updated.
+  - An isolated-bridge option is not built (Evan chose links down). A later adapter setting
+    can add it.
 - **D3. Config.**
   - `IP_DRILL=fake` gives the demo. It is refused in production.
   - `IP_DRILL=proxmox` needs `IP_DRILL_VMID_RANGE` (for example `9900-9949`), `IP_DRILL_NODE`

@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:11:52Z'
+updated_date: '2026-12-12T01:26:07Z'
 labels:
   - placeholder
   - roadmap
@@ -57,5 +57,8 @@ Spec 049 (specs/049-restore-drills): DrillTargetPort with drill-fake and drill-p
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on the Backups tab of the subject's VM or service and in the Backups report; adds the action 'schedule a drill' to the 'proof stale' and 'unproven' inbox items, and a schedule row on Agents (docs/design/product/SPEC.md sections 6.2, 7.2, 14.2). Uses the built Restore proof and Backup flag families as they are (docs/design/design-system/additions-proposal.md section 2).
 
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Operator answers 2026-12-12 01:13Z (decision cards): each drill is a plan you approve; restore with network links down; pass = boots plus declared file checks. All three match the spec.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
