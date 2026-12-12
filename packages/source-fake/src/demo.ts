@@ -112,4 +112,26 @@ a: 1
     content: "The roster places demo-web on node-b.",
     hitWords: ["roster"],
   },
+  {
+    id: "ci-runner",
+    title: "Build runner notes",
+    locator: "docs/ci-runner.md",
+    url: "https://example.internal/docs/ci-runner",
+    content: "The build runner demo-ci runs the nightly image builds and is rebuilt every month.",
+    hitWords: ["ci", "runner"],
+  },
+  // Nine notes that share only common words with a question such as "what do the notes say about
+  // <name>": they outrank the one note that names the entity, which is what the entity-aware
+  // search (spec 091) exists to fix. Ids sort after the other documents.
+  ...Array.from(
+    { length: 9 },
+    (_, i): FakeItemSeed => ({
+      id: `planning-note-${i + 1}`,
+      title: `Planning meeting note ${i + 1}`,
+      locator: `docs/planning/${i + 1}.md`,
+      url: `https://example.internal/docs/planning/${i + 1}`,
+      content: `The planning notes of week ${i + 1} say the team is doing a review of the onboarding checklist.`,
+      hitWords: ["notes", "say", "doing", "about"],
+    }),
+  ),
 ];

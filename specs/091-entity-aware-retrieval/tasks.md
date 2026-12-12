@@ -5,5 +5,5 @@ Commit each task as `TASK-114 T0xx: <summary>`. Tests first.
 
 - [x] T001 Tests: name matching; the live word-match case; failure/timeout accounting; dedupe; entityNames errors and cache; mustNotContain
 - [x] T002 Build: qa-query, qa options, prompt rule, contracts + eval runner + web case table, server wiring
-- [ ] T003 Demo eval case, docs; `pnpm eval:demo` within thresholds
+- [x] T003 Demo eval case, docs; `pnpm eval:demo` within thresholds
 - [ ] T004 `pnpm check` and record totals here
