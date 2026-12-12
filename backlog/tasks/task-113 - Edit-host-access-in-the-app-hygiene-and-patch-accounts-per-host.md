@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T03:33:52Z'
-updated_date: '2026-12-12T03:46:03Z'
+updated_date: '2026-12-12T04:01:55Z'
 labels:
   - roadmap
   - slice
@@ -45,4 +45,7 @@ Spec 064 (specs/064-host-access-settings): host-access records layered over the 
 
 <!-- SECTION:NOTES:BEGIN -->
 Operator answer 2026-12-12 03:45Z (decision card): keys chosen by env var or secret name; never pasted or stored.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1: host_access_list appears only when hygiene is configured (hygiene golden), like the other hygiene tools; reset writes a tombstone (store has no delete); ports gain optional refresh().
 <!-- SECTION:NOTES:END -->
