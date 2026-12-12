@@ -20,7 +20,7 @@
 ## Phase 2: Adapters
 
 - [x] T003 [P] packages/iac-fake (one in-sync and one drifted workspace; failures scriptable; demo)
-- [ ] T004 packages/iac-terraform: argv exec with deadline, env allowlist, redaction; parses `resource_drift` JSON lines (R1); exit codes 0/1/2; tested with fake `terraform` and `tofu` executables
+- [x] T004 packages/iac-terraform: argv exec with deadline, env allowlist, redaction; parses `resource_drift` JSON lines (R1); exit codes 0/1/2; tested with fake `terraform` and `tofu` executables
 
 ## Phase 3: Core
 
