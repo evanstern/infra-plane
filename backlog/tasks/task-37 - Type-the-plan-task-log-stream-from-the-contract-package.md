@@ -1,10 +1,11 @@
 ---
 id: TASK-37
 title: Type the plan task-log stream from the contract package
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-10T20:52:28Z'
-updated_date: '2026-12-11T19:52:53Z'
+updated_date: '2026-12-12T02:15:17Z'
 labels:
   - contracts
   - web
@@ -18,6 +19,19 @@ ordinal: 36000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Found in TASK-32: the plan task-log SSE events (line, truncated, end) read in apps/web/app/routes/plans.$id.tsx are still hand-typed and cast; they are neither an API response body nor a Q&A event, so spec 025 did not cover them. Add schemas to packages/contracts and validate frames as the Q&A stream does (ADR-0021).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The plan task-log frames (line, truncated, end) and the workload log end frame have contract schemas, tested with good and bad frames
+- [ ] #2 The server builds those frames from the schemas, proven by a test that parses every frame
+- [ ] #3 The plan page and stack logs parse frames with the schemas; no cast of stream data remains; malformed frames are skipped
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 051 (specs/051-typed-log-streams): contract schemas for the plan task-log line/truncated/end frames and the workload log end frame; server frames typed from them; web parses with safeParse. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
