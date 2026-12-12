@@ -5,6 +5,7 @@ import { serve } from "@hono/node-server";
 import { createConsoleUpgrade } from "@infra-plane/api";
 import {
   type CatalogService,
+  type ContextEngineService,
   checkRecordOwnership,
   createAgentKeyService,
   createAuditService,
@@ -352,7 +353,10 @@ const main = async (): Promise<void> => {
   // Host access (spec 064): prime the effective targets so the first plan sees the app's hosts.
   await hostPorts?.hostAccess.targets();
   const hygiene = hygieneBuilt?.service;
+  // The engines are built after the Inbox; the Inbox reads them through this holder (spec 085).
+  const enginesHolder: { current: ContextEngineService | undefined } = { current: undefined };
   const inbox = createInboxService({
+    engines: { unreachable: async () => (await enginesHolder.current?.unreachable()) ?? [] },
     store,
     clock,
     hypervisorLabel: hypervisorLabel(config),
@@ -423,6 +427,7 @@ const main = async (): Promise<void> => {
     withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }),
     { store, clock, timeZone: config.timeZone, limits: config.engineLimits },
   );
+  enginesHolder.current = qaPorts.engineService;
   catalogRef = builtCatalog?.catalog;
   catalogHolder.current = catalogRef;
   // One scheduler service: the API routes and the schedule operations read and write through it,
