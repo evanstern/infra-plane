@@ -1,4 +1,5 @@
 ---
+
 name: boot-order
 title: Boot order after a power cut
 description: The order to start the lab in after a power cut; read when the lab is down and must be brought back.

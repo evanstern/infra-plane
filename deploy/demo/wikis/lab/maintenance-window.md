@@ -1,4 +1,5 @@
 ---
+
 name: maintenance-window
 title: Maintenance window
 description: When changes to the lab are allowed and who to tell; read before planning a change.
