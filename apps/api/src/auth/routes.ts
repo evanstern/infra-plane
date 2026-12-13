@@ -65,7 +65,7 @@ export const authRoutes = (): Hono<ApiEnv> => {
   });
 
   auth.get("/callback", async (c) => {
-    const { identity, config, clock, audit, sessions } = c.get("services");
+    const { identity, config, clock, audit, sessions, authz } = c.get("services");
     const secure = cookieIsSecure(config.publicUrl);
     const raw = await getSignedCookie(c, config.sessionSecret, SIGNIN_COOKIE);
     deleteCookie(c, SIGNIN_COOKIE, { path: "/auth", secure, httpOnly: true, sameSite: "Lax" });
@@ -107,13 +107,15 @@ export const authRoutes = (): Hono<ApiEnv> => {
       return c.html(page("Sign-in failed", "The identity provider could not be reached."), 502);
     }
 
-    if (!identity.isOperator(who)) {
+    // A person is admitted by the operator settings as before, or by any role binding (spec 113 D10).
+    if (!identity.isOperator(who) && !(await authz?.admits(who))) {
       return refuse(
         403,
         `subject "${who.subject}" is not an operator`,
         "Your account is not an infra-plane operator.",
       );
     }
+    await authz?.rememberPerson(who);
 
     const { token, session } = await sessions.create(who);
     sessions.setCookie(c, token);

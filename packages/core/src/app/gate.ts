@@ -28,6 +28,7 @@ import {
   type PlanWarning,
 } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
+import { actorKeyOf } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
 import { newId } from "../domain/ids.js";
 import {
@@ -62,6 +63,7 @@ import {
   type TaskLogRecord,
   taskLogId,
 } from "../domain/task-log.js";
+import type { AuthzAction, AuthzContext } from "../ports/authorization.js";
 import { credentialAudit, type IssuedCredential } from "../ports/credential-broker.js";
 import { isPortError } from "../ports/errors.js";
 import type {
@@ -75,6 +77,8 @@ import type {
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { planResourceKey, resourceKeyOfInput } from "./authz/resources.js";
+import type { AuthorizationService } from "./authz/service.js";
 import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js";
 import type { BackupSkipService } from "./backups/skip-list.js";
 import { type CredentialService, CredentialsUnavailableError } from "./credentials/service.js";
@@ -129,7 +133,13 @@ export interface ApprovalRecord extends StoredRecord {
   readonly via?: ApprovalVia;
   /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
   readonly overriddenWarnings?: readonly string[];
+  /** The proposer approved their own destructive plan because no other approver exists. */
+  readonly selfApproved?: true;
+  readonly selfApprovedReason?: string;
 }
+
+/** Why a self-approval was allowed (ADR-0100 decision 6). */
+export const SELF_APPROVAL_REASON = "no other approver";
 
 interface TargetCounterRecord extends StoredRecord {
   readonly target: Readonly<Record<string, unknown>>;
@@ -240,6 +250,11 @@ export interface GateOptions {
   readonly credentials?: Pick<CredentialService, "issue" | "revoke">;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
+  /**
+   * The authorization service (spec 113). With roles enforced the gate asks it on plan, approve,
+   * reject and apply; absent, or under `legacy`, the gate's own rules apply unchanged.
+   */
+  readonly authz?: AuthorizationService;
 }
 
 /** Merges the radii of several targets into one: entries once each, the first target names it. */
@@ -283,6 +298,11 @@ export interface Gate {
     opts?: DecisionOptions,
   ): Promise<PlanRecord>;
   applyChange(caller: GateCaller, id: string, opts?: { waitSec?: number }): Promise<PlanRecord>;
+  /**
+   * True when this person proposed the pending destructive plan and no other approver exists, so
+   * their approval would be a self-approval (ADR-0100 decision 6). False under `legacy`.
+   */
+  isSoleApprover(actor: Actor, plan: PlanRecord): Promise<boolean>;
   taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<ServedTaskLogPage>;
   /** Start-up recovery: plans left applying become applied / unknown. Returns how many. */
   recover(): Promise<number>;
@@ -1047,6 +1067,48 @@ export const createGate = (opts: GateOptions): Gate => {
     }
   };
 
+  // ---- authorization (spec 113) -----------------------------------------------------------
+
+  /** Asks the authorization service; throws `authz.denied`. A no-op under `legacy` or without it. */
+  const authorize = async (
+    actor: Actor,
+    action: AuthzAction,
+    resource: string,
+    context: AuthzContext,
+  ): Promise<void> => {
+    const authz = opts.authz;
+    if (!authz?.enforcing) return;
+    const d = await authz.check(actor, action, resource, { effect: "change", ...context });
+    if (d.decision === "deny") throw authz.refusal(action, resource, d);
+  };
+
+  /** Destructive per the plan's own hint, or risky per the risk table (ADR-0041). */
+  const isDestructive = (plan: PlanRecord): boolean =>
+    plan.destructive || (opts.risk ?? RISKY_ACTIONS)[plan.action] === true;
+
+  const planContext = async (
+    plan: PlanRecord,
+    actor: Actor,
+    approving = false,
+  ): Promise<AuthzContext> => {
+    const destructive = isDestructive(plan);
+    const proposedBySelf = actorKeyOf(plan.requestedBy) === actorKeyOf(actor);
+    const base: AuthzContext = {
+      effect: "change",
+      destructive,
+      reversible: !destructive,
+      proposedBySelf,
+    };
+    // ADR-0100 decision 6: the second-person rule holds only while another approver exists.
+    if (approving && destructive && proposedBySelf && opts.authz?.enforcing) {
+      return {
+        ...base,
+        otherApprovers: await opts.authz.otherApprovers(actor, planResourceKey(plan)),
+      };
+    }
+    return base;
+  };
+
   // ---- operations -------------------------------------------------------------------------
 
   const decide = async (
@@ -1061,6 +1123,18 @@ export const createGate = (opts: GateOptions): Gate => {
       throw new GateError("not-operator", "only an operator can approve or reject a plan");
     }
     const plan = await withExpiry(await load(id));
+    await authorize(
+      actor,
+      decision === "approve" ? "plan.approve" : "plan.reject",
+      planResourceKey(plan),
+      await planContext(plan, actor, decision === "approve"),
+    );
+    // A destructive plan its proposer approves, because no other approver exists (ADR-0100 D6).
+    const selfApproved =
+      decision === "approve" &&
+      opts.authz?.enforcing === true &&
+      isDestructive(plan) &&
+      actorKeyOf(plan.requestedBy) === actorKeyOf(actor);
     // ADR-0022 item 8: a destructive plan is approved on the plan page only.
     if (decision === "approve" && decisionOpts.via === "chat" && plan.destructive) {
       throw new GateError("bad-input", "a destructive plan can be approved only on the plan page");
@@ -1103,6 +1177,7 @@ export const createGate = (opts: GateOptions): Gate => {
       decidedAt: iso(),
       ...(decisionOpts.via === undefined ? {} : { via: decisionOpts.via }),
       ...(warnings.length > 0 ? { overriddenWarnings: warnings.map((w) => w.code) } : {}),
+      ...(selfApproved ? { selfApproved: true, selfApprovedReason: SELF_APPROVAL_REASON } : {}),
     };
     const next = {
       ...plan,
@@ -1520,6 +1595,10 @@ export const createGate = (opts: GateOptions): Gate => {
           "only an operator's runbook run can plan a host command",
         );
       }
+      await authorize(caller.actor, "plan.propose", resourceKeyOfInput(input), {
+        effect: "change",
+        reversible: true,
+      });
       const id = newId("plan");
       const risky = risk[action] === true;
       if (risky) guardable(action);
@@ -1582,6 +1661,14 @@ export const createGate = (opts: GateOptions): Gate => {
       return { items, nextCursor: res.nextCursor };
     },
 
+    async isSoleApprover(actor, plan) {
+      if (!opts.authz?.enforcing || actor.kind !== "operator" || plan.status !== "pending") {
+        return false;
+      }
+      if (!isDestructive(plan) || actorKeyOf(plan.requestedBy) !== actorKeyOf(actor)) return false;
+      return (await opts.authz.otherApprovers(actor, planResourceKey(plan))) === 0;
+    },
+
     approve: (actor, displayName, id, planVersion, o) =>
       decide("approve", actor, displayName, id, planVersion, o),
     reject: (actor, displayName, id, planVersion, o) =>
@@ -1610,6 +1697,12 @@ export const createGate = (opts: GateOptions): Gate => {
       if (isIacPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply IaC changes");
       }
+      await authorize(
+        caller.actor,
+        "plan.apply",
+        planResourceKey(plan),
+        await planContext(plan, caller.actor),
+      );
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;
 

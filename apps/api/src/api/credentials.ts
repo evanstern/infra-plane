@@ -5,8 +5,8 @@
 //
 // GET /api/credentials → CredentialsView  (credentials.list)
 //
-// Spec 115 asks for owners only (ADR-0100). The owner role is not on this branch yet, so the page
-// is operator-only, like the other Settings pages.
+// Owners only (ADR-0100): the authorization middleware treats `/credentials` as a Settings page,
+// so it needs `settings.manage` like the other Settings pages.
 import type { CredentialsView } from "@infra-plane/contracts";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";

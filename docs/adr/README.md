@@ -74,4 +74,5 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0092](0092-backup-jobs-on-the-backup-source-port.md)  | Scheduled backup jobs are an optional capability of the backup-source port               | Accepted           |
 | [0093](0093-host-housekeeping-port.md)                 | Hypervisor host housekeeping is its own port; the update-list refresh is a gated plan    | Accepted           |
 | [0094](0094-certificate-renewal-port.md)               | Certificate renewal is a port; the first adapter runs declared commands over host access | Accepted           |
+| [0100](0100-authorization-policy-engine.md)            | Authorization behind a port, Cedar embedded first, roles scoped to resources             | Accepted           |
 | [0101](0101-credential-broker.md)                      | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden   | Accepted           |

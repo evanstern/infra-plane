@@ -301,6 +301,9 @@ importers:
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
+      '@infra-plane/authz-cedar':
+        specifier: workspace:*
+        version: link:../../packages/authz-cedar
       '@infra-plane/backup-archive':
         specifier: workspace:*
         version: link:../../packages/backup-archive
@@ -673,6 +676,19 @@ importers:
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/authz-cedar:
+    dependencies:
+      '@cedar-policy/cedar-wasm':
+        specifier: ^4.15.0
+        version: 4.15.0
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
@@ -1827,6 +1843,9 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@cedar-policy/cedar-wasm@4.15.0':
+    resolution: {integrity: sha512-j/5dIUzaEy9MsCOGiFewmeptRTmS3lrnZSYIZlPKw6123725oLHFkIaxVSNJXkmxLNcOT/uMLYQl94RYf4i2og==}
 
   '@dagrejs/dagre@3.1.4':
     resolution: {integrity: sha512-tW3fsvXxSteGpBHgT/hqPxBxTibPw409mH97S6LzXe+ddak2/RtPtYkYPo5gfvzBtnjxrZnoh8ft62zA3LDAZQ==}
@@ -4750,6 +4769,8 @@ snapshots:
 
   '@biomejs/cli-win32-x64@2.6.10':
     optional: true
+
+  '@cedar-policy/cedar-wasm@4.15.0': {}
 
   '@dagrejs/dagre@3.1.4':
     dependencies:

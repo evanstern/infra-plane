@@ -72,8 +72,17 @@ export function TimelineList({
     setQText(filters.q);
   }, [filters.entity, filters.actor, filters.q]);
 
-  const apply = (next: TimelineFilters) => setParams(filtersToParams(next));
-  const set = (patch: Partial<TimelineFilters>) => apply({ ...filters, ...patch });
+  // The filters last asked for. The address updates only after the page's data loads, so a second
+  // change made before then must build on the first, not on the address it has yet to replace.
+  const asked = useRef({ address: params.toString(), filters });
+  if (asked.current.address !== params.toString()) {
+    asked.current = { address: params.toString(), filters };
+  }
+  const apply = (next: TimelineFilters) => {
+    asked.current = { ...asked.current, filters: next };
+    setParams(filtersToParams(next));
+  };
+  const set = (patch: Partial<TimelineFilters>) => apply({ ...asked.current.filters, ...patch });
   // The search runs a moment after the last key; Enter or Apply runs it at once.
   const setRef = useRef(set);
   setRef.current = set;

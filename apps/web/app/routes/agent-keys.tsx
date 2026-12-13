@@ -1,3 +1,4 @@
+import { AUTHZ_TIERS, type AuthzTierView } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import {
@@ -19,7 +20,13 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
-import { type AgentKey, createAgentKey, listAgentKeys, revokeAgentKey } from "~/lib/api";
+import {
+  type AgentKey,
+  createAgentKey,
+  listAgentKeys,
+  revokeAgentKey,
+  setAgentKeyTier,
+} from "~/lib/api";
 import { parseKeyUpstreams } from "~/lib/mcp-upstreams";
 import type { loader as rootLoader } from "../root";
 import type { Route } from "./+types/agent-keys";
@@ -46,6 +53,7 @@ export default function AgentKeysPage() {
   const [upstreamsText, setUpstreamsText] = useState("");
   const [extText, setExtText] = useState("");
   const [prReposText, setPrReposText] = useState("");
+  const [tier, setTier] = useState<AuthzTierView>("read-only");
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -88,6 +96,7 @@ export default function AgentKeysPage() {
           .split(/[\s,]+/)
           .map((r) => r.trim())
           .filter((r) => r !== ""),
+        tier,
       );
       setSecret({ name: created.key.name, value: created.secret });
       setCopied(false);
@@ -108,6 +117,19 @@ export default function AgentKeysPage() {
     setError(null);
     try {
       await revokeAgentKey(id, csrf);
+      await refresh();
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onTier(id: string, next: AuthzTierView) {
+    setBusy(true);
+    setError(null);
+    try {
+      await setAgentKeyTier(id, next, csrf);
       await refresh();
     } catch (e) {
       setError(messageOf(e));
@@ -218,6 +240,26 @@ export default function AgentKeysPage() {
                 requests against. Empty means the whole list.
               </p>
             </div>
+            <div className="grid flex-1 gap-2">
+              <Label htmlFor="key-tier">Tier</Label>
+              <select
+                id="key-tier"
+                value={tier}
+                onChange={(e) => setTier(e.target.value as AuthzTierView)}
+                className="h-9 rounded-md border bg-background px-2 text-sm"
+                aria-describedby="key-tier-hint"
+              >
+                {AUTHZ_TIERS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <p id="key-tier-hint" className="text-xs text-muted-foreground">
+                The most this key's agent may do: read-only reads, reversible also plans and applies
+                reversible changes, destructive adds destructive plans. Default read-only.
+              </p>
+            </div>
             <Button type="submit" disabled={busy || name.trim() === ""}>
               Create key
             </Button>
@@ -243,6 +285,7 @@ export default function AgentKeysPage() {
                   <TableHead>Created</TableHead>
                   <TableHead>MCP servers</TableHead>
                   <TableHead>Pull request repos</TableHead>
+                  <TableHead>Tier</TableHead>
                   <TableHead>Last used</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead />
@@ -259,6 +302,25 @@ export default function AgentKeysPage() {
                     </TableCell>
                     <TableCell className="mono text-sm">
                       {key.prRepos.length > 0 ? key.prRepos.join(", ") : "all allowed"}
+                    </TableCell>
+                    <TableCell>
+                      {key.revokedAt ? (
+                        key.tier
+                      ) : (
+                        <select
+                          aria-label={`Tier of ${key.name}`}
+                          value={key.tier}
+                          disabled={busy}
+                          onChange={(e) => onTier(key.id, e.target.value as AuthzTierView)}
+                          className="h-8 rounded-md border bg-background px-2 text-sm"
+                        >
+                          {AUTHZ_TIERS.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </TableCell>
                     <TableCell>{formatTime(key.lastUsedAt)}</TableCell>
                     <TableCell>

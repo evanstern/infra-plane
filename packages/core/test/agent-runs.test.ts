@@ -39,6 +39,7 @@ const setup = async () => {
           revokedAt: null,
           lastUsedAt: null,
           toolSet: null,
+          tier: "read-only",
         },
         secret: "s",
       }),

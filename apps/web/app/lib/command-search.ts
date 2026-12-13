@@ -116,6 +116,18 @@ const goInfo = (t: GoTarget) => ({
   keywords: t.keywords ?? [],
 });
 
+const VERB = /^(?:jump\s+to|go\s+to|open|show)\s+/;
+const VM_PREFIX = /^vm(?:[-\s]+|(?=\d))/;
+
+/**
+ * The VM id a query names (spec 095 D4): optionally a verb ("jump to", "go to", "open", "show"),
+ * optionally a "vm-" or "vm " prefix, then digits. Null when the query is anything else.
+ */
+export function vmIdOfQuery(rawQuery: string): string | null {
+  const q = rawQuery.trim().toLowerCase().replace(VERB, "").replace(VM_PREFIX, "").trim();
+  return /^\d+$/.test(q) ? q : null;
+}
+
 export function search(rawQuery: string, sources: Sources, scoped: boolean): SearchResult {
   const text = rawQuery.trim().toLowerCase();
   const query = words(text);
@@ -132,12 +144,16 @@ export function search(rawQuery: string, sources: Sources, scoped: boolean): Sea
     };
   }
 
-  const goTo = pick(
+  const found = pick(
     [...sources.entities, ...sources.pages, ...sources.conversations],
     text,
     query,
     goInfo,
   );
+  // The VM a query names by id comes first, matched on the id as well as the name.
+  const vmId = vmIdOfQuery(text);
+  const byId = vmId ? sources.entities.filter((t) => t.id === `vm:${vmId}`) : [];
+  const goTo = [...byId, ...found.filter((t) => !byId.includes(t))].slice(0, GROUP_CAP);
   const reports = pick(sources.reports, text, query, goInfo);
   const run = scoped
     ? pick(sources.run, text, query, (r) => ({
