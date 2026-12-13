@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T04:59:00Z'
-updated_date: '2026-12-12T22:18:57Z'
+updated_date: '2026-12-13T03:46:45Z'
 labels:
   - assistant
   - cited-qa
@@ -24,14 +24,22 @@ Operator idea 2026-12-12, live test 5. The documents that describe how each page
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A how-to question about a page or feature of the app gets an answer that cites the app's documentation
-- [ ] #2 The documentation the assistant reads ships with the release, so an answer matches the running version
-- [ ] #3 A how-to answer names the page where the task is done and can offer to go there
-- [ ] #4 An eval case covers the live question: how do I create a schedule
+- [x] #1 A how-to question about a page or feature of the app gets an answer that cites the app's documentation
+- [x] #2 The documentation the assistant reads ships with the release, so an answer matches the running version
+- [x] #3 A how-to answer names the page where the task is done and can offer to go there
+- [x] #4 An eval case covers the live question: how do I create a schedule
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-Spec 096, ADR-0081 (Proposed until Evan's card pick; recommended: bundled app-docs source, on by default). docs/help operator guides; packages/source-app-docs reading them by section, version = app version; IP_APP_DOCS on|off; prompt rule to name the page and offer to go there; demo eval case 'How do I create a schedule?'. One sonnet dispatch.
+Spec 096 revision 2 (Evan's answer 2026-12-13: docs as an obsidian-style wiki with front matter and an index, read through tools). ADR-0081 Accepted. docs/help wiki (INDEX + 30 notes); WikiPort + packages/wiki-folder; docs_index/docs_search/docs_read read operations, docs_read cites as a document with the app version; rule 12; passive source removed; demo eval how-to-create-schedule through the tool path. One sonnet dispatch per revision.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+2026-12-13: revision 1 (passive source) replaced by revision 2 per Evan's card answer. Doc citations show freshness 'unknown' (no current-version lookup for tool documents). Front matter lists are inline because biome reformats block lists. Follow-up: configured wikis (IP_WIKIS).
+<!-- SECTION:NOTES:END -->
