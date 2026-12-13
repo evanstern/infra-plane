@@ -33,8 +33,8 @@ test.describe("knowledge graph walk", () => {
       "true",
     );
     await expect(page.locator('button[data-key="vm:9002"]')).toBeVisible();
-    const declared = page.locator('[data-doc="docs:vm-9001-notes"]');
-    const guess = page.locator('[data-doc="docs:rack-notes"]');
+    const declared = page.locator('[data-doc="docs:vm-9001-notes"]:visible');
+    const guess = page.locator('[data-doc="docs:rack-notes"]:visible');
     await expect(declared).toBeVisible();
     await expect(declared).toHaveAttribute("data-basis", "linked");
     await expect(guess).toBeVisible();
@@ -49,7 +49,8 @@ test.describe("knowledge graph walk", () => {
     );
 
     // Guesses off: the dashed document goes, the declared one stays.
-    await page.getByLabel("Show guesses").uncheck();
+    await page.getByLabel("Show guesses").click();
+    await expect(page.getByLabel("Show guesses")).not.toBeChecked();
     await expect(guess).toHaveCount(0);
     await expect(declared).toBeVisible();
     await expect(page).toHaveURL(/guesses=off/);

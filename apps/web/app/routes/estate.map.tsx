@@ -1,3 +1,4 @@
+import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParams } from "react-router";
 import { DependencyMap } from "~/components/dependency-map";
 import { KnowledgeMap } from "~/components/knowledge-map";
@@ -17,6 +18,19 @@ export async function clientLoader() {
   return loadSignedIn(() => getDependencyMap());
 }
 clientLoader.hydrate = true as const;
+
+// The map's modes, focus, depth and "Show guesses" live in the query string. The loader reads none
+// of them, so a change there must not re-read the whole graph: that held the URL (and a controlled
+// checkbox) back until the read finished.
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  if (formMethod === undefined && currentUrl.pathname === nextUrl.pathname) return false;
+  return defaultShouldRevalidate;
+}
 
 export function HydrateFallback() {
   return (
