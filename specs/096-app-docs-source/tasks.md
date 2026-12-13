@@ -13,4 +13,9 @@ T004 wiring, T005 eval, T006 check.
 - [x] T010 Tests, then build: docs_index / docs_search / docs_read operations, document-kind evidence
       chunks, base tool set, rule 12; remove the passive source
 - [x] T011 Server wiring, demo LLM tool path, eval case, deploy and retrieval docs
-- [ ] T012 `pnpm check` and record totals here
+- [x] T012 `pnpm check` and record totals here
+
+  Totals (2026-12-13): `pnpm check --continue` green, 348/348 tasks. wiki-folder 25, llm-fake 47,
+  core 2987 (7 skipped), server 1080, web 1226 tests passed. `pnpm eval:demo`: 18/18 cases passed,
+  every metric 100% (how-to-create-schedule goes through docs_search then docs_read; no-source-trivia
+  abstains).

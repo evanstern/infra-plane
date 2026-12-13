@@ -258,7 +258,7 @@ describe("resolveKeyToolSet", () => {
 describe("chat.base (spec 038 FR-004, FR-005)", () => {
   const all = { hypervisor: { taskLog: true } };
 
-  it("holds the read operations over live state, plan_change, then show", () => {
+  it("holds the read operations over live state, plan_change, show, then the docs tools", () => {
     expect(CHAT_BASE_TOOL_SET.id).toBe("chat.base");
     expect(CHAT_BASE_TOOL_SET.operations).toEqual([
       "list_nodes",
@@ -274,6 +274,10 @@ describe("chat.base (spec 038 FR-004, FR-005)", () => {
       "get_blast_radius",
       "plan_change",
       "show",
+      // The help wiki (spec 096 D4), offered only when a wiki is configured.
+      "docs_index",
+      "docs_search",
+      "docs_read",
     ]);
   });
 
