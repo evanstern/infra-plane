@@ -813,8 +813,8 @@ Built by TASK-54 and TASK-56.
 - Agent-authored pull requests (TASK-57) are rows on the run page and on the Timeline. Review
   happens in the forge; a pull request is not an inbox item. (Spec.)
 - **Starting a run from the assistant** keeps its own mark, "starts a run". (Operator, decision
-  7: as drawn for now; the operator evaluates it live.) Which effect class it belongs to is
-  open (§17, Q1).
+  7: as drawn for now; the operator evaluates it live.) It is a record write with its own mark
+  (ADR-0116; §17, Q1).
 
 ## 11. The assistant panel
 
@@ -995,7 +995,7 @@ tool row each show the class's mark.
 | `ui`     | The operator's current page only | "this view"    | Nothing; it runs in the browser and can be undone on the page         |
 | `record` | infra-plane's own records        | "asks first"   | One confirmation in chat, listing every record (Operator, decision 1) |
 | `change` | An external system               | "makes a plan" | A plan; approve; apply (ADR-0009)                                     |
-| (open)   | Starts an agent run              | "starts a run" | As drawn for now (Operator, decision 7); class open (§17, Q1)         |
+| `record` | Starts an agent run              | "starts a run" | One confirm in chat, like a record; its own mark (ADR-0116)           |
 
 A turn can read and then act on the view. A suggestion carries the mark of the **strongest
 effect its turn will have**, in the order read, ui, record, change. (Spec: the round found this
@@ -1416,7 +1416,7 @@ Each is stated once here. Elsewhere the spec points to it.
 
 | #   | Question                                                                                                                                                                                                                                                                                                          | Who decides                                                | Until then                                                                                                              |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Q1  | Which effect class starting an agent run belongs to: a record write, a change, or its own class                                                                                                                                                                                                                   | The operator, in TASK-89, after seeing it live             | Its own mark, "starts a run", as drawn                                                                                  |
+| Q1  | Which effect class starting an agent run belongs to: a record write, a change, or its own class                                                                                                                                                                                                                   | The operator, in TASK-89, after seeing it live             | Answered 2026-12-13: a record with its own mark, "starts a run" (ADR-0116)                                              |
 | Q2  | Whether the four architecture decisions of the capabilities proposal are accepted as ADRs                                                                                                                                                                                                                         | The operator, in TASK-89                                   | §11 is a proposal wherever it is tagged TASK-89                                                                         |
 | Q3  | Whether an inbox item escalates to a more urgent group as a deadline nears, and at what limits                                                                                                                                                                                                                    | The operator, in TASK-98's spec                            | An item's group is fixed by its kind                                                                                    |
 | Q4  | Whether the built `proof stale`, `unproven` and `overdue` flags should sit on a rung that matches their inbox rank (see the additions proposal, "Rungs and inbox rank")                                                                                                                                           | The operator, in TASK-98's spec                            | The built rungs stand; rank is carried by the group heading                                                             |
