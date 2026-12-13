@@ -17,8 +17,7 @@ W4-OC-5. Read those first. This file adds wave 5's scope, order, checkpoints and
   - Lane A: TASK-113, 114, 115, 116, 118, 119 and 123 (last PR 131, 09a0fde).
   - Lane C: TASK-107 to 110, 127, 132 and 133; TASK-131 was closed without code.
   - Lane D: TASK-71 and 72, plus TASK-150 (ADR-0102).
-- **Lane B** has merged TASK-117, 120, 121, 122, 124, 126 and 146. TASK-130 is its last task and
-  merges next.
+- **Lane B** is done too: TASK-117, 120, 121, 122, 124, 126, 146 and 130 (last PR 132, a82a4b8).
 - **The context-engines thread** still owns TASK-140 to 144.
 - **Merge rule.** Evan's standing policy since 2026-12-12 10:11Z is merge on green. Writes to the
   real Proxmox host still need his approval.
