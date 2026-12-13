@@ -661,6 +661,12 @@ export interface Config {
    */
   readonly runbookCommands: "ssh" | "fake" | null;
   /**
+   * Knowledge graph source (spec 132, ADR-0125): a context engine's own edges on the knowledge
+   * graph view. `fake` (the demo) or null (no engine edges; the dependency map and documents still
+   * show).
+   */
+  readonly knowledgeGraph: "fake" | null;
+  /**
    * Certificate renewal (spec 111, ADR-0094): `file` (the entries of IP_CERT_RENEWAL_FILE, run over
    * the host-command port), `fake` (the demo) or null (off: no Renew is offered).
    */
@@ -1065,6 +1071,7 @@ const schema = z.object({
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
+  IP_KNOWLEDGE_GRAPH: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_CERT_RENEWAL: z.enum(["fake", "file"], { error: 'must be "fake" or "file"' }).optional(),
   IP_CERT_RENEWAL_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
@@ -4077,6 +4084,13 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
     runbookCommands = "ssh";
   }
+  let knowledgeGraph: "fake" | null = null;
+  if (e.IP_KNOWLEDGE_GRAPH === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_KNOWLEDGE_GRAPH: fake is not allowed when NODE_ENV=production");
+    }
+    knowledgeGraph = "fake";
+  }
   let certRenewal: CertRenewalConfig | null = null;
   const certMode = e.IP_CERT_RENEWAL ?? (e.IP_CERT_RENEWAL_FILE !== undefined ? "file" : undefined);
   if (certMode === "fake") {
@@ -4535,6 +4549,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     alerts,
     hygiene,
     runbookCommands,
+    knowledgeGraph,
     certRenewal,
     drill,
     drillArchive,

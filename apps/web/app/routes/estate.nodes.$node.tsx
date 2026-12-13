@@ -126,6 +126,7 @@ export default function NodeLayout({ loaderData }: Route.ComponentProps) {
     <div className="space-y-6">
       <EntityFrame
         kind="node"
+        mapKey={`node:${node.name}`}
         base={nodePath(node.name)}
         shown={tabs}
         breadcrumb={[

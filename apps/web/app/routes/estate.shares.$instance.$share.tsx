@@ -68,6 +68,7 @@ export default function ShareLayout({ loaderData }: Route.ComponentProps) {
     <div className="space-y-6">
       <EntityFrame
         kind="share"
+        mapKey={`share:${s.instance}/${s.name}`}
         base={shareAddress(s.instance, s.name)}
         shown={TABS}
         breadcrumb={[

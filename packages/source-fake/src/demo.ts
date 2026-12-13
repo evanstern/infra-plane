@@ -130,6 +130,27 @@ a: 1
     content: "The build runner demo-ci runs the nightly image builds and is rebuilt every month.",
     hitWords: ["ci", "runner"],
   },
+  // The knowledge graph's demo documents (spec 132). Both are found by a search for vm:9001, whose
+  // only word in common with anything else is its number. The first lists its entities in front
+  // matter (a declared link); the second only mentions the VM (a guess, drawn dashed).
+  {
+    id: "vm-9001-notes",
+    title: "demo-web operations notes",
+    locator: "docs/demo-web-notes.md",
+    url: "https://example.internal/docs/demo-web-notes",
+    content:
+      "---\nentities: [vm:9001, service:shop]\n---\n# demo-web operations notes\n\nVM 9001 serves the shop front end. Restart it after a database failover.",
+    hitWords: ["9001"],
+  },
+  {
+    id: "rack-notes",
+    title: "Rack and cabling notes",
+    locator: "docs/rack-notes.md",
+    url: "https://example.internal/docs/rack-notes",
+    content:
+      "The rack holds the hosts of node-a. Cable labels follow the VM numbers, for example 9001.",
+    hitWords: ["9001"],
+  },
   // Nine notes that share only common words with a question such as "what do the notes say about
   // <name>": they outrank the one note that names the entity, which is what the entity-aware
   // search (spec 091) exists to fix. Ids sort after the other documents.

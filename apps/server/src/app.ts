@@ -89,6 +89,7 @@ import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildIncidents } from "./incidents-wiring.js";
+import { buildKnowledgeGraph } from "./knowledge-graph-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -943,6 +944,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
       }),
     documents,
+    // The dependency map with documents added (spec 132, ADR-0125).
+    knowledgeGraph: buildKnowledgeGraph({
+      config: deps.config,
+      dependencies: dependencyWiring.service,
+      catalog,
+      sources: qaPorts.sources,
+      clock: deps.clock,
+    }),
     // Executable runbooks (spec 118): runs are records; every step is an operation call.
     runbooks: createRunbookService({
       store: deps.store,
