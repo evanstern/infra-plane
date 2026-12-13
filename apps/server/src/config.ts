@@ -48,7 +48,7 @@ import {
 import { compilePattern } from "@infra-plane/desired-iac-dir";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { applyRealm } from "./realm.js";
+import { applyRealm } from "./realm-layer.js";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
 export interface RuntimeHostEntry {

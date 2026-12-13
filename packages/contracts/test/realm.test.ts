@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   isRealmSecretVariable,
   REALM_SECRET_VARIABLES,
@@ -54,5 +55,17 @@ describe("realm manifest schema", () => {
     );
     expect(realmManifestSchema.safeParse({ version: 1, nope: 1 }).success).toBe(false);
     expect(realmManifestSchema.safeParse({ version: 2 }).success).toBe(false);
+  });
+});
+
+describe("docs/realm.schema.json", () => {
+  const file = resolve(dirname(fileURLToPath(import.meta.url)), "../../../docs/realm.schema.json");
+  const generated = z.toJSONSchema(realmManifestSchema, { io: "input", target: "draft-2020-12" });
+
+  it("matches the schema generated from the zod manifest (UPDATE_REALM_SCHEMA=1 rewrites it)", () => {
+    if (process.env.UPDATE_REALM_SCHEMA === "1") {
+      writeFileSync(file, `${JSON.stringify(generated, null, 2)}\n`);
+    }
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(JSON.parse(JSON.stringify(generated)));
   });
 });
