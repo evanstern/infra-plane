@@ -4,6 +4,7 @@ import { formatAgo } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { TableCell, TableRow } from "../ui/table";
 import { BackupFlagBadge, VerificationBadge } from "./backup-badges";
+import { BackupJobList } from "./backup-schedule";
 import { SizeTrend } from "./size-trend";
 import { StaleMarker } from "./stale-marker";
 import { StatusBadge } from "./status-badge";
@@ -26,10 +27,13 @@ export function BackupRow({
   row,
   nowMs,
   readAt,
+  showSchedule = false,
 }: {
   row: SubjectStateView;
   nowMs: number;
   readAt?: string | null;
+  /** Spec 109: a Schedule cell, when some source reports its scheduled jobs. */
+  showSchedule?: boolean;
 }) {
   const { subject, newest, proof, flags } = row;
   const passed = proof.newestPassed;
@@ -83,6 +87,15 @@ export function BackupRow({
       <TableCell>
         <SizeTrend sizes={row.sizeTrend} />
       </TableCell>
+      {showSchedule ? (
+        <TableCell data-slot="backup-schedule">
+          {row.jobs !== undefined && row.jobs.length > 0 ? (
+            <BackupJobList jobs={row.jobs} />
+          ) : (
+            <span className="text-fg-muted">{subject.kind === "vm" ? "no job" : "-"}</span>
+          )}
+        </TableCell>
+      ) : null}
       <TableCell>
         <span className="flex flex-wrap gap-1">
           {flags.length === 0 ? (

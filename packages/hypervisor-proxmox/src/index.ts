@@ -12,6 +12,7 @@ import type {
 } from "@infra-plane/core";
 import { isPortError, PortError } from "@infra-plane/core";
 import * as actions from "./actions.js";
+import * as backupJobs from "./backup-jobs.js";
 import * as backups from "./backups.js";
 import {
   createPveClient,
@@ -34,6 +35,7 @@ export {
   type PveFormValue,
 } from "./client.js";
 export type { ConsoleCredential } from "./console.js";
+export { createProxmoxStorage, type ProxmoxStorageOptions } from "./storage.js";
 export { taskStatus as pveTaskStatus } from "./tasks.js";
 
 export interface ProxmoxHypervisorOptions extends PveClientOptions {
@@ -68,6 +70,7 @@ const BASE_CAPABILITIES: HypervisorCapabilities = {
   templates: true,
   storages: true,
   bridges: true,
+  backupJobs: true,
   load: true,
   nodeMetrics: true,
 };
@@ -191,6 +194,7 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     taskLog: (task, o) => tasks.taskLog(client, task, o),
 
     backupDisks: (ref) => backups.backupDisks(client, ref),
+    listBackupJobs: () => backupJobs.listBackupJobs(client),
     vmResources: (ref) => resources.vmResources(client, ref, clock()),
     vmMetrics: (ref, timeframe) => resources.vmMetrics(client, ref, timeframe, clock()),
     resizeDisk: (ref, disk, newSizeGiB, o) =>

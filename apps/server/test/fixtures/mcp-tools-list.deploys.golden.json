@@ -426,7 +426,7 @@
   },
   {
     "name": "list_backups",
-    "description": "Lists backup state per subject (VMs and declared services): flags such as no-backup, overdue, verification-failed, size-drop, unproven and proof-stale, the newest backups, restore-proof age, and each backup source's reachability. Flagged subjects come first. Set flaggedOnly to list only subjects that carry a flag.",
+    "description": "Lists backup state per subject (VMs and declared services): flags such as no-backup, overdue, unscheduled (no enabled backup job covers a VM), verification-failed, size-drop, unproven and proof-stale, the newest backups, restore-proof age, and each backup source's reachability. Flagged subjects come first. Set flaggedOnly to list only subjects that carry a flag.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -520,7 +520,7 @@
   },
   {
     "name": "query_audit",
-    "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId, surface (ui, mcp, system, gateway; \"gateway\" is the MCP gateway). Pass nextCursor back as cursor.",
+    "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId, surface (ui, mcp, system, gateway; \"gateway\" is the MCP gateway), kind (read, change; entries written before kind existed carry neither). Pass nextCursor back as cursor.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -546,6 +546,9 @@
           "type": "string"
         },
         "surface": {
+          "type": "string"
+        },
+        "kind": {
           "type": "string"
         },
         "cursor": {

@@ -34,7 +34,7 @@ export const logsRoutes = (): Hono<ApiEnv> => {
 
   r.post("/query", async (c) => {
     const raw = await readBody(c);
-    return audited(c, "logs.query", { args: asRecord(raw) }, async () => {
+    return audited(c, "logs.query", { kind: "read", args: asRecord(raw) }, async () => {
       const input = parseInput(logQueryInputSchema, raw);
       const logs = c.get("services").logs;
       if (!logs) return notFound(c);
@@ -44,7 +44,7 @@ export const logsRoutes = (): Hono<ApiEnv> => {
 
   r.post("/native", async (c) => {
     const raw = await readBody(c);
-    return audited(c, "logs.native", { args: asRecord(raw) }, async () => {
+    return audited(c, "logs.native", { kind: "read", args: asRecord(raw) }, async () => {
       const input = parseInput(logNativeInputSchema, raw);
       const logs = c.get("services").logs;
       if (!logs) return notFound(c);
@@ -54,7 +54,7 @@ export const logsRoutes = (): Hono<ApiEnv> => {
 
   r.post("/count", async (c) => {
     const raw = await readBody(c);
-    return audited(c, "logs.count", { args: asRecord(raw) }, async () => {
+    return audited(c, "logs.count", { kind: "read", args: asRecord(raw) }, async () => {
       const input = parseInput(logCountInputSchema, raw);
       const logs = c.get("services").logs;
       if (!logs) return notFound(c);

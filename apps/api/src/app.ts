@@ -64,6 +64,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.use("*", async (c, next) => {
     if (c.req.header("authorization") !== undefined) {
       await services.audit.record({
+        kind: "change",
         actor: { kind: "anonymous" },
         surface: "ui",
         tool: `${c.req.method} ${c.req.path}`,

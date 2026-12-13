@@ -21,7 +21,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0006](0006-llm-provider-port.md)                      | LLM access through a provider port, with no vendor lock-in                             | Accepted           |
 | [0007](0007-query-sources-in-place.md)                 | The knowledge layer queries sources in place                                           | Superseded by 0015 |
 | [0008](0008-agent-runtime-port.md)                     | Agent-runtime port in A2A vocabulary                                                   | Accepted           |
-| [0009](0009-gate-writes-at-the-tool.md)                | Gate every write action at infra-plane's tools                                         | Accepted           |
+| [0009](0009-gate-writes-at-the-tool.md)                | Gate every write action at infra-plane's tools (amended by 0085)                       | Accepted           |
 | [0010](0010-citation-strategy.md)                      | App-owned citations with three-level validation                                        | Accepted           |
 | [0011](0011-record-ownership.md)                       | One owning store per record type, transferable by handover                             | Accepted           |
 | [0012](0012-typescript-stack.md)                       | TypeScript end to end, one process, one database                                       | Accepted           |
@@ -68,4 +68,5 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                   | Accepted           |
 | [0075](0075-runbook-host-commands.md)                  | Runbook host commands, an operator-only exception to the no-arbitrary-command rule     | Accepted           |
 | [0080](0080-chat-approval-without-raw-change.md)       | Chat approval of a non-destructive plan without opening the raw change                 | Accepted           |
+| [0085](0085-audit-repeated-reads-once-per-window.md)   | Audit repeated reads once per window                                                   | Accepted           |
 | [0101](0101-credential-broker.md)                      | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden | Accepted           |

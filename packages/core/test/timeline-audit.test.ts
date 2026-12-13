@@ -45,6 +45,7 @@ const setup = () => {
     return audit.record({
       actor: operator,
       surface: "ui",
+      kind: "change",
       outcome: "succeeded",
       ...input,
     });

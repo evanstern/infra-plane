@@ -207,6 +207,7 @@ function BackupDemo() {
             "restore-failed",
             "verification-failed",
             "overdue",
+            "unscheduled",
             "size-drop",
             "unproven",
             "proof-stale",

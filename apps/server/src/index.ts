@@ -140,7 +140,9 @@ const main = async (): Promise<void> => {
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),
   });
-  const audit = createAuditService(store, clock);
+  const audit = createAuditService(store, clock, {
+    readWindowSec: config.auditReadWindowSec,
+  });
 
   // Workload-runtime hosts (spec 044): built from the configuration, absent when none is set.
   // A host's token is read from the environment variable its entry names; nothing here logs it.
