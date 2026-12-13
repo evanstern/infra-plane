@@ -1,0 +1,47 @@
+# infra-plane help wiki
+
+How to use the infra-plane app, written for the operator. Every note says where in the app the
+thing is done. The notes follow the pages the app serves, and the guides for tasks that take more
+than one step. Each note has front matter (`name`, `title`, `description`, `kind`, `page`,
+`related`) and links to the notes it mentions with `[[wikilinks]]`.
+
+Start at [[overview]].
+
+## Pages
+
+- [[overview]] — what infra-plane is, how the pages fit together and where to start.
+- [[inbox]] — the ranked list of what needs you, and the evidence behind each item.
+- [[estate]] — your nodes, VMs, services and reports, and the Estate tree.
+- [[vm-page]] — one VM: its tabs, and the actions it offers.
+- [[backups-report]] — every subject that should have a backup, and its restore proof.
+- [[plans]] — the list of every change infra-plane has planned.
+- [[plan-page]] — one plan: its steps, outcome and trail, and where you approve it.
+- [[agents]] — the Runs, Schedules, Runbooks and Reports of the Agents page.
+- [[incident-page]] — one incident, with its notes, plans and postmortem.
+- [[timeline]] — what changed, failed and was done, newest first.
+- [[secrets]] — the secrets your stacks use: names, sources and ages, never values.
+- [[settings]] — your preferences and the configuration you can change from the app.
+- [[assistant]] — the assistant panel, the Ask page and the conversation list.
+
+## Tasks
+
+- [[create-a-schedule]] — make a job repeat on a schedule from the Agents page.
+- [[approve-a-plan]] — read a plan, approve it and apply it.
+- [[approve-a-destructive-plan]] — approve a rollback or a delete, which needs the loss acknowledged.
+- [[start-shut-down-or-reboot-a-vm]] — change a VM's power state through a plan.
+- [[take-a-snapshot]] — take a snapshot of a VM, then roll back or delete one.
+- [[run-a-restore-drill]] — prove a backup restores, with a drill plan.
+- [[snooze-or-dismiss-an-inbox-item]] — take an item off the Inbox for a while, or for good.
+- [[investigate-an-inbox-item]] — have an agent look into an item and propose a plan.
+- [[declare-an-incident]] — open an incident from an Inbox item.
+- [[resolve-an-incident]] — resolve an incident and file its postmortem.
+- [[add-a-service]] — put a service in the catalogue.
+- [[set-up-host-access]] — tell infra-plane how to reach a host for hygiene, patching and drills.
+
+## Concepts
+
+- [[plans-and-approval]] — every change is a plan first, and you approve it yourself.
+- [[citations-and-sources]] — what an answer's citations are and how they are checked.
+- [[effect-classes]] — the marks next to the assistant's tools: what a tool may do.
+- [[schedules-vs-agents]] — how a schedule, an agent run and a runbook differ.
+- [[command-bar]] — the Ctrl or Cmd+K bar: go to, run or ask.

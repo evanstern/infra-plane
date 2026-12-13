@@ -12,9 +12,12 @@ import {
 } from "@infra-plane/contracts";
 import {
   checkThresholds,
+  createAuditService,
   createInventoryService,
   createQa,
   type EvalRunResult,
+  type OperationServices,
+  operationRegistry,
   runGoldenSet,
 } from "@infra-plane/core";
 import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
@@ -24,7 +27,7 @@ import { createMemoryStore } from "@infra-plane/store-memory";
 import { buildEntityNames } from "./entity-names.js";
 import { fakeHistorySource } from "./history-wiring.js";
 import { fakeNotesSource } from "./mcp-sources-wiring.js";
-import { realQaFactories } from "./qa-wiring.js";
+import { defaultAppDocsDir, packageVersion, realQaFactories } from "./qa-wiring.js";
 
 const EVAL_ACTOR = {
   kind: "operator",
@@ -80,11 +83,27 @@ export const runDemoEval = async (
   const live = realQaFactories.sourceHypervisor(hypervisor, {
     uiBaseUrl: "http://localhost:8080",
   });
+  // The app's own docs wiki, read through the docs tools like on the demo stack (spec 096 D6).
+  const wiki = realQaFactories.wikiAppDocs({ dir: defaultAppDocsDir(), version: packageVersion() });
+  const clock = () => new Date();
+  const services = {
+    audit: createAuditService(store, clock),
+    hypervisor,
+    clock,
+    wikis: new Map([[wiki.describe().name, wiki]]),
+  } as unknown as OperationServices;
   const qa = createQa({
     store,
     llm: createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }),
     // The demo notes are a personal source: only a case that declares it searches them (spec 071).
     sources: [docs, fakeHistorySource(), fakeNotesSource(), live],
+    // Tool calling on, with the docs tools only: a how-to case goes through docs_search and
+    // docs_read (spec 096 D6).
+    tools: {
+      registry: operationRegistry,
+      services: () => services,
+      toolSet: { id: "eval.docs", operations: ["docs_index", "docs_search", "docs_read"] },
+    },
     // The names the app passes (spec 091): the fake estate's VM and node names.
     entityNames: buildEntityNames({ inventory }),
     sourceDeadlineMs: 2_000,

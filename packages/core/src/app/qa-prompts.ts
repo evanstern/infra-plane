@@ -17,6 +17,20 @@ export const SYSTEM_PROMPT = [
   "9. Never state that no other or no further notes, documents or sources exist about something. The sources supplied are a sample of a search, not everything. Say only what the supplied sources show.",
 ].join("\n");
 
+/**
+ * Spec 096 D5, ADR-0081: added when the docs tools are offered on the turn. A how-to question is
+ * looked up in the app's help wiki and answered from the note read, never from memory; the answer
+ * names the page where the task is done and, with navigation offered, may offer to go there.
+ */
+export const APP_DOCS_RULE =
+  "12. For a question about how to use the app, look it up with docs_search or docs_index, read the note with docs_read, and follow its links when the first note is not enough. Cite the note you read and name the page where the task is done, using the `Page:` line of the source. Do not answer how-to questions from memory.";
+export const APP_DOCS_NAVIGATE_RULE =
+  " You may offer to go to that page; call the navigate tool only if the operator asked to go there.";
+
+/** Added to the tool-phase prompt when the docs tools are offered (spec 096 D5). */
+export const DOCS_TOOL_RULE =
+  "For a question about how to use the app, call docs_search (or docs_index) and then docs_read on the best note; follow its links when one note is not enough. Never answer a how-to question from memory.";
+
 export interface PromptChunk {
   readonly handle: string;
   readonly source: string;
@@ -54,6 +68,10 @@ export const buildAnswerMessages = (input: {
   readonly refused?: readonly string[];
   /** Spec 094: the turn carries the capabilities source; adds the capabilities rule. */
   readonly capabilities?: boolean;
+  /** Spec 096 D5: the docs tools were offered on this turn; adds the how-to rule. */
+  readonly docsTools?: boolean;
+  /** Spec 096: navigation is offered on this turn (a view profile applies). */
+  readonly canNavigate?: boolean;
 }): ChatMessage[] => {
   const messages: ChatMessage[] = [
     {
@@ -65,6 +83,9 @@ export const buildAnswerMessages = (input: {
         ...(input.viewNote ? [`The operator's view: ${input.viewNote}`] : []),
         ...(input.viewPlanKinds ? [viewRefusalRule(input.viewPlanKinds)] : []),
         ...(input.capabilities ? [CAPABILITIES_RULE] : []),
+        ...(input.docsTools
+          ? [APP_DOCS_RULE + (input.canNavigate ? APP_DOCS_NAVIGATE_RULE : "")]
+          : []),
       ].join("\n"),
     },
   ];
@@ -127,6 +148,8 @@ export const buildToolMessages = (input: {
   readonly preamble?: string;
   /** The profile's one-sentence limit (spec 042). */
   readonly viewLimit?: string;
+  /** The docs tools are offered (spec 096 D5). */
+  readonly docsTools?: boolean;
 }): ChatMessage[] => [
   {
     role: "system",
@@ -134,6 +157,7 @@ export const buildToolMessages = (input: {
       TOOL_SYSTEM_PROMPT,
       ...(input.canShow ? [SHOW_PROMPT_RULE] : []),
       ...(input.canPlan ? [PLAN_RULE] : []),
+      ...(input.docsTools ? [DOCS_TOOL_RULE] : []),
       ...(input.preamble ? [`The operator's view: ${input.preamble}`] : []),
       ...(input.viewLimit ? [`Limit of this view: ${input.viewLimit}`] : []),
     ].join("\n"),

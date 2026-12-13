@@ -61,6 +61,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ github.ref_name }}
           outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=release-${{ env.PLATFORM_PAIR }}
           cache-to: type=gha,mode=max,scope=release-${{ env.PLATFORM_PAIR }}

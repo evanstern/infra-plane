@@ -22,7 +22,7 @@ RUN mkdir /out \
  && cp -a --parents package.json pnpm-workspace.yaml node_modules \
       apps/*/package.json apps/*/node_modules apps/*/dist apps/web/build \
       packages/*/package.json packages/*/node_modules packages/*/dist \
-      packages/store-postgres/migrations packages/authz-cedar/policies evals/golden /out/
+      packages/store-postgres/migrations packages/authz-cedar/policies evals/golden docs/help /out/
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
@@ -32,6 +32,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends openssh-client \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /out/ ./
+# The release version the app-docs source reports (spec 096, ADR-0081): set at build time.
+ARG APP_VERSION=dev
+ENV IP_APP_VERSION=${APP_VERSION}
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

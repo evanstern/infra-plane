@@ -6,6 +6,10 @@
 // plugs in the real adapters (llm-openai, source-akashic, source-hypervisor) and is the default.
 // Only `IP_LLM_KIND=fake` and `IP_FAKE_SOURCE` select fakes, and config refuses both in production.
 // The readiness probes come from the real adapters that were built (`probes`).
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { APP_PAGE_PATTERNS } from "@infra-plane/contracts";
 import type {
   AlertService,
   BackupService,
@@ -18,6 +22,7 @@ import type {
   LlmProviderPort,
   RuntimeInventoryService,
   StorageService,
+  WikiPort,
 } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
@@ -34,6 +39,7 @@ import { createHealthSource } from "@infra-plane/source-health";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
 import { createRuntimeSource } from "@infra-plane/source-runtime";
 import { createStorageSource } from "@infra-plane/source-storage";
+import { createWikiFolder, type WikiFolder } from "@infra-plane/wiki-folder";
 import type { Config, McpSourceEntry } from "./config.js";
 import {
   fakeHistorySource,
@@ -45,6 +51,23 @@ import { fakeNotesSource, realMcpSource } from "./mcp-sources-wiring.js";
 
 export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
 export type AkashicSourceConfig = NonNullable<Config["akashic"]>;
+export type AppDocsSourceConfig = NonNullable<Config["appDocs"]>;
+
+/** The repository's docs/help, for development: this file is `apps/server/{src,dist}/`. */
+export const defaultAppDocsDir = (): string =>
+  fileURLToPath(new URL("../../../docs/help", import.meta.url));
+
+/** The package version, for development; the image sets `IP_APP_VERSION` instead. */
+export const packageVersion = (): string => {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8"),
+    ) as { version?: unknown };
+    return typeof pkg.version === "string" ? pkg.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+};
 
 /** A readiness check: resolves when the dependency answers, throws a `PortError` otherwise. */
 export type Probe = (deadline: Date) => Promise<void>;
@@ -59,6 +82,8 @@ export interface QaAdapterFactories {
   llmOpenai: (config: OpenAiLlmConfig) => LlmAdapter;
   sourceAkashic: (config: AkashicSourceConfig, deadlineMs: number) => SourceAdapter;
   sourceHistory: (config: HistorySourceConfig) => SourceAdapter;
+  /** The bundled app-docs wiki (spec 096, ADR-0081): its folder and the app's release version. */
+  wikiAppDocs: (options: { readonly dir: string; readonly version: string }) => WikiFolder;
   /** One configured MCP search/fetch server (spec 071). */
   sourceMcp: (entry: McpSourceEntry) => SourceAdapter;
   sourceHypervisor: (
@@ -94,6 +119,14 @@ export const realQaFactories: QaAdapterFactories = {
   sourceAkashic: (c) =>
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
   sourceHistory: realHistorySource,
+  wikiAppDocs: (o) =>
+    createWikiFolder({
+      dir: o.dir,
+      name: APP_DOCS_WIKI_NAME,
+      label: APP_DOCS_WIKI_LABEL,
+      version: o.version,
+      pages: APP_PAGE_PATTERNS,
+    }),
   sourceMcp: realMcpSource,
   sourceHypervisor: (hv, o) =>
     createHypervisorSource(hv, { name: LIVE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
@@ -138,11 +171,18 @@ export interface QaPorts {
   readonly engineService?: ContextEngineService;
   /** Demo only: the scripted document source, for its control port. Absent otherwise. */
   readonly fakeSource?: FakeSource;
+  /** The wikis the docs tools read, by name (spec 096): the bundled app-docs unless `IP_APP_DOCS=off`. */
+  readonly wikis?: ReadonlyMap<string, WikiPort>;
+  /** What is wrong with the wikis at start, one line each; the server logs them (spec 096 D3). */
+  readonly wikiProblems?: readonly string[];
   /** Probes behind `/readyz`. */
   readonly probes: QaProbes;
 }
 
 export const AKASHIC_SOURCE_NAME = "akashic";
+/** The bundled wiki's name, and the label its citations show (spec 096, ADR-0081). */
+export const APP_DOCS_WIKI_NAME = "app-docs";
+export const APP_DOCS_WIKI_LABEL = "App docs";
 export const LIVE_SOURCE_NAME = "hypervisor";
 export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
@@ -234,10 +274,30 @@ export const buildQaPorts = (
     );
   }
 
+  // The app's own docs wiki (spec 096, ADR-0081): read through the docs tools, on unless
+  // IP_APP_DOCS=off. A malformed wiki still serves its valid notes; an unreadable folder turns the
+  // tools off and says why.
+  const wikis = new Map<string, WikiPort>();
+  const wikiProblems: string[] = [];
+  if (config.appDocs) {
+    try {
+      const wiki = factories.wikiAppDocs({
+        dir: config.appDocs.dir ?? defaultAppDocsDir(),
+        version: config.appDocs.version ?? packageVersion(),
+      });
+      wikis.set(wiki.describe().name, wiki);
+      for (const p of wiki.validate()) wikiProblems.push(`${p.note ?? "INDEX.md"}: ${p.message}`);
+    } catch (e) {
+      wikiProblems.push(e instanceof Error ? e.message : "the app docs wiki could not be read");
+    }
+  }
+
   return {
     llm,
     sources,
     engines,
+    ...(wikis.size > 0 ? { wikis } : {}),
+    ...(wikiProblems.length > 0 ? { wikiProblems } : {}),
     sourceDeadlineMs: config.sourceDeadlineMs,
     maxTurns: config.qaMaxTurns,
     judgeMaxTokens: config.qaJudgeMaxTokens,

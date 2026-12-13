@@ -23,6 +23,7 @@ import type { ForgeChangePort } from "../../ports/forge-change.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { KnowledgeStorePort } from "../../ports/knowledge-store.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
+import type { WikiPort } from "../../ports/wiki.js";
 import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { AlertService } from "../alerts/service.js";
@@ -147,6 +148,8 @@ export interface OperationServices {
   readonly knowledgeStore?: KnowledgeStorePort;
   /** The forge write side and the repositories a runbook change may target (spec 072 D4, D6). */
   readonly forgeChange?: ForgeChangeConfig;
+  /** Wikis the docs tools read, by name (spec 096, ADR-0081); absent or empty: the tools are off. */
+  readonly wikis?: ReadonlyMap<string, WikiPort>;
   /** The forge write side for agent fix pull requests; absent: the operation refuses (spec 117 D2). */
   readonly agentPr?: AgentPrConfig;
 }
@@ -379,6 +382,29 @@ export interface OperationEvidence<I, O> {
   readonly target: (input: I) => string;
   /** The result's own as-of time (ISO), or null when it has none. */
   readonly asOf?: (result: O) => string | null;
+  /**
+   * Set when the result is a document (spec 096 D4, ADR-0050 `documented`): the chunk is then a
+   * `document` chunk with this source, item id, title and version, not a `live` one. Returns null
+   * when this result is not citable (a not-found, or a navigation-only result).
+   */
+  readonly document?: (input: I, result: O) => DocumentEvidence | null;
+}
+
+/** What a document-citing operation says about the chunk its result becomes. */
+export interface DocumentEvidence {
+  /** The chunk's source name, for example `app-docs`. */
+  readonly source: string;
+  /** The item within the source: `<note>` or `<note>#<section>`. */
+  readonly itemId: string;
+  readonly title: string;
+  /** The version the citation carries (the app's release version). */
+  readonly version: string;
+  /** When the document was written; absent: the time of the call. */
+  readonly updatedAt?: string | null;
+  /** Where the item lives, for the citation's reference. */
+  readonly locator: string;
+  /** The text the model reads and may quote; absent: the redacted JSON of the result. */
+  readonly text?: string;
 }
 
 /** The as-of time of a result that carries an ISO `confirmedAt`; null when it has none. */

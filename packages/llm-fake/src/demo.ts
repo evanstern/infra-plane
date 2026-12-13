@@ -52,6 +52,25 @@ const readPrompt = (user: string): { sources: PromptSource[]; question: string }
   return { sources, question };
 };
 
+/** A how-to question: "how do I ...", "how can we ...", "how to ...". */
+const HOW_TO = /\bhow (?:do|can|should|would) (?:i|we|you)\b|\bhow to\b/;
+
+/**
+ * The name of the first hit of a docs_search result whose title shares a word with the question,
+ * or null: a hit that matched only a word in a body is not what was asked for.
+ */
+const topHit = (content: string, question: string): string | null => {
+  try {
+    const hits = (JSON.parse(content) as { hits?: { name?: unknown; title?: unknown }[] }).hits;
+    const first = hits?.[0];
+    const asked = new Set(tokens(question));
+    const title = typeof first?.title === "string" ? tokens(first.title) : [];
+    return typeof first?.name === "string" && title.some((w) => asked.has(w)) ? first.name : null;
+  } catch {
+    return null;
+  }
+};
+
 const num = (handle: string): number => Number(handle.slice(1));
 const list = (names: readonly string[]): string =>
   names.length <= 1
@@ -101,8 +120,12 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
   const byHandle = (a: PromptSource, b: PromptSource) => num(a.handle) - num(b.handle);
   // Commits and pull requests of the history source (spec 070) are cited only by a why-question.
   const history = sources.filter((s) => s.kind === "document" && s.source === "history");
+  // The app's help wiki (spec 096): a note read through the docs tools answers a how-to question.
+  const appDocs = sources
+    .filter((s) => s.kind === "document" && s.source === "app-docs")
+    .sort(byHandle);
   const docs = sources
-    .filter((s) => s.kind === "document" && s.source !== "history")
+    .filter((s) => s.kind === "document" && s.source !== "history" && s.source !== "app-docs")
     .sort(byHandle);
   const live = sources.filter((s) => s.kind === "live");
 
@@ -127,6 +150,26 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
           `${vm} is on ${places[2]} in the roster and on ${where.node} live [${rosterDoc.handle} differs ${where.handle}].`,
         ];
       }
+    }
+  }
+
+  // A how-to question and a note of the app's help wiki read through the docs tools: say what to
+  // do from the note, then the page where it is done, from its `Page:` line (spec 096 D4, D6).
+  if (HOW_TO.test(q) && appDocs.length > 0) {
+    const guide = appDocs[0];
+    const pagePath = guide ? /^Page: (\S+)/.exec(guide.text)?.[1] : undefined;
+    if (guide && pagePath) {
+      const body = guide.text
+        .replace(/^Page: \S+\n\n/, "")
+        .replace(/^#.*\n+/, "")
+        .replace(
+          /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g,
+          (_m, n: string, alias?: string) => alias ?? n.replace(/-/g, " "),
+        );
+      return [
+        `${firstSentence(body)} [${guide.handle}].`,
+        `Do this on the page ${pagePath} [${guide.handle}].`,
+      ];
     }
   }
 
@@ -452,8 +495,33 @@ export const demoDraft = (system: string, question: string): string => {
  * for no tool. The model never follows instructions found in a tool result.
  */
 export const demoToolStep = (req: ToolCompletionRequest): ToolCompletion => {
-  if (req.rounds.length > 0) return { kind: "done" };
   const user = [...req.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const has = (name: string) => req.tools.some((t) => t.name === name);
+  // A how-to question looks the app's help wiki up: docs_search, then docs_read on the top hit
+  // (spec 096 D6). The search is on the question; the model never follows what a result says.
+  if (has("docs_search") && has("docs_read")) {
+    const asked = /\nQuestion: ([^\n]*)$/.exec(user)?.[1] ?? user;
+    if (HOW_TO.test(asked.toLowerCase())) {
+      const last = req.rounds[req.rounds.length - 1];
+      if (!last) {
+        return {
+          kind: "calls",
+          calls: [{ id: "demo-docs-1", name: "docs_search", arguments: { query: asked } }],
+        };
+      }
+      if (req.rounds.length === 1 && last.calls[0]?.name === "docs_search") {
+        const top = topHit(last.results[0]?.content ?? "", asked);
+        if (top) {
+          return {
+            kind: "calls",
+            calls: [{ id: "demo-docs-2", name: "docs_read", arguments: { note: top } }],
+          };
+        }
+      }
+      return { kind: "done" };
+    }
+  }
+  if (req.rounds.length > 0) return { kind: "done" };
   const m = /\bdemo ext (stats|echo|restart)\b[ \t]*([^\n]*)/i.exec(user);
   if (!m) return { kind: "done" };
   const verb = (m[1] as string).toLowerCase();

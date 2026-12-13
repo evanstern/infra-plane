@@ -68,6 +68,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                     | Accepted           |
 | [0075](0075-runbook-host-commands.md)                  | Runbook host commands, an operator-only exception to the no-arbitrary-command rule       | Accepted           |
 | [0080](0080-chat-approval-without-raw-change.md)       | Chat approval of a non-destructive plan without opening the raw change                   | Accepted           |
+| [0081](0081-bundled-app-docs-source.md)                | Bundled app docs as a wiki the assistant reads through tools                             | Accepted           |
 | [0085](0085-audit-repeated-reads-once-per-window.md)   | Audit repeated reads once per window                                                     | Accepted           |
 | [0090](0090-hypervisor-as-metrics-source.md)           | The hypervisor is a health metrics source; history stays on the hypervisor port          | Accepted           |
 | [0091](0091-hypervisor-storage-pools-as-volumes.md)    | A hypervisor's storage pools are storage-port volumes; history is an optional capability | Accepted           |
