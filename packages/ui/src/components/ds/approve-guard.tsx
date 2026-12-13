@@ -17,7 +17,7 @@ export interface ApproveGuardProps {
   busy?: boolean;
   /**
    * Why Approve is disabled, in text, while the caller's own condition is unmet (the chat block:
-   * "Open the raw change to enable Approve"). Set means disabled; it is shown under the buttons.
+   * a plan with a warning goes to the plan page). Set means disabled; it is shown under the buttons.
    */
   blockedReason?: string;
   /** The global cmd+Enter shortcut; off in a chat block, where several guards share a page. */

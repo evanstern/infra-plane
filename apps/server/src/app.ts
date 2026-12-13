@@ -66,16 +66,18 @@ import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { type BuiltCredentials, buildCredentials } from "./credentials-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDeployWiring } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
+import { buildEntityNames } from "./entity-names.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { buildGateway } from "./gateway-wiring.js";
-import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
+import { type BuiltHostPorts, buildHostCommand, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -163,9 +165,12 @@ export const buildDomainServices = (
     | "network"
     | "provisioning"
     | "iacRunners"
+    | "credentials"
   > & {
     readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
+    /** The runbook host-command port (spec 119); undefined builds it from the configuration. */
+    readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
@@ -202,6 +207,8 @@ export const buildDomainServices = (
   drillJob: JobKind | null;
   /** The host-facts and host-actions ports (spec 063), shared by the gate and hygiene; null without hygiene. */
   hostPorts: BuiltHostPorts | null;
+  /** The runbook host-command port (spec 119, ADR-0075); null when IP_RUNBOOK_COMMANDS is unset. */
+  hostCommand: import("@infra-plane/core").HostCommandPort | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
@@ -210,6 +217,8 @@ export const buildDomainServices = (
   provisioning: ProvisioningWiring | null;
   /** The deploy runners, for each stack's check mode (spec 073); null with `deploys`. */
   deployRunners: DeployRunners | null;
+  /** The credential broker (spec 115); null when `deps.credentials` was given. Start-up registers its job. */
+  credentials: BuiltCredentials | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -255,6 +264,7 @@ export const buildDomainServices = (
           store: deps.store,
           backups,
           vms: inventory,
+          hypervisor: deps.hypervisor,
           ...(expiry ? { expiry } : {}),
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
@@ -267,6 +277,13 @@ export const buildDomainServices = (
     deps.hostPorts === undefined
       ? buildHostPorts(deps.config, { clock: deps.clock, store: deps.store })
       : deps.hostPorts;
+  const hostCommand =
+    deps.hostCommand === undefined
+      ? buildHostCommand(deps.config, {
+          clock: deps.clock,
+          hostAccess: hostPorts?.hostAccess,
+        })
+      : deps.hostCommand;
   const drills = buildDrills(deps.config, {
     store: deps.store,
     clock: deps.clock,
@@ -297,9 +314,15 @@ export const buildDomainServices = (
       });
   const provisioningService = deps.provisioning ?? provisioningWiring?.service;
   const backupSkip = deps.backupSkip ?? buildBackupSkip(deps);
+  // Credential broker (spec 115): one service for the gate's applies, the forge ports and Settings.
+  const builtCredentials = deps.credentials
+    ? null
+    : buildCredentials(deps.config, { store: deps.store, audit: deps.audit, clock: deps.clock });
+  const credentialService = deps.credentials ?? builtCredentials?.service;
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
+    ...(credentialService ? { credentials: credentialService } : {}),
     backupSkip,
     audit: deps.audit,
     clock: deps.clock,
@@ -323,6 +346,7 @@ export const buildDomainServices = (
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
+    ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -347,10 +371,12 @@ export const buildDomainServices = (
     drills,
     drillJob: drills ? drills.job({ gate, backups }) : null,
     hostPorts,
+    hostCommand,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
     provisioning: provisioningWiring,
     deployRunners: deployWiring?.runners ?? null,
+    credentials: builtCredentials,
   };
 };
 
@@ -366,8 +392,11 @@ export const buildQaService = (
    * Qa. Absent: no tool phase. Even when given, a model without `toolCalling` never uses it.
    */
   services?: () => OperationServices,
+  /** Names the estate knows, for entity-aware retrieval (spec 091). */
+  entityNames?: () => Promise<readonly string[]>,
 ): Qa =>
   createQa({
+    ...(entityNames ? { entityNames } : {}),
     ...(services
       ? { tools: { registry: operationRegistry, services, toolSet: CHAT_BASE_TOOL_SET } }
       : {}),
@@ -380,6 +409,12 @@ export const buildQaService = (
     clock: deps.clock,
     onJudgeError: ({ answerId, code }) =>
       console.error(`level-3 judge stopped: answer ${answerId}, ${code}`),
+    onJudgeUnparsed: ({ answerId, handle, empty, reply }) =>
+      console.warn(
+        `level-3 judge reply not understood: answer ${answerId}, ${handle}, ${
+          empty ? "empty" : JSON.stringify(reply)
+        }`,
+      ),
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
@@ -405,10 +440,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     drills?: BuiltDrills | null;
     drillJob?: JobKind | null;
     hostPorts?: BuiltHostPorts | null;
+    hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
     provisioning?: ProvisioningWiring | null;
     deployRunners?: DeployRunners | null;
+    credentials?: BuiltCredentials | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -513,6 +550,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const driftChecks = deps.driftChecks ?? builtDriftChecks?.service;
   const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
   const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
+  const runbookHostCommand = domain.hostCommand ?? deps.hostCommand ?? null;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -522,6 +560,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           store: deps.store,
           backups,
           vms: domain.inventory,
+          hypervisor: deps.hypervisor,
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
           ...(expiry ? { expiry } : {}),
@@ -653,7 +692,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         })
       : undefined);
   dependencyWiring.bindCatalog(catalog);
-  const capture = deps.capture ?? buildCaptureServices(deps.config);
+  const credentials = deps.credentials ?? domain.credentials?.service;
+  const capture =
+    deps.capture ?? buildCaptureServices(deps.config, credentials ? { credentials } : {});
   // Incidents (spec 066): handed in by start-up, or built here over the Inbox and the model.
   const builtIncidents = deps.incidents
     ? null
@@ -741,7 +782,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     });
   // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
   deps.reportBinding?.bind(reports);
-  const qaService: Qa = deps.qaService ?? buildQaService(deps, qaPorts, () => services);
+  const qaService: Qa =
+    deps.qaService ??
+    buildQaService(
+      deps,
+      qaPorts,
+      () => services,
+      buildEntityNames({ inventory: domain.inventory, ...(catalog ? { catalog } : {}) }),
+    );
   const documents = createDocumentService({
     sources: qaPorts.sources,
     deadlineMs: qaPorts.sourceDeadlineMs,
@@ -779,6 +827,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(driftChecks ? { driftChecks } : {}),
     ...(reconciler ? { reconciler } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(credentials ? { credentials } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(provisioning ? { provisioning } : {}),
@@ -825,6 +874,19 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     // Executable runbooks (spec 118): runs are records; every step is an operation call.
     runbooks: createRunbookService({
       store: deps.store,
+      ...(runbookHostCommand
+        ? {
+            hostCommands: {
+              on: true,
+              account: async (entity: string) => {
+                await runbookHostCommand.refresh?.();
+                return (
+                  runbookHostCommand.targets().find((t) => t.entity === entity)?.account ?? null
+                );
+              },
+            },
+          }
+        : {}),
       documents,
       registry: operationRegistry,
       services: () => services,
@@ -843,6 +905,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         timeZone: deps.config.timeZone,
         jobServices: reports.jobServices(),
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
+        ...((deps.credentialsJob ?? domain.credentials?.job)
+          ? { credentialsJob: (deps.credentialsJob ?? domain.credentials?.job) as JobKind }
+          : {}),
         ...((deps.expiryJob ?? domain.builtExpiry?.job)
           ? { expiryJob: (deps.expiryJob ?? domain.builtExpiry?.job) as JobKind }
           : {}),

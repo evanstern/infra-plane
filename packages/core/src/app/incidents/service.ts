@@ -636,6 +636,7 @@ export const createIncidentService = (opts: IncidentServiceOptions): IncidentSer
     }
     await opts.audit
       ?.record({
+        kind: "change",
         actor: { kind: "system" },
         surface: "system",
         tool: "incident.postmortem_draft",
@@ -1081,6 +1082,7 @@ export const createIncidentService = (opts: IncidentServiceOptions): IncidentSer
         );
         await opts.audit
           ?.record({
+            kind: "change",
             actor: system,
             surface: "system",
             tool: "incident.auto_join",

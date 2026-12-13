@@ -27,3 +27,7 @@ adapter uses. It exists so the hypervisor contract suite runs without a real hos
   `usb0`; `GET .../rrddata` serves 60, 48 and 56 points for hour, day and week with a gap at the
   start; `PUT .../resize` takes an absolute `size=NG` and refuses a shrink.
 - `GET /nodes/pve-b/hardware/pci` answers 403 so the address fallback is exercised.
+
+Spec 108: `GET /nodes/{node}/storage` also serves `shared` and per-pool `total`/`used`;
+`GET /nodes/{node}/storage/{storage}/rrddata` serves a month of daily points; `offlineNodes` makes
+`GET /nodes` report a node offline.

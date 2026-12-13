@@ -2,7 +2,9 @@
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // From the Docs tab of the stopped VM demo-off (9004) it runs the demo runbook "Runbook: snapshot a
 // VM": two read steps, one write step that proposes a plan (a snapshot, which leaves the VM
-// stopped and on node-b), and one block that cannot run. The snapshot name is unique per run, so a
+// stopped and on node-b), one host command ("uptime" on the VM, through the fake host command
+// adapter) that is previewed, proposed as a plan, approved and applied like any write (spec 119),
+// and one block that cannot run. The snapshot name is unique per run, so a
 // second walk on the same stack does not collide. CI only; not run locally.
 import { expect, type Page, test } from "@playwright/test";
 
@@ -36,11 +38,12 @@ test.describe("runbooks walk", () => {
     await form.getByLabel("snapshot").fill(SNAPSHOT);
     await form.getByRole("button", { name: "Start run" }).click();
 
-    // The run page: three runnable steps and the one that cannot run.
+    // The run page: four runnable steps and the one that cannot run.
     await expect(page).toHaveURL(/\/agents\/runbooks\/.+\?run=/);
     await expect(page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
-    await expect(page.locator("[data-slot=runbook-step]")).toHaveCount(4);
-    await expect(step(page, 3)).toContainText("This step cannot run");
+    await expect(page.locator("[data-slot=runbook-step]")).toHaveCount(5);
+    await expect(step(page, 4)).toContainText("This step cannot run");
+    await expect(step(page, 3).locator("[data-slot=command-text]")).toContainText("uptime");
 
     // Consecutive reads run on and stop before the write.
     await page.getByRole("button", { name: "Run to next write" }).click();
@@ -66,9 +69,29 @@ test.describe("runbooks walk", () => {
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
-    // Back on the run, the step records the plan's final state and the run is finished.
+    // Back on the run, the step records the plan's final state.
     await page.goto(runUrl);
     await expect(step(page, 2)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
+
+    // The host command previews its host, account and exact text; confirming proposes a plan.
+    await step(page, 3).getByRole("button", { name: "Run step" }).click();
+    const preview = step(page, 3).locator("[data-slot=command-preview]");
+    await expect(preview).toContainText("uptime");
+    await expect(preview).toContainText("vm:9004");
+    await step(page, 3).getByRole("button", { name: "Confirm and propose the plan" }).click();
+    await expect(step(page, 3)).toHaveAttribute("data-state", "waiting-plan");
+    await step(page, 3).getByRole("link", { name: "Open the plan to approve it" }).click();
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
+
+    // The run shows the exit code and the output, and is finished.
+    await page.goto(runUrl);
+    await expect(step(page, 3)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
+    await expect(step(page, 3).locator("[data-slot=exit-code]")).toContainText("0");
+    await expect(step(page, 3).locator("[data-slot=output-stdout]")).toContainText("load average");
     await expect(page.locator("[data-slot=run-banner]")).toContainText("Run finished");
 
     // The Timeline shows the run as one item.

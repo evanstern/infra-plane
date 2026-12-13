@@ -4,6 +4,7 @@ import type { InventoryService, InventorySnapshot } from "../src/app/inventory.j
 import type { SubjectsConfig } from "../src/domain/backups.js";
 import { GateError } from "../src/domain/plan.js";
 import type { RestoreProof } from "../src/domain/restore-proof.js";
+import type { SubjectKey } from "../src/ports/backup-source.js";
 import type { Vm } from "../src/ports/hypervisor.js";
 import { agent, operator } from "./support/harness.js";
 import { createMiniStore } from "./support/mini-store.js";
@@ -367,5 +368,88 @@ describe("restore proofs", () => {
   it("refuses a malformed key", async () => {
     const { svc } = setup();
     expect(await codeOf(svc.recordProof(operator, "web", proofInput()))).toBe("bad-input");
+  });
+});
+
+describe("scheduled jobs (spec 109)", () => {
+  const job = (id: string, subjects: SubjectKey[], enabled = true) => ({
+    id,
+    enabled,
+    schedule: "02:00",
+    storage: "backups",
+    retention: "keep-last=3",
+    subjects,
+    selection: "list" as const,
+  });
+  const jobsOf = (key: string, svc: ReturnType<typeof setup>["svc"]) => subjectOf(svc, key)?.jobs;
+
+  it("flags a VM the source lists as uncovered", async () => {
+    const { svc, hv } = setup();
+    hv.jobs = { jobs: [job("j1", ["vm:101"])], uncovered: ["vm:102"] };
+    await svc.refreshNow();
+    expect(subjectOf(svc, "vm:102")?.flags).toContain("unscheduled");
+    expect(subjectOf(svc, "vm:101")?.flags).not.toContain("unscheduled");
+  });
+
+  it("flags a VM that only a disabled job lists", async () => {
+    const { svc, hv } = setup();
+    hv.jobs = {
+      jobs: [job("j1", ["vm:101", "vm:102"]), job("j2", ["vm:102"], false)],
+      uncovered: [],
+    };
+    await svc.refreshNow();
+    expect(subjectOf(svc, "vm:102")?.flags).not.toContain("unscheduled");
+    hv.jobs = { jobs: [job("j1", ["vm:101"]), job("j2", ["vm:102"], false)], uncovered: [] };
+    await svc.refreshNow();
+    expect(subjectOf(svc, "vm:102")?.flags).toContain("unscheduled");
+    expect(jobsOf("vm:102", svc)?.map((j) => [j.id, j.enabled])).toEqual([["j2", false]]);
+  });
+
+  it("does not flag a covered VM and serves the covering jobs", async () => {
+    const { svc, hv } = setup();
+    hv.jobs = { jobs: [job("j1", ["vm:101", "vm:102"])], uncovered: [] };
+    await svc.refreshNow();
+    expect(subjectOf(svc, "vm:101")?.flags).not.toContain("unscheduled");
+    expect(jobsOf("vm:101", svc)).toEqual([
+      {
+        id: "j1",
+        sourceName: "hv",
+        enabled: true,
+        schedule: "02:00",
+        storage: "backups",
+        retention: "keep-last=3",
+        selection: "list",
+      },
+    ]);
+  });
+
+  it("adds no flag and no jobs for a source without the jobs capability", async () => {
+    const { svc } = setup();
+    await svc.refreshNow();
+    expect(svc.state().subjects.some((s) => s.flags.includes("unscheduled"))).toBe(false);
+    expect(svc.state().subjects.every((s) => s.jobs.length === 0)).toBe(true);
+    expect(svc.state().sources.every((s) => !s.schedules)).toBe(true);
+  });
+
+  it("never flags a service or a VM that is not in the inventory", async () => {
+    const { svc, hv } = setup();
+    hv.jobs = { jobs: [], uncovered: [] };
+    await svc.refreshNow();
+    expect(subjectOf(svc, "service:db")?.flags).not.toContain("unscheduled");
+    expect(subjectOf(svc, "vm:9999")?.flags).not.toContain("unscheduled");
+    expect(subjectOf(svc, "vm:101")?.flags).toContain("unscheduled");
+    expect(svc.state().sources.find((s) => s.name === "hv")?.schedules).toBe(true);
+  });
+
+  it("keeps the last jobs when a jobs read fails, and keeps the backups", async () => {
+    const { svc, hv } = setup();
+    hv.jobs = { jobs: [job("j1", ["vm:101"])], uncovered: ["vm:102"] };
+    await svc.refreshNow();
+    hv.jobsDown = true;
+    await svc.refreshNow();
+    expect(subjectOf(svc, "vm:102")?.flags).toContain("unscheduled");
+    expect(jobsOf("vm:101", svc)).toHaveLength(1);
+    expect(subjectOf(svc, "vm:101")?.newest?.id).toBe("hv:1");
+    expect(svc.state().sources.find((s) => s.name === "hv")?.reachable).toBe(true);
   });
 });

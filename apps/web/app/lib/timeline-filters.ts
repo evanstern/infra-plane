@@ -19,6 +19,8 @@ export interface TimelineFilters {
   entity: string;
   kinds: TimelineKind[];
   actor: string;
+  /** The text search (spec 099 D6). */
+  q: string;
 }
 
 const isWindow = (v: string | null): v is WindowId => WINDOWS.some((w) => w.id === v);
@@ -36,6 +38,7 @@ export function filtersFromParams(params: URLSearchParams): TimelineFilters {
     entity: params.get("entity") ?? "",
     kinds: [...new Set(kinds)],
     actor: params.get("actor") ?? "",
+    q: params.get("q") ?? "",
   };
 }
 
@@ -47,6 +50,7 @@ export function filtersToParams(f: TimelineFilters): URLSearchParams {
   if (f.entity) p.set("entity", f.entity);
   for (const k of f.kinds) p.append("kind", k);
   if (f.actor) p.set("actor", f.actor);
+  if (f.q) p.set("q", f.q);
   return p;
 }
 
@@ -59,6 +63,7 @@ export interface TimelineRequest {
   entity?: string;
   kind?: string[];
   actor?: string;
+  q?: string;
   cursor?: string | null;
 }
 
@@ -77,5 +82,6 @@ export function requestFromFilters(
     ...(entity ? { entity } : {}),
     ...(f.kinds.length > 0 ? { kind: f.kinds } : {}),
     ...(f.actor ? { actor: f.actor } : {}),
+    ...(f.q.trim() ? { q: f.q.trim() } : {}),
   };
 }

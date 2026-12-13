@@ -1,5 +1,6 @@
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
 import {
   ApiError,
@@ -39,6 +40,16 @@ export function SchedulesSection({ initial }: { initial: ScheduleList }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => setList(initial), [initial]);
+
+  // `/agents?new=schedule` opens the form (spec 100 D3), also when the link is followed again.
+  const { search, key } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` re-opens the form on a repeated link.
+  useEffect(() => {
+    if (new URLSearchParams(search).get("new") === "schedule") {
+      setFormErrors({});
+      setCreating(true);
+    }
+  }, [search, key]);
 
   const refresh = useCallback(async () => {
     setList(await getSchedules());
@@ -150,7 +161,7 @@ export function SchedulesSection({ initial }: { initial: ScheduleList }) {
   return (
     <section aria-labelledby="schedules-heading" className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="schedules-heading" className="text-lg font-semibold">
+        <h2 id="schedules-heading" tabIndex={-1} className="text-lg font-semibold outline-none">
           Schedules
         </h2>
         {creating ? null : (

@@ -35,6 +35,8 @@ export interface SessionRecord extends StoredRecord {
   readonly subject: string;
   readonly issuer: string;
   readonly displayName: string;
+  /** The `name` or `preferred_username` claim; the actor's name on new audit entries (spec 099). */
+  readonly name?: string;
   /** Kept only as the id_token_hint for the provider's end-session URL. */
   readonly idToken: string;
   readonly expiresAt: string;
@@ -71,6 +73,7 @@ export const operatorActor = (s: SessionRecord): Actor => ({
   kind: "operator",
   subject: s.subject,
   issuer: s.issuer,
+  ...(s.name === undefined || s.name === "" ? {} : { name: s.name }),
 });
 
 export const operatorView = (s: SessionRecord): OperatorView => ({
@@ -117,6 +120,7 @@ export const createSessionManager = (opts: {
         subject: identity.subject,
         issuer: identity.issuer,
         displayName: identity.displayName,
+        ...(identity.name === undefined ? {} : { name: identity.name }),
         idToken: identity.idToken,
         expiresAt: new Date(now.getTime() + SESSION_LIFETIME_MS).toISOString(),
         lastSeenAt: now.toISOString(),
@@ -196,6 +200,7 @@ export const requireSession: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const session = await lookupSession(c);
   if (!session) {
     await c.get("services").audit.record({
+      kind: "change",
       actor: { kind: "anonymous" },
       surface: "ui",
       tool: `${c.req.method} ${c.req.path}`,
@@ -234,6 +239,7 @@ export const requireCsrf =
     else if (!safeEqual(presented, session.csrfToken)) reason = "CSRF token does not match";
     if (reason !== null) {
       await audit.record({
+        kind: "change",
         actor: operatorActor(session),
         surface: "ui",
         tool: `${c.req.method} ${c.req.path}`,
