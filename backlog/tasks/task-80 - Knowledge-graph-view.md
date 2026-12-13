@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:04:06Z'
+updated_date: '2026-12-13T06:23:03Z'
 labels:
   - roadmap
   - slice
@@ -29,12 +29,12 @@ ordinal: 79000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Contracts, a knowledge-graph source port and a pure front matter parser exist; a document's front matter entities list is read, and broken or oversized front matter declares nothing
-- [ ] #2 The knowledge-graph service returns the focus, its neighbours to depth 1 or 2, engine edges and documents linked as declared, catalog or search; only the focused entity is searched, personal and live sources never are, a late or failing source is named in skipped, and entities and documents are capped with the rest counted
-- [ ] #3 get_knowledge_graph (read, default agent set, audited) and GET /api/knowledge-graph exist; focus is the authorization resource and the result is cut to the caller's scope
-- [ ] #4 IP_KNOWLEDGE_GRAPH (fake or unset, fake refused in production) is wired in the server, the fake adapter and demo documents exist, and the demo compose sets it
-- [ ] #5 /estate/map has a Documents mode with a focus picker, depth 1 or 2 and a Show guesses toggle; documents are a distinct node kind, declared and catalog links are solid, guesses dashed; clicking an entity refocuses; narrow screens keep a list form; entity pages link Open in map
-- [ ] #6 ADR-0125, spec 132 (spec, plan, tasks), docs/knowledge-graph.md and the docs/deploy.md row are written
+- [x] #1 Contracts, a knowledge-graph source port and a pure front matter parser exist; a document's front matter entities list is read, and broken or oversized front matter declares nothing
+- [x] #2 The knowledge-graph service returns the focus, its neighbours to depth 1 or 2, engine edges and documents linked as declared, catalog or search; only the focused entity is searched, personal and live sources never are, a late or failing source is named in skipped, and entities and documents are capped with the rest counted
+- [x] #3 get_knowledge_graph (read, default agent set, audited) and GET /api/knowledge-graph exist; focus is the authorization resource and the result is cut to the caller's scope
+- [x] #4 IP_KNOWLEDGE_GRAPH (fake or unset, fake refused in production) is wired in the server, the fake adapter and demo documents exist, and the demo compose sets it
+- [x] #5 /estate/map has a Documents mode with a focus picker, depth 1 or 2 and a Show guesses toggle; documents are a distinct node kind, declared and catalog links are solid, guesses dashed; clicking an entity refocuses; narrow screens keep a list form; entity pages link Open in map
+- [x] #6 ADR-0125, spec 132 (spec, plan, tasks), docs/knowledge-graph.md and the docs/deploy.md row are written
 - [ ] #7 Unit, server, API and web tests and an e2e spec against the demo pass; pnpm check is green
 <!-- AC:END -->
 
@@ -42,4 +42,6 @@ ordinal: 79000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives in the Estate map view: the dependency map of TASK-47 with documents added (docs/design/product/SPEC.md section 14.3). Uses the structured-graph rendering of the diagram block (TASK-95); no model-written diagrams.
+
+Built on spec 132 / ADR-0125. Open: operator card W5-OC-1 (recommendation built). AC 7 open: store-postgres tests need Docker (not available here) and the e2e spec was not run locally. Follow-up card TASK-152 (Akashic adapter).
 <!-- SECTION:NOTES:END -->
