@@ -4,8 +4,12 @@
 import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
+  AUDIT_EXPORT_DOCS_PAGE,
+  type AuditExportConfig,
+  type AuditExportContent,
   type AuthzBindingInput,
   alertsConfigSchema,
+  auditExportConfigSchema,
   authzBindingInputSchema,
   type BackupSkipEntry,
   backupSkipFileSchema,
@@ -509,6 +513,15 @@ export interface Config {
   readonly planTtlMinutes: number;
   /** Seconds a successful read is written to the audit log once per key; 0 writes all (IP_AUDIT_READ_WINDOW_SEC). */
   readonly auditReadWindowSec: number;
+  /**
+   * The audit span export (spec 123, ADR-0111): the file's settings, the baseline the app's
+   * record is layered over (null when IP_AUDIT_EXPORT_FILE is unset), and whether tool arguments
+   * are exported (IP_AUDIT_EXPORT_CONTENT; "off" by default, never set from the app).
+   */
+  readonly auditExport: {
+    readonly file: AuditExportConfig | null;
+    readonly content: AuditExportContent;
+  };
   /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
   readonly timeZone: string;
   readonly hypervisor:
@@ -861,6 +874,12 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 120" })
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
+  // The audit span export (spec 123): a YAML or JSON file of push settings (the baseline for the
+  // app's own record), and whether tool arguments go with the spans. See docs/audit-export.md.
+  IP_AUDIT_EXPORT_FILE: optional,
+  IP_AUDIT_EXPORT_CONTENT: z
+    .enum(["off", "args"], { error: 'must be "off" or "args" (see docs/audit-export.md)' })
+    .default("off"),
   IP_AUDIT_READ_WINDOW_SEC: z.coerce
     .number({
       error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
@@ -2029,6 +2048,45 @@ const readWikisFile = (
     out.push(parsed.data);
   });
   return problems.length > start ? [] : out;
+};
+
+/**
+ * Parses and checks the audit export file (spec 123): YAML or JSON, one object. Every problem
+ * names the file and the key, and ends with the docs page, so a bad file fails at start-up with
+ * where to look. A header holds a secret reference (an environment variable name or a file path),
+ * never a value; a key named `value` is refused by the strict schema.
+ */
+const readAuditExportFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): AuditExportConfig | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_AUDIT_EXPORT_FILE: ${file}: ${where}${msg}; see ${AUDIT_EXPORT_DOCS_PAGE}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file));
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return null;
+  }
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    add("", "must be one object of settings");
+    return null;
+  }
+  const parsed = auditExportConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.join(".");
+      add(`${key}${key ? ": " : ""}`, issue.message);
+    }
+    return null;
+  }
+  return problems.length > start ? null : parsed.data;
 };
 
 const mcpSourcesFileSchema = z
@@ -3820,6 +3878,10 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     e.IP_MCP_SOURCES_FILE === undefined
       ? []
       : (readMcpSources(e.IP_MCP_SOURCES_FILE, read, values, fakeSource !== null, problems) ?? []);
+  const auditExportFile =
+    e.IP_AUDIT_EXPORT_FILE === undefined
+      ? null
+      : readAuditExportFile(e.IP_AUDIT_EXPORT_FILE, read, problems);
   const wikis = e.IP_WIKIS_FILE === undefined ? [] : readWikisFile(e.IP_WIKIS_FILE, read, problems);
   const evalSets =
     e.IP_EVAL_SETS === undefined
@@ -4521,6 +4583,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
     auditReadWindowSec: e.IP_AUDIT_READ_WINDOW_SEC,
+    auditExport: { file: auditExportFile, content: e.IP_AUDIT_EXPORT_CONTENT },
     timeZone: e.IP_TIMEZONE,
     hypervisor,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,

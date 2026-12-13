@@ -8,6 +8,7 @@ export * from "./app/alerts/routing.js";
 export * from "./app/alerts/service.js";
 export * from "./app/alerts/types.js";
 export * from "./app/assist/index.js";
+export * from "./app/audit-export/index.js";
 export * from "./app/audit-service.js";
 export * from "./app/audit-spans.js";
 export * from "./app/authz/index.js";

@@ -27,6 +27,7 @@ import type { WikiPort } from "../../ports/wiki.js";
 import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { AlertService } from "../alerts/service.js";
+import type { AuditExportService } from "../audit-export/service.js";
 import type { AuditService } from "../audit-service.js";
 import type { AuthorizationService } from "../authz/service.js";
 import type { BackupSkipService } from "../backups/skip-list.js";
@@ -157,6 +158,8 @@ export interface OperationServices {
   readonly wikis?: ReadonlyMap<string, WikiPort>;
   /** The configured wikis and their settings (spec 121); absent: wiki_list and the writes are off. */
   readonly wikiConfig?: WikiConfigService;
+  /** The audit span push settings and cursor (spec 123); absent: audit_export_status and the writes are off. */
+  readonly auditExport?: AuditExportService;
   /** Search and fetch over the knowledge sources (spec 120); absent or empty: the tools are off. */
   readonly knowledge?: KnowledgeService;
   /** The forge write side for agent fix pull requests; absent: the operation refuses (spec 117 D2). */

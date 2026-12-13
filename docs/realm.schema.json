@@ -170,6 +170,9 @@
     },
     "wikis": {
       "description": "Wikis the docs tools read besides the bundled help wiki. Same content as the file named by IP_WIKIS_FILE (docs/wikis.md)."
+    },
+    "auditExport": {
+      "description": "Where the audit log is pushed as OpenTelemetry spans (headers by secret reference). Same content as the file named by IP_AUDIT_EXPORT_FILE (docs/audit-export.md)."
     }
   },
   "required": ["version"],

@@ -24,6 +24,7 @@ const SETTINGS_ALL = [
   /^\/mcp-upstreams(\/|$)/,
   /^\/host-access(\/|$)/,
   /^\/wikis(\/|$)/,
+  /^\/audit-export(\/|$)/,
   /^\/realm(\/|$)/,
 ];
 /** Settings that other pages read: only a write needs `settings.manage`. */
@@ -40,7 +41,7 @@ const LISTS = [
   /^\/inventory(\/events)?$/,
   /^\/inbox(\/quiet)?$/,
   /^\/timeline$/,
-  /^\/audit$/,
+  /^\/audit(\/export)?$/,
   /^\/runbooks\/runs$/,
   /^\/agents\/runs$/,
   /^\/runtime\/hosts$/,

@@ -50,4 +50,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "authz-binding",
   "authz-person",
   "wiki",
+  "audit-export",
+  "audit-export-state",
 ];

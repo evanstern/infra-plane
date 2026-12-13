@@ -8,6 +8,7 @@ import type {
   AgentRunService,
   AgentRuntimeService,
   AlertService,
+  AuditExportService,
   AuditService,
   AuthorizationService,
   BackupService,
@@ -111,6 +112,8 @@ export interface ApiServices {
   readonly realm?: RealmView;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** The audit span export settings and push state (spec 123); the server always builds it. */
+  readonly auditExport?: AuditExportService;
   /** Wiki settings (spec 121); the server always builds it. */
   readonly wikiConfig?: WikiConfigService;
   /** The backup skip list (spec 081); the server always builds it. */

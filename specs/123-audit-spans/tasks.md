@@ -6,7 +6,7 @@ Commit each task as `TASK-86 T0xx: <summary>`. Tests first.
 - [x] T001 ADR-0111 (Proposed) and README row
 - [x] T002 Tests, then build: span projection (semconv map, deterministic ids, content switch)
 - [x] T003 Tests, then build: exporter port, otlp-http and fake adapters
-- [ ] T004 Tests, then build: config + realm section, settings records and operations, export job
+- [x] T004 Tests, then build: config + realm section, settings records and operations, export job
       with cursor and settle window, API routes and Cedar
 - [ ] T005 Tests, then build: Audit page "Export spans", Settings "Audit export"; demo; e2e walk
 - [ ] T006 Approval guard: audit each approval surface, record findings in the spec notes, fix the

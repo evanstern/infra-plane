@@ -201,6 +201,8 @@ export type GateErrorCode = Extract<
   | "wiki.conflict"
   | "wiki.not_found"
   | "wiki.invalid"
+  | "audit_export.conflict"
+  | "audit_export.invalid"
   | "incident.not_found"
   | "incident.conflict"
   | "incident.invalid"

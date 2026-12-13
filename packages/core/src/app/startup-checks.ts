@@ -54,6 +54,9 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "authz-person": ["conditionalWrite"],
   // One record per configured wiki, edited in place; a remove is a tombstone (spec 121).
   wiki: ["conditionalWrite"],
+  // The push settings and the push cursor are each one record edited in place (spec 123).
+  "audit-export": ["conditionalWrite"],
+  "audit-export-state": ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

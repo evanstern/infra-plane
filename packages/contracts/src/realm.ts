@@ -217,6 +217,14 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     description: "Wikis the docs tools read besides the bundled help wiki.",
     doc: "docs/wikis.md",
   },
+  {
+    section: "auditExport",
+    variable: "IP_AUDIT_EXPORT_FILE",
+    kind: "json",
+    description:
+      "Where the audit log is pushed as OpenTelemetry spans (headers by secret reference).",
+    doc: "docs/audit-export.md",
+  },
 ];
 
 /** The manifest key for a section's variable, or null. */

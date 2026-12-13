@@ -1,5 +1,6 @@
 // Test harness: createApp over the in-memory store, the fake hypervisor and the REAL OIDC adapter
 // against the fake issuer. Only localhost and example.internal appear here.
+
 import { createArchiveBackupSource } from "@infra-plane/backup-archive";
 import { createHypervisorBackupSource } from "@infra-plane/backup-hypervisor";
 import {
@@ -59,6 +60,7 @@ import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { buildBackupSkip, createApp } from "../src/app.js";
+import { type BuiltAuditExport, buildAuditExport } from "../src/audit-export-wiring.js";
 import { buildAuthorization } from "../src/authz-wiring.js";
 import { loadConfig } from "../src/config.js";
 import { type BuiltCredentials, buildCredentials } from "../src/credentials-wiring.js";
@@ -116,6 +118,8 @@ export interface Harness {
   /** The authorization service the app serves (`legacy` unless IP_AUTHZ=cedar was configured). */
   readonly authz: import("@infra-plane/core").AuthorizationService;
   readonly clock: () => Date;
+  /** The audit span export the app serves (spec 123), with its in-memory `fake` exporter. */
+  readonly auditExport: BuiltAuditExport;
   /** The credential broker built from the config (spec 115); its fakes are set under `IP_BROKER_*=fake`. */
   readonly credentials: BuiltCredentials;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
@@ -474,7 +478,9 @@ export const startHarness = async (
     agentKeys: createAgentKeyService(store, clock),
   });
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
+  const auditExport = buildAuditExport({ store, clock, config });
   const app = createApp({
+    auditExport: auditExport.service,
     authz,
     gatewayHolder,
     ...agent,
@@ -558,6 +564,7 @@ export const startHarness = async (
 
   return {
     app,
+    auditExport,
     store,
     identity,
     issuer,

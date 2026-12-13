@@ -172,6 +172,17 @@ export const ERROR_CODES = {
     retryable: false,
     message: "Those wiki settings are not valid.",
   },
+  // Audit export settings (spec 123).
+  "audit_export.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The audit export settings changed; reload and try again.",
+  },
+  "audit_export.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those audit export settings are not valid.",
+  },
   // Incidents and postmortem drafts (spec 066).
   "incident.not_found": {
     status: 404,

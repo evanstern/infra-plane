@@ -72,6 +72,8 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "wiki.conflict": [409, false],
   "wiki.not_found": [404, false],
   "wiki.invalid": [400, false],
+  "audit_export.conflict": [409, false],
+  "audit_export.invalid": [400, false],
   "expiry.conflict": [409, false],
   "expiry.invalid": [400, false],
   "expiry.not_configured": [409, false],
