@@ -338,6 +338,8 @@ export const createAuthorizationService = (
   const denied: AuthorizationService["denied"] = async (actor, action, resource, d, info) => {
     const err = refusal(action, resource, d);
     await audit.record({
+      // A denial is a refusal, recorded as a change (ADR-0085).
+      kind: "change",
       actor,
       surface: info.surface,
       tool: "authz.denied",

@@ -170,6 +170,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
     const { tier } = parseInput(setAgentKeyTierRequestSchema, await readBody(c));
     const key = await agentKeys.setTier(id, tier);
     await audit.record({
+      kind: "change",
       actor,
       surface: "ui",
       tool: "agent_key.set_tier",
