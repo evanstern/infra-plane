@@ -199,6 +199,7 @@ import {
   provisioningProfilesResponseSchema,
   type QueryDraft,
   queryDraftSchema,
+  type RealmView,
   type ReconcileView,
   type RecordProofRequest,
   type RecordsResponse,
@@ -210,6 +211,7 @@ import {
   type RunPullRequestView,
   type RuntimeHostState,
   type RunView,
+  realmViewSchema,
   reconcileViewSchema,
   recordsResponseSchema,
   rescanResultSchema,
@@ -1622,6 +1624,11 @@ export type { CredentialsView };
 /** GET /api/credentials: names, ids and times only; a credential's value is never sent. */
 export function getCredentials(): Promise<CredentialsView> {
   return request("/api/credentials", null, credentialsViewSchema);
+}
+
+/** GET /api/realm: the effective configuration with each part's source; no secret value (spec 125). */
+export function getRealm(): Promise<RealmView> {
+  return request("/api/realm", null, realmViewSchema);
 }
 
 // ---- Deploys (spec 058): history, and the plans a deploy and a rollback make ----

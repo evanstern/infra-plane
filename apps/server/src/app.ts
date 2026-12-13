@@ -860,6 +860,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   });
   const services: AppServices = {
     ...deps,
+    realm: deps.config.realm,
     authz,
     sessions: createSessionManager({
       store: deps.store,
