@@ -4,8 +4,8 @@
 // operation that starts a run: a `record` operation marked "run", so chat asks the operator first.
 // It is operator-only: no agent key, the investigator's included, can start a run.
 //
-// Representation of "starts a run" (Q1 is open): the ADR-0022 effect classes stay four. The
-// operation's effect is `record`, which is what makes chat hold it for confirmation with a preview
+// Representation of "starts a run" (ADR-0116, settling SPEC §17 Q1): the ADR-0022 effect classes
+// stay four. The operation's effect is `record`, which is what makes chat hold it for confirmation with a preview
 // (spec 040), and its `mark: "run"` is what the confirmation shows as the "starts a run" mark.
 import { HYPOTHESES_MAX, reportHypothesisInputSchema, SUBJECT_MAX } from "@infra-plane/contracts";
 import { z } from "zod";
