@@ -61,6 +61,8 @@ export function NodeHousekeeping({ view }: { view: NodeHousekeepingView }) {
   }
 
   const u = view.updates;
+  // The updates check says why the list is missing (for a refusal it names the missing right).
+  const updatesDetail = view.checks.find((c) => c.name === "updates")?.detail ?? null;
   return (
     <Card data-slot="node-housekeeping" role="region" aria-label="Housekeeping">
       <CardHeader>
@@ -91,7 +93,15 @@ export function NodeHousekeeping({ view }: { view: NodeHousekeepingView }) {
             {u ? ` (${u.pending}, ${u.security} security)` : ""}
           </h3>
           {u === null ? (
-            <p className="text-sm text-muted-foreground">Not read yet.</p>
+            <p className="text-sm text-muted-foreground">
+              {updatesDetail === null ? (
+                "Not read yet."
+              ) : (
+                <>
+                  <StateWord state="unknown" /> {updatesDetail}
+                </>
+              )}
+            </p>
           ) : u.pending === 0 ? (
             <p className="text-sm text-muted-foreground">No packages are waiting for an update.</p>
           ) : (
