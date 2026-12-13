@@ -38,4 +38,6 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "ext.call": false,
   // A command has no snapshot and no inverse that infra-plane knows (ADR-0075); the plan says so.
   "host.command": false,
+  // A refresh of the package lists changes no package and no VM (ADR-0093); there is nothing to undo.
+  "node.updates.refresh": false,
 };

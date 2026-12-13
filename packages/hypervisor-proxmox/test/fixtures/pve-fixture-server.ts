@@ -251,6 +251,17 @@ export interface PveFixture {
   readonly offlineNodes: Set<string>;
   /** The VMs, so a test can change a configuration (restore it after). */
   readonly vms: FxVm[];
+  /** Host housekeeping answers (spec 110); tests may change them (restore after). */
+  readonly housekeeping: {
+    updates: Record<string, Record<string, unknown>[]>;
+    disks: Record<string, Record<string, unknown>[]>;
+    /** Health text `disks/smart` answers per device. */
+    smart: Record<string, string>;
+    clusterFirewall: 0 | 1;
+    nodeFirewall: Record<string, 0 | 1>;
+    /** Nodes whose package lists were refreshed, in order. */
+    refreshed: string[];
+  };
   /** Console sign-ins seen (spec 062): the user names only. */
   readonly consoleLogins: string[];
   /** Websocket upgrades seen: request path with query, cookie header, subprotocols. */
@@ -284,6 +295,69 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       status: "ERROR: job errors",
     },
   ];
+  const housekeeping: PveFixture["housekeeping"] = {
+    updates: {
+      "pve-a": [
+        {
+          Package: "openssl",
+          OldVersion: "3.0.1-1",
+          Version: "3.0.2-1",
+          Origin: "Debian-Security",
+          Section: "libs",
+        },
+        {
+          Package: "curl",
+          OldVersion: "8.0.0-1",
+          Version: "8.1.0-1",
+          Origin: "Debian",
+          Section: "web",
+        },
+        { Package: "pve-manager", Version: "9.0.5", Origin: "Proxmox", Section: "admin" },
+      ],
+      "pve-b": [],
+    },
+    disks: {
+      "pve-a": [
+        {
+          devpath: "/dev/sda",
+          model: "Example SSD A",
+          size: 500_000_000_000,
+          type: "ssd",
+          health: "PASSED",
+          wearout: 100,
+        },
+        {
+          devpath: "/dev/sdb",
+          model: "Example SSD B",
+          size: 250_000_000_000,
+          type: "ssd",
+          health: "PASSED",
+          wearout: 15,
+        },
+        {
+          devpath: "/dev/sdc",
+          model: "Example HDD",
+          size: 4_000_000_000_000,
+          type: "hdd",
+          health: "UNKNOWN",
+          wearout: "N/A",
+        },
+        {
+          devpath: "/dev/nvme0n1",
+          model: "Example NVMe",
+          size: 1_000_000_000_000,
+          type: "nvme",
+          health: "PASSED",
+          wearout: 99.5,
+        },
+      ],
+      "pve-b": [],
+    },
+    smart: { "/dev/sdc": "FAILED!" },
+    clusterFirewall: 1,
+    nodeFirewall: { "pve-a": 0, "pve-b": 1 },
+    refreshed: [],
+  };
   const requests: string[] = [];
   const bodies = new Map<string, string>();
   const consoleLogins: string[] = [];
@@ -342,6 +416,19 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         failed ? `TASK ERROR: ${outcome}` : "TASK OK",
       ],
       exitstatus: failed ? outcome : "OK",
+      tick: 0,
+    });
+    return upid;
+  };
+
+  const makeNodeTask = (node: string, type: string): string => {
+    taskSeq += 1;
+    const upid = `UPID:${node}:${String(taskSeq).padStart(8, "0")}:0000ABCD:6A000000:${type}::${FIXTURE_TOKEN_ID}:`;
+    tasks.set(upid, {
+      upid,
+      node,
+      lines: [`starting task ${upid}`, type, "TASK OK"],
+      exitstatus: "OK",
       tick: 0,
     });
     return upid;
@@ -459,6 +546,41 @@ export const startPveFixture = async (): Promise<PveFixture> => {
           };
         }),
       );
+    }
+
+    // ---- host housekeeping (spec 110) ----
+    if (method === "GET" && path === "/cluster/firewall/options") {
+      return reply(res, { enable: housekeeping.clusterFirewall });
+    }
+    const hk = /^\/nodes\/([^/]+)\/(apt\/update|disks\/list|disks\/smart|firewall\/options)$/.exec(
+      path,
+    );
+    if (hk) {
+      const node = hk[1] ?? "";
+      if (!["pve-a", "pve-b"].includes(node)) {
+        return fail(res, 500, `hostname lookup '${node}' failed - failed to get address info`);
+      }
+      const what = hk[2];
+      if (what === "apt/update" && method === "GET") {
+        return reply(res, housekeeping.updates[node] ?? []);
+      }
+      if (what === "apt/update" && method === "POST") {
+        housekeeping.refreshed.push(node);
+        return reply(res, makeNodeTask(node, "aptupdate"));
+      }
+      if (what === "disks/list" && method === "GET")
+        return reply(res, housekeeping.disks[node] ?? []);
+      if (what === "disks/smart" && method === "GET") {
+        const disk = housekeeping.disks[node]?.find((d) => d.devpath === query.get("disk"));
+        if (!disk) return fail(res, 500, "no such disk");
+        return reply(res, {
+          health: housekeeping.smart[String(disk.devpath)] ?? "UNKNOWN",
+          type: "ata",
+        });
+      }
+      if (what === "firewall/options" && method === "GET") {
+        return reply(res, { enable: housekeeping.nodeFirewall[node] ?? 1 });
+      }
     }
 
     // Scheduled backup jobs (spec 109). Shapes follow GET /cluster/backup of the PVE API viewer.
@@ -936,6 +1058,7 @@ export const startPveFixture = async (): Promise<PveFixture> => {
     permissions,
     offlineNodes,
     vms,
+    housekeeping,
     requests,
     bodies,
     consoleLogins,

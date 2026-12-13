@@ -10,6 +10,7 @@ import {
   createHealthService,
   type HealthService,
   type HealthThresholds,
+  type HousekeepingService,
   type HypervisorPort,
   type MetricsSourceConfig,
   type MetricsSourcePort,
@@ -50,6 +51,8 @@ export interface HealthWiringOptions {
   readonly hypervisor?: HypervisorPort;
   /** The storage service (spec 060); its `storage` check source joins the report. */
   readonly storage?: StorageService;
+  /** The host housekeeping service (spec 110); its `housekeeping` check source joins the report. */
+  readonly housekeeping?: HousekeepingService;
   /** Where each source's credential variables are read from. Default: process.env. */
   readonly env?: Env;
   /**
@@ -111,7 +114,13 @@ const hypervisorSource = (name: string, hypervisor: HypervisorPort | undefined) 
 /** The health service for the configuration, or null when no source and no runtime is configured. */
 export const buildHealth = (config: Config, options: HealthWiringOptions): BuiltHealth | null => {
   const hc = config.health;
-  if (hc === null && !options.runtime && !options.storage && !options.extraCheckSource) {
+  if (
+    hc === null &&
+    !options.runtime &&
+    !options.storage &&
+    !options.housekeeping &&
+    !options.extraCheckSource
+  ) {
     return null;
   }
   const env = options.env ?? process.env;
@@ -164,6 +173,13 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
     }
   }
   if (options.storage) checkSources.push({ port: options.storage.checkSource() });
+  // A degraded or down housekeeping state is a failing result; one is enough to show it (spec 110).
+  if (options.housekeeping) {
+    checkSources.push({
+      port: options.housekeeping.checkSource(),
+      thresholds: { downAfter: 1 },
+    });
+  }
   const extra = options.extraCheckSource?.(metricsSources.map((m) => m.port)) ?? null;
   if (extra) checkSources.push(extra);
   const service = createHealthService(

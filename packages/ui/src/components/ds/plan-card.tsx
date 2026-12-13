@@ -279,7 +279,7 @@ const targetLabel = (plan: PlanDetail) =>
     ? `${plan.target.workloadName} (on ${plan.target.host})`
     : plan.target.kind === "stack"
       ? `${plan.target.stack} (on ${plan.target.host})`
-      : plan.target.kind === "mount" || plan.target.kind === "ext"
+      : plan.target.kind === "mount" || plan.target.kind === "ext" || plan.target.kind === "node"
         ? plan.target.name
         : plan.target.kind === "drill"
           ? `${plan.target.name} (drill target ${plan.target.targetId})`
@@ -700,6 +700,10 @@ export function PlanCard({
                     )
                   </>
                 ) : null}
+              </span>
+            ) : plan.target.kind === "node" ? (
+              <span data-slot="node-target">
+                hypervisor node <span className="font-mono">{plan.target.node}</span>
               </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>

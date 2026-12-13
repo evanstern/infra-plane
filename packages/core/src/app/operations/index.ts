@@ -27,6 +27,7 @@ import {
   hostAccessReset,
   hostAccessSet,
 } from "./host-access.js";
+import { getHostHousekeeping } from "./housekeeping.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
@@ -155,6 +156,7 @@ export const operationRegistry = createRegistry([
   listDriftChecks,
   listSecrets,
   getHostHygiene,
+  getHostHousekeeping,
   listHostHygiene,
   hostAccessList,
   hostAccessSet,

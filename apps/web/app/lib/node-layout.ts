@@ -1,4 +1,4 @@
-import type { HvTemplatesResponse, Inventory } from "~/lib/api";
+import type { HvTemplatesResponse, Inventory, NodeHousekeepingView } from "~/lib/api";
 
 /** What the node layout route hands its tab routes through the outlet context. */
 export interface NodeLayoutData {
@@ -9,4 +9,6 @@ export interface NodeLayoutData {
   templates?: HvTemplatesResponse | null;
   /** A provisioning profile is configured, so the node offers "New VM" (spec 076). */
   canProvision?: boolean;
+  /** The node's housekeeping (spec 110); null when it is not configured or could not be read. */
+  housekeeping?: NodeHousekeepingView | null;
 }

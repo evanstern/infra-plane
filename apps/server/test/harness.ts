@@ -35,6 +35,7 @@ import {
   type GatewayService,
   type HealthService,
   type HostFactsPort,
+  type HousekeepingService,
   type IdentityPort,
   type InventoryService,
   type LogService,
@@ -145,6 +146,8 @@ export const startHarness = async (
     logs?: LogService;
     /** The storage service (spec 060); absent means the feature is off (routes answer 404). */
     storage?: StorageService;
+    /** The host housekeeping service (spec 110); absent means the feature is off (routes answer 404). */
+    housekeeping?: HousekeepingService;
     /**
      * The alert and detector services (spec 059), built over the harness's store and clock;
      * absent means the feature is off and every alert route answers 404.
@@ -367,6 +370,7 @@ export const startHarness = async (
     ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
+    ...(opts.housekeeping ? { housekeeping: { housekeeping: opts.housekeeping, pollMs: 5 } } : {}),
     ...(opts.hygienePort && opts.hostActionsPort
       ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
       : {}),
@@ -472,6 +476,7 @@ export const startHarness = async (
     ...(opts.health ? { health: opts.health } : {}),
     ...(opts.logs ? { logs: opts.logs } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
+    ...(opts.housekeeping ? { housekeeping: opts.housekeeping } : {}),
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(hygiene ? { hygiene: hygiene.service } : {}),
@@ -575,6 +580,7 @@ export const startHarness = async (
       opts.runtime?.stop();
       opts.health?.stop();
       opts.storage?.stop();
+      opts.housekeeping?.stop();
       await issuer.close();
     },
   };
