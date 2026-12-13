@@ -131,7 +131,22 @@ export const createProxmoxHousekeeping = (
     async pendingUpdates(node, deadline): Promise<PendingUpdates> {
       live(deadline);
       const path = `${nodePath(node)}/apt/update`;
-      const rows = ((await read(node, () => client.get(path))) ?? []) as AptRow[];
+      let raw: unknown;
+      try {
+        raw = await read(node, () => client.get(path));
+      } catch (e) {
+        // Proxmox checks Sys.Modify for this read, not only for the refresh. Name the right so the
+        // reader knows what to grant; a failed sign-in (401) is not a missing right.
+        if (isPortError(e, "Forbidden") && e.message !== "authentication failed") {
+          throw new PortError(
+            "Forbidden",
+            `the token lacks Sys.Modify on ${nodePath(node)}, which the pending updates list needs`,
+            { cause: e },
+          );
+        }
+        throw e;
+      }
+      const rows = (raw ?? []) as AptRow[];
       const packages: PendingUpdate[] = rows.flatMap((r) => {
         const name = str(r.Package);
         const newVersion = str(r.Version);

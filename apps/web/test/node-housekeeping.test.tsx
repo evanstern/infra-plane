@@ -99,6 +99,30 @@ describe("the Housekeeping panel", () => {
     expect(within(panel).getByText("Node").nextElementSibling?.textContent).toBe("off");
   });
 
+  it("shows unknown updates with the reason beside disks and firewall (spec 128)", async () => {
+    const reason =
+      "the pending updates could not be read: the token lacks Sys.Modify on /nodes/node-a, which the pending updates list needs";
+    renderPanel(
+      view({
+        updates: null,
+        checks: [
+          {
+            id: "housekeeping:demo/node-a/updates",
+            name: "updates",
+            state: "unknown",
+            detail: reason,
+          },
+        ],
+      }),
+    );
+    const panel = await screen.findByRole("region", { name: "Housekeeping" });
+    const updates = within(panel).getByRole("region", { name: "Pending updates" });
+    expect(updates.textContent).toContain("Unknown");
+    expect(updates.textContent).toContain("the token lacks Sys.Modify on /nodes/node-a");
+    expect(panel.querySelector('[data-disk="/dev/sdb"]')).not.toBeNull();
+    expect(within(panel).getByText("Cluster").nextElementSibling?.textContent).toBe("on");
+  });
+
   it("says when the list was cut", async () => {
     const base = view();
     renderPanel(
