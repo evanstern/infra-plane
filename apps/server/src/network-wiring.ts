@@ -150,7 +150,7 @@ export const fileDeclarations =
  * method, headers, a string body, an abort signal; the answer is a Response.
  */
 export const caFetch =
-  (ca: string): typeof fetch =>
+  (ca: string | undefined, insecure = false): typeof fetch =>
   (input, init) =>
     new Promise((resolveFetch, reject) => {
       const url = new URL(
@@ -169,7 +169,8 @@ export const caFetch =
           port: url.port === "" ? 443 : Number(url.port),
           path: `${url.pathname}${url.search}`,
           headers,
-          ca,
+          ...(ca !== undefined ? { ca } : {}),
+          ...(insecure ? { rejectUnauthorized: false } : {}),
         },
         (res) => {
           const chunks: Buffer[] = [];

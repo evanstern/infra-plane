@@ -44,6 +44,7 @@ const LISTS = [
   /^\/runtime\/hosts$/,
   /^\/services$/,
   /^\/plans$/,
+  /^\/discovery\/devices$/,
 ];
 
 const stripApi = (path: string): string => path.replace(/^\/api(?=\/|$)/, "");
@@ -67,6 +68,8 @@ export const resourceOfPath = (path: string, query: URLSearchParams): string | n
   if (m?.[1] && m[2]) return `workload:${decode(m[1])}/${decode(m[2])}`;
   m = /^\/runtime\/hosts\/([^/]+)/.exec(path);
   if (m?.[1]) return `host:${decode(m[1])}`;
+  m = /^\/discovery\/devices\/([^/]+)/.exec(path);
+  if (m?.[1]) return `device:${decode(m[1])}`;
   m = /^\/services\/([^/]+)/.exec(path);
   if (m?.[1]) return `service:${decode(m[1])}`;
   m = /^\/health\/entities\/(.+)$/.exec(path);

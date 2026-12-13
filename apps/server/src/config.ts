@@ -12,6 +12,8 @@ import {
   type CertRenewalEntry,
   certRenewalFileSchema,
   DEPENDENCY_SOURCES,
+  type DiscoveryFile,
+  discoveryFileSchema,
   ENGINE_NAME_RESERVED,
   type ExpiryConfigFile,
   evalIdSchema,
@@ -141,6 +143,10 @@ export type CertRenewalConfig =
       readonly file: string;
       readonly entries: readonly CertRenewalEntry[];
     };
+/** Network discovery and the source of truth (spec 129): none, the demo's fakes, or a deployment file. */
+export type DiscoveryConfig =
+  | { readonly source: "fake" }
+  | { readonly source: "file"; readonly file: string; readonly settings: DiscoveryFile };
 /** Alerts and detectors (spec 059): none, the demo's fake notifier and senders, or a file. */
 export type AlertsSettings =
   | { readonly source: "fake" }
@@ -655,6 +661,11 @@ export interface Config {
    * the host-command port), `fake` (the demo) or null (off: no Renew is offered).
    */
   readonly certRenewal: CertRenewalConfig | null;
+  /**
+   * Network discovery and source-of-truth sync (spec 129, ADR-0120): `file` (IP_DISCOVERY_FILE),
+   * `fake` (the demo) or null (off: no Unadopted group, no scan, no import).
+   */
+  readonly discovery: DiscoveryConfig | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
   /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
@@ -1052,6 +1063,8 @@ const schema = z.object({
   IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_CERT_RENEWAL: z.enum(["fake", "file"], { error: 'must be "fake" or "file"' }).optional(),
   IP_CERT_RENEWAL_FILE: optional,
+  IP_DISCOVERY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_DISCOVERY_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
@@ -3377,6 +3390,53 @@ const readCertRenewalFile = (
 };
 
 /**
+ * Parses and checks the discovery file (spec 129 R1). JSON. Problems name the file, the entry and the
+ * rule, point at docs/discovery.md, and never echo a credential: a Pi-hole password and a NetBox
+ * token are named by environment variables that must be set.
+ */
+const readDiscoveryFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): DiscoveryFile | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_DISCOVERY_FILE: ${file}: ${where}${msg} (see docs/discovery.md)`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = discoveryFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length > 0 ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  const f = parsed.data;
+  f.instances.forEach((i, n) => {
+    const at = `instances[${n}] "${i.name}": `;
+    if (i.kind === "pihole-dhcp" && (env[i.passwordEnv] ?? "") === "") {
+      add(at, `passwordEnv ${i.passwordEnv} is not set`);
+    }
+    if (i.kind === "fake") add(at, "kind fake is for the demo; use IP_DISCOVERY=fake");
+  });
+  if (f.sourceOfTruth?.kind === "netbox" && (env[f.sourceOfTruth.tokenEnv] ?? "") === "") {
+    add("sourceOfTruth: ", `tokenEnv ${f.sourceOfTruth.tokenEnv} is not set`);
+  }
+  if (f.sourceOfTruth?.kind === "fake")
+    add("sourceOfTruth: ", "kind fake is for the demo; use IP_DISCOVERY=fake");
+  if (f.instances.length === 0 && f.sourceOfTruth === undefined) {
+    add("", "must list at least one instance or a sourceOfTruth");
+  }
+  return problems.length > start ? null : f;
+};
+
+/**
  * Parses and checks the expiry watch file (spec 065 D12). JSON. Problems name the file, the entry
  * and the rule, and point at docs/expiry.md; never a credential. A Tailscale API key is named by
  * an environment variable that must be set.
@@ -4038,6 +4098,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       if (entries) certRenewal = { source: "file", file: certFile, entries };
     }
   }
+  let discovery: DiscoveryConfig | null = null;
+  const discoveryFile = e.IP_DISCOVERY_FILE;
+  if (e.IP_DISCOVERY !== undefined && discoveryFile !== undefined) {
+    problems.push("IP_DISCOVERY: not allowed together with IP_DISCOVERY_FILE; choose one");
+  } else if (e.IP_DISCOVERY === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_DISCOVERY: fake is not allowed when NODE_ENV=production");
+    }
+    discovery = { source: "fake" };
+  } else if (discoveryFile !== undefined) {
+    const settings = readDiscoveryFile(discoveryFile, read, values, problems);
+    if (settings) discovery = { source: "file", file: discoveryFile, settings };
+  }
   let drill: DrillConfig | null = null;
   let drillArchive: DrillArchiveConfig | null = null;
   const archiveKind = e.IP_DRILL_ARCHIVE;
@@ -4463,6 +4536,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     hygiene,
     runbookCommands,
     certRenewal,
+    discovery,
     drill,
     drillArchive,
     safetySnapshots: {
