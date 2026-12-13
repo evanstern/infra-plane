@@ -1,0 +1,144 @@
+# Adopt infra-plane with a realm manifest
+
+This page takes you from nothing to a running infra-plane, configured by one manifest and a few
+secrets, with no code change (ADR-0115, spec 125). The manifest holds your hosts, conventions,
+sources and document locations. Secrets never go in it.
+
+The page is written to be followed by a person or by an AI assistant: every step names a command
+and what it should print, and every section links to the page that holds its format.
+
+## 1. What you need
+
+- A machine with Docker and Docker Compose.
+- An OIDC provider and a client for infra-plane (`docs/deploy.md`, "OIDC provider").
+- A hypervisor it can reach, or `IP_HYPERVISOR=fake` to look around first.
+- A vault or password manager that holds your secrets. infra-plane reads secrets from environment
+  variables or secret files and never stores them in the manifest.
+
+## 2. Get the Compose file
+
+`deploy/compose.yaml` is the adopter Compose file: the app and PostgreSQL, the manifest mounted
+read-only at `/config/realm.yaml` with `IP_REALM_FILE` set, and secrets as files. It holds no site
+values. Copy it, `deploy/.env.example` and nothing else from `deploy/` into your own directory.
+
+## 3. Write the manifest
+
+Print a starter, with every section present and commented out:
+
+```
+docker run --rm ghcr.io/example-owner/infra-plane:latest node apps/server/dist/realm.js init > realm.yaml
+```
+
+`realm init --out <file>` writes the file itself and never overwrites one that exists. The manifest
+is YAML (JSON parses too). Its shape:
+
+```yaml
+version: 1
+settings:
+  IP_PUBLIC_URL: https://infra-plane.example.internal
+  IP_OIDC_ISSUER: https://id.example.internal
+  IP_OIDC_CLIENT_ID: infra-plane
+  IP_OIDC_OPERATOR_SUBJECTS: [subject-one, subject-two]
+  IP_HYPERVISOR: proxmox
+  IP_PVE_URL: https://pve.example.internal:8006
+  IP_PVE_TOKEN_ID: infra-plane@pve!adopt
+storage:
+  # The same content the IP_STORAGE_FILE file holds; format in docs/storage.md.
+```
+
+- `version` is `1`. A different version stops start-up.
+- `settings` maps non-secret `IP_*` variable names (the table in `docs/deploy.md`) to values: a
+  string, a number, a boolean, or a list that is joined with commas.
+- Every other key is a section. A section holds exactly what the matching file holds today, so its
+  format and its error messages are the ones on its docs page. An unknown key stops start-up and
+  names the key.
+- Editor help: point your editor at `docs/realm.schema.json` for completion and checking.
+
+### The sections
+
+| Section          | Replaces                  | What it holds                                                                                                       | Format                   |
+| ---------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `media`          | `IP_MEDIA_FILE`           | Media servers for the transcode view.                                                                               | `docs/deploy.md`         |
+| `mcpSources`     | `IP_MCP_SOURCES_FILE`     | MCP search and fetch servers used as context sources.                                                               | `docs/mcp-sources.md`    |
+| `runtimeHosts`   | `IP_RUNTIME_HOSTS_FILE`   | Workload-runtime hosts reached through a relay.                                                                     | `docs/runtime-relay.md`  |
+| `healthSources`  | `IP_HEALTH_SOURCES_FILE`  | Health and metrics sources.                                                                                         | `docs/health-sources.md` |
+| `logs`           | `IP_LOGS_FILE`            | The central log store, label mapping and limits.                                                                    | `docs/logs.md`           |
+| `mcpUpstreams`   | `IP_MCP_UPSTREAMS_FILE`   | Internal MCP servers behind the auth gateway.                                                                       | `docs/mcp-gateway.md`    |
+| `storage`        | `IP_STORAGE_FILE`         | Storage instances, mount probes, declared mounts and forecast settings.                                             | `docs/storage.md`        |
+| `expiry`         | `IP_EXPIRY_FILE`          | Expiry watch sources (certificates, domains, VPN keys) and windows.                                                 | `docs/expiry.md`         |
+| `alerts`         | `IP_ALERTS_FILE`          | Alert senders, notifiers, routes and detectors.                                                                     | `docs/alerts.md`         |
+| `hygieneHosts`   | `IP_HYGIENE_HOSTS_FILE`   | Hosts to read hygiene facts from over SSH.                                                                          | `docs/host-hygiene.md`   |
+| `certRenewal`    | `IP_CERT_RENEWAL_FILE`    | Certificate renewal entries (renew and reload commands per host).                                                   | `docs/cert-renewal.md`   |
+| `drills`         | `IP_DRILLS_FILE`          | The checks of each restore drill.                                                                                   | `docs/restore-drills.md` |
+| `desiredState`   | `IP_DESIRED_STATE_FILE`   | Desired-state sources (declared stacks and files).                                                                  | `docs/desired-state.md`  |
+| `secrets`        | `IP_SECRETS_FILE`         | Secret inventory sources (names only, never values).                                                                | `docs/secrets.md`        |
+| `deploy`         | `IP_DEPLOY_FILE`          | Deploy runners.                                                                                                     | `docs/deploy-runners.md` |
+| `iac`            | `IP_IAC_FILE`             | IaC drift workspaces and provisioning profiles.                                                                     | `docs/iac-runners.md`    |
+| `network`        | `IP_NETWORK_FILE`         | Proxy routes and DNS records.                                                                                       | `docs/proxy-routes.md`   |
+| `imageUpdates`   | `IP_IMAGE_UPDATES_FILE`   | Available image update sources.                                                                                     | `docs/image-updates.md`  |
+| `backupSubjects` | `IP_BACKUP_SUBJECTS_FILE` | Backup defaults and per-service intervals.                                                                          | `docs/backups.md`        |
+| `backupSkip`     | `IP_BACKUP_SKIP_FILE`     | Backup skip list (the baseline for the app overlay).                                                                | `docs/backups.md`        |
+| `authzPolicy`    | `IP_AUTHZ_POLICY_FILE`    | Extra Cedar policy text added to the shipped base policies (needs IP_AUTHZ=cedar). Write it as a YAML block string. | `docs/authorization.md`  |
+| `authzBindings`  | `IP_AUTHZ_BINDINGS_FILE`  | Role bindings to seed (needs IP_AUTHZ=cedar).                                                                       | `docs/authorization.md`  |
+
+`IP_CATALOG_FILE` has no section: the catalog file is a store the app writes (`docs/service-catalog.md`),
+so it stays a variable (set it under `settings`, or in the environment) with a path on a writable
+volume. `IP_PVE_CA_FILE` stays a variable too: it names a certificate file you mount.
+
+## 4. Precedence
+
+For each variable, the process environment wins, then the manifest, then the app's default. A
+variable set in the environment replaces a section as a whole; there is no deep merge. App overlays
+(ADR-0043: backup skip, MCP servers, host access and so on) still sit on top of whichever baseline
+you have. An empty environment variable counts as unset.
+
+## 5. Secrets
+
+These never go in the manifest, and a manifest that names one stops start-up with a message that
+names the variable (`settings.IP_SESSION_SECRET: refused`):
+
+- `IP_DATABASE_URL`, `IP_SESSION_SECRET`, `IP_OIDC_CLIENT_SECRET`, `IP_PVE_TOKEN_SECRET`,
+  `IP_PVE_CONSOLE_PASSWORD`, `IP_LLM_API_KEY`, `IP_AKASHIC_TOKEN`, `IP_GITHUB_TOKEN`,
+  `IP_PAPERCLIP_API_KEY`, `IP_OPENCLAW_TOKEN`, `IP_BROKER_GITHUB_APP_KEY_FILE`;
+- any variable that ends in `_SECRET`, `_TOKEN`, `_KEY` or `_PASSWORD`, and their `_FILE` forms.
+
+Give them to the container as files (`IP_<NAME>_FILE`, `docs/deploy.md`, "Secrets") filled from your
+vault. A manifest section that points at a secret by variable name (a header's `env`, a source's
+`tokenEnv`) keeps doing so: the section names the variable, the container receives the value.
+
+## 6. Check
+
+```
+docker compose -f deploy/compose.yaml run --rm app node apps/server/dist/realm.js check
+```
+
+`check` runs the same load as start-up against your manifest and the current environment, prints
+every problem it finds and exits 1 if there is any. It never contacts a target. A problem in a
+section reads `IP_REALM_FILE: <path>: <section>.<field>: <message>`. Start-up prints the same
+problems and refuses to start.
+
+To see what the app will use, run `realm show`: each section and variable with its source
+(`env`, `realm` or `default`). A secret prints as `set` or `missing`, never its value. The same
+view is in the app at Settings, Realm (owners only, read only).
+
+## 7. Start and verify
+
+```
+docker compose -f deploy/compose.yaml up -d
+docker compose -f deploy/compose.yaml ps
+```
+
+Both services should show `healthy`. Open `IP_PUBLIC_URL`, sign in, and open Settings, Realm: every
+section you filled in reads Manifest, and the secrets you provided read `set`. Then read each
+adapter's docs page (the Format column above) for what to expect on its page in the app.
+
+## 8. Change something later
+
+Edit the manifest (or the environment), run `realm check`, restart the app. Settings that the app
+lets you edit (people and access, host access, MCP servers, backup skip) are edited in the app and
+stay on top of the manifest.
+
+## Without a manifest
+
+Nothing changes: with `IP_REALM_FILE` unset the app reads its variables and files exactly as before.
+You can move over one section at a time.
