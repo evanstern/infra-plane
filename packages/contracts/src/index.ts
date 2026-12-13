@@ -27,6 +27,7 @@ export * from "./errors.js";
 export * from "./evals.js";
 export * from "./expiry.js";
 export * from "./health.js";
+export * from "./knowledge-graph.js";
 export * from "./host-access.js";
 export * from "./host-command.js";
 export * from "./host-housekeeping.js";

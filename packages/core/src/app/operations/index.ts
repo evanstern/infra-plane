@@ -58,6 +58,7 @@ import {
   knowledgeCaptureLesson,
   knowledgeUndoCapture,
 } from "./knowledge.js";
+import { getKnowledgeGraph } from "./knowledge-graph.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { listDnsRecords, listRoutes } from "./network.js";
 import { nodeResourceOperations } from "./node-resources.js";
@@ -200,6 +201,7 @@ export const operationRegistry = createRegistry([
   listTimeline,
   getDependencies,
   getBlastRadius,
+  getKnowledgeGraph,
   show,
   inboxList,
   inboxItem,

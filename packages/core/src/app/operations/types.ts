@@ -52,6 +52,7 @@ import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { KnowledgeGraphService } from "../knowledge-graph/service.js";
 import type { LogService } from "../logs/service.js";
 import type { NetworkService } from "../network/service.js";
 import type { ProvisioningService } from "../provisioning/service.js";
@@ -121,6 +122,8 @@ export interface OperationServices {
   readonly secrets?: SecretsService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
+  /** The knowledge graph: the dependency map with documents added (spec 132). */
+  readonly knowledgeGraph?: KnowledgeGraphService;
   /** The network service; present when proxy or DNS instances are configured (spec 074). */
   readonly network?: NetworkService;
   /** The provisioning service; present when a profile is configured (spec 076). */
