@@ -127,23 +127,23 @@ The context-engines thread picks its own number outside these blocks.
 | A    | TASK-115 | 092  | merged      | 1 sonnet   | 117 | 7acb659c | refusal names the page; unique step ids for reused provider call ids                   |
 | A    | TASK-116 | 093  | merged      | 1 sonnet   | 120 | 2a26a6b6 | ADR-0080: approve in chat without opening the raw change; labelled raw params          |
 | A    | TASK-118 | 094  | merged      | 1 sonnet   | 121 | fd443d83 | live:capabilities chunk; rule 11: a note that denies an offered action is out of date  |
-| A    | TASK-119 | 095  | PR open     | 1 sonnet   |     |          | APP_PAGE_PATTERNS; navigate refuses unknown pages, takes entity keys; jump to VM by id |
-| A    | TASK-123 |      | not started |            |     |          |                                                                                        |
-| B    | TASK-117 |      | not started |            |     |          |                                                                                        |
-| B    | TASK-120 |      | not started |            |     |          |                                                                                        |
-| B    | TASK-121 |      | not started |            |     |          |                                                                                        |
-| B    | TASK-122 |      | not started |            |     |          |                                                                                        |
-| B    | TASK-124 |      | not started |            |     |          |                                                                                        |
+| A    | TASK-119 | 095  | merged      | 1 sonnet   | 123 | 6f3eed68 | APP_PAGE_PATTERNS; navigate refuses unknown pages, takes entity keys; jump to VM by id |
+| A    | TASK-123 | 096  | PR open     | 1 sonnet   |     |          | ADR-0081 Proposed: bundled app-docs source, docs/help guides                           |
+| B    | TASK-117 |      | merged      |            | 107 | f6ae151  | lane B                                                                                 |
+| B    | TASK-120 |      | merged      |            | 110 | 4d0ed86  | lane B                                                                                 |
+| B    | TASK-121 |      | merged      |            | 112 | 4863468  | lane B                                                                                 |
+| B    | TASK-122 |      | merged      |            | 115 | 21ce6e7  | lane B                                                                                 |
+| B    | TASK-124 |      | merged      |            | 118 | fcda7d9  | lane B; ADR-0085, audit kind                                                           |
 | B    | TASK-130 |      | not started |            |     |          |                                                                                        |
-| B    | TASK-126 |      | not started |            |     |          |                                                                                        |
+| B    | TASK-126 |      | merged      |            | 124 | 854d4bb  | lane B; fixed SSH test keys                                                            |
 | B    | TASK-146 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-131 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-132 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-107 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-108 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-109 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-110 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-127 |      | not started |            |     |          |                                                                                        |
-| C    | TASK-133 |      | not started |            |     |          |                                                                                        |
-| D    | TASK-71  |      | not started |            |     |          |                                                                                        |
-| D    | TASK-72  |      | not started |            |     |          |                                                                                        |
+| C    | TASK-131 |      | closed      |            |     |          | done by TASK-112 (c8610dc6)                                                            |
+| C    | TASK-132 | 105  | merged      |            | 108 | fe661d5  |                                                                                        |
+| C    | TASK-107 |      | merged      |            | 113 | 09ea2fa  |                                                                                        |
+| C    | TASK-108 |      | merged      |            | 119 | cf6f24a  |                                                                                        |
+| C    | TASK-109 |      | merged      |            | 122 | 71cb78f  |                                                                                        |
+| C    | TASK-110 |      | merged      |            | 125 | 3787ffb  |                                                                                        |
+| C    | TASK-127 |      | merged      |            | 127 | 10f9784  |                                                                                        |
+| C    | TASK-133 |      | merged      |            | 128 | dfc008ca | ADR-0094                                                                               |
+| D    | TASK-71  |      | merged      |            | 126 | 6b7f06e  | authorization, IP_AUTHZ                                                                |
+| D    | TASK-72  |      | merged      |            | 116 | bac5013  | credential broker                                                                      |
