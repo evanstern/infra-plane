@@ -13,9 +13,9 @@
 - **No `resources.ts` change.** Cedar maps `/wikis` as a settings page in `authorize.ts`
   (`SETTINGS_ALL`, `settings.manage`). The wiki operations name no entity, so `resourceKeyOfInput`
   and `planResourceKey` do not apply.
-- **No demo eval case.** The plan said "if cheap"; the scripted demo model does not call the
-  docs tools for a second wiki, so a case would assert nothing real. The e2e walk and the
-  `wikis-api` test cover the second wiki instead.
+- **No demo eval case.** The plan said "if cheap". It was not built: it needs the scripted demo
+  model taught a second wiki, which is more than a fixture. The e2e walk and the `wikis-api` test
+  cover the second wiki instead.
 - **`wikisFileSchema` was not added to the contract.** The file is checked entry by entry in
   `apps/server/src/config.ts` so each problem names its entry and key; the entry schema is the
   contract's `wikiConfigEntrySchema`.
