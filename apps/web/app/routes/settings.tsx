@@ -14,6 +14,7 @@ import { HostAccessSection } from "~/components/settings/host-access-section";
 import { McpServersSection } from "~/components/settings/mcp-servers-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
+import { WikisSection } from "~/components/settings/wikis-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
 import { getAuthzMe } from "~/lib/api";
 import { type AssistantMode, applyAssistantMode } from "~/lib/assistant-mode";
@@ -150,6 +151,7 @@ function SettingsForOwners({ csrf }: { csrf: string | null }) {
       <LogsSettings />
       <StorageSettings />
       <EnginesLinkSection />
+      <WikisSection csrf={csrf} />
       <AnswerQualitySection />
     </>
   );

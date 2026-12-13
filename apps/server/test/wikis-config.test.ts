@@ -1,7 +1,11 @@
 // Spec 121 T001: IP_WIKIS_FILE is parsed and schema-checked at start-up, and a bad file fails with
 // an error that names the docs page. The file is read through the injected reader.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ConfigError, type Env, loadConfig } from "../src/config.js";
+import { folderWikiBuilder } from "../src/wikis-wiring.js";
 
 const base: Env = {
   IP_PUBLIC_URL: "http://localhost:8080",
@@ -109,5 +113,29 @@ describe("IP_WIKIS_FILE", () => {
         throw new Error("ENOENT");
       }),
     ).toThrow(/cannot be read[\s\S]*docs\/wikis\.md|docs\/wikis\.md[\s\S]*cannot be read/);
+  });
+});
+
+describe("the demo's wikis file", () => {
+  const demoDir = join(dirname(fileURLToPath(import.meta.url)), "../../../deploy/demo");
+
+  it("loads, and its fixture wiki is valid and holds no site data", () => {
+    const c = loadConfig({ ...base, IP_WIKIS_FILE: join(demoDir, "wikis.yaml") }, (p) =>
+      readFileSync(p, "utf8"),
+    );
+    expect(c.wikis).toMatchObject([
+      {
+        name: "lab-wiki",
+        path: "/srv/demo/wikis/lab",
+        version: { basis: "fixed", value: "demo-1" },
+      },
+    ]);
+    const built = folderWikiBuilder({
+      ...(c.wikis[0] as NonNullable<(typeof c.wikis)[0]>),
+      path: join(demoDir, "wikis/lab"),
+    });
+    expect(built.problems).toEqual([]);
+    expect(built.port.describe()).toMatchObject({ name: "lab-wiki", version: "demo-1" });
+    expect(built.port.search("boot order after a power cut", 3)[0]?.name).toBe("boot-order");
   });
 });
