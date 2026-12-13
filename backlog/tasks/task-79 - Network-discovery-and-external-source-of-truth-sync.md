@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:45:49Z'
+updated_date: '2026-12-13T06:53:23Z'
 labels:
   - placeholder
   - roadmap
@@ -60,4 +60,6 @@ Lane C wave 5. Spec 129 (specs/129-network-discovery), ADR-0120. Built on the re
 2026-12-13 06:10Z Evan picked 'Port, NetBox read-only first' (card 3, = rec). ADR-0120 Accepted.
 
 Implementer (sonnet tier, claude-sonnet-5-5): spec 129 built on task-79-local. AC 5 left unticked: the e2e walk (e2e/network-discovery.spec.ts) is written but needs the demo stack and was not run here. Deviations: specs/129-network-discovery/deviations.md.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
