@@ -73,7 +73,13 @@ export const resourceOfPath = (path: string, query: URLSearchParams): string | n
   m = /^\/health\/entities\/(.+)$/.exec(path);
   if (m?.[1]) return decode(m[1]);
   const entity = query.get("entity");
-  if (entity && /^[a-z]+:.+/.test(entity) && /^\/(dependencies|blast-radius)$/.test(path))
+  // Spec 130: a learned detector's baseline names its entity in the query (the route checks it
+  // is the detector's own), so a scoped person reads only the detectors on entities in scope.
+  if (
+    entity &&
+    /^[a-z]+:.+/.test(entity) &&
+    /^\/(dependencies|blast-radius|alerts\/detectors\/[^/]+\/baseline)$/.test(path)
+  )
     return entity;
   return null;
 };

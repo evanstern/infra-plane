@@ -16,7 +16,14 @@ const setup = (retentionDays = 2) => {
   const clock = () => new Date(t);
   const rollup = createRollupHistory({ name: "rollup-example", store, clock, retentionDays });
   rollup.watch("host:node-a", "cpu");
-  return { store, rollup, advance: (ms: number) => void (t += ms), clock };
+  return {
+    store,
+    rollup,
+    advance: (ms: number) => {
+      t += ms;
+    },
+    clock,
+  };
 };
 
 describe("rollup history", () => {
