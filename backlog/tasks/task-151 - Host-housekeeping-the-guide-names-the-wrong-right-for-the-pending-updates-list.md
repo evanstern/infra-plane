@@ -3,9 +3,11 @@ id: TASK-151
 title: >-
   Host housekeeping: the guide names the wrong right for the pending updates
   list
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-13T03:55:00Z'
+updated_date: '2026-12-13T06:00:49Z'
 labels:
   - docs
 dependencies: []
@@ -21,7 +23,13 @@ docs/host-housekeeping.md says Sys.Audit on /nodes lists pending updates. A real
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/host-housekeeping.md names Sys.Modify for the pending updates list and says what else that right allows
-- [ ] #2 Without that right the panel shows updates as unknown and names the missing right
-- [ ] #3 Disks and firewall still show when the updates read is refused
+- [x] #1 docs/host-housekeeping.md names Sys.Modify for the pending updates list and says what else that right allows
+- [x] #2 Without that right the panel shows updates as unknown and names the missing right
+- [x] #3 Disks and firewall still show when the updates read is refused
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Lane C wave 5. Spec 128 (specs/128-housekeeping-updates-right). Branch claude/project-thread-ke5s57.
+<!-- SECTION:NOTES:END -->
