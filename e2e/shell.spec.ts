@@ -115,6 +115,19 @@ test.describe("header", () => {
   });
 });
 
+test.describe("sign out", () => {
+  // TASK-156: a mouse click on Sign out closed the menu and unmounted the form before it posted.
+  test("a mouse click on Sign out signs the person out", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/inbox");
+    expect((await page.request.get("/api/authz/me")).status()).toBe(200);
+    await page.getByRole("button", { name: /Account menu/ }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(page.getByText("signed out")).toBeVisible();
+    expect((await page.request.get("/api/authz/me")).status()).toBe(401);
+  });
+});
+
 const WIDTHS = [1600, 1440, 1280, 820, 390];
 
 test.describe("header overlap", () => {
