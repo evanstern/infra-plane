@@ -54,7 +54,8 @@ export type RecordType =
   | "status-note"
   | "discovered-device"
   | "network-scan"
-  | "wiki";
+  | "wiki"
+  | "history-point";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

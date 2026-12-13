@@ -36,6 +36,7 @@ const setup = (
     routes?: RouteRuntime[];
     health?: ReturnType<typeof createStubHealth>;
     senders?: { staleAfterMs?: number | null }[];
+    detectors?: { views: () => never[]; pushes?: (name: string) => boolean };
   } = {},
 ) => {
   let t = T0;
@@ -58,6 +59,7 @@ const setup = (
     notifiers: [{ port: notifier, linkBase: "https://ip.example.internal" }],
     routes: over.routes ?? [route()],
     ...(over.health ? { health: over.health } : {}),
+    ...(over.detectors ? { detectors: over.detectors } : {}),
     newId: () => `g${++n}`,
     setTimer: (fn, ms) => {
       const h = { fn, ms, live: true };
@@ -416,6 +418,40 @@ describe("down checks (health)", () => {
     await s.service.idle();
     expect((await s.groups())[0]?.state).toBe("closed");
     expect(s.notifier.sent.map((n) => n.resolved)).toEqual([false, true]);
+  });
+
+  it("makes the group and the Inbox item for an Inbox-only detector but pushes nothing (spec 130 R5)", async () => {
+    const health = createStubHealth([downCheck("learned-quiet", "vm:9002", "detectors")]);
+    const s = setup({
+      health,
+      routes: [route({ sendResolved: true })],
+      detectors: { views: () => [], pushes: (name) => name !== "learned-quiet" },
+    });
+    await s.service.evaluateNow();
+    await s.service.evaluateNow();
+    await s.service.idle();
+    const groups = await s.groups();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ source: "detector", state: "open" });
+    expect(s.notifier.sent).toEqual([]);
+    // Recovery closes the group and still pushes nothing, not even a resolved one.
+    health.checks = [];
+    await s.service.evaluateNow();
+    await s.service.idle();
+    expect((await s.groups())[0]?.state).toBe("closed");
+    expect(s.notifier.sent).toEqual([]);
+  });
+
+  it("pushes a learned detector's group when the detector sets push (spec 130 R5)", async () => {
+    const health = createStubHealth([downCheck("learned-loud", "vm:9002", "detectors")]);
+    const s = setup({
+      health,
+      detectors: { views: () => [], pushes: () => true },
+    });
+    await s.service.evaluateNow();
+    await s.service.idle();
+    expect(s.notifier.sent).toHaveLength(1);
+    expect(s.notifier.sent[0]?.title).toBe("Check learned-loud");
   });
 
   it("groups a detector with no entity under detectors/<name>", async () => {

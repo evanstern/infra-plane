@@ -22,6 +22,8 @@ const deps = (over: Partial<DetectorDeps> = {}, nowMs = 0): DetectorDeps => ({
   workloadState: () => "running",
   expiry: async () => null,
   newestEvent: async () => ({ at: null, unreachable: false }),
+  timeZone: "UTC",
+  history: async () => ({ ok: false, source: null, reason: "no history" }),
   ...over,
 });
 
@@ -32,6 +34,7 @@ describe("registry", () => {
       "expiry",
       "freshness",
       "heartbeat",
+      "learned",
     ]);
     const hb = { name: "cron", kind: "heartbeat" as const, every: "1h" };
     expect(detectorKindOf(hb).schema.safeParse(hb).success).toBe(true);

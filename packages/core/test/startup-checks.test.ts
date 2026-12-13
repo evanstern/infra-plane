@@ -66,6 +66,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     wiki: s,
     "discovered-device": s,
     "network-scan": s,
+    "history-point": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };

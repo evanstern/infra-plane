@@ -54,4 +54,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "wiki",
   "discovered-device",
   "network-scan",
+  "history-point",
 ];

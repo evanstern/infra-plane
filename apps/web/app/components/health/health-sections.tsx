@@ -18,7 +18,9 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { formatAgo } from "@infra-plane/ui/lib/format";
+import { Fragment } from "react";
 import { Link } from "react-router";
+import { LearnedBaseline, useLearnedDetectors } from "~/components/learned-baseline";
 import {
   checkPill,
   entityHref,
@@ -93,6 +95,8 @@ export function ChecksSection({
   empty: string;
 }) {
   const groups = groupChecks(checks);
+  // Spec 130: a learned detector's check carries its last day against the baseline.
+  const learned = useLearnedDetectors();
   return (
     <section aria-label="Checks" className="space-y-4">
       <h2 className="text-lg font-semibold">Checks</h2>
@@ -111,9 +115,21 @@ export function ChecksSection({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {g.checks.map((c) => (
-                <CheckRow key={c.id} check={c} nowMs={nowMs} />
-              ))}
+              {g.checks.map((c) => {
+                const detector = c.source === "detectors" ? learned.get(c.name) : undefined;
+                return (
+                  <Fragment key={c.id}>
+                    <CheckRow check={c} nowMs={nowMs} />
+                    {detector ? (
+                      <TableRow>
+                        <TableCell colSpan={5}>
+                          <LearnedBaseline name={detector.name} entity={detector.entity} />
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
