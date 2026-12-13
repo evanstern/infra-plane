@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T08:42:58Z'
+updated_date: '2026-12-13T22:20:30Z'
 labels:
   - placeholder
   - roadmap
@@ -43,6 +43,8 @@ Product design (TASK-96): Lives in Settings under models, and as two assistant p
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Deviations (implementer): fourth write op model_local_only_set; judge check lives in the model service (/api/models/judge-check); provider Undo removes the app record; no model configured = no service (can't add providers in-app from empty); new SPEC 11.14 'Tools not available' context bar; demo compose uses IP_LLM_FILE with local-fake and cloud-fake. ADR-0110 Proposed until Evan answers the three cards.
+
+2026-12-13 22:19Z Evan: "Go with your recs" on all three cards (OpenAI-compatible with presets; local-only locks models only; roles with judge checked by eval). Matches PR 142. ADR-0110 Accepted.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
