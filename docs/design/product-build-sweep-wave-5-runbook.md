@@ -94,16 +94,16 @@ blocks:
 
 ## Execution log
 
-| Lane | Task     | Spec | Status | Dispatches | PR  | Merged | Notes |
-| ---- | -------- | ---- | ------ | ---------- | --- | ------ | ----- |
-| A    | TASK-149 |      | To Do  |            |     |        |       |
-| A    | TASK-152 |      | To Do  |            |     |        |       |
-| A    | TASK-76  |      | To Do  |            |     |        |       |
-| A    | TASK-86  |      | To Do  |            |     |        |       |
-| B    | TASK-74  |      | To Do  |            |     |        |       |
-| B    | TASK-75  |      | To Do  |            |     |        |       |
-| C    | TASK-151 |      | To Do  |            |     |        |       |
-| C    | TASK-79  |      | To Do  |            |     |        |       |
-| C    | TASK-103 |      | To Do  |            |     |        |       |
-| D    | TASK-80  |      | To Do  |            |     |        |       |
-| D    | TASK-84  |      | To Do  |            |     |        |       |
+| Lane | Task     | Spec | Status  | Dispatches | PR  | Merged | Notes                                                                                                      |
+| ---- | -------- | ---- | ------- | ---------- | --- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| A    | TASK-149 | 120  | PR open | 1 sonnet   |     |        | knowledge_search + knowledge_fetch (document citations); docs_index left the assist base set (15-tool cap) |
+| A    | TASK-152 |      | To Do   |            |     |        |                                                                                                            |
+| A    | TASK-76  |      | To Do   |            |     |        |                                                                                                            |
+| A    | TASK-86  |      | To Do   |            |     |        |                                                                                                            |
+| B    | TASK-74  |      | To Do   |            |     |        |                                                                                                            |
+| B    | TASK-75  |      | To Do   |            |     |        |                                                                                                            |
+| C    | TASK-151 |      | To Do   |            |     |        |                                                                                                            |
+| C    | TASK-79  |      | To Do   |            |     |        |                                                                                                            |
+| C    | TASK-103 |      | To Do   |            |     |        |                                                                                                            |
+| D    | TASK-80  |      | To Do   |            |     |        |                                                                                                            |
+| D    | TASK-84  |      | To Do   |            |     |        |                                                                                                            |
