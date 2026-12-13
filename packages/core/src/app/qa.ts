@@ -65,6 +65,7 @@ import {
   resolveToolSet,
   type ToolSet,
 } from "./operations/index.js";
+import { KNOWLEDGE_SEARCH_OPERATION_ID } from "./operations/knowledge-search.js";
 import type { AnyOperation, DisplayRequest, DisplaySource } from "./operations/types.js";
 import { buildPlanDisplays, type CreatedPlan } from "./plan-display.js";
 import { buildCapabilitiesChunk } from "./qa-capabilities.js";
@@ -663,6 +664,8 @@ export const createQa = (opts: QaOptions): Qa => {
       let capabilitiesChunks: readonly ToolChunk[] = [];
       // Spec 096 D5: the docs tools were offered on this turn, so the answer prompt carries rule 12.
       let docsOffered = false;
+      // Spec 120 D2: the knowledge tools were offered, so the answer prompt carries rule 13.
+      let knowledgeOffered = false;
       if (c.profile && c.context && opts.tools) {
         contextChunks = await readContextChunks(
           c.profile,
@@ -699,6 +702,7 @@ export const createQa = (opts: QaOptions): Qa => {
               ...ext,
             ];
         docsOffered = operations.some((o) => o.id === DOCS_READ_OPERATION_ID);
+        knowledgeOffered = operations.some((o) => o.id === KNOWLEDGE_SEARCH_OPERATION_ID);
         const capabilities = buildCapabilitiesChunk({ profile: c.profile, operations, clock });
         if (capabilities) capabilitiesChunks = [capabilities];
         if (operations.length > 0) {
@@ -892,6 +896,7 @@ export const createQa = (opts: QaOptions): Qa => {
         ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
         ...(capabilitiesChunks.length > 0 ? { capabilities: true } : {}),
         ...(docsOffered ? { docsTools: true } : {}),
+        ...(knowledgeOffered ? { knowledgeTools: true } : {}),
       });
 
       const splitter = createSentenceSplitter();

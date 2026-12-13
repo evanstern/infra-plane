@@ -11,6 +11,7 @@ import {
   createAuditService,
   createConsoleSessions,
   createInboxService,
+  createKnowledgeService,
   createQaReview,
   type GatewayService,
   type HypervisorPort,
@@ -537,6 +538,10 @@ const main = async (): Promise<void> => {
   if (interrupted > 0)
     console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
   authzBuilt.bind({ inventory, runtime, catalog: () => catalogRef });
+  const entityNamesOf = buildEntityNames({
+    inventory,
+    ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}),
+  });
   const qaService: Qa = buildQaService(
     { store, clock },
     qaPorts,
@@ -567,6 +572,13 @@ const main = async (): Promise<void> => {
       qaService,
       ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
       ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+      // The knowledge tools search the same sources the answer path does (spec 120).
+      knowledge: createKnowledgeService({
+        sources: qaPorts.sources,
+        deadlineMs: qaPorts.sourceDeadlineMs,
+        clock,
+        entityNames: entityNamesOf,
+      }),
       qaReview: createQaReview(store),
       inbox,
       incidents: incidentsBuilt.service,
@@ -583,7 +595,7 @@ const main = async (): Promise<void> => {
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
     }),
-    buildEntityNames({ inventory, ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}) }),
+    entityNamesOf,
   );
   // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
   // the one-per-VM-per-operator rule holds across both.
