@@ -135,6 +135,11 @@ function BindingForm({
           onChange={(e) => setScope(e.target.value)}
           placeholder="all, or vm:101, stack:host/name"
         />
+        {role === "household" ? (
+          <p className="text-xs text-muted-foreground">
+            The household role covers the status page only; leave this as all.
+          </p>
+        ) : null}
       </div>
       <Button type="submit" disabled={busy || id.trim() === ""}>
         {existing ? "Save" : "Add binding"}

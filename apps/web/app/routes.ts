@@ -97,6 +97,9 @@ export default [
 
   route("settings", "routes/settings.tsx"),
 
+  // The household status page (spec 133): its own address, in a minimal shell (see root.tsx).
+  route("status", "routes/status.tsx"),
+
   route("plans", "routes/plans.tsx"),
   route("plans/:id", "routes/plans.$id.tsx"),
   route("ask", "routes/ask.tsx"),

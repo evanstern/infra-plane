@@ -117,6 +117,7 @@ import {
   type HostAccessResetResult,
   type HostAccessTestResult,
   type HostAccessView,
+  type HouseholdStatusView,
   type HvTemplatesResponse,
   type HygieneEntityView,
   type HygieneReportView,
@@ -125,6 +126,7 @@ import {
   hostAccessResetResultSchema,
   hostAccessTestResultSchema,
   hostAccessViewSchema,
+  householdStatusSchema,
   hvTemplatesResponseSchema,
   hygieneEntityViewSchema,
   hygieneReportSchema,
@@ -242,6 +244,9 @@ import {
   type StackDrift,
   type StartInvestigationRequest,
   type StartRunRequest,
+  type StatusNoteInput,
+  type StatusNoteResponse,
+  type StatusNoteView,
   type StorageInstanceView,
   type StorageReport,
   type SubjectDetailView,
@@ -257,6 +262,9 @@ import {
   snapshotListSchema,
   stackDetailSchema,
   stackDriftSchema,
+  statusNoteClearedSchema,
+  statusNoteResponseSchema,
+  statusNoteSchema,
   storageInstanceViewSchema,
   storageReportSchema,
   subjectDetailSchema,
@@ -1076,6 +1084,43 @@ export function putService(
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+/** GET /api/services/:name/status-note: the operator's note on a service, or null (spec 133). */
+export function getStatusNote(name: string): Promise<StatusNoteResponse> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/status-note`,
+    null,
+    statusNoteResponseSchema,
+  );
+}
+
+/** PUT /api/services/:name/status-note: sets the note the household page shows (operator, CSRF). */
+export function putStatusNote(
+  name: string,
+  body: StatusNoteInput,
+  csrf: string | null,
+): Promise<StatusNoteView> {
+  return request(`/api/services/${encodeURIComponent(name)}/status-note`, csrf, statusNoteSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** DELETE /api/services/:name/status-note: clears the note (operator, CSRF). */
+export function deleteStatusNote(name: string, csrf: string | null): Promise<unknown> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/status-note`,
+    csrf,
+    statusNoteClearedSchema,
+    { method: "DELETE" },
+  );
+}
+
+/** GET /api/household/status: the household status page's data (spec 133). */
+export function getHouseholdStatus(): Promise<HouseholdStatusView> {
+  return request("/api/household/status", null, householdStatusSchema);
 }
 
 /** The stored entry a `catalog.conflict` answer carries, or null when it has none or it is unreadable. */
