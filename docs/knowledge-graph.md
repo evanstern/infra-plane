@@ -31,14 +31,13 @@ shown, and the page says how many were left out.
 
 Pick either, or both.
 
-**Front matter.** Start the document with a YAML block that lists the entities it is about:
+**Front matter.** Start the Markdown document with a YAML block that lists the entities it is
+about:
 
-```markdown
+```yaml
 ---
 entities: [vm:101, service:emby]
 ---
-
-# Emby operations notes
 ```
 
 Keys are the ones the dependency map uses: `vm:<vmid>`, `node:<name>`, `host:<name>`,
@@ -67,17 +66,17 @@ returns `{ from, to, relation, via }` between entity keys. An edge that names an
 dependency map does not hold, or repeats a dependency edge, is dropped. Engine edges show dashed
 and carry the engine's name.
 
-| Adapter | Use                                                                        |
-| ------- | -------------------------------------------------------------------------- |
-| `fake`  | The demo and tests: a VM-to-VM edge and a service-to-service edge.         |
+| Adapter | Use                                                                |
+| ------- | ------------------------------------------------------------------ |
+| `fake`  | The demo and tests: a VM-to-VM edge and a service-to-service edge. |
 
 An Akashic adapter (its `get_topology` over MCP) is a follow-up card.
 
 ## Configuration
 
-| Variable                | Meaning                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `IP_KNOWLEDGE_GRAPH`    | `fake` (demo only, refused when `NODE_ENV=production`) or unset: no engine edges. The view itself, its documents and its guesses need no configuration. |
+| Variable             | Meaning                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IP_KNOWLEDGE_GRAPH` | `fake` (demo only, refused when `NODE_ENV=production`) or unset: no engine edges. The view itself, its documents and its guesses need no configuration. |
 
 ## Where else it appears
 

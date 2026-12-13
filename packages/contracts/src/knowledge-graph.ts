@@ -4,8 +4,8 @@
 import { z } from "zod";
 import {
   DEPENDENCY_ENTITY_KEY_RE,
-  dependencyEntitySchema,
   dependencyEntityKeySchema,
+  dependencyEntitySchema,
   dependencyRelationSchema,
   missingSourceSchema,
 } from "./dependencies.js";
