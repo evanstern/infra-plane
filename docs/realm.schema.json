@@ -27,7 +27,10 @@
           {
             "type": "array",
             "items": {
-              "type": ["string", "number"]
+              "type": [
+                "string",
+                "number"
+              ]
             }
           }
         ],
@@ -112,7 +115,11 @@
             "maxLength": 200
           }
         },
-        "required": ["vmid", "disk", "reason"],
+        "required": [
+          "vmid",
+          "disk",
+          "reason"
+        ],
         "additionalProperties": false
       },
       "description": "Backup skip list (the baseline for the app overlay). Same content as the file named by IP_BACKUP_SKIP_FILE (docs/backups.md)."
@@ -131,7 +138,11 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": ["user", "group", "agent"]
+                "enum": [
+                  "user",
+                  "group",
+                  "agent"
+                ]
               },
               "id": {
                 "type": "string",
@@ -139,11 +150,18 @@
                 "maxLength": 200
               }
             },
-            "required": ["kind", "id"]
+            "required": [
+              "kind",
+              "id"
+            ]
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "operator", "viewer"]
+            "enum": [
+              "owner",
+              "operator",
+              "viewer"
+            ]
           },
           "scope": {
             "anyOf": [
@@ -164,12 +182,21 @@
             ]
           }
         },
-        "required": ["principal", "role", "scope"]
+        "required": [
+          "principal",
+          "role",
+          "scope"
+        ]
       },
       "description": "Role bindings to seed (needs IP_AUTHZ=cedar). Same content as the file named by IP_AUTHZ_BINDINGS_FILE (docs/authorization.md)."
+    },
+    "wikis": {
+      "description": "Wikis the docs tools read besides the bundled help wiki. Same content as the file named by IP_WIKIS_FILE (docs/wikis.md)."
     }
   },
-  "required": ["version"],
+  "required": [
+    "version"
+  ],
   "additionalProperties": false,
   "title": "infra-plane realm manifest",
   "description": "One manifest of hosts, conventions, sources and document locations (ADR-0115)."
