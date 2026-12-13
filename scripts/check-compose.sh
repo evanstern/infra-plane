@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Validate deploy/compose.yaml in three configurations (spec 008, SC-002) and assert that
-# slice-2 values reach the app service while no stub secret value reaches the rendered config.
+# Validate deploy/compose.yaml in three configurations and assert the manifest contract (spec 125 D6,
+# ADR-0115; originally spec 008, SC-002): compose passes IP_REALM_FILE, the manifest mount, and secret
+# file paths only. Non-secret IP_* settings belong to the realm manifest, so compose must never pass
+# them to the app. No stub secret value reaches any rendered config.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,15 +18,14 @@ for f in db_password database_url session_secret oidc_client_secret pve_token_se
   echo "stub-secret-$f-value" >"$secrets/$f"
 done
 
+realm="$tmp/realm.yaml"
+echo "# stub realm manifest for check-compose" >"$realm"
+
 base_env() {
   cat <<ENV
 IP_IMAGE=example.internal/infra-plane:main
-IP_PUBLIC_URL=https://plane.example.internal
-IP_OIDC_ISSUER=https://idp.example.internal
-IP_OIDC_CLIENT_ID=infra-plane
-IP_PVE_URL=https://pve.example.internal:8006
-IP_PVE_TOKEN_ID=user@pve!stub
 IP_SECRETS_DIR=$secrets
+IP_REALM_PATH=$realm
 ENV
 }
 
@@ -33,54 +34,63 @@ render() { # render <name> <env file>; prints the rendered config
     { cat "$tmp/$1.err" >&2; fail "configuration '$1' does not validate"; }
 }
 
-# 1. Slice 1 only: no optional secret files, IP_HYPERVISOR unset.
-base_env >"$tmp/c1.env"
-out1="$(render slice1 "$tmp/c1.env")"
-grep -q 'IP_HYPERVISOR: proxmox' <<<"$out1" || fail "IP_HYPERVISOR does not default to proxmox"
+# The app service's rendered environment and volumes, from the rendered config text.
+app_block() { sed -n '/^  app:/,/^  [^ ]/p' <<<"$1"; }
 
-# 2. A gateway without a key, fake hypervisor.
+# 1. Minimal .env: image, secrets dir, realm manifest path. No optional secret files.
+base_env >"$tmp/c1.env"
+out1="$(render minimal "$tmp/c1.env")"
+app1="$(app_block "$out1")"
+grep -qF 'IP_REALM_FILE: /config/realm.yaml' <<<"$app1" || fail "app environment lacks IP_REALM_FILE"
+for want in \
+  'IP_DATABASE_URL_FILE: /run/secrets/database_url' \
+  'IP_SESSION_SECRET_FILE: /run/secrets/session_secret' \
+  'IP_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret' \
+  'IP_PVE_TOKEN_SECRET_FILE: /run/secrets/pve_token_secret'; do
+  grep -qF "$want" <<<"$app1" || fail "app environment lacks: $want"
+done
+# The manifest is mounted read-only at /config/realm.yaml (rendered long syntax: target, then read_only).
+grep -qF 'target: /config/realm.yaml' <<<"$app1" || fail "manifest is not mounted at /config/realm.yaml"
+grep -A3 'target: /config/realm.yaml' <<<"$app1" | grep -qF 'read_only: true' ||
+  fail "manifest mount at /config/realm.yaml is not read-only"
+
+# 2. Optional secret file variables set, with the files present.
+echo "stub-secret-llm-key-value" >"$secrets/llm_api_key"
+echo "stub-secret-akashic-token-value" >"$secrets/akashic_token"
+echo "stub-secret-github-token-value" >"$secrets/github_token"
+{ base_env; cat <<ENV
+IP_LLM_API_KEY_FILE=/run/infra-plane/secrets/llm_api_key
+IP_AKASHIC_TOKEN_FILE=/run/infra-plane/secrets/akashic_token
+IP_GITHUB_TOKEN_FILE=/run/infra-plane/secrets/github_token
+ENV
+} >"$tmp/c2.env"
+out2="$(render optional-secrets "$tmp/c2.env")"
+app2="$(app_block "$out2")"
+for want in \
+  'IP_LLM_API_KEY_FILE: /run/infra-plane/secrets/llm_api_key' \
+  'IP_AKASHIC_TOKEN_FILE: /run/infra-plane/secrets/akashic_token' \
+  'IP_GITHUB_TOKEN_FILE: /run/infra-plane/secrets/github_token'; do
+  grep -qF "$want" <<<"$app2" || fail "app environment lacks: $want"
+done
+
+# 3. Non-secret IP_* settings in .env must NOT reach the app: the manifest owns them.
 { base_env; cat <<ENV
 IP_HYPERVISOR=fake
 IP_LLM_KIND=openai
 IP_LLM_URL=https://gateway.example.internal/v1
 IP_LLM_MODEL=stub-model
-ENV
-} >"$tmp/c2.env"
-out2="$(render gateway-no-key "$tmp/c2.env")"
-grep -q 'IP_HYPERVISOR: fake' <<<"$out2" || fail "IP_HYPERVISOR from .env does not reach the app"
-
-# 3. Every feature, with both optional secret files present.
-echo "stub-secret-llm-key-value" >"$secrets/llm_api_key"
-echo "stub-secret-akashic-token-value" >"$secrets/akashic_token"
-{ base_env; cat <<ENV
-IP_HYPERVISOR=proxmox
-IP_LLM_KIND=openai
-IP_LLM_URL=https://gateway.example.internal/v1
-IP_LLM_MODEL=stub-model
-IP_LLM_JUDGE_MODEL=stub-judge
-IP_AKASHIC_URL=https://akashic.example.internal
-IP_SOURCE_DEADLINE_MS=5000
-IP_QA_MAX_TURNS=7
-IP_LLM_API_KEY_FILE=/run/infra-plane/secrets/llm_api_key
-IP_AKASHIC_TOKEN_FILE=/run/infra-plane/secrets/akashic_token
+IP_PUBLIC_URL=https://plane.example.internal
 ENV
 } >"$tmp/c3.env"
-out3="$(render all-features "$tmp/c3.env")"
-
-for want in \
-  'IP_LLM_KIND: openai' \
-  'IP_LLM_URL: https://gateway.example.internal/v1' \
-  'IP_LLM_MODEL: stub-model' \
-  'IP_LLM_JUDGE_MODEL: stub-judge' \
-  'IP_AKASHIC_URL: https://akashic.example.internal' \
-  'IP_SOURCE_DEADLINE_MS: "5000"' \
-  'IP_QA_MAX_TURNS: "7"' \
-  'IP_LLM_API_KEY_FILE: /run/infra-plane/secrets/llm_api_key' \
-  'IP_AKASHIC_TOKEN_FILE: /run/infra-plane/secrets/akashic_token'; do
-  grep -qF "$want" <<<"$out3" || fail "app environment lacks: $want"
+out3="$(render non-secret-leak "$tmp/c3.env")"
+app3="$(app_block "$out3")"
+for banned in IP_HYPERVISOR IP_LLM_KIND IP_LLM_URL IP_LLM_MODEL IP_PUBLIC_URL; do
+  if grep -q "$banned:" <<<"$app3"; then
+    fail "compose passes non-secret $banned to the app (it belongs in the manifest)"
+  fi
 done
 
-# No stub secret value may appear in any rendered config.
+# 4. No stub secret value may appear in any rendered config.
 for out in "$out1" "$out2" "$out3"; do
   if grep -q 'stub-secret-' <<<"$out"; then
     fail "a stub secret value appears in rendered config"
