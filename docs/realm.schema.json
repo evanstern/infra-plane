@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^IP_[A-Z0-9_]+$",
+        "description": "A non-secret IP_* variable name."
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": ["string", "number"]
+            }
+          }
+        ],
+        "description": "A string, number or boolean; a list is joined with commas, as the variable expects."
+      },
+      "description": "Non-secret IP_* variables. The process environment wins over a setting. Secrets never go here."
+    },
+    "media": {
+      "description": "Media servers for the transcode view. Same content as the file named by IP_MEDIA_FILE (docs/deploy.md)."
+    },
+    "mcpSources": {
+      "description": "MCP search and fetch servers used as context sources. Same content as the file named by IP_MCP_SOURCES_FILE (docs/mcp-sources.md)."
+    },
+    "runtimeHosts": {
+      "description": "Workload-runtime hosts reached through a relay. Same content as the file named by IP_RUNTIME_HOSTS_FILE (docs/runtime-relay.md)."
+    },
+    "healthSources": {
+      "description": "Health and metrics sources. Same content as the file named by IP_HEALTH_SOURCES_FILE (docs/health-sources.md)."
+    },
+    "logs": {
+      "description": "The central log store, label mapping and limits. Same content as the file named by IP_LOGS_FILE (docs/logs.md)."
+    },
+    "mcpUpstreams": {
+      "description": "Internal MCP servers behind the auth gateway. Same content as the file named by IP_MCP_UPSTREAMS_FILE (docs/mcp-gateway.md)."
+    },
+    "storage": {
+      "description": "Storage instances, mount probes, declared mounts and forecast settings. Same content as the file named by IP_STORAGE_FILE (docs/storage.md)."
+    },
+    "expiry": {
+      "description": "Expiry watch sources (certificates, domains, VPN keys) and windows. Same content as the file named by IP_EXPIRY_FILE (docs/expiry.md)."
+    },
+    "alerts": {
+      "description": "Alert senders, notifiers, routes and detectors. Same content as the file named by IP_ALERTS_FILE (docs/alerts.md)."
+    },
+    "hygieneHosts": {
+      "description": "Hosts to read hygiene facts from over SSH. Same content as the file named by IP_HYGIENE_HOSTS_FILE (docs/host-hygiene.md)."
+    },
+    "certRenewal": {
+      "description": "Certificate renewal entries (renew and reload commands per host). Same content as the file named by IP_CERT_RENEWAL_FILE (docs/cert-renewal.md)."
+    },
+    "drills": {
+      "description": "The checks of each restore drill. Same content as the file named by IP_DRILLS_FILE (docs/restore-drills.md)."
+    },
+    "desiredState": {
+      "description": "Desired-state sources (declared stacks and files). Same content as the file named by IP_DESIRED_STATE_FILE (docs/desired-state.md)."
+    },
+    "secrets": {
+      "description": "Secret inventory sources (names only, never values). Same content as the file named by IP_SECRETS_FILE (docs/secrets.md)."
+    },
+    "deploy": {
+      "description": "Deploy runners. Same content as the file named by IP_DEPLOY_FILE (docs/deploy-runners.md)."
+    },
+    "iac": {
+      "description": "IaC drift workspaces and provisioning profiles. Same content as the file named by IP_IAC_FILE (docs/iac-runners.md)."
+    },
+    "network": {
+      "description": "Proxy routes and DNS records. Same content as the file named by IP_NETWORK_FILE (docs/proxy-routes.md)."
+    },
+    "imageUpdates": {
+      "description": "Available image update sources. Same content as the file named by IP_IMAGE_UPDATES_FILE (docs/image-updates.md)."
+    },
+    "backupSubjects": {
+      "description": "Backup defaults and per-service intervals. Same content as the file named by IP_BACKUP_SUBJECTS_FILE (docs/backups.md)."
+    },
+    "backupSkip": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "vmid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "disk": {
+            "type": "string",
+            "pattern": "^((scsi|virtio|sata|ide)\\d+|efidisk0|tpmstate0)$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["vmid", "disk", "reason"],
+        "additionalProperties": false
+      },
+      "description": "Backup skip list (the baseline for the app overlay). Same content as the file named by IP_BACKUP_SKIP_FILE (docs/backups.md)."
+    },
+    "authzPolicy": {
+      "type": "string",
+      "description": "Extra Cedar policy text added to the shipped base policies (needs IP_AUTHZ=cedar). Same content as the file named by IP_AUTHZ_POLICY_FILE (docs/authorization.md)."
+    },
+    "authzBindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "principal": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["user", "group", "agent"]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": ["kind", "id"]
+          },
+          "role": {
+            "type": "string",
+            "enum": ["owner", "operator", "viewer"]
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "all"
+              },
+              {
+                "minItems": 1,
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            ]
+          }
+        },
+        "required": ["principal", "role", "scope"]
+      },
+      "description": "Role bindings to seed (needs IP_AUTHZ=cedar). Same content as the file named by IP_AUTHZ_BINDINGS_FILE (docs/authorization.md)."
+    }
+  },
+  "required": ["version"],
+  "additionalProperties": false,
+  "title": "infra-plane realm manifest",
+  "description": "One manifest of hosts, conventions, sources and document locations (ADR-0115)."
+}

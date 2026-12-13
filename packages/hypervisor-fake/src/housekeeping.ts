@@ -28,6 +28,8 @@ export interface FakeHousekeepingControl {
   setFirewall(firewall: { cluster: boolean | null; node: boolean | null }): void;
   /** Every read and the refresh throw this code until cleared with `null`. */
   failWith(code: "Unreachable" | "Forbidden" | null): void;
+  /** The pending-updates read alone is refused (`Forbidden`) with this message until cleared with `null`. */
+  refuseUpdates(message: string | null): void;
   /** How many times the package lists were refreshed. */
   readonly refreshes: number;
 }
@@ -73,6 +75,7 @@ export const createFakeHousekeeping = (opts: FakeHousekeepingOptions): FakeHouse
   let disks: FakeDiskSeed[] = demoDisks();
   let firewall = { cluster: true as boolean | null, node: false as boolean | null };
   let failing: "Unreachable" | "Forbidden" | null = null;
+  let refusedUpdates: string | null = null;
   let refreshes = 0;
   const refreshed = new Set<TaskRef>();
 
@@ -95,6 +98,7 @@ export const createFakeHousekeeping = (opts: FakeHousekeepingOptions): FakeHouse
     },
     async pendingUpdates(n, deadline) {
       guard(n, deadline);
+      if (refusedUpdates !== null) throw new PortError("Forbidden", refusedUpdates);
       return {
         packages: [...updates].sort((a, b) => a.name.localeCompare(b.name)),
         at: clock(),
@@ -139,6 +143,9 @@ export const createFakeHousekeeping = (opts: FakeHousekeepingOptions): FakeHouse
       },
       failWith: (c) => {
         failing = c;
+      },
+      refuseUpdates: (message) => {
+        refusedUpdates = message;
       },
       get refreshes() {
         return refreshes;

@@ -24,6 +24,7 @@ const SETTINGS_ALL = [
   /^\/mcp-upstreams(\/|$)/,
   /^\/host-access(\/|$)/,
   /^\/wikis(\/|$)/,
+  /^\/realm(\/|$)/,
 ];
 /** Settings that other pages read: only a write needs `settings.manage`. */
 const SETTINGS_WRITES = [

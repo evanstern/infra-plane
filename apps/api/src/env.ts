@@ -2,6 +2,7 @@
 // package's own interface (spec 027, FR-004). The composition root builds one services object
 // and hands it to createApiApp and createAuthApp; this package constructs no adapter and reads no
 // environment. The server's AppServices and Config satisfy these structurally.
+import type { RealmView } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -105,6 +106,8 @@ export interface ApiServices {
   readonly expiry?: ExpiryService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** The effective configuration with each part's source (spec 125); absent in tests that skip it. */
+  readonly realm?: RealmView;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
   /** Wiki settings (spec 121); the server always builds it. */

@@ -1,11 +1,19 @@
 # infra-plane: the application plus PostgreSQL (ADR-0014).
 # IP_IMAGE picks the channel: a release tag (stable) or :main (ADR-0016).
-# Configuration is environment variables and secret files only. See docs/deploy.md.
+# This is the Compose file for adopters (docs/adopting.md): one app service plus PostgreSQL.
+# Configuration is one realm manifest (deploy/realm.yaml, mounted read-only at /config/realm.yaml)
+# plus secrets. Secrets come from files in ${IP_SECRETS_DIR:-./secrets}, which you fill from your
+# vault, and never go in the manifest. This file passes IP_REALM_FILE and secrets only: every
+# non-secret setting belongs in the manifest (a non-secret IP_* variable that the manifest also sets
+# stops start-up). See docs/adopting.md and docs/deploy.md.
 #
 # Before the first start:
-#   1. Create the secret files in ${IP_SECRETS_DIR:-./secrets} (docs/deploy.md, "Secrets").
-#   2. Copy deploy/.env.example to deploy/.env and fill in the values.
-#   3. Run: docker compose -f deploy/compose.yaml up -d
+#   1. Write the manifest: docker run --rm <image> node apps/server/dist/realm.js init > deploy/realm.yaml
+#      (or copy a fresh one from docs/adopting.md), and fill in the sections you use.
+#   2. Create the secret files in ${IP_SECRETS_DIR:-./secrets} (docs/deploy.md, "Secrets").
+#   3. Copy deploy/.env.example to deploy/.env and set the image (and optional file paths).
+#   4. Check: docker compose -f deploy/compose.yaml run --rm app node apps/server/dist/realm.js check
+#   5. Run: docker compose -f deploy/compose.yaml up -d
 
 name: infra-plane
 
@@ -38,66 +46,33 @@ services:
     ports:
       - "${IP_BIND:-127.0.0.1}:${IP_HOST_PORT:-8080}:8080"
     environment:
-      IP_PUBLIC_URL: ${IP_PUBLIC_URL:?set IP_PUBLIC_URL in deploy/.env}
-      IP_OIDC_ISSUER: ${IP_OIDC_ISSUER:?set IP_OIDC_ISSUER in deploy/.env}
-      IP_OIDC_CLIENT_ID: ${IP_OIDC_CLIENT_ID:?set IP_OIDC_CLIENT_ID in deploy/.env}
-      IP_OIDC_GROUPS_CLAIM: ${IP_OIDC_GROUPS_CLAIM:-groups}
-      IP_OIDC_OPERATOR_GROUP: ${IP_OIDC_OPERATOR_GROUP:-}
-      IP_OIDC_OPERATOR_SUBJECTS: ${IP_OIDC_OPERATOR_SUBJECTS:-}
-      IP_PLAN_TTL_MINUTES: ${IP_PLAN_TTL_MINUTES:-15}
-      IP_TIMEZONE: ${IP_TIMEZONE:-UTC}
-      IP_HYPERVISOR: ${IP_HYPERVISOR:-proxmox}
-      IP_PVE_URL: ${IP_PVE_URL:?set IP_PVE_URL in deploy/.env}
-      IP_PVE_TOKEN_ID: ${IP_PVE_TOKEN_ID:?set IP_PVE_TOKEN_ID in deploy/.env}
-      # Choose one TLS setting. Mount the CA file and set IP_PVE_CA_FILE, or set insecure TLS.
-      IP_PVE_CA_FILE: ${IP_PVE_CA_FILE:-}
-      IP_PVE_INSECURE_TLS: ${IP_PVE_INSECURE_TLS:-}
+      # The manifest: non-secret settings and one section per configuration file (ADR-0115).
+      IP_REALM_FILE: /config/realm.yaml
       IP_DATABASE_URL_FILE: /run/secrets/database_url
       IP_SESSION_SECRET_FILE: /run/secrets/session_secret
       IP_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
       IP_PVE_TOKEN_SECRET_FILE: /run/secrets/pve_token_secret
-      # Cited Q&A (slice 2). Each is optional; an empty value means the app's own default.
-      IP_LLM_KIND: ${IP_LLM_KIND:-}
-      IP_LLM_URL: ${IP_LLM_URL:-}
-      IP_LLM_MODEL: ${IP_LLM_MODEL:-}
-      IP_LLM_JUDGE_MODEL: ${IP_LLM_JUDGE_MODEL:-}
-      IP_LLM_TOOL_CALLING: ${IP_LLM_TOOL_CALLING:-}
-      IP_AKASHIC_URL: ${IP_AKASHIC_URL:-}
-      IP_HISTORY_REPOS: ${IP_HISTORY_REPOS:-}
-      IP_GITHUB_API_URL: ${IP_GITHUB_API_URL:-}
-      IP_SOURCE_DEADLINE_MS: ${IP_SOURCE_DEADLINE_MS:-}
-      IP_QA_MAX_TURNS: ${IP_QA_MAX_TURNS:-}
-      IP_QA_JUDGE_MAX_TOKENS: ${IP_QA_JUDGE_MAX_TOKENS:-}
       # Optional secret files. Set each to /run/infra-plane/secrets/<file> only when the file exists.
       IP_LLM_API_KEY_FILE: ${IP_LLM_API_KEY_FILE:-}
       IP_AKASHIC_TOKEN_FILE: ${IP_AKASHIC_TOKEN_FILE:-}
       IP_GITHUB_TOKEN_FILE: ${IP_GITHUB_TOKEN_FILE:-}
-      # Backup proof (optional). Set the archive directory and mount it read-only below.
-      IP_BACKUP_ARCHIVE_DIR: ${IP_BACKUP_ARCHIVE_DIR:-}
-      IP_BACKUP_SUBJECTS_FILE: ${IP_BACKUP_SUBJECTS_FILE:-}
-      IP_BACKUP_REFRESH_SEC: ${IP_BACKUP_REFRESH_SEC:-}
-      IP_BACKUP_VERIFY_BYTES: ${IP_BACKUP_VERIFY_BYTES:-}
-      IP_BACKUP_PROOF_MAX_AGE_DAYS: ${IP_BACKUP_PROOF_MAX_AGE_DAYS:-}
-      IP_BACKUP_VM_STORAGE: ${IP_BACKUP_VM_STORAGE:-}
-      IP_BACKUP_STEP_DEADLINE_MIN: ${IP_BACKUP_STEP_DEADLINE_MIN:-}
-      IP_BACKUP_SKIP_FILE: ${IP_BACKUP_SKIP_FILE:-}
-      IP_BACKUP_WARN_SIZE_GB: ${IP_BACKUP_WARN_SIZE_GB:-}
-      IP_BACKUP_FLEECING_STORAGE: ${IP_BACKUP_FLEECING_STORAGE:-}
     secrets:
       - database_url
       - session_secret
       - oidc_client_secret
       - pve_token_secret
     volumes:
+      # The realm manifest, read-only. Set IP_REALM_PATH in .env to keep it elsewhere.
+      - ${IP_REALM_PATH:-./realm.yaml}:/config/realm.yaml:ro
       # Optional secrets (gateway key, Akashic token) use this mount, not `secrets:`: a Compose
       # secret whose file is missing fails the whole stack, and these files exist only when
       # their feature is configured. The app already holds database_url, so the mount adds
       # no new exposure.
       - ${IP_SECRETS_DIR:-./secrets}:/run/infra-plane/secrets:ro
-      # Backup archives and the declared list, read-only. Uncomment and set the two paths in .env:
+      # Backup archives, read-only. Name the directory in the manifest (IP_BACKUP_ARCHIVE_DIR):
       #   - /srv/backups:/srv/backups:ro
-      #   - ./backup-subjects.json:/etc/infra-plane/backup-subjects.json:ro
-      # To trust a private Proxmox CA, add a read-only bind mount and set IP_PVE_CA_FILE to its path:
+      # To trust a private Proxmox CA, add a read-only bind mount and name its path in the manifest
+      # (settings.IP_PVE_CA_FILE):
       #   - ./pve-ca.pem:/etc/infra-plane/pve-ca.pem:ro
     healthcheck:
       test:

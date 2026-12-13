@@ -66,18 +66,34 @@ An agent reads the same facts with `get_host_housekeeping` (`node` optional).
 
 ### Token rights
 
-The read token needs `Sys.Audit` on `/nodes` (it is what lists updates and disks) and, for the
-firewall options, `Sys.Audit` on `/nodes/{node}` and `Sys.Audit` on `/` for the cluster option
-(a missing cluster read leaves the cluster switch "unknown"). The refresh needs `Sys.Modify` on
-`/nodes/{node}`; grant it only if you use the plan. Without it the plan fails at apply with a
-permission error and nothing changes.
+The disks and the firewall are read with `Sys.Audit`: on `/nodes` for the disks, on `/nodes/{node}`
+for the node firewall options, and on `/` for the cluster firewall option (a missing cluster read
+leaves the cluster switch "unknown").
+
+The pending updates list needs more. Proxmox checks `Sys.Modify` on `/nodes/{node}` for
+`GET /nodes/{node}/apt/update`, the read itself, not only for the refresh. A token that holds only
+`Sys.Audit` is refused with `Permission check failed (/nodes/{node}, Sys.Modify)`.
+
+Weigh that right before you grant it. `Sys.Modify` on a node also allows changing the node's
+settings (DNS, hosts file, time and time zone, network configuration) and running apt update and
+upgrade-type node tasks. infra-plane itself only reads the list and, when you approve a plan,
+refreshes the package lists; it installs nothing. The grant is yours to make for the node, not a
+requirement of the rest of this page.
+
+Without `Sys.Modify` the pending updates show as "unknown" in the panel and in the updates check,
+with the missing right named (`the token lacks Sys.Modify on /nodes/<node>, which the pending
+updates list needs`). The disks and the firewall still show, because each part is read on its own
+and needs only `Sys.Audit`. The same right lets you use "Refresh update list": without it the plan
+fails at apply with a permission error and nothing changes.
 
 Example, in the Proxmox shell with placeholders (adjust the role and user to your own):
 
 ```text
+# Disks and firewall only:
 pveum role add InfraPlaneHousekeeping --privs "Sys.Audit"
 pveum aclmod /nodes --user infra-plane@pve --role InfraPlaneHousekeeping
-# Only if you use "Refresh update list":
+pveum aclmod / --user infra-plane@pve --role InfraPlaneHousekeeping
+# Also the pending updates list (and "Refresh update list"), per node:
 pveum aclmod /nodes/<node> --user infra-plane@pve --role PVESysAdmin
 ```
 
