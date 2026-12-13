@@ -469,14 +469,22 @@ export const RAW_PEEK_LINES = 3;
 export function RawChangeSection({
   raw,
   mode = "view",
+  source,
 }: {
   raw: PlanRawChange;
   mode?: "view" | "collapsed";
+  /** Where the text came from, shown above the body (spec 123, I7). */
+  source?: string;
 }) {
   const [open, setOpen] = useState(mode === "view");
   const lines = rawChangeLines(raw);
   const body = (
     <div data-slot="raw-change-body" className="flex flex-col gap-1.5">
+      {source ? (
+        <p data-slot="raw-change-source" className="m-0 text-sm text-fg-muted">
+          {source}
+        </p>
+      ) : null}
       <p className="m-0 font-mono text-sm break-all">
         <span className="font-sans text-fg-muted">Raw action:</span> {raw.action}
       </p>
@@ -824,7 +832,16 @@ export function PlanCard({
           <PlanPreviews previews={plan.previews} />
         ) : null}
 
-        {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
+        {plan.rawChange ? (
+          <RawChangeSection
+            raw={plan.rawChange}
+            source={`Read from the stored plan (version ${plan.version}), not from any summary.${
+              plan.requestedBy?.kind === "agent"
+                ? " Parameter values were supplied by an agent."
+                : ""
+            }`}
+          />
+        ) : null}
 
         {plan.blastRadius ? <BlastRadiusList radius={plan.blastRadius} /> : null}
 

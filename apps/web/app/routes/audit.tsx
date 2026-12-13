@@ -14,6 +14,7 @@ import { SignInCard } from "~/components/sign-in-card";
 import { useCsrf } from "~/components/vm-actions";
 import {
   type AuditEntry,
+  downloadAuditSpans,
   isSignedOut,
   listAudit,
   loadSignedIn,
@@ -86,6 +87,7 @@ function AuditView({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [verify, setVerify] = useState<VerifyResult | null>(null);
+  const [exported, setExported] = useState<string | null>(null);
 
   useEffect(() => {
     setEntries(loaderData.entries);
@@ -125,6 +127,41 @@ function AuditView({
     }
   }
 
+  /** Downloads the rows the current filters show as OpenTelemetry spans (ADR-0111). */
+  async function onExport() {
+    setBusy(true);
+    setError(null);
+    setExported(null);
+    try {
+      const file = await downloadAuditSpans({
+        from: toIso(applied.from),
+        to: toIso(applied.to),
+        actor: applied.actor,
+        vmid: applied.vmid,
+        outcome: applied.outcome,
+        surface: applied.surface,
+        kind: applied.kind,
+      });
+      const url = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "audit-spans.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      setExported(
+        file.truncated
+          ? `Exported ${file.rows} rows, the newest ${file.limit} of this range. Narrow the range to get the older rows${
+              file.nextToSeq === null ? "" : ` (continue at entry #${file.nextToSeq} and below)`
+            }.`
+          : `Exported ${file.rows} rows as spans (limit ${file.limit} rows per export).`,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unexpected error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const set = (key: keyof Filters) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -142,7 +179,21 @@ function AuditView({
         >
           Verify integrity
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => void onExport()}
+        >
+          Export spans
+        </Button>
       </div>
+      {exported ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {exported}
+        </p>
+      ) : null}
 
       {verify ? <IntegrityBanner result={verify} /> : null}
 

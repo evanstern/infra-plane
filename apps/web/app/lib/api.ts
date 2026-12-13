@@ -12,6 +12,10 @@ import {
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
+  type AuditExportFields,
+  type AuditExportQuery,
+  type AuditExportResetResult,
+  type AuditExportView,
   type AuditPage,
   type AuthzBindingInput,
   type AuthzBindingView,
@@ -24,6 +28,8 @@ import {
   agentRuntimeCheckSchema,
   agentRuntimeListSchema,
   alertGroupViewSchema,
+  auditExportResetResultSchema,
+  auditExportViewSchema,
   auditPageSchema,
   authzBindingSchema,
   authzMeSchema,
@@ -1596,6 +1602,84 @@ export function hostAccessConflictCurrent(error: unknown): HostAccessView | null
   const details = error.details;
   if (typeof details !== "object" || details === null) return null;
   const parsed = hostAccessViewSchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
+}
+
+// ---- Audit export (spec 123) ----
+
+export type { AuditExportFields, AuditExportResetResult, AuditExportView };
+
+/** GET /api/audit-export: the push settings with each part's source, the cursor and the last error. */
+export function getAuditExport(): Promise<AuditExportView> {
+  return request("/api/audit-export", null, auditExportViewSchema);
+}
+
+/**
+ * PUT /api/audit-export. `expectedVersion` is the record version the editor saw (null creates). A
+ * stale version answers 409 `audit_export.conflict` with the stored settings in `details.current`.
+ */
+export function putAuditExport(
+  fields: AuditExportFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<AuditExportView> {
+  return request("/api/audit-export", csrf, auditExportViewSchema, {
+    ...jsonPost({ ...fields, expectedVersion }),
+    method: "PUT",
+  });
+}
+
+/** DELETE /api/audit-export: drops the app's record; the file's settings stand. */
+export function resetAuditExport(
+  version: number | null,
+  csrf: string | null,
+): Promise<AuditExportResetResult> {
+  return request("/api/audit-export", csrf, auditExportResetResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+/** What a span download reports: the file's text and how the server stopped. */
+export interface AuditSpansDownload {
+  readonly text: string;
+  readonly rows: number;
+  readonly limit: number;
+  readonly truncated: boolean;
+  readonly nextToSeq: number | null;
+}
+
+/** GET /api/audit/export: OTLP JSON for a range of the audit log (at most `limit` rows). */
+export async function downloadAuditSpans(query: AuditExportQuery): Promise<AuditSpansDownload> {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v) params.set(k, v);
+  const response = await fetch(`/api/audit/export?${params}`, { credentials: "same-origin" });
+  if (!response.ok) {
+    const { code, message, details } = await readErrorEnvelope(response);
+    throw new ApiError(
+      `Request failed (${response.status})${message === null ? "" : `: ${message}`}`,
+      response.status,
+      code,
+      details,
+      message,
+    );
+  }
+  const next = response.headers.get("x-export-next-to-seq");
+  return {
+    text: await response.text(),
+    rows: Number(response.headers.get("x-export-rows") ?? 0),
+    limit: Number(response.headers.get("x-export-limit") ?? 0),
+    truncated: response.headers.get("x-export-truncated") === "true",
+    nextToSeq: next === null ? null : Number(next),
+  };
+}
+
+/** The stored settings a 409 `audit_export.conflict` carries, or null. */
+export function auditExportConflictCurrent(error: unknown): AuditExportView | null {
+  if (!(error instanceof ApiError) || error.code !== "audit_export.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = auditExportViewSchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
 }
 

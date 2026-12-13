@@ -226,6 +226,14 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     doc: "docs/wikis.md",
   },
   {
+    section: "auditExport",
+    variable: "IP_AUDIT_EXPORT_FILE",
+    kind: "json",
+    description:
+      "Where the audit log is pushed as OpenTelemetry spans (headers by secret reference).",
+    doc: "docs/audit-export.md",
+  },
+  {
     section: "discovery",
     variable: "IP_DISCOVERY_FILE",
     kind: "json",

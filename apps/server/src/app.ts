@@ -68,6 +68,7 @@ import { createGatewayHandler, createMcpHandler, type McpServices } from "@infra
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
+import { buildAuditExport } from "./audit-export-wiring.js";
 import { type BuiltAuthorization, buildAuthorization } from "./authz-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
@@ -833,6 +834,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   // Start-up awaits this itself; here the records are layered over the file's wikis as soon as
   // the store answers, and the settings routes read them again on every call.
   void qaPorts.wikiConfig?.refresh().catch(() => undefined);
+  // The audit span export settings: start-up builds and shares one; otherwise built here.
+  const auditExport =
+    deps.auditExport ??
+    buildAuditExport({ store: deps.store, clock: deps.clock, config: deps.config }).service;
+  void auditExport.refresh().catch(() => undefined);
   enginesHolder.current = qaPorts.engineService;
   const timeline = buildTimeline(
     deps.store,
@@ -1053,6 +1059,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
     ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
+    auditExport,
     // The knowledge tools search the same sources the answer path does (spec 120).
     knowledge: createKnowledgeService({
       sources: qaPorts.sources,

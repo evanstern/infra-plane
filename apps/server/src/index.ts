@@ -53,6 +53,7 @@ import {
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
+import { buildAuditExport } from "./audit-export-wiring.js";
 import { buildAuthorization } from "./authz-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog } from "./catalog-wiring.js";
@@ -533,6 +534,10 @@ const main = async (): Promise<void> => {
   for (const problem of qaPorts.wikiConfig?.problemLines() ?? []) {
     if (!problem.startsWith("app-docs:")) console.warn(`wiki ${problem}`);
   }
+  // The audit span export (spec 123): one service shared by the app, the operations and the push
+  // ticker below. Off until IP_AUDIT_EXPORT_FILE or a record in the app configures it.
+  const auditExport = buildAuditExport({ store, clock, config }).service;
+  await auditExport.refresh();
   enginesHolder.current = qaPorts.engineService;
   catalogRef = builtCatalog?.catalog;
   catalogHolder.current = catalogRef;
@@ -607,6 +612,7 @@ const main = async (): Promise<void> => {
       ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
       ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
       ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
+      auditExport,
       // The knowledge tools search the same sources the answer path does (spec 120).
       knowledge: createKnowledgeService({
         sources: qaPorts.sources,
@@ -698,6 +704,7 @@ const main = async (): Promise<void> => {
     ...(drillJob ? { drillJob } : {}),
     qa: qaPorts,
     qaService,
+    auditExport,
     inbox,
     incidents: incidentsBuilt.service,
     incidentJob: incidentsBuilt.job,
@@ -713,6 +720,17 @@ const main = async (): Promise<void> => {
   const stopTicker = startTicker({
     service: scheduler,
     onError: () => console.error("scheduler tick failed"),
+  });
+  // The audit span push looks for settled rows every 30 seconds and sends them when its own
+  // interval has passed (spec 123); it does nothing until an export is configured.
+  const stopAuditExport = startTicker({
+    service: {
+      tick: async () => {
+        await auditExport.tick();
+        return [];
+      },
+    },
+    onError: () => console.error("audit export tick failed"),
   });
   runtime?.start();
   follower.start();
@@ -741,6 +759,7 @@ const main = async (): Promise<void> => {
   const shutdown = () => {
     // The ticker stops before the store closes; a run still going is closed at the next start.
     stopTicker();
+    stopAuditExport();
     inventory.stop();
     backups.stop();
     runtime?.stop();

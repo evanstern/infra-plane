@@ -109,6 +109,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "docs_read",
     // Which wikis the docs tools read (spec 121).
     "wiki_list",
+    // Where the audit log is pushed as spans; offered once an export is configured (spec 123).
+    "audit_export_status",
     // Searches the knowledge sources with the assistant's own query (spec 120).
     "knowledge_search",
     "knowledge_fetch",
@@ -164,6 +166,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   // Configured wikis (spec 121): an operator edits which wikis the docs tools read.
   "wiki_set",
   "wiki_remove",
+  // The audit span push (spec 123, ADR-0111): an operator sets where the audit log is sent.
+  "audit_export_set",
+  "audit_export_reset",
   // Incidents (spec 066 D6, SC-004): an operator declares, acknowledges, notes, resolves, edits
   // and files; no agent key changes an incident. `incident_note_remove`, `incident_delete` and
   // `postmortem_unfile` are the inverses the Undo of a note, a declaration and a filing call.
@@ -302,6 +307,7 @@ export const portFeatures = (
         | "engines"
         | "wikis"
         | "wikiConfig"
+        | "auditExport"
         | "knowledge"
       >
     >,
@@ -383,6 +389,11 @@ export const portFeatures = (
   // bundled one is set, which is when agents are offered wiki_list (spec 121).
   ...(services.wikiConfig
     ? { wikiConfig: { configured: services.wikiConfig.configured(), write: true } }
+    : {}),
+  // The audit export settings exist whenever the record store does; `configured` says the file or
+  // the app holds settings, which is when agents are offered audit_export_status (spec 123).
+  ...(services.auditExport
+    ? { auditExport: { configured: services.auditExport.configured(), write: true } }
     : {}),
   // The knowledge tools exist when at least one knowledge source is configured (spec 120).
   ...(services.knowledge && services.knowledge.names().length > 0

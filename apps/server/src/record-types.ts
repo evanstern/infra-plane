@@ -52,6 +52,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "model-config",
   "status-note",
   "wiki",
+  "audit-export",
+  "audit-export-state",
   "discovered-device",
   "network-scan",
   "history-point",

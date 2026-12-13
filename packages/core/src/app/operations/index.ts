@@ -129,7 +129,10 @@ export {
 } from "./knowledge.js";
 export * from "./wikis.js";
 
+import { auditExportOperations } from "./audit-export.js";
 import { wikiOperations } from "./wikis.js";
+
+export * from "./audit-export.js";
 
 export * from "./knowledge-search.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
@@ -273,5 +276,6 @@ export const operationRegistry = createRegistry([
   ...runbookOperations,
   ...docsOperations,
   ...wikiOperations,
+  ...auditExportOperations,
   ...knowledgeOperations,
 ]);

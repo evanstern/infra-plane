@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "packages/audit-export-fake"
+    },
+    {
+      "path": "packages/audit-export-otlp"
+    },
+    {
       "path": "packages/contracts"
     },
     {

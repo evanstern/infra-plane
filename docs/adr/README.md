@@ -79,6 +79,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0101](0101-credential-broker.md)                      | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden                | Accepted           |
 | [0102](0102-group-approvers-by-signed-in-members.md)   | A group counts as an approver only through its signed-in members (amends 0100)                        | Accepted           |
 | [0110](0110-model-providers-and-roles.md)              | Model providers and roles, with a local-only mode                                                     | Proposed           |
+| [0111](0111-audit-spans.md)                            | Audit spans are a projection of the audit log, exported as OpenTelemetry GenAI spans                  | Proposed           |
 | [0115](0115-adopter-manifest.md)                       | An adopter manifest replaces the non-secret variables and files; secrets never in it                  | Accepted           |
 | [0116](0116-starting-an-agent-run-is-a-record.md)      | Starting an agent run is a record with its own mark (settles 0022 item 9)                             | Accepted           |
 | [0120](0120-network-discovery-and-source-of-truth.md)  | Network discovery and source-of-truth sync are ports; scans and adoption are gated plans              | Accepted           |

@@ -9,6 +9,7 @@ import { agentRoutes } from "./api/agents.js";
 import { alertsMachineRoutes, alertsRoutes } from "./api/alerts.js";
 import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
+import { auditExportRoutes } from "./api/audit-export.js";
 import { authzRoutes } from "./api/authz.js";
 import { backupSkipRoutes } from "./api/backup-skip.js";
 import { backupRoutes } from "./api/backups.js";
@@ -119,6 +120,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/host-access", hostAccessRoutes());
   app.route("/models", modelRoutes());
   app.route("/wikis", wikiRoutes());
+  app.route("/audit-export", auditExportRoutes());
   app.route("/hypervisor", hypervisorRoutes());
   app.route("/provisioning", provisioningRoutes());
   app.route("/vm-proposals", vmProposalRoutes());
