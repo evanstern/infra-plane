@@ -2056,6 +2056,7 @@ export async function setAgentKeyTier(
     { ...jsonPost({ tier }), method: "PUT" },
   );
   return body.key;
+}
 
 // ---- Host housekeeping (spec 110) ----
 
