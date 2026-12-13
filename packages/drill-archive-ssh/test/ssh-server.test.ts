@@ -7,11 +7,12 @@ import { Server, utils } from "ssh2";
 import { afterEach, describe, expect, it } from "vitest";
 import { createArchiveSshDrillTarget } from "../src/index.js";
 import { createSimHost } from "./fixtures/sim-host.js";
+import { fixedEd25519Key } from "./support/fixed-keys.js";
 
 const BASE = "/var/tmp/infra-plane-drills";
-const hostKey = utils.generateKeyPairSync("ed25519");
-const otherHostKey = utils.generateKeyPairSync("ed25519");
-const clientKey = utils.generateKeyPairSync("ed25519");
+const hostKey = fixedEd25519Key(0x41);
+const otherHostKey = fixedEd25519Key(0x42);
+const clientKey = fixedEd25519Key(0x43);
 
 const blobOf = (publicKey: string): Buffer => {
   const parsed = utils.parseKey(publicKey);
