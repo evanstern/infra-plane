@@ -49,4 +49,14 @@ describe("housekeeping fake (spec 110 R3)", () => {
     expect((await hk.pendingUpdates("node-a", soon())).packages.length).toBe(before + 1);
     expect(hk.control.refreshes).toBe(1);
   });
+
+  it("refuses only the updates read when told to (spec 128)", async () => {
+    const hk = createFakeHousekeeping({ clock: fixed });
+    hk.control.refuseUpdates("the token lacks the example right");
+    const err = await hk.pendingUpdates("node-a", soon()).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "Forbidden", message: "the token lacks the example right" });
+    expect((await hk.disks("node-a", soon())).length).toBe(2);
+    hk.control.refuseUpdates(null);
+    expect((await hk.pendingUpdates("node-a", soon())).packages.length).toBeGreaterThan(0);
+  });
 });

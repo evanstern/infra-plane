@@ -37,6 +37,7 @@ import { nodeResourceRoutes } from "./api/node-resources.js";
 import { planRoutes } from "./api/plans.js";
 import { hypervisorRoutes, provisioningRoutes, vmProposalRoutes } from "./api/provisioning.js";
 import { qaRoutes } from "./api/qa.js";
+import { realmRoutes } from "./api/realm.js";
 import { runbookRoutes } from "./api/runbooks.js";
 import { runtimeRoutes } from "./api/runtime.js";
 import { scheduleRoutes } from "./api/schedules.js";
@@ -120,6 +121,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/mcp-upstreams", mcpUpstreamRoutes());
   app.route("/plans", planRoutes());
   app.route("/qa", qaRoutes());
+  app.route("/realm", realmRoutes());
   app.route("/runbooks", runbookRoutes());
   app.route("/schedules", scheduleRoutes());
   app.route("/runtime", runtimeRoutes());
