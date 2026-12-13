@@ -1,10 +1,11 @@
 ---
 id: TASK-84
 title: Household status page and household view
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:02Z'
+updated_date: '2026-12-13T07:06:50Z'
 labels:
   - placeholder
   - roadmap
