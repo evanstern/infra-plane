@@ -62,6 +62,7 @@ storage:
 | Section          | Replaces                  | What it holds                                                                                                       | Format                   |
 | ---------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------ |
 | `media`          | `IP_MEDIA_FILE`           | Media servers for the transcode view.                                                                               | `docs/deploy.md`         |
+| `llm`            | `IP_LLM_FILE`             | Model providers, the model of each role, and the local-only switch.                                                 | `docs/models.md`         |
 | `mcpSources`     | `IP_MCP_SOURCES_FILE`     | MCP search and fetch servers used as context sources.                                                               | `docs/mcp-sources.md`    |
 | `runtimeHosts`   | `IP_RUNTIME_HOSTS_FILE`   | Workload-runtime hosts reached through a relay.                                                                     | `docs/runtime-relay.md`  |
 | `healthSources`  | `IP_HEALTH_SOURCES_FILE`  | Health and metrics sources.                                                                                         | `docs/health-sources.md` |
