@@ -1,27 +1,33 @@
-# Plan: App docs source
+# Plan: App docs wiki and read tools (revision 2)
 
 **Task:** TASK-123 · **Spec:** [spec.md](spec.md)
 
 ## Files
 
-- `docs/adr/0081-bundled-app-docs-source.md` (Proposed) + README index row.
-- `docs/help/*.md`: the operator guides (read apps/web routes and components for real labels).
-- `packages/source-app-docs/` (new package, same layout and scripts as another source package such as
-  `packages/source-akashic`; add to the workspace, turbo picks it up; respect dependency boundaries
-  checked by `pnpm check`): adapter + tests over a fixture folder.
-- `apps/server`: config `IP_APP_DOCS` (on|off, default on, zod-checked), app version for the source
-  version, wiring into the Qa sources (and the eval demo runner if it builds its own sources).
-- `Dockerfile`: copy `docs/help`.
-- `packages/core/src/app/qa-prompts.ts`: the D4 rule (next free number), added when an app-docs
-  chunk is supplied.
-- `apps/web`: source label "App docs" if labels are mapped by source name.
-- `evals/golden/demo.json`, `docs/deploy.md`, `docs/qa-retrieval.md` (one paragraph).
+- `docs/adr/0081-bundled-app-docs-source.md`: rewrite to the wiki + tools decision, Accepted
+  (title "Bundled app docs as a wiki the assistant reads through tools"); README row updated.
+- `docs/help/`: INDEX.md, overview, page / task / concept notes (D2). Real UI labels from apps/web.
+- `packages/core/src/ports/wiki.ts` (+ export), `OperationEvidence.document`, tool-loop chunk kind
+  in `packages/core/src/app/qa-tools.ts`, `packages/core/src/app/operations/docs.ts` (three
+  operations, registered), assist base set in `assist/profiles.ts`, `OperationServices.wikis`
+  (a name → WikiPort map), rule 12 in `qa-prompts.ts` (keyed on the docs tools being offered).
+- Remove the passive source: `APP_DOCS_SOURCE_NAME` wiring from the Qa source set.
+- `packages/wiki-folder/` (git mv from `packages/source-app-docs`, rename package
+  `@infra-plane/wiki-folder`; `scripts/check-boundaries.mjs` updated; lockfile only renames the
+  workspace link: `env -u npm_config_manage_package_manager_versions -u CI pnpm install`, check diff).
+- `apps/server`: wire the wiki into services; startup logs `validate()` problems; config unchanged
+  except meaning; Dockerfile / .dockerignore keep copying `docs/help`.
+- Cedar authz (`IP_AUTHZ=cedar`): map the new operations if read operations need entries.
+- `packages/llm-fake/src/demo.ts`: how-to tool steps (D6); remove the passive how-to branch.
+- `evals/golden/demo.json`, `docs/deploy.md`, `docs/qa-retrieval.md`.
 
 ## Tests (first)
 
-- adapter: front matter, section split, ids, search ranking, fetch with Page line, version.
-- server: config default on, off removes the source; startup error names the doc page on a bad value.
-- core: the D4 rule appears only with an app-docs chunk.
-- eval: the new case passes in `pnpm eval:demo`.
-- Lockfile: a new workspace package adds only workspace links to pnpm-lock.yaml (`env -u
-  npm_config_manage_package_manager_versions -u CI pnpm install`, never CI=true); check the diff.
+- wiki-folder: front matter parse, link parse (`[[a]]`, `[[a#S]]`, `[[a|alias]]`), index, search
+  ranking and stop words, read with section and outgoing links, not-found, validate() each rule over
+  bad fixtures; the real `docs/help` validates with zero problems.
+- core: the three operations (inputs, not-found refusal, wiki default); a `docs_read` result becomes a
+  `document` chunk with version and item id; index/search produce no citable chunk; rule 12 only when
+  the tools are offered; base set includes them only when a wiki is configured.
+- server: IP_APP_DOCS off removes the tools; the passive source is gone.
+- eval: `how-to-create-schedule` passes through the tool path; `pnpm eval:demo` within thresholds.
