@@ -20,6 +20,7 @@ import type {
   HealthService,
   HypervisorPort,
   LlmProviderPort,
+  ModelService,
   RuntimeInventoryService,
   StorageService,
   WikiConfigService,
@@ -47,10 +48,19 @@ import {
   type HistorySourceConfig,
   realHistorySource,
 } from "./history-wiring.js";
-
 import { fakeNotesSource, realMcpSource } from "./mcp-sources-wiring.js";
+import { buildModels, type ModelsWiringOptions, modelsBaseline } from "./models-wiring.js";
 
-export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
+/** The OpenAI adapter's settings. `apiKey` may be read at each call (spec 122: a key by reference). */
+export interface OpenAiLlmConfig {
+  readonly kind: "openai";
+  readonly url: string;
+  readonly apiKey: string | (() => string | undefined) | undefined;
+  readonly model: string;
+  readonly judgeModel: string;
+  readonly toolCalling?: boolean;
+  readonly timeoutMs?: number;
+}
 export type AkashicSourceConfig = NonNullable<Config["akashic"]>;
 export type AppDocsSourceConfig = NonNullable<Config["appDocs"]>;
 
@@ -116,6 +126,7 @@ export const realQaFactories: QaAdapterFactories = {
       model: c.model,
       judgeModel: c.judgeModel,
       toolCalling: c.toolCalling === true,
+      ...(c.timeoutMs !== undefined ? { timeoutMs: c.timeoutMs } : {}),
     }),
   sourceAkashic: (c) =>
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
@@ -156,6 +167,8 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
+  /** Model providers and roles (spec 122); present when `llm` is the router over them. */
+  readonly models?: ModelService;
   /** Akashic (when configured), the history source and the MCP sources (when configured), the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
@@ -214,14 +227,32 @@ export const buildQaPorts = (
   storage?: StorageService,
   /** The alert service; when absent (alerts not configured) no alerts source is registered. */
   alerts?: { readonly service: AlertService; readonly detectors?: DetectorViewsSource },
+  /**
+   * Model providers and roles (spec 122): given, the model is the router over the effective set
+   * and `QaPorts.models` is the service behind Settings > Models. Absent, the configured adapter
+   * is used directly (a caller without a record store).
+   */
+  modelsOptions?: ModelsWiringOptions,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
   let gateway: Probe | undefined;
-  if (config.llm?.kind === "fake") llm = createDemoLlm();
-  if (config.llm?.kind === "openai") {
-    const adapter = factories.llmOpenai(config.llm);
-    llm = adapter;
-    gateway = adapter.probe?.bind(adapter);
+  let models: ModelService | undefined;
+  const baseline = modelsOptions ? modelsBaseline(config) : null;
+  if (modelsOptions && baseline) {
+    models = buildModels(config, baseline, factories, modelsOptions);
+    llm = models.llm;
+    const answer = baseline.roles.answer;
+    if (answer && baseline.providers[answer.provider]?.adapter === "openai-compatible") {
+      const router = models.llm;
+      gateway = (deadline) => router.probe(deadline);
+    }
+  } else {
+    if (config.llm?.kind === "fake") llm = createDemoLlm();
+    if (config.llm?.kind === "openai") {
+      const adapter = factories.llmOpenai(config.llm);
+      llm = adapter;
+      gateway = adapter.probe?.bind(adapter);
+    }
   }
 
   const sources: ContextSourcePort[] = [];
@@ -311,6 +342,7 @@ export const buildQaPorts = (
 
   return {
     llm,
+    ...(models ? { models } : {}),
     sources,
     engines,
     ...(wikis.size > 0 ? { wikis } : {}),

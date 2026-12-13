@@ -14,6 +14,7 @@ import { EnginesLinkSection } from "~/components/settings/engines-link-section";
 import { ExpiryWindowsSection } from "~/components/settings/expiry-windows-section";
 import { HostAccessSection } from "~/components/settings/host-access-section";
 import { McpServersSection } from "~/components/settings/mcp-servers-section";
+import { ModelsSection } from "~/components/settings/models-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
 import { RealmSection } from "~/components/settings/realm-section";
@@ -155,6 +156,7 @@ function SettingsForOwners({ csrf }: { csrf: string | null }) {
       <LogsSettings />
       <StorageSettings />
       <EnginesLinkSection />
+      <ModelsSection csrf={csrf} />
       <WikisSection csrf={csrf} />
       <AuditExportSection csrf={csrf} />
       <AnswerQualitySection />

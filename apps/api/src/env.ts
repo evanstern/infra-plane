@@ -44,6 +44,7 @@ import type {
   KeepRule,
   KnowledgeGraphService,
   LogService,
+  ModelService,
   NetworkService,
   ProvisioningService,
   Qa,
@@ -119,6 +120,8 @@ export interface ApiServices {
   readonly hostAccess?: HostAccessService;
   /** The audit span export settings and push state (spec 123); the server always builds it. */
   readonly auditExport?: AuditExportService;
+  /** Model providers and roles (spec 122); absent when no model is configured. */
+  readonly models?: ModelService;
   /** Wiki settings (spec 121); the server always builds it. */
   readonly wikiConfig?: WikiConfigService;
   /** The backup skip list (spec 081); the server always builds it. */

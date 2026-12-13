@@ -1,0 +1,12 @@
+{
+  "providers": {
+    "local-fake": { "adapter": "fake", "url": "http://127.0.0.1:11434/v1", "toolCalling": "on" },
+    "cloud-fake": { "adapter": "fake", "url": "https://llm.example.com/v1", "toolCalling": "off" }
+  },
+  "roles": {
+    "answer": { "provider": "local-fake", "model": "demo-answer" },
+    "judge": { "provider": "local-fake", "model": "demo-judge" },
+    "tools": { "provider": "local-fake", "model": "demo-tools" },
+    "draft": { "provider": "cloud-fake", "model": "demo-draft" }
+  }
+}
