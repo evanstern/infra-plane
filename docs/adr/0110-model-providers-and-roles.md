@@ -3,7 +3,7 @@
 number: 0110
 title: Model providers and roles, with a local-only mode
 date: 2026-12-13
-status: Proposed
+status: Accepted
 tags: [architecture, llm, privacy]
 ---
 
@@ -56,3 +56,7 @@ Small local models fit some jobs, such as drafts, and not others, such as the ci
 
 ADR-0006 (provider port), ADR-0010 (citations), ADR-0023 (tool loop), ADR-0043 (layered settings),
 ADR-0115 (realm manifest); spec 122 (TASK-76).
+
+## Operator decision
+
+Accepted 2026-12-13 22:19Z. Evan chose the recommended option on all three TASK-76 cards: the OpenAI-compatible adapter with presets first, local-only locks model calls only, and per-role models with the judge checked by eval (warn, not block). This is what the ADR describes.
