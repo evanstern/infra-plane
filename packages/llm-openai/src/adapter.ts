@@ -15,9 +15,12 @@ import { parseSse } from "./sse.js";
 export interface OpenAiLlmOptions {
   /** Gateway base URL, for example `https://llm.example.internal/v1`. */
   readonly baseUrl: string;
-  readonly apiKey?: string | undefined;
-  /** Answering model. */
-  readonly model: string;
+  /** The key, or a function that reads it at the moment of use (a rotated key needs no restart). */
+  readonly apiKey?: string | (() => string | undefined) | undefined;
+  /** Default model, used when a request names none (spec 122: the router names one per call). */
+  readonly model?: string | undefined;
+  /** Caps every request at this many ms from its start, inside the request's own deadline. */
+  readonly timeoutMs?: number | undefined;
   /** Level-3 judge model. Defaults to the answering model. */
   readonly judgeModel?: string | undefined;
   /** Injectable for tests. Defaults to the global `fetch`. */
@@ -49,18 +52,27 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): OpenAiLlm => {
   const base = options.baseUrl.replace(/\/+$/, "");
   const endpoint = `${base}/chat/completions`;
 
-  const modelFor = (req: CompletionRequest): string =>
-    req.purpose === "judge" ? (options.judgeModel ?? options.model) : options.model;
+  const modelFor = (req: { readonly purpose?: string; readonly model?: string }): string => {
+    const m =
+      req.model ??
+      (req.purpose === "judge" ? (options.judgeModel ?? options.model) : options.model);
+    if (m === undefined || m === "") throw new PortError("Invalid", "no model is named");
+    return m;
+  };
 
-  const headers = (): Record<string, string> => ({
-    "content-type": "application/json",
-    ...(options.apiKey ? { authorization: `Bearer ${options.apiKey}` } : {}),
-  });
+  const headers = (): Record<string, string> => {
+    const key = typeof options.apiKey === "function" ? options.apiKey() : options.apiKey;
+    return {
+      "content-type": "application/json",
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+    };
+  };
 
   /** Aborts when the request deadline passes. `expired()` tells a deadline abort from other failures. */
   const startDeadline = (req: { readonly deadline: Date }) => {
     const controller = new AbortController();
-    const ms = req.deadline.getTime() - Date.now();
+    const left = req.deadline.getTime() - Date.now();
+    const ms = options.timeoutMs === undefined ? left : Math.min(left, options.timeoutMs);
     let fired = ms <= 0;
     if (fired) controller.abort();
     const timer = fired
@@ -186,7 +198,7 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): OpenAiLlm => {
     try {
       const res = await postJson(
         {
-          model: options.model,
+          model: modelFor(req),
           messages: toolMessages(req),
           max_tokens: req.maxTokens,
           stream: false,
@@ -222,6 +234,58 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): OpenAiLlm => {
   return {
     capabilities: () => (options.toolCalling ? TOOL_CAPABILITIES : CAPABILITIES),
     ...(options.toolCalling ? { completeWithTools } : {}),
+
+    async probeTools(req) {
+      const d = startDeadline(req);
+      try {
+        let res: Response;
+        try {
+          res = await postJson(
+            {
+              model: modelFor(req),
+              messages: [{ role: "user", content: "Call the ping tool." }],
+              max_tokens: 64,
+              stream: false,
+              tools: [
+                {
+                  type: "function",
+                  function: {
+                    name: "ping",
+                    description: "Replies pong.",
+                    parameters: { type: "object", properties: {} },
+                  },
+                },
+              ],
+              tool_choice: "auto",
+            },
+            d,
+          );
+        } catch (err) {
+          // A server that refuses the tools field says so with a 4xx other than a credential
+          // refusal: the model has no tool calling. Anything else could not be asked.
+          if (
+            err instanceof PortError &&
+            err.code === "Unreachable" &&
+            /status 4\d\d/.test(err.message)
+          ) {
+            return false;
+          }
+          throw err;
+        }
+        let json: unknown;
+        try {
+          json = await res.json();
+        } catch {
+          return false;
+        }
+        const first = (json as { choices?: { message?: { tool_calls?: unknown } }[] } | null)
+          ?.choices?.[0];
+        const calls = first?.message?.tool_calls;
+        return Array.isArray(calls) && calls.length > 0;
+      } finally {
+        d.stop();
+      }
+    },
 
     async probe(deadline) {
       const d = startDeadline({ deadline });

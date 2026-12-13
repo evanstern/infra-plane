@@ -647,6 +647,7 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
 
   return {
     capabilities: () => capabilities,
+    probeTools: async () => true,
     stream: (req) => run(req),
     completeWithTools: async (req) => demoToolStep(req),
     async complete(req) {

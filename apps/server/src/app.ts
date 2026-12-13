@@ -669,7 +669,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       health ?? undefined,
       storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
+      { store: deps.store, clock: deps.clock },
     );
+  // Model settings the app holds (spec 122): read when this function built the ports; start-up
+  // that hands in its own ports has loaded them already.
+  if (!deps.qa) void qaBase.models?.load().catch(() => undefined);
   const builtImageUpdates = deps.imageUpdates
     ? null
     : buildImageUpdatesWiring(deps.config, {
@@ -931,6 +935,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    ...(qaPorts.models ? { models: qaPorts.models } : {}),
     backupSkip: deps.backupSkip ?? domain.backupSkip ?? buildBackupSkip(deps),
     gateway,
     ...(logs ? { logs } : {}),

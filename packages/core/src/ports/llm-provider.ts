@@ -1,5 +1,16 @@
 // LLM provider port (specs/007-cited-qa/contracts/llm-provider-port.md, ADR-0006).
 // The core calls models only through this port; it imports no vendor SDK.
+import { PortError } from "./errors.js";
+
+/** The jobs a model does (spec 122, ADR-0110). The router maps each to a provider and a model. */
+export type LlmPurpose = "answer" | "judge" | "tools" | "draft";
+
+/** A provider that `localOnly` refuses: it is not on a private address. The answer says so. */
+export class NotLocalAddressError extends PortError {
+  constructor(message = "Model unavailable: not a local address.") {
+    super("Unreachable", message);
+  }
+}
 
 export interface ChatMessage {
   readonly role: "system" | "user" | "assistant";
@@ -7,8 +18,10 @@ export interface ChatMessage {
 }
 
 export interface CompletionRequest {
-  /** "answer" or "judge"; the adapter maps each to a configured model name. */
-  readonly purpose: "answer" | "judge";
+  /** The role of the call; the router maps it to a provider and a model name. */
+  readonly purpose: LlmPurpose;
+  /** The model to ask, when the router chose one; an adapter without it uses its own default. */
+  readonly model?: string;
   readonly messages: readonly ChatMessage[];
   readonly maxTokens: number;
   /** Absolute deadline; the adapter aborts the request when it passes. */
@@ -55,6 +68,8 @@ export interface ToolRound {
 }
 
 export interface ToolCompletionRequest {
+  /** The model to ask, when the router chose one. */
+  readonly model?: string;
   readonly messages: readonly ChatMessage[];
   readonly tools: readonly ToolDefinition[];
   /** Earlier rounds of this tool phase, oldest first. */
@@ -87,4 +102,10 @@ export interface LlmProviderPort {
    * The core runs the calls and asks again with the results in `rounds`.
    */
   completeWithTools?(req: ToolCompletionRequest): Promise<ToolCompletion>;
+  /**
+   * Spec 122: one tiny tool-call request. True when the model answered with a tool call, false
+   * when it answered without one or the server refused tools; throws a PortError when the server
+   * could not be asked at all. Optional: an adapter without it cannot be probed.
+   */
+  probeTools?(req: { readonly model?: string; readonly deadline: Date }): Promise<boolean>;
 }

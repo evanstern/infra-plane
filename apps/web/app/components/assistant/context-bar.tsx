@@ -10,6 +10,7 @@ import { ViewGlyph } from "./view-icon";
 export function toolCountText(profileId: AssistProfileId, state: ProfileState): string {
   if (profileId === "base") return "base tools";
   if (state.status === "ready") {
+    if (state.profile.toolsAvailable === false) return "Tools not available";
     const n = state.profile.count;
     return `${n} ${n === 1 ? "tool" : "tools"}`;
   }

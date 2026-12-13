@@ -24,6 +24,7 @@ const SETTINGS_ALL = [
   /^\/credentials(\/|$)/,
   /^\/mcp-upstreams(\/|$)/,
   /^\/host-access(\/|$)/,
+  /^\/models(\/|$)/,
   /^\/wikis(\/|$)/,
   /^\/realm(\/|$)/,
 ];

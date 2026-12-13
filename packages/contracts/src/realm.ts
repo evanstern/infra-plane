@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { authzBindingInputSchema } from "./authorization.js";
 import { backupSkipFileSchema } from "./backup-skip.js";
+import { modelsFileSchema } from "./models.js";
 
 export const REALM_MANIFEST_VERSION = 1;
 
@@ -61,6 +62,13 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     kind: "json",
     description: "Media servers for the transcode view.",
     doc: "docs/deploy.md",
+  },
+  {
+    section: "llm",
+    variable: "IP_LLM_FILE",
+    kind: "json",
+    description: "Model providers, the model of each role, and the local-only switch.",
+    doc: "docs/models.md",
   },
   {
     section: "mcpSources",
@@ -247,6 +255,7 @@ const settingValue = z
   });
 
 const sectionSchemas: Readonly<Record<string, z.ZodType>> = {
+  llm: modelsFileSchema,
   backupSkip: backupSkipFileSchema,
   authzBindings: z.array(authzBindingInputSchema),
   authzPolicy: z.string(),

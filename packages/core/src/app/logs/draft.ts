@@ -104,7 +104,7 @@ export const draftQuery = async (deps: DraftDeps, question: string): Promise<Que
     let text: string;
     try {
       text = await deps.llm.complete({
-        purpose: "answer",
+        purpose: "draft",
         messages,
         maxTokens: DRAFT_TOKENS,
         deadline: new Date(deps.now.getTime() + deps.timeoutMs),

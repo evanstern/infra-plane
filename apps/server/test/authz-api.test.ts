@@ -84,6 +84,7 @@ describe("sign-in and Settings (SC6, SC7)", () => {
         "/api/agent-keys",
         "/api/mcp-upstreams",
         "/api/credentials",
+        "/api/models",
       ]) {
         const res = await as(user, "GET", path);
         expect(res.status, `${user} ${path}`).toBe(403);

@@ -1,10 +1,11 @@
 ---
 id: TASK-76
 title: Local-model mode
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:01Z'
+updated_date: '2026-12-13T08:42:58Z'
 labels:
   - placeholder
   - roadmap
@@ -17,24 +18,35 @@ ordinal: 75000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** A privacy-sensitive deployment runs with local models only.
-
-**Scope (from the design research feature map):**
-- Offline and local-model mode (J6).
-- Per-feature model choice (J5).
-
-**Builds on:** the LLM provider port (ADR-0006).
-
-**Open questions for the spec:**
-- Minimum model quality for the level-3 judge.
-
-**Readiness:** needs a new component first.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+**Outcome.** A privacy-sensitive deployment runs with local models only, and each model role (answer, judge, tools, draft) can use its own provider and model. Spec 122, ADR-0110 (Proposed until Evan answers the three W5-OC-1 cards of 2026-12-13; built on the recommendations: one OpenAI-compatible adapter with presets and a tool-calling probe; local-only locks model providers to private addresses, plus an off-LAN report; per-role models, judge checked by eval and warned below a bar).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 A deployment can run every model role on local providers, with localOnly refusing any provider that is not on a private address
+- [x] #2 Each role (answer, judge, tools, draft) can use its own provider and model, set in the app and by config
+- [x] #3 A model without tool calling is detected and the assistant falls back to retrieve-then-answer with the panel saying tools are not available
+- [x] #4 The judge's agreement on the calibration cases is measured and shown, with a warning below the configured bar
+- [x] #5 Settings lists which configured integrations send data off the LAN
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 122 tasks T001-T008; one sonnet dispatch.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives in Settings under models, and as two assistant panel states: model unavailable, and a model without tool calling (docs/design/product/SPEC.md sections 11.14, 14.5). No design-system additions.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Deviations (implementer): fourth write op model_local_only_set; judge check lives in the model service (/api/models/judge-check); provider Undo removes the app record; no model configured = no service (can't add providers in-app from empty); new SPEC 11.14 'Tools not available' context bar; demo compose uses IP_LLM_FILE with local-fake and cloud-fake. ADR-0110 Proposed until Evan answers the three cards.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Model providers and roles (answer, judge, tools, draft) from IP_LLM_FILE (realm section) with app records layered over it; old IP_LLM_* variables = provider default. OpenAI-compatible adapter with presets and a tool-calling probe; localOnly locks providers to private addresses at start, save and call; off-LAN report; judge check with IP_JUDGE_MIN_AGREEMENT (default 0.9) warns below the bar; Settings > Models; 'Tools not available' panel state. Spec 122, ADR-0110 Proposed until Evan answers the three cards.
+<!-- SECTION:FINAL_SUMMARY:END -->

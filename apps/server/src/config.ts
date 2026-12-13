@@ -11,6 +11,7 @@ import {
   backupSkipFileSchema,
   type CertRenewalEntry,
   certRenewalFileSchema,
+  DEFAULT_JUDGE_MIN_AGREEMENT,
   DEPENDENCY_SOURCES,
   type DiscoveryFile,
   discoveryFileSchema,
@@ -28,7 +29,9 @@ import {
   type LogsConfig,
   logsConfigSchema,
   type McpUpstreamFileEntry,
+  type ModelsFile,
   mcpUpstreamFileEntrySchema,
+  modelsFileSchema,
   type NetworkFile,
   networkFileSchema,
   type ProvisioningProfile,
@@ -561,6 +564,16 @@ export interface Config {
         readonly toolCalling?: boolean;
       }
     | null;
+  /**
+   * Model providers and roles (spec 122, ADR-0110). `file` is the parsed IP_LLM_FILE, or null.
+   * The old IP_LLM_* variables stay in `llm` and mean one provider named `default`.
+   */
+  readonly models: {
+    readonly file: ModelsFile | null;
+    readonly path: string | null;
+    /** IP_JUDGE_MIN_AGREEMENT, else the file's `judgeMinAgreement`, else 0.9. */
+    readonly judgeMinAgreement: number;
+  };
   /** The Akashic context source. Null when IP_AKASHIC_URL is unset (the source is disabled). */
   readonly akashic: {
     readonly url: string;
@@ -930,6 +943,13 @@ const schema = z.object({
   IP_LLM_MODEL: optional,
   IP_LLM_JUDGE_MODEL: optional,
   IP_LLM_TOOL_CALLING: bool,
+  // Model providers and roles (spec 122): YAML or JSON; the old IP_LLM_* variables cannot be mixed in.
+  IP_LLM_FILE: optional,
+  IP_JUDGE_MIN_AGREEMENT: z.coerce
+    .number({ error: "must be a number from 0 to 1" })
+    .min(0, { error: "must be a number from 0 to 1" })
+    .max(1, { error: "must be a number from 0 to 1" })
+    .optional(),
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
@@ -2012,6 +2032,97 @@ const RESERVED_SOURCE_NAMES: readonly string[] = [
 ];
 /** The name `IP_FAKE_SOURCE=true` gives the fake personal notes source. */
 const FAKE_NOTES_SOURCE_NAME = "notes";
+
+const MODELS_DOC = "docs/models.md";
+const LEGACY_LLM_VARIABLES = [
+  "IP_LLM_KIND",
+  "IP_LLM_URL",
+  "IP_LLM_API_KEY",
+  "IP_LLM_MODEL",
+  "IP_LLM_JUDGE_MODEL",
+  "IP_LLM_TOOL_CALLING",
+] as const;
+
+/**
+ * Model providers and roles (spec 122 D2). IP_LLM_FILE (YAML or JSON) is the baseline; the old
+ * IP_LLM_* variables mean one provider named `default` (built by the server from `config.llm`).
+ * Setting both is a start-up error. Every problem names docs/models.md and never a key value.
+ * The local-only address check needs DNS, so it runs at start in the server, not here.
+ */
+const readModels = (
+  env: object,
+  values: Readonly<Record<string, string | undefined>>,
+  read: ReadSecretFile,
+  problems: string[],
+): Config["models"] => {
+  const e = env as Readonly<Record<string, string | undefined>> & {
+    IP_JUDGE_MIN_AGREEMENT?: number | undefined;
+  };
+  const none = (judge: number | undefined): Config["models"] => ({
+    file: null,
+    path: null,
+    judgeMinAgreement: judge ?? DEFAULT_JUDGE_MIN_AGREEMENT,
+  });
+  const file = e.IP_LLM_FILE;
+  if (file === undefined) return none(e.IP_JUDGE_MIN_AGREEMENT);
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_LLM_FILE: ${file}: ${where}${msg} (see ${MODELS_DOC})`);
+  const set = LEGACY_LLM_VARIABLES.filter(
+    (v) => (e[v] as unknown) !== undefined && e[v] !== "" && (e[v] as unknown) !== false,
+  );
+  if (set.length > 0) {
+    problems.push(
+      `IP_LLM_FILE: cannot be set together with ${set.join(", ")}; the old variables mean one provider named "default", so move them into the file (see ${MODELS_DOC})`,
+    );
+    return none(e.IP_JUDGE_MIN_AGREEMENT);
+  }
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file));
+  } catch (err) {
+    const why =
+      err instanceof Error && err.name.startsWith("YAML")
+        ? "is not valid YAML or JSON"
+        : "cannot be read";
+    add("the file ", why);
+    return none(e.IP_JUDGE_MIN_AGREEMENT);
+  }
+  const parsed = modelsFileSchema.safeParse(raw ?? {});
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+      add(where, issue.message);
+    }
+    return none(e.IP_JUDGE_MIN_AGREEMENT);
+  }
+  const f = parsed.data;
+  for (const [role, setting] of Object.entries(f.roles)) {
+    if (setting && !Object.hasOwn(f.providers, setting.provider)) {
+      add(`roles.${role}.provider: `, `"${setting.provider}" is not a provider in this file`);
+    }
+  }
+  for (const [name, p] of Object.entries(f.providers)) {
+    if (p.adapter === "fake" && e.NODE_ENV === "production") {
+      add(`providers.${name}.adapter: `, "fake is not allowed when NODE_ENV=production");
+    }
+    if (p.keyEnv !== undefined && (values[p.keyEnv] === undefined || values[p.keyEnv] === "")) {
+      add(`providers.${name}.keyEnv: `, `the variable ${p.keyEnv} is not set`);
+    }
+    if (p.keyFile !== undefined) {
+      try {
+        read(p.keyFile);
+      } catch {
+        add(`providers.${name}.keyFile: `, `${p.keyFile} cannot be read`);
+      }
+    }
+  }
+  return {
+    file: f,
+    path: file,
+    judgeMinAgreement:
+      e.IP_JUDGE_MIN_AGREEMENT ?? f.judgeMinAgreement ?? DEFAULT_JUDGE_MIN_AGREEMENT,
+  };
+};
 
 /**
  * Parses and checks the wikis file (spec 121 D1): YAML or JSON, `{ wikis: [...] }` or the list
@@ -3920,6 +4031,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       };
     }
   }
+  const models = readModels(e, values, read, problems);
   let akashic: Config["akashic"] = null;
   if (e.IP_AKASHIC_URL !== undefined) {
     if (!httpUrl.safeParse(e.IP_AKASHIC_URL).success) {
@@ -4698,6 +4810,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     housekeeping,
     media,
     llm,
+    models,
     akashic,
     fakeSource,
     history,
