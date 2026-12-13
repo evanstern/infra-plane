@@ -24,9 +24,10 @@ export const BASE_TOOL_IDS: readonly string[] = [
   "get_vm",
   "show",
   "ui.navigate",
-  "docs_index",
   "docs_search",
   "docs_read",
+  "knowledge_search",
+  "knowledge_fetch",
 ];
 
 /** The names the Ask screen shows for where a question was asked. `base` is not a place. */

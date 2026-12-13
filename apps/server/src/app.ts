@@ -31,6 +31,7 @@ import {
   createImageBumpProposer,
   createInboxService,
   createInventoryService,
+  createKnowledgeService,
   createQa,
   createQaCapture,
   createQaConfirmations,
@@ -840,14 +841,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     });
   // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
   deps.reportBinding?.bind(reports);
+  const entityNamesOf = buildEntityNames({
+    inventory: domain.inventory,
+    ...(catalog ? { catalog } : {}),
+  });
   const qaService: Qa =
-    deps.qaService ??
-    buildQaService(
-      deps,
-      qaPorts,
-      () => services,
-      buildEntityNames({ inventory: domain.inventory, ...(catalog ? { catalog } : {}) }),
-    );
+    deps.qaService ?? buildQaService(deps, qaPorts, () => services, entityNamesOf);
   const documents = createDocumentService({
     sources: qaPorts.sources,
     deadlineMs: qaPorts.sourceDeadlineMs,
@@ -993,6 +992,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qaService,
     ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+    // The knowledge tools search the same sources the answer path does (spec 120).
+    knowledge: createKnowledgeService({
+      sources: qaPorts.sources,
+      deadlineMs: qaPorts.sourceDeadlineMs,
+      clock: deps.clock,
+      entityNames: entityNamesOf,
+    }),
     evals:
       deps.evals ??
       buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),

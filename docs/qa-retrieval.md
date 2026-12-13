@@ -46,3 +46,22 @@ on a view that offers navigation, offer to go there; it calls navigate only when
 to go. The demo set has a case for "How do I create a schedule?" that goes through the tools. Turn
 the tools off with `IP_APP_DOCS=off` (`docs/deploy.md`). The wiki check (`apps/server/test/wiki-check.test.ts`)
 runs in `pnpm check` and fails a broken link, an unlisted note or a page the app does not serve.
+
+## Searching the knowledge sources with the assistant's own query (spec 120)
+
+When the first retrieval misses, the assistant can search again with a query it writes, inside the
+tool loop. `knowledge_search` runs the answer path's retrieval (the same sources, per-source
+deadlines, entity-name searches, rank fusion and per-source failure handling) and returns ranked
+hits (source, item id, title, snippet) and the sources that failed or timed out. `knowledge_fetch`
+reads one item through its source port, with the same ten-minute fetch cache. Only knowledge sources
+are searched: document sources that are not personal notes (Akashic notes, MCP sources, history,
+the engines among them). Live-state sources have their own tools. The tools are on the assist base
+set and the agent default set, and are offered only when a knowledge source is configured.
+
+A search is navigation and makes no citable chunk. A fetched item is cited as a document with the
+item's own version and update time, so a note found this way keeps provenance `documented`, never
+`live`. Source text in results sits inside the untrusted envelope (spec 053 D6). Answer-prompt rule
+13 (added when `knowledge_search` is offered) tells the assistant to search with a better query,
+fetch the best hits and cite them, and never to say there are no notes on a subject before
+searching. The demo set has a case ("How is the rack cabled?") whose first retrieval finds nothing
+and whose tool search finds the network note; `no-source-trivia` still abstains.

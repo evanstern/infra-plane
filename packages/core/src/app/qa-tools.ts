@@ -36,6 +36,7 @@ import { confirmationExtras } from "./confirmation-view.js";
 import { makeDisplaySource } from "./displays.js";
 import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
 import { invokeOperation } from "./operations/invoke.js";
+import { KNOWLEDGE_SEARCH_OPERATION_ID } from "./operations/knowledge-search.js";
 import { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./operations/plans.js";
 import { createRegistry } from "./operations/registry.js";
 import { SHOW_OPERATION_ID } from "./operations/show.js";
@@ -309,6 +310,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     sourceTitles: input.sourceTitles,
     canShow: operations.some((o) => o.id === SHOW_OPERATION_ID),
     docsTools: operations.some((o) => o.id === DOCS_READ_OPERATION_ID),
+    knowledgeTools: operations.some((o) => o.id === KNOWLEDGE_SEARCH_OPERATION_ID),
     canPlan: operations.some(
       (o) =>
         o.id === PLAN_CHANGE_OPERATION_ID ||

@@ -71,6 +71,34 @@ const topHit = (content: string, question: string): string | null => {
   }
 };
 
+/**
+ * The demo's better queries (spec 120 D3): a topic the question names in other words, and the
+ * query a person would write for the note that covers it. The first retrieval, on the question's
+ * own words, finds nothing for these.
+ */
+const KNOWLEDGE_TOPICS: readonly { readonly asks: RegExp; readonly query: string }[] = [
+  { asks: /\bcabl(?:e|ed|ing)\b|\bwir(?:e|ed|ing)\b/, query: "management network" },
+];
+
+/** The source and item id of the first hit of a knowledge_search result, or null. */
+const topKnowledgeHit = (content: string): { source: string; itemId: string } | null => {
+  try {
+    const hits = (JSON.parse(content) as { hits?: unknown }).hits as
+      | { content?: unknown }
+      | unknown[]
+      | undefined;
+    const list = Array.isArray(hits) ? hits : hits?.content;
+    const first = (Array.isArray(list) ? list[0] : undefined) as
+      | { source?: unknown; itemId?: unknown }
+      | undefined;
+    return typeof first?.source === "string" && typeof first.itemId === "string"
+      ? { source: first.source, itemId: first.itemId }
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 const num = (handle: string): number => Number(handle.slice(1));
 const list = (names: readonly string[]): string =>
   names.length <= 1
@@ -515,6 +543,37 @@ export const demoToolStep = (req: ToolCompletionRequest): ToolCompletion => {
           return {
             kind: "calls",
             calls: [{ id: "demo-docs-2", name: "docs_read", arguments: { note: top } }],
+          };
+        }
+      }
+      return { kind: "done" };
+    }
+  }
+  // A question the first retrieval did not answer (no source was supplied) that names a topic the
+  // demo notes cover: search the knowledge sources with a better query, then fetch the top hit
+  // (spec 120 D3). Any other question asks for no search.
+  if (has("knowledge_search") && has("knowledge_fetch")) {
+    const asked = /\nQuestion: ([^\n]*)$/.exec(user)?.[1] ?? user;
+    const missed = /Retrieved sources \(titles only\):\n\(none\)/.test(user);
+    const topic = missed
+      ? KNOWLEDGE_TOPICS.find((t) => t.asks.test(asked.toLowerCase()))
+      : undefined;
+    if (topic) {
+      const last = req.rounds[req.rounds.length - 1];
+      if (!last) {
+        return {
+          kind: "calls",
+          calls: [
+            { id: "demo-know-1", name: "knowledge_search", arguments: { query: topic.query } },
+          ],
+        };
+      }
+      if (req.rounds.length === 1 && last.calls[0]?.name === "knowledge_search") {
+        const top = topKnowledgeHit(last.results[0]?.content ?? "");
+        if (top) {
+          return {
+            kind: "calls",
+            calls: [{ id: "demo-know-2", name: "knowledge_fetch", arguments: top }],
           };
         }
       }
