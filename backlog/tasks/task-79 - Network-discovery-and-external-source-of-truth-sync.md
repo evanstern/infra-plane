@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:04:10Z'
+updated_date: '2026-12-13T06:09:49Z'
 labels:
   - placeholder
   - roadmap
@@ -52,4 +52,6 @@ ordinal: 78000
 Product design (TASK-96): Lives in the estate tree as an 'unadopted' group, as the inbox item kind 'unknown device' under When you can, and in Settings for source-of-truth sync (docs/design/product/SPEC.md sections 5.5, 6.2, 14.6). Needs an adoption state this design does not define; propose it in this card's spec (docs/design/design-system/additions-proposal.md section 5).
 
 Lane C wave 5. Spec 129 (specs/129-network-discovery), ADR-0120. Built on the recommended answers of the three W5-OC-1 cards posted 2026-12-13 ~06:05Z; ADR stays Proposed until Evan answers.
+
+2026-12-13 06:09Z Evan picked 'Passive first, scans opt-in by plan' (card 1, = rec).
 <!-- SECTION:NOTES:END -->
