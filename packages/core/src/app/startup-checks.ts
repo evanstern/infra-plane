@@ -52,6 +52,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   // A role binding is edited in place; a person record is refreshed at each sign-in (spec 113).
   "authz-binding": ["conditionalWrite"],
   "authz-person": ["conditionalWrite"],
+  // One note per service, edited in place; a clear is a tombstone (spec 133).
+  "status-note": ["conditionalWrite"],
   // One record per configured wiki, edited in place; a remove is a tombstone (spec 121).
   wiki: ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).

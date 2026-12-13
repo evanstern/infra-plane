@@ -120,13 +120,14 @@ describe("the demo", () => {
     dirname(fileURLToPath(import.meta.url)),
     "../../../deploy/demo/authz-bindings.json",
   );
-  it("seeds a viewer on all and an operator on one stack", () => {
+  it("seeds a viewer on all, an operator on one stack and a household member", () => {
     const c = loadConfig({ ...base, IP_AUTHZ: "cedar", IP_AUTHZ_BINDINGS_FILE: demo }, (p) =>
       readFileSync(p, "utf8"),
     );
     expect(c.authz.bindings.map((b) => [b.principal.id, b.role])).toEqual([
       ["fake-viewer", "viewer"],
       ["fake-media", "operator"],
+      ["fake-household", "household"],
     ]);
     expect(c.authz.bindings[1]?.scope).toEqual(["stack:docker-example-01/shop"]);
   });

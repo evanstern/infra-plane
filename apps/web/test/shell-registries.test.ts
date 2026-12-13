@@ -66,17 +66,19 @@ describe("sections", () => {
 });
 
 describe("user menu", () => {
-  it("holds Audit, Secrets, Agent keys and Settings, with no link to an unbuilt page", () => {
+  it("holds Audit, Secrets, Agent keys, Household status and Settings, with no link to an unbuilt page", () => {
     expect(userMenuEntries().map((e) => e.label)).toEqual([
       "Audit",
       "Secrets",
       "Agent keys",
+      "Household status",
       "Settings",
     ]);
     expect(userMenuEntries().map((e) => e.to)).toEqual([
       "/audit",
       "/secrets",
       "/agent-keys",
+      "/status",
       "/settings",
     ]);
   });
@@ -87,6 +89,7 @@ describe("user menu", () => {
       "policy",
       "secrets",
       "agent-keys",
+      "household-status",
       "settings",
     ]);
     expect(USER_MENU_ENTRIES.find((e) => e.id === "policy")?.available).toBe(false);

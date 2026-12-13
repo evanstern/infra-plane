@@ -45,6 +45,7 @@ import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
 import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
+import type { StatusNoteService } from "../household/notes.js";
 import type { HousekeepingService } from "../housekeeping/service.js";
 import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -98,6 +99,8 @@ export interface OperationServices {
   readonly hostAccess?: HostAccessService;
   /** The backup skip list (spec 081); always present on the server. */
   readonly backupSkip?: BackupSkipService;
+  /** Status notes shown on the household status page (spec 133); always present on the server. */
+  readonly statusNotes?: StatusNoteService;
   /** The MCP auth gateway (spec 077); always present on the server, with or without upstreams. */
   readonly gateway?: GatewayService;
   /** The restore-drill service; present when drills are configured (spec 049). */

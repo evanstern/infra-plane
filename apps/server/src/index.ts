@@ -63,6 +63,7 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
+import { seedDemoStatusNote } from "./household-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -338,6 +339,8 @@ const main = async (): Promise<void> => {
     }) ?? undefined;
   // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
   if (deploys) await seedDemoDeploys(config, deploys, clock);
+  // The demo's one household status note (spec 133), so the status page shows a reason.
+  if (await seedDemoStatusNote(config, store, clock)) console.log("seeded the demo status note");
   // Scheduled drift checks (spec 073): stack, config and IaC evidence, and the opt-in reconcile.
   const driftChecksBuilt =
     buildDriftChecks(config, {

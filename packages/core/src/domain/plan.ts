@@ -194,6 +194,7 @@ export type GateErrorCode = Extract<
   | "catalog.not_found"
   | "catalog.read_only"
   | "catalog.invalid"
+  | "household.note_invalid"
   | "host_access.conflict"
   | "host_access.not_found"
   | "host_access.read_only"

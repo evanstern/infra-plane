@@ -2,6 +2,7 @@
 // catalog (Akashic, a file, later an IaC repository). Runtime-neutral: nothing here names a store.
 import { z } from "zod";
 import { subjectKeySchema } from "./backups.js";
+import { householdBlockSchema } from "./household-status.js";
 
 export const CATALOG_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const CATALOG_PURPOSE_MAX = 500;
@@ -54,6 +55,8 @@ export const catalogFieldsSchema = z.object({
   notes: z.string().max(CATALOG_NOTES_MAX),
   /** Declared service links (spec 055); entries from before it read as empty. */
   dependsOn: z.array(dependsOnSchema).max(CATALOG_DEPENDS_ON_MAX).default([]),
+  /** Whether and how the service shows on the household status page (spec 133); absent: not shown. */
+  household: householdBlockSchema.nullable().optional(),
 });
 export type CatalogFields = z.infer<typeof catalogFieldsSchema>;
 

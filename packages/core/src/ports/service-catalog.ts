@@ -28,6 +28,14 @@ export interface CatalogDependsOn {
   readonly label: string;
 }
 
+/** The household status block of an entry (spec 133, ADR-0126). */
+export interface CatalogHousehold {
+  readonly show: boolean;
+  /** A friendly name for the household page. */
+  readonly name?: string | undefined;
+  readonly description?: string | undefined;
+}
+
 /** The facts an operator edits, with the entry's key. */
 export interface CatalogEntryInput {
   readonly name: string;
@@ -39,6 +47,8 @@ export interface CatalogEntryInput {
   readonly notes: string;
   /** Declared service links; absent or an entry stored before spec 055 reads as empty. */
   readonly dependsOn?: readonly CatalogDependsOn[];
+  /** Whether and how the service shows on the household status page (spec 133); absent: not shown. */
+  readonly household?: CatalogHousehold | null | undefined;
 }
 
 export interface CatalogEntry extends CatalogEntryInput {
