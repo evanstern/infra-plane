@@ -111,6 +111,8 @@ afterEach(async () => {
 });
 
 describe("the real ssh2 transport", () => {
+  // Several real ssh2 sessions (key exchange each): about 4.5 s on a CI runner, so the default 5 s
+  // limit failed under load. The limit is for this test only.
   it("streams the archive on standard input, so the host hashes what it received", async () => {
     running = await start();
     const port = adapter(running.port, knownFor(running.port, hostKey.public));
@@ -120,7 +122,7 @@ describe("the real ssh2 transport", () => {
     expect(running.host.folders.get("drill-plan-s1")?.get("a.tar.gz")?.length).toBe(PAYLOAD.length);
     await port.teardown(t);
     expect(running.host.folders.size).toBe(0);
-  });
+  }, 20_000);
 
   it("refuses a host whose key is not the known one, and runs nothing", async () => {
     running = await start();
