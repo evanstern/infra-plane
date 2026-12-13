@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+  - "examples/*"
 minimumReleaseAgeExclude:
   - "@modelcontextprotocol/core@2.5.0"
   - "@modelcontextprotocol/server@2.5.0"
