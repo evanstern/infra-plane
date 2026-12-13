@@ -3,10 +3,11 @@ id: TASK-86
 title: >-
   Audit export as OpenTelemetry spans, and approval screens that show the raw
   change
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:03Z'
+updated_date: '2026-12-13T08:44:15Z'
 labels:
   - placeholder
   - roadmap
@@ -19,21 +20,22 @@ ordinal: 85000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** The audit log can be exported as OpenTelemetry GenAI spans, and every approval screen shows the raw diff and command, not only an agent's summary.
-
-**Scope (from the design research feature map):**
-- Audit of every action as OTel spans next to the append-only table (I3).
-- Approval-manipulation guard (I7).
-
-**Builds on:** the hash-chained audit log and the plan pages from slice 1.
-
-**Open questions for the spec:**
-- Check what plan pages show today before scoping I7.
-
-**Readiness:** needs a new component first.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+**Outcome.** The audit log can be exported as OpenTelemetry GenAI spans (download for a range, and OTLP push when configured), derived from the hash-chained audit rows; and every approval surface shows the raw change beside any agent-written summary, with approval bound to the version shown. Spec 123, ADR-0111 (Proposed until Evan answers the two W5-OC-1 cards of 2026-12-13; built on the recommendations: OTLP push plus download; turn and plan traces, no text by default).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The audit log can be exported as OpenTelemetry GenAI spans, as a download for a range and as a push to a configured OTLP endpoint
+- [ ] #2 Spans are derived from the hash-chained audit rows and each names its row's seq and hash
+- [ ] #3 No prompt or answer text is exported; tool arguments only when content export is on
+- [ ] #4 Every approval surface shows the raw change from the stored plan beside any agent-written summary, and an approval is refused when the plan changed after it was shown
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 123 tasks T001-T008; one sonnet dispatch.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
