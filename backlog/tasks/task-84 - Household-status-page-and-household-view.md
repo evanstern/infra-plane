@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T07:34:14Z'
+updated_date: '2026-12-13T07:56:26Z'
 labels:
   - roadmap
   - slice
@@ -55,4 +55,8 @@ ordinal: 83000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives at its own address in a minimal shell with no top bar: the services a person uses, up or not, in plain words. It is not part of the operator's shell (docs/design/product/SPEC.md sections 2, 12; open question Q8). Uses the Check family.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5 (e2e fixes: server-side household redirect in root loader, exact Note label)
+Local e2e: e2e/household-status.spec.ts 3/3 pass against the native demo stack; pnpm check 352/352.
 <!-- SECTION:NOTES:END -->
