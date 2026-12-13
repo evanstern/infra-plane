@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { authzBindingInputSchema } from "./authorization.js";
 import { backupSkipFileSchema } from "./backup-skip.js";
+import { pluginsFileSchema } from "./plugins-config.js";
 
 export const REALM_MANIFEST_VERSION = 1;
 
@@ -110,6 +111,13 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     kind: "json",
     description: "Expiry watch sources (certificates, domains, VPN keys) and windows.",
     doc: "docs/expiry.md",
+  },
+  {
+    section: "plugins",
+    variable: "IP_PLUGINS_FILE",
+    kind: "json",
+    description: "Out-of-process adapter plugins, reached by address.",
+    doc: "docs/plugins.md",
   },
   {
     section: "alerts",
@@ -234,6 +242,7 @@ const settingValue = z
 
 const sectionSchemas: Readonly<Record<string, z.ZodType>> = {
   backupSkip: backupSkipFileSchema,
+  plugins: pluginsFileSchema,
   authzBindings: z.array(authzBindingInputSchema),
   authzPolicy: z.string(),
 };

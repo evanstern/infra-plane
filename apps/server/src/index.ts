@@ -37,6 +37,7 @@ import {
   startMcpUpstreamControl,
 } from "@infra-plane/mcp-upstream-fake";
 import { type MountControl, startMountControl } from "@infra-plane/mount-fake";
+import { type RunningPlugin, startExamplePlugin } from "@infra-plane/plugin-example";
 import {
   type FakeControl as RuntimeFakeControl,
   startRuntimeControl,
@@ -463,6 +464,13 @@ const main = async (): Promise<void> => {
     mcpUpstreamControl = await startMcpUpstreamControl(mcpUpstreamFake, port);
     console.log(`fake MCP upstream control listening on :${mcpUpstreamControl.port}`);
   }
+  // Demo only (spec 126 D8): the example plugin runs in this process on a loopback port, the way
+  // the fake control ports do, so the demo has an out-of-process adapter to show.
+  let examplePlugin: RunningPlugin | null = null;
+  if (config.pluginExample) {
+    examplePlugin = await startExamplePlugin(config.pluginExample.port);
+    console.log(`example plugin listening on ${examplePlugin.url}`);
+  }
   const builtLogs = buildLogs(config, {
     clock,
     inventory,
@@ -684,6 +692,7 @@ const main = async (): Promise<void> => {
     void provisioningControl?.close();
     void logsControl?.close();
     void mcpUpstreamControl?.close();
+    void examplePlugin?.close();
     void paperclipFixture?.close();
     server.close(() => {
       void drain([gate.idle(), qaService.idle()], SHUTDOWN_GRACE_MS)

@@ -3,6 +3,8 @@
 // core sees only the log-query port. Credentials are read from the environment variable the file
 // names, once, here; they are never logged or put in an error, and a variable that is unset
 // refuses by its name only. Read-only (ADR-0033): nothing here writes to the store.
+
+import { createPluginLogQuery } from "@infra-plane/adapter-plugin-mcp";
 import type { LogsConfig } from "@infra-plane/contracts";
 import {
   type CatalogService,
@@ -21,6 +23,7 @@ import { createLokiSource } from "@infra-plane/logs-loki";
 import { createVictoriaLogsSource } from "@infra-plane/logs-victoria";
 import { createLogsSource } from "@infra-plane/source-logs";
 import type { Config, Env } from "./config.js";
+import { describedOnFirstUse, pluginsFor } from "./plugins-wiring.js";
 import type { QaPorts } from "./qa-wiring.js";
 
 export interface BuiltLogs {
@@ -58,8 +61,17 @@ const definedOnly = <T extends object>(o: T): { [K in keyof T]?: NonNullable<T[K
     [K in keyof T]?: NonNullable<T[K]>;
   };
 
-const storeOf = (cfg: LogsConfig, env: Env): LogQueryPort => {
+const storeOf = (config: Config, cfg: LogsConfig, env: Env): LogQueryPort => {
   const s = cfg.store;
+  if (s.kind === "plugin") {
+    // Spec 126: an out-of-process plugin; the client is shared with the other ports.
+    return describedOnFirstUse(
+      createPluginLogQuery({
+        name: s.name,
+        client: pluginsFor(config, env).client(s.plugin as string),
+      }),
+    );
+  }
   const url = s.url as string;
   const token = secretOf(env, s.tokenEnv);
   const username = secretOf(env, s.usernameEnv);
@@ -102,7 +114,7 @@ export const buildLogs = (config: Config, options: LogsWiringOptions): BuiltLogs
     llm ??= createDemoLlm();
   } else {
     file = lc.config;
-    store = storeOf(lc.config, env);
+    store = storeOf(config, lc.config, env);
   }
   const world = () =>
     readLogWorld({

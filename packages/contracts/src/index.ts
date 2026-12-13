@@ -43,6 +43,7 @@ export * from "./mcp-gateway.js";
 export * from "./network.js";
 export * from "./plans.js";
 export * from "./plugin-protocol.js";
+export * from "./plugins-config.js";
 export * from "./provisioning.js";
 export * from "./qa.js";
 export * from "./realm.js";

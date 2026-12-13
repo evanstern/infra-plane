@@ -283,6 +283,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
+      '@infra-plane/adapter-plugin-mcp':
+        specifier: workspace:*
+        version: link:../../packages/adapter-plugin-mcp
       '@infra-plane/agent-runtime-fake':
         specifier: workspace:*
         version: link:../../packages/agent-runtime-fake
@@ -469,6 +472,9 @@ importers:
       '@infra-plane/notifier-gotify':
         specifier: workspace:*
         version: link:../../packages/notifier-gotify
+      '@infra-plane/plugin-example':
+        specifier: workspace:*
+        version: link:../../examples/plugin-example
       '@infra-plane/proxy-fake':
         specifier: workspace:*
         version: link:../../packages/proxy-fake

@@ -5,6 +5,8 @@
 import { REALM_MANIFEST_VERSION, REALM_SECTIONS, type RealmView } from "@infra-plane/contracts";
 import { stringify as stringifyYaml } from "yaml";
 import { CONFIG_VARIABLES, ConfigError, type Env, loadConfig } from "./config.js";
+import { checkPlugin } from "./plugin-check.js";
+import { buildPluginRegistry } from "./plugins-wiring.js";
 import { applyRealm, isDeprecatedVariable } from "./realm-layer.js";
 
 export interface RealmIo {
@@ -17,7 +19,7 @@ export interface RealmIo {
 }
 
 export const REALM_USAGE =
-  "usage: realm <init [--out <file>] | check | show | migrate [--out <file>]>";
+  "usage: realm <init [--out <file>] | check | show | migrate [--out <file>] | plugin-check <name>>";
 
 /** The starter manifest: every section present but commented out, with its docs page. */
 export const starterManifest = (): string => {
@@ -141,8 +143,48 @@ export const migrateManifest = (env: Env, read: (path: string) => string): Migra
   return { text: header + body, removable, problems };
 };
 
-export const runRealm = (argv: readonly string[], io: RealmIo): number => {
+/**
+ * `plugin-check <name>` (spec 126 D7): loads the configuration, then runs the read-only conformance
+ * calls against the named plugin and prints pass or fail per tool. Exit 1 on any fail.
+ */
+export const runPluginCheck = async (name: string | undefined, io: RealmIo): Promise<number> => {
+  if (name === undefined || name === "") {
+    io.err("realm plugin-check: name the plugin (as listed in IP_PLUGINS_FILE)");
+    return 2;
+  }
+  let loaded: ReturnType<typeof loadConfig>;
+  try {
+    loaded = loadConfig(io.env, io.read);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      for (const p of err.problems) io.err(p);
+      io.err(`${err.problems.length} problem${err.problems.length === 1 ? "" : "s"}`);
+      return 1;
+    }
+    throw err;
+  }
+  if (!loaded.plugins.some((p) => p.name === name)) {
+    const known = loaded.plugins.map((p) => p.name).join(", ") || "none";
+    io.err(
+      `realm plugin-check: no plugin "${name}" is configured (configured: ${known}); docs/plugins.md`,
+    );
+    return 1;
+  }
+  const client = buildPluginRegistry(loaded.plugins, io.env).client(name);
+  const report = await checkPlugin(client);
+  for (const r of report.results) io.out(`${r.ok ? "pass" : "FAIL"}  ${r.tool}  ${r.detail}`);
+  const failed = report.results.filter((r) => !r.ok).length;
+  io.out(
+    failed === 0
+      ? `ok: plugin ${name} passed ${report.results.length} checks`
+      : `${failed} of ${report.results.length} checks failed for plugin ${name}`,
+  );
+  return failed === 0 ? 0 : 1;
+};
+
+export const runRealm = (argv: readonly string[], io: RealmIo): number | Promise<number> => {
   const [command, ...rest] = argv;
+  if (command === "plugin-check") return runPluginCheck(rest[0], io);
   if (command === "init") {
     const i = rest.indexOf("--out");
     const text = starterManifest();

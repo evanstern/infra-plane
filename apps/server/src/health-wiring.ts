@@ -4,6 +4,11 @@
 // configured (D16); otherwise the feature is absent. Credentials are read from the environment
 // variable each source names, once, here; they are never logged or put in an error, and a variable
 // that is unset refuses by its name only.
+
+import {
+  createPluginCheckSource,
+  createPluginMetricsSource,
+} from "@infra-plane/adapter-plugin-mcp";
 import type { HealthSourceConfig } from "@infra-plane/contracts";
 import {
   type CheckSourceConfig,
@@ -28,6 +33,7 @@ import { createGatusCheckSource } from "@infra-plane/health-gatus";
 import { createBeszelMetricsSource } from "@infra-plane/metrics-beszel";
 import { createHypervisorMetricsSource } from "@infra-plane/metrics-hypervisor";
 import type { Config, Env } from "./config.js";
+import { describedOnFirstUse, pluginsFor } from "./plugins-wiring.js";
 
 export interface BuiltHealth {
   readonly service: HealthService;
@@ -139,6 +145,17 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
     }
     fakeChecks.push(demo.checks);
     fakeMetrics.push(demo.metrics);
+    // Spec 126 D8: with the demo's in-process example plugin, one more source reads through it.
+    if (config.pluginExample) {
+      checkSources.push({
+        port: describedOnFirstUse(
+          createPluginCheckSource({
+            name: `${config.pluginExample.name}-plugin`,
+            client: pluginsFor(config, env).client(config.pluginExample.name),
+          }),
+        ),
+      });
+    }
   } else if (hc?.source === "file") {
     for (const s of hc.sources) {
       if (s.kind === "hypervisor") {
@@ -146,6 +163,22 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
           port: hypervisorSource(s.name, options.hypervisor),
           ...(s.thresholds ? { thresholds: definedOnly(s.thresholds) } : {}),
         });
+        continue;
+      }
+      if (s.kind === "plugin") {
+        // Spec 126: an out-of-process plugin; the client is shared with the other ports.
+        const client = pluginsFor(config, env).client(s.plugin as string);
+        if (s.port === "metrics") {
+          metricsSources.push({
+            port: describedOnFirstUse(createPluginMetricsSource({ name: s.name, client })),
+            ...optionsOf(s),
+          });
+        } else {
+          checkSources.push({
+            port: describedOnFirstUse(createPluginCheckSource({ name: s.name, client })),
+            ...optionsOf(s),
+          });
+        }
         continue;
       }
       const url = s.url as string;

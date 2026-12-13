@@ -69,6 +69,7 @@ storage:
 | `mcpUpstreams`   | `IP_MCP_UPSTREAMS_FILE`   | Internal MCP servers behind the auth gateway.                                                                       | `docs/mcp-gateway.md`    |
 | `storage`        | `IP_STORAGE_FILE`         | Storage instances, mount probes, declared mounts and forecast settings.                                             | `docs/storage.md`        |
 | `expiry`         | `IP_EXPIRY_FILE`          | Expiry watch sources (certificates, domains, VPN keys) and windows.                                                 | `docs/expiry.md`         |
+| `plugins`        | `IP_PLUGINS_FILE`         | Out-of-process adapter plugins, reached by address.                                                                 | `docs/plugins.md`        |
 | `alerts`         | `IP_ALERTS_FILE`          | Alert senders, notifiers, routes and detectors.                                                                     | `docs/alerts.md`         |
 | `hygieneHosts`   | `IP_HYGIENE_HOSTS_FILE`   | Hosts to read hygiene facts from over SSH.                                                                          | `docs/host-hygiene.md`   |
 | `certRenewal`    | `IP_CERT_RENEWAL_FILE`    | Certificate renewal entries (renew and reload commands per host).                                                   | `docs/cert-renewal.md`   |
