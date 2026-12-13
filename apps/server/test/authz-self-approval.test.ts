@@ -44,7 +44,7 @@ beforeAll(async () => {
   h = await startHarness({
     configEnv: {
       IP_AUTHZ: "cedar",
-      // The owner is one person, bound by subject (a group binding counts as another approver).
+      // The owner is one person, bound by subject (authz-group-approver.test.ts covers a group).
       IP_OIDC_OPERATOR_SUBJECTS: "fake-operator",
       IP_OIDC_OPERATOR_GROUP: undefined as unknown as string,
     },
