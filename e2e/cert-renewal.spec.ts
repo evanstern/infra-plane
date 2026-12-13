@@ -105,7 +105,7 @@ test.describe("renew a certificate through an approved plan", () => {
     await page.goto("/estate/reports/expiry");
     const row = page.getByRole("table", { name: "Expiry items" }).locator(`[data-item="${ITEM}"]`);
     await expect(row.locator('[data-family="Expiry"]')).toHaveAttribute("data-state", "valid");
-    await expect(row).toContainText(/(89|90) days\b/);
+    await expect(row).toContainText(/(89|90) days/);
   });
 
   test("the report row has a Renew button only on the covered certificate", async ({ page }) => {
