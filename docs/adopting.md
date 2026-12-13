@@ -89,6 +89,13 @@ storage:
 so it stays a variable (set it under `settings`, or in the environment) with a path on a writable
 volume. `IP_PVE_CA_FILE` stays a variable too: it names a certificate file you mount.
 
+### Adapters you run yourself: plugins
+
+An adapter for a monitor, log store or expiry source that infra-plane does not ship can run as a
+separate server you operate, and be named from the `plugins` section and from a source with
+`kind: plugin`. No change to infra-plane is needed. See `docs/plugins.md`, and check one with
+`realm plugin-check <name>`.
+
 ## 4. Precedence
 
 The manifest replaces the non-secret `IP_*` variables and `IP_*_FILE` files. They still load as a
@@ -141,9 +148,12 @@ docker compose -f deploy/compose.yaml run --rm app node apps/server/dist/realm.j
 ```
 
 `check` runs the same load as start-up against your manifest and the current environment, prints
-every problem it finds and exits 1 if there is any. It never contacts a target. A problem in a
+every problem it finds and exits 1 if there is any. It never contacts a target (`plugin-check` below is the exception, and only for the plugin you name). A problem in a
 section reads `IP_REALM_FILE: <path>: <section>.<field>: <message>`. Start-up prints the same
 problems and refuses to start.
+
+`realm plugin-check <name>` is the one command that does contact a target: it calls the named
+plugin's read tools once (`docs/plugins.md`) and prints pass or fail per tool.
 
 To see what the app will use, run `realm show`: each section and variable with its source
 (`realm`, `env (deprecated)`, `env` or `default`; `env` marks the few variables that stay

@@ -79,3 +79,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0101](0101-credential-broker.md)                      | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden   | Accepted           |
 | [0102](0102-group-approvers-by-signed-in-members.md)   | A group counts as an approver only through its signed-in members (amends 0100)           | Accepted           |
 | [0115](0115-adopter-manifest.md)                       | An adopter manifest replaces the non-secret variables and files; secrets never in it     | Accepted           |
+| [0117](0117-out-of-process-adapter-plugins.md)         | Adapter plugins are out-of-process MCP servers reached by address, for four read ports   | Proposed           |
