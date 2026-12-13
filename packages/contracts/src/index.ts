@@ -5,6 +5,7 @@ export * from "./agent-keys.js";
 export * from "./agent-reports.js";
 export * from "./agent-runs.js";
 export * from "./alerts.js";
+export * from "./app-pages.js";
 export * from "./assist.js";
 export * from "./audit.js";
 export * from "./authorization.js";
