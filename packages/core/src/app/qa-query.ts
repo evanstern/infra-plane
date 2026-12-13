@@ -6,7 +6,7 @@
 // item is split into chunks. Indexed ("document") items are cached in process memory for ten
 // minutes; live items are never cached.
 import { chunkItem } from "../domain/chunk.js";
-import { fuseRankings } from "../domain/rrf.js";
+import { type FusedHit, fuseRankings } from "../domain/rrf.js";
 import type {
   ContextSourcePort,
   SourceHit,
@@ -133,19 +133,42 @@ export const withDeadline = <T>(call: () => Promise<T>, ms: number): Promise<T> 
       );
   });
 
-export const runQuery = async (opts: QueryOptions, question: string): Promise<QueryOutcome> => {
-  const { sources, deadlineMs, clock, cache } = opts;
-  const deadline = () => new Date(clock().getTime() + deadlineMs);
+/** Records a source that missed its deadline or threw; a deadline outranks a failure. */
+export interface MissTracker {
+  readonly timedOut: Set<string>;
+  readonly failed: Set<string>;
+  miss(name: string, err: unknown): void;
+}
+
+export const createMissTracker = (): MissTracker => {
   const timedOut = new Set<string>();
   const failed = new Set<string>();
-  const miss = (name: string, err: unknown): void => {
-    if (err instanceof DeadlineMissed) {
-      failed.delete(name);
-      timedOut.add(name);
-    } else if (!timedOut.has(name)) {
-      failed.add(name);
-    }
+  return {
+    timedOut,
+    failed,
+    miss(name, err) {
+      if (err instanceof DeadlineMissed) {
+        failed.delete(name);
+        timedOut.add(name);
+      } else if (!timedOut.has(name)) {
+        failed.add(name);
+      }
+    },
   };
+};
+
+/**
+ * The search half of a query: the question and each entity name it mentions are searched on every
+ * source in parallel under the per-source deadline, and the rankings are fused. Shared by the
+ * answer path (`runQuery`) and the knowledge tools (spec 120).
+ */
+export const searchAndFuse = async (
+  opts: QueryOptions,
+  question: string,
+  tracker: MissTracker,
+): Promise<{ hitCount: number; top: FusedHit[]; hits: Map<string, SourceHit> }> => {
+  const { sources, deadlineMs, clock } = opts;
+  const deadline = () => new Date(clock().getTime() + deadlineMs);
 
   // The question itself first, then each entity name it mentions (spec 091): one ranking each.
   const matched = matchEntityNames(question, opts.entityNames ?? []);
@@ -161,7 +184,7 @@ export const runQuery = async (opts: QueryOptions, question: string): Promise<Qu
               hits: await withDeadline(() => source.search(q, d), deadlineMs),
             };
           } catch (err) {
-            miss(source.name, err);
+            tracker.miss(source.name, err);
             return { source: source.name, hits: [] };
           }
         }),
@@ -183,28 +206,56 @@ export const runQuery = async (opts: QueryOptions, question: string): Promise<Qu
       i % queries.length === 0 ||
       s.hits.slice(0, TOP_FETCH).some((h) => !asked.get(s.source)?.has(h.id)),
   );
-  const top = fuseRankings(fresh).slice(0, TOP_FETCH);
+  // The first hit seen for an item, for its title and snippet.
+  const hits = new Map<string, SourceHit>();
+  for (const s of searched) {
+    for (const h of s.hits) {
+      const key = `${s.source}\u0000${h.id}`;
+      if (!hits.has(key)) hits.set(key, h);
+    }
+  }
+  return { hitCount, top: fuseRankings(fresh), hits };
+};
+
+/**
+ * One item through its source's port, under the fetch deadline, with the document cache (live
+ * items are never cached, R10). A source that misses or throws is recorded and the item is null.
+ */
+export const fetchSourceItem = async (
+  opts: QueryOptions,
+  source: ContextSourcePort,
+  id: string,
+  tracker: MissTracker,
+): Promise<SourceItem | null> => {
+  const { deadlineMs, clock, cache } = opts;
+  const cacheable = source.capabilities().kind === "document";
+  if (cacheable) {
+    const cached = cache.get(source.name, id);
+    if (cached) return cached;
+  }
+  try {
+    const d = new Date(clock().getTime() + deadlineMs);
+    const item = await withDeadline(() => source.fetch(id, d), deadlineMs);
+    if (item && cacheable && item.kind === "document") cache.set(source.name, id, item);
+    return item;
+  } catch (err) {
+    tracker.miss(source.name, err);
+    return null;
+  }
+};
+
+export const runQuery = async (opts: QueryOptions, question: string): Promise<QueryOutcome> => {
+  const { sources } = opts;
+  const tracker = createMissTracker();
+  const { hitCount, top: fused } = await searchAndFuse(opts, question, tracker);
+  const top = fused.slice(0, TOP_FETCH);
   const byName = new Map(sources.map((s) => [s.name, s]));
 
   const items = await Promise.all(
     top.map(async (hit): Promise<SourceItem | null> => {
       const source = byName.get(hit.source);
       if (!source) return null;
-      // Live items are never cached (R10); the source's declared kind decides eligibility.
-      const cacheable = source.capabilities().kind === "document";
-      if (cacheable) {
-        const cached = cache.get(source.name, hit.id);
-        if (cached) return cached;
-      }
-      try {
-        const d = deadline();
-        const item = await withDeadline(() => source.fetch(hit.id, d), deadlineMs);
-        if (item && cacheable && item.kind === "document") cache.set(source.name, hit.id, item);
-        return item;
-      } catch (err) {
-        miss(source.name, err);
-        return null;
-      }
+      return fetchSourceItem(opts, source, hit.id, tracker);
     }),
   );
 
@@ -227,8 +278,8 @@ export const runQuery = async (opts: QueryOptions, question: string): Promise<Qu
 
   return {
     routed: sources.map((s) => s.name),
-    timedOut: [...timedOut],
-    failed: [...failed],
+    timedOut: [...tracker.timedOut],
+    failed: [...tracker.failed],
     hitCount,
     chunks,
   };
