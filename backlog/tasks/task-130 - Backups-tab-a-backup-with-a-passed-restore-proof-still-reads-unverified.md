@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T06:17:00Z'
-updated_date: '2026-12-13T03:26:25Z'
+updated_date: '2026-12-13T05:04:02Z'
 labels:
   - web
   - bug
@@ -41,6 +41,8 @@ Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Auto mode refused the first implementer's git commit; Evan approved committing by decision card 2026-12-13 03:14Z (orchestrator committed T001-T002 as 29129e75).
+
+Dispatch: tier=haiku pinned=haiku served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
