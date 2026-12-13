@@ -46,6 +46,12 @@ const placeOf = (key: string | null, id: string, name: string, ctx: CollectConte
   };
 };
 
+/** The Expiry report's arrival link that plans a renewal once (spec 111). */
+export const renewLink = (itemId: string): InboxLink => ({
+  label: "Renew",
+  href: `${EXPIRY_REPORT.href}?plan=cert.renew&item=${encodeURIComponent(itemId)}`,
+});
+
 const dayWord = (n: number): string => `${Math.abs(n)} day${Math.abs(n) === 1 ? "" : "s"}`;
 
 const itemOf = (
@@ -55,6 +61,7 @@ const itemOf = (
   ctx: CollectContext,
 ): InboxItem => {
   const place = placeOf(i.entity, i.id, i.subject, ctx);
+  const renewable = i.renewable === true && i.kind === "certificate" && kind !== "expiry.upcoming";
   const word = KIND_WORD[i.kind];
   const expired = kind === "expiry.expired";
   const when = expired
@@ -85,8 +92,10 @@ const itemOf = (
         : `When you can: the ${word.toLowerCase()} for ${i.subject} ${when}.`,
     // The fingerprint holds `notAfter`: a renewal changes it, so a dismissal does not outlive one.
     fingerprint: fingerprintOf([kind, i.id, i.notAfter]),
-    action: place.action,
-    secondary: null,
+    // A certificate a renewal entry covers offers "Renew" first (spec 111); the page it opens plans
+    // a `cert.renew`, and nothing runs until an operator approves that plan.
+    action: renewable ? renewLink(i.id) : place.action,
+    secondary: renewable ? place.action : null,
     evidence: [
       row(`Not valid after: ${i.notAfter}`),
       row(`Detail: ${i.detail}`),
@@ -95,7 +104,9 @@ const itemOf = (
       ),
     ],
     report: EXPIRY_REPORT,
-    note: "infra-plane warns only; renew it where it is issued.",
+    note: renewable
+      ? "Renew plans the declared renew command for an operator to approve."
+      : "infra-plane warns only; renew it where it is issued.",
   };
 };
 

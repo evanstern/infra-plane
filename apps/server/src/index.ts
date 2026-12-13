@@ -194,6 +194,7 @@ const main = async (): Promise<void> => {
     builtExpiry,
     hostPorts,
     hostCommand,
+    certRenewal,
     credentials,
   } = buildDomainServices({
     catalogHolder,
@@ -614,6 +615,7 @@ const main = async (): Promise<void> => {
     ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
     // The runbook run service reads the host-command port from createApp's deps (spec 119).
     ...(hostCommand ? { hostCommand } : {}),
+    ...(certRenewal ? { certRenewalPort: certRenewal } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),

@@ -19,6 +19,7 @@ export {
   type BackupSourceHarness,
   backupSourceContract,
 } from "./backup-source.contract.js";
+export { type CertRenewalHarness, certRenewalContract } from "./cert-renewal.contract.js";
 export {
   type CheckFixture,
   type CheckSourceFixtures,

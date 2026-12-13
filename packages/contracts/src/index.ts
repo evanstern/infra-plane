@@ -13,6 +13,7 @@ export * from "./backup-skip.js";
 export * from "./backups.js";
 export * from "./capture.js";
 export * from "./catalog.js";
+export * from "./cert-renewal.js";
 export * from "./coverage.js";
 export * from "./credentials.js";
 export * from "./dependencies.js";

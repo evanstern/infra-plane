@@ -103,6 +103,7 @@ export const PLAN_WORDS: Readonly<Record<PlanAction, PlanWords>> = {
       return server !== null && tool !== null ? clip(`${server}.${tool}`) : tool;
     },
   },
+  "cert.renew": { label: "certificate renewal", main: (i) => quoted(i.target?.name) },
 };
 
 export const isPlanAction = (v: unknown): v is PlanAction =>

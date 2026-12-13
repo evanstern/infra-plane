@@ -36,13 +36,19 @@ export interface ExpiryWiringOptions {
   readonly inventory?: Pick<InventoryService, "snapshot">;
   /** Where each credential variable is read from. Default: process.env. */
   readonly env?: Env;
+  /** Ids of the items a certificate renewal entry covers (spec 111); read each time the report is built. */
+  readonly renewableItems?: () => readonly string[];
 }
 
 export const buildExpiry = (config: Config, options: ExpiryWiringOptions): BuiltExpiry | null => {
   const ec = config.expiry;
   if (ec === null) return null;
   const env = options.env ?? process.env;
-  const common = { store: options.store, clock: options.clock };
+  const common = {
+    store: options.store,
+    clock: options.clock,
+    ...(options.renewableItems ? { renewableItems: options.renewableItems } : {}),
+  };
   if (ec.source === "fake") {
     // Demo only: one fake source with a certificate in each state, a domain, a key and tunnels.
     const fake = createDemoExpiry({ clock: options.clock });

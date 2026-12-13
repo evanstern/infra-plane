@@ -1,6 +1,8 @@
 // Demo data for the fake expiry source (spec 065 quickstart): one certificate in each state, a
 // domain, a VPN node key and two tunnels, one of them not seen for 45 minutes. Names are
 // placeholders (ADR-0002). Dates are relative to the clock at start-up; the control port moves them.
+import type { CertRenewalEntry } from "@infra-plane/core";
+import { createFakeCertRenewal, type FakeCertRenewal } from "./cert-renewal.js";
 import { createFakeExpiry, type FakeExpiry } from "./fake.js";
 
 const DAY = 86_400_000;
@@ -81,3 +83,28 @@ export const createDemoExpiry = (opts: { clock?: () => Date } = {}): FakeExpiry 
     ],
   });
 };
+
+/**
+ * The demo's one certificate renewal entry (spec 111 R6): it covers the demo certificate that is
+ * about to expire, runs on the demo's runbook VM, and a successful run moves that certificate's
+ * expiry 90 days out in the fake source.
+ */
+export const DEMO_CERT_RENEWAL_ENTRY: CertRenewalEntry = {
+  id: "wiki-demo",
+  item: "demo:certificate:wiki.example.internal:443",
+  host: "vm:9004",
+  account: "runbook",
+  renew: ["certbot", "renew", "--cert-name", "wiki.example.internal"],
+  reload: ["systemctl", "reload", "nginx"],
+  timeoutSec: 60,
+};
+
+export const createDemoCertRenewal = (opts: {
+  expiry: FakeExpiry;
+  clock?: () => Date;
+}): FakeCertRenewal =>
+  createFakeCertRenewal({
+    entries: [DEMO_CERT_RENEWAL_ENTRY],
+    expiry: opts.expiry,
+    ...(opts.clock ? { clock: opts.clock } : {}),
+  });

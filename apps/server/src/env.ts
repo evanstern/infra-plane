@@ -123,6 +123,8 @@ export interface AppDeps {
   readonly hostAccess?: HostAccessService;
   /** The runbook host-command port (spec 119); createApp takes the domain's when omitted. */
   readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
+  /** The certificate renewal port (spec 111); createApp takes the domain's when omitted. */
+  readonly certRenewalPort?: import("@infra-plane/core").CertRenewalPort | null;
   /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */

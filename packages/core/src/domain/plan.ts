@@ -11,6 +11,7 @@ import {
   type BackupEstimateView,
   type BackupPlanDisks,
   type BlastRadiusView,
+  type CertRenewalPlanTarget,
   type DeployPreview,
   type DrillPlanTarget,
   type ErrorCode,
@@ -32,6 +33,7 @@ import type { Actor } from "./audit.js";
 import type { PlanFingerprint } from "./fingerprint.js";
 
 export {
+  type CertRenewalPlanTarget,
   type DrillPlanTarget,
   type ExtPlanTarget,
   type HostCommandPlanTarget,
@@ -100,7 +102,8 @@ export type PlanTarget =
   | IacPlanTarget
   | ExtPlanTarget
   | HostCommandPlanTarget
-  | NodePlanTarget;
+  | NodePlanTarget
+  | CertRenewalPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
@@ -110,6 +113,8 @@ export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind
 export const isIacTarget = (t: PlanTarget): t is IacPlanTarget => t.kind === "iac";
 export const isNodeTarget = (t: PlanTarget): t is NodePlanTarget => t.kind === "node";
 export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
+export const isCertRenewalTarget = (t: PlanTarget): t is CertRenewalPlanTarget =>
+  t.kind === "cert-renewal";
 export const isHostCommandTarget = (t: PlanTarget): t is HostCommandPlanTarget =>
   t.kind === "host-command";
 

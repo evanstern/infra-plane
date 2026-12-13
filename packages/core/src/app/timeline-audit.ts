@@ -51,7 +51,12 @@ type MappedTool = keyof typeof TOOL_KINDS;
 /** An applied change on a client mount is a `storage.remount` event, not a generic change. */
 const MOUNT_APPLIED_KIND = "storage.remount" as const satisfies TimelineKind;
 
-const KINDS = [...new Set([...Object.values(TOOL_KINDS), MOUNT_APPLIED_KIND])] as TimelineKind[];
+/** An applied change on a certificate renewal plan is a `cert.renewed` event (spec 111). */
+const CERT_APPLIED_KIND = "cert.renewed" as const satisfies TimelineKind;
+
+const KINDS = [
+  ...new Set([...Object.values(TOOL_KINDS), MOUNT_APPLIED_KIND, CERT_APPLIED_KIND]),
+] as TimelineKind[];
 
 /** Outcomes the store is asked for; each tool then accepts only its own (see `outcomeOf`). */
 const WANTED_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
@@ -342,7 +347,10 @@ const mapEntry = (entry: AuditEntry, plan: PlanRecord | null = null): TimelineEv
       break;
     }
     case "apply_change.outcome": {
-      if (mountKey !== null) {
+      if (entry.target?.kind === "cert-renewal") {
+        kind = CERT_APPLIED_KIND;
+        summary = `Renewed certificate ${str(entry.target.name) ?? "a certificate"}: ${outcome}`;
+      } else if (mountKey !== null) {
         kind = MOUNT_APPLIED_KIND;
         summary = `Remounted ${str(entry.target?.mountPoint) ?? "a mount"} on ${str(entry.target?.host) ?? "a host"}: ${outcome}`;
       } else {
@@ -402,7 +410,8 @@ export const createAuditEventSource = (store: RecordStorePort): EventSource => (
       (t) =>
         q.kinds === undefined ||
         q.kinds.includes(TOOL_KINDS[t]) ||
-        (t === "apply_change.outcome" && q.kinds.includes(MOUNT_APPLIED_KIND)),
+        (t === "apply_change.outcome" &&
+          (q.kinds.includes(MOUNT_APPLIED_KIND) || q.kinds.includes(CERT_APPLIED_KIND))),
     );
     if (tools.length === 0) return { events: [] };
 
