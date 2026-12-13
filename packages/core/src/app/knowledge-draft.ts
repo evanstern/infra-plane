@@ -160,7 +160,7 @@ const ask = async (
   let reply: string;
   try {
     reply = await input.llm.complete({
-      purpose: "answer",
+      purpose: "draft",
       messages: [
         { role: "system", content: SYSTEMS[kind] },
         {

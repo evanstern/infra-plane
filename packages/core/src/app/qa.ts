@@ -44,7 +44,7 @@ import { deriveProvenance, liveSideOf } from "../domain/provenance.js";
 import { createSentenceSplitter, isHeadingLine, stripHeading } from "../domain/sentences.js";
 import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
-import type { LlmProviderPort } from "../ports/llm-provider.js";
+import { type LlmProviderPort, NotLocalAddressError } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import {
   type AssistProfile,
@@ -1006,6 +1006,10 @@ export const createQa = (opts: QaOptions): Qa => {
       }
 
       if (streamError !== null) {
+        // Local-only mode refused the provider (spec 122 D3): say why.
+        if (streamError instanceof NotLocalAddressError) {
+          return await stopped("model-unavailable", "model-unavailable", streamError.message);
+        }
         // A refused credential is a configuration fault, not an outage: say so (spec 022).
         if (isPortError(streamError, "Forbidden")) {
           return await stopped(

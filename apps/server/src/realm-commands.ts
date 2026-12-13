@@ -16,6 +16,15 @@ export interface RealmIo {
   readonly err: (line: string) => void;
 }
 
+/** JSON first; a file that is YAML (IP_LLM_FILE may be) parses as YAML. */
+const parseJsonOrYaml = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return parseYaml(text);
+  }
+};
+
 export const REALM_USAGE =
   "usage: realm <init [--out <file>] | check | show | migrate [--out <file>]>";
 
@@ -119,8 +128,7 @@ export const migrateManifest = (env: Env, read: (path: string) => string): Migra
     if (info.kind === "text") sections[info.section] = text;
     else {
       try {
-        // Several files may be YAML or JSON (the wikis file, for one); YAML reads both.
-        sections[info.section] = parseYaml(text);
+        sections[info.section] = parseJsonOrYaml(text);
       } catch {
         problems.push(`${name}: ${value}: the file is not valid JSON or YAML`);
         continue;

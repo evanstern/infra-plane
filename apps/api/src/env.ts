@@ -43,6 +43,7 @@ import type {
   KeepRule,
   KnowledgeGraphService,
   LogService,
+  ModelService,
   NetworkService,
   ProvisioningService,
   Qa,
@@ -116,6 +117,8 @@ export interface ApiServices {
   readonly realm?: RealmView;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** Model providers and roles (spec 122); absent when no model is configured. */
+  readonly models?: ModelService;
   /** Wiki settings (spec 121); the server always builds it. */
   readonly wikiConfig?: WikiConfigService;
   /** The backup skip list (spec 081); the server always builds it. */

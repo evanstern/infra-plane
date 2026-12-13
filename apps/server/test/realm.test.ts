@@ -273,7 +273,8 @@ describe("demo equivalence (D7)", () => {
       return Object.fromEntries(
         Object.entries(v as Record<string, unknown>)
           .filter(
-            ([k]) => k !== "realm" && !/^(file|subjectsFile|skipFile|declarationsFile)$/.test(k),
+            ([k]) =>
+              k !== "realm" && !/^(file|path|subjectsFile|skipFile|declarationsFile)$/.test(k),
           )
           .map(([k, x]) => [k, strip(x)]),
       );

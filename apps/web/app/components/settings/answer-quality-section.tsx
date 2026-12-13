@@ -36,6 +36,8 @@ import {
   trendDirection,
   trendPoints,
 } from "~/lib/evals";
+import { getJudgeCheck, type ModelJudgeCheckView } from "~/lib/models";
+import { JudgeCheckPanel } from "./models-section";
 
 const POLL_MS = 2500;
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
@@ -163,6 +165,14 @@ export function AnswerQualitySection() {
   const [detail, setDetail] = useState<EvalRunView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The judge check (spec 122 D4); absent when no model service is configured.
+  const [judge, setJudge] = useState<{
+    check: ModelJudgeCheckView | null;
+    minAgreement: number;
+  } | null>(null);
+  useEffect(() => {
+    getJudgeCheck().then(setJudge, () => setJudge(null));
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -251,6 +261,15 @@ export function AnswerQualitySection() {
           >
             {error}
           </p>
+        ) : null}
+
+        {judge ? (
+          <JudgeCheckPanel
+            check={judge.check}
+            minAgreement={judge.minAgreement}
+            csrf={csrf}
+            onRan={(check) => setJudge({ ...judge, check })}
+          />
         ) : null}
 
         {sets !== null && sets.length === 0 ? (
