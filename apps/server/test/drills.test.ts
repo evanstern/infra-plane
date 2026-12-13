@@ -9,6 +9,10 @@ import { createFakeDrillTarget } from "@infra-plane/drill-fake";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
+// The base golden is taken with a document source, so it lists the knowledge tools (spec 120); this harness has none.
+const NO_KNOWLEDGE = (t: { name: string }): boolean =>
+  t.name !== "knowledge_search" && t.name !== "knowledge_fetch";
+
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const GOLDEN = join(FIXTURES, "mcp-tools-list.drill.golden.json");
 const BASE = join(FIXTURES, "mcp-tools-list.golden.json");
@@ -152,7 +156,7 @@ describe("tools/list golden with restore drills", () => {
   it("adds exactly list_drills to the base list, read only; plan_change names the drill actions", async () => {
     const out = await rpc("tools/list", {});
     const tools = (out.result as { tools: Tool[] }).tools;
-    const base = JSON.parse(readFileSync(BASE, "utf8")) as Tool[];
+    const base = (JSON.parse(readFileSync(BASE, "utf8")) as Tool[]).filter(NO_KNOWLEDGE);
     const added = tools.map((t) => t.name).filter((n) => !base.some((b) => b.name === n));
     expect(added).toEqual(["list_drills"]);
     expect(tools.find((t) => t.name === "list_drills")?.annotations?.readOnlyHint).toBe(true);

@@ -101,6 +101,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "docs_index",
     "docs_search",
     "docs_read",
+    // Searches the knowledge sources with the assistant's own query (spec 120).
+    "knowledge_search",
+    "knowledge_fetch",
   ],
 };
 
@@ -232,6 +235,9 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     "docs_index",
     "docs_search",
     "docs_read",
+    // The knowledge sources, searched with the assistant's own query (spec 120).
+    "knowledge_search",
+    "knowledge_fetch",
   ],
 };
 
@@ -277,6 +283,7 @@ export const portFeatures = (
         | "imageUpdates"
         | "engines"
         | "wikis"
+        | "knowledge"
       >
     >,
 ): PortFeatures => ({
@@ -347,6 +354,10 @@ export const portFeatures = (
   ...(services.engines ? { engines: { configured: services.engines.names().length > 0 } } : {}),
   // The docs tools exist when at least one wiki is configured (spec 096).
   ...(services.wikis && services.wikis.size > 0 ? { wikis: { configured: true } } : {}),
+  // The knowledge tools exist when at least one knowledge source is configured (spec 120).
+  ...(services.knowledge && services.knowledge.names().length > 0
+    ? { knowledge: { configured: true } }
+    : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

@@ -44,10 +44,14 @@ export const ASSIST_BASE_TOOLS: readonly string[] = [
   "get_vm",
   "show",
   "ui.navigate",
-  // The app's own help wiki (spec 096 D4); offered only when a wiki is configured.
-  "docs_index",
+  // The app's own help wiki (spec 096 D4); offered only when a wiki is configured. `docs_index`
+  // is left out of the assist base set (spec 120): the Inbox profile is at the 15-tool budget with
+  // the two knowledge tools, and `docs_search` finds the notes `docs_index` lists.
   "docs_search",
   "docs_read",
+  // The knowledge sources, searched with the assistant's own query (spec 120).
+  "knowledge_search",
+  "knowledge_fetch",
 ];
 
 const none = { records: [], planKinds: [] } as const;
