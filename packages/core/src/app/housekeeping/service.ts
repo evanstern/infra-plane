@@ -65,6 +65,8 @@ interface Part<T> {
   at: Date | null;
   /** A port error code, or null when the last read succeeded. */
   error: string | null;
+  /** The reason a refused read gave (a `Forbidden` message naming the missing right), or null. */
+  reason: string | null;
 }
 
 interface NodeState {
@@ -75,9 +77,22 @@ interface NodeState {
   readonly firewall: Part<HousekeepingFirewall>;
 }
 
-const part = <T>(): Part<T> => ({ value: null, at: null, error: null });
+const part = <T>(): Part<T> => ({ value: null, at: null, error: null, reason: null });
 
 const errCode = (e: unknown): string => (isPortError(e) ? e.code : "Unreachable");
+
+/**
+ * The message of a refused read: an adapter that knows why it was refused says so (it names the
+ * missing right). Other errors keep only their code, as their messages can carry transport detail.
+ */
+const errReason = (e: unknown): string | null =>
+  isPortError(e, "Forbidden") && e.message !== "" ? e.message : null;
+
+/** `<what> could not be read: <reason>` when the adapter gave one, else `... (<code>)`. */
+const unreadable = (what: string, p: { error: string | null; reason: string | null }): string =>
+  p.reason !== null
+    ? `${what} could not be read: ${p.reason}`
+    : `${what} could not be read (${p.error ?? "not read yet"})`;
 
 /** `/dev/sda` is `sda`; a device with more slashes keeps them as `!`, so the id has one `/` per level. */
 const deviceSlug = (device: string): string => device.replace(/^\/dev\//, "").replaceAll("/", "!");
@@ -151,7 +166,7 @@ export const createHousekeepingService = (
           id,
           name: "updates",
           state: "unknown",
-          detail: `the pending updates could not be read (${u.error ?? "not read yet"})`,
+          detail: unreadable("the pending updates", u),
           at: u.at,
         });
       } else {
@@ -183,7 +198,7 @@ export const createHousekeepingService = (
             id: prev,
             name: `disk ${prev.split("/disk/")[1] ?? ""}`,
             state: "unknown",
-            detail: `the disks could not be read (${d.error ?? "not read yet"})`,
+            detail: unreadable("the disks", d),
             at: d.at,
           });
         }
@@ -209,7 +224,7 @@ export const createHousekeepingService = (
           id,
           name: "firewall",
           state: "unknown",
-          detail: `the firewall state could not be read (${f.error ?? "not read yet"})`,
+          detail: unreadable("the firewall state", f),
           at: f.at,
         });
       } else {
@@ -279,8 +294,10 @@ export const createHousekeepingService = (
       p.value = v;
       p.at = at(v);
       p.error = null;
+      p.reason = null;
     } catch (e) {
       p.error = errCode(e);
+      p.reason = errReason(e);
       p.at = clock();
     }
   };
@@ -342,6 +359,7 @@ export const createHousekeepingService = (
         if (s.port !== port) continue;
         for (const p of [s.updates, s.disks, s.firewall]) {
           p.error = "Unreachable";
+          p.reason = null;
           p.at = clock();
         }
       }
@@ -495,6 +513,7 @@ export const createHousekeepingService = (
       s.updates.value = u;
       s.updates.at = u.at;
       s.updates.error = null;
+      s.updates.reason = null;
       noteSecurity(s, u);
       return u;
     },

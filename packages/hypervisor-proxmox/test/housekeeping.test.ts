@@ -61,6 +61,36 @@ describe("proxmox housekeeping mapping (spec 110 SC1)", () => {
     }
   });
 
+  it("names the missing right when the updates read is refused, and reads disks and firewall (spec 128)", async () => {
+    const fixture = await startPveFixture();
+    try {
+      fixture.housekeeping.refuseUpdates.add("pve-a");
+      const hk = build(fixture.baseUrl);
+      const err = (await hk.pendingUpdates("pve-a", soon()).catch((e: unknown) => e)) as PortError;
+      expect(err.code).toBe("Forbidden");
+      expect(err.message).toBe(
+        "the token lacks Sys.Modify on /nodes/pve-a, which the pending updates list needs",
+      );
+      expect((await hk.disks("pve-a", soon())).length).toBeGreaterThan(0);
+      expect(await hk.firewall("pve-a", soon())).toMatchObject({ node: false });
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it("does not call a failed sign-in a missing right (spec 128)", async () => {
+    const fixture = await startPveFixture();
+    try {
+      const err = (await build(fixture.baseUrl, "wrong-secret")
+        .pendingUpdates("pve-a", soon())
+        .catch((e: unknown) => e)) as PortError;
+      expect(err.code).toBe("Forbidden");
+      expect(err.message).not.toContain("Sys.Modify");
+    } finally {
+      await fixture.close();
+    }
+  });
+
   it("converts wearout remaining to percent used and reads SMART from the list or the smart route", async () => {
     const fixture = await startPveFixture();
     try {
