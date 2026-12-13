@@ -4,3 +4,4 @@
 - [x] T002 JSON Schema generation and drift test at docs/realm.schema.json (D3); realm CLI init/check/show with tests (D4)
 - [x] T003 Settings > Realm read-only view (API + web) with sources and secrets by name (D5); e2e
 - [x] T004 deploy/compose.yaml documented for adopters, docs/adopting.md, docs/deploy.md row for IP_REALM_FILE, ADR-0115 (D6, D8); `pnpm check`
+- [ ] T005 Operator's answer "Manifest replaces the files" (D1, D4, D6-D8): clash fails start-up naming both, deprecation warning for uncovered variables, `realm migrate`, `show` source `env (deprecated)`, compose.yaml/.env.example secrets only, docs/adopting.md and deploy.md text, ADR-0115 Accepted; tests; `pnpm check`
