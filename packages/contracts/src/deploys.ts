@@ -17,6 +17,8 @@ export const DEPLOY_PREVIEW_KINDS = [
   "ext-call",
   // The host.command family (spec 119): the host, account, timeout and exact command text.
   "host-command",
+  // The cert.renew family (spec 111): the host, account, timeout and exact argv lists.
+  "cert-renewal",
 ] as const;
 export const deployPreviewKindSchema = z.enum(DEPLOY_PREVIEW_KINDS);
 export type DeployPreviewKind = z.infer<typeof deployPreviewKindSchema>;

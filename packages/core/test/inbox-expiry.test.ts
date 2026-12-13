@@ -14,7 +14,7 @@ import { certItem, createStubExpiry, DAY } from "./support/stub-expiry.js";
 
 const T0 = new Date("2026-12-12T12:00:00.000Z");
 
-const setup = (health?: Pick<HealthService, "report">) => {
+const setup = (health?: Pick<HealthService, "report">, renewable: string[] = []) => {
   let now = T0;
   const store = createMiniStore();
   const src = createStubExpiry(
@@ -26,6 +26,7 @@ const setup = (health?: Pick<HealthService, "report">) => {
     store,
     clock: () => now,
     sources: [src],
+    renewableItems: () => renewable,
     tunnelDownAfterMinutes: 30,
   });
   const inbox = createInboxService({
@@ -251,5 +252,49 @@ describe("generated expiry detectors", () => {
       "check.down:detectors:demo-heartbeat",
     ]);
     expect(ids.some((id) => id.startsWith("expiry."))).toBe(true);
+  });
+});
+
+describe("renewable certificates (spec 111)", () => {
+  const id = "tls-a:certificate:wiki.example.internal:443";
+
+  it("offers Renew first on an expiring or expired item a renewal entry covers", async () => {
+    const s = setup(undefined, [id]);
+    await s.collect();
+    s.set(s.at(14));
+    const rows = await s.items();
+    const item = rows[0]?.[1];
+    expect(item?.kind).toBe("expiry.expiring");
+    expect(item?.action).toEqual({
+      label: "Renew",
+      href: `/estate/reports/expiry?plan=cert.renew&item=${encodeURIComponent(id)}`,
+    });
+    expect(item?.secondary).toEqual({
+      label: "Open the Health tab",
+      href: "/estate/vms/9001/health",
+    });
+    s.set(s.at(21));
+    expect((await s.items())[0]?.[1].action.label).toBe("Renew");
+  });
+
+  it("does not offer Renew while the item is only upcoming, or when no entry covers it", async () => {
+    const covered = setup(undefined, [id]);
+    await covered.collect();
+    expect((await covered.items())[0]?.[1].action.label).toBe("Open the Health tab");
+    const plain = setup();
+    await plain.collect();
+    plain.set(plain.at(14));
+    expect((await plain.items())[0]?.[1].action.label).toBe("Open the Health tab");
+    expect((await plain.items())[0]?.[1].secondary).toBeNull();
+  });
+
+  it("the item leaves the Inbox once a renewal moves its date out of the window", async () => {
+    const s = setup(undefined, [id]);
+    await s.collect();
+    s.set(s.at(14));
+    expect(await s.items()).toHaveLength(1);
+    s.src.items = s.src.items.map((i) => ({ ...i, notAfter: s.at(104) }));
+    await s.collect();
+    expect(await s.items()).toHaveLength(0);
   });
 });

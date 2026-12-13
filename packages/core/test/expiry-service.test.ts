@@ -333,3 +333,19 @@ describe("window overrides", () => {
     });
   });
 });
+
+describe("recheck (spec 111)", () => {
+  it("reads every source again and returns the item's new row, or null for an unknown item", async () => {
+    const s = setup();
+    await s.collect();
+    const id = s.a.items[0]?.id ?? "";
+    const later = new Date(s.now().getTime() + 600_000);
+    const before = (await s.service.report()).items.find((i) => i.id === id);
+    s.a.items = s.a.items.map((i) =>
+      i.id === id ? { ...i, notAfter: new Date(i.notAfter.getTime() + 60 * DAY) } : i,
+    );
+    const after = await s.service.recheck(id, later);
+    expect(Date.parse(after?.notAfter ?? "")).toBe(Date.parse(before?.notAfter ?? "") + 60 * DAY);
+    expect(await s.service.recheck("nope", later)).toBeNull();
+  });
+});

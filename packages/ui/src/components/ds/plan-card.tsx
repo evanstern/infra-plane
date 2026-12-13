@@ -22,6 +22,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "vm.backup": "Back up the VM to a backup storage",
   "host.patch": "Install pending package updates on the VM",
   "host.command": "Run a shell command on the host",
+  "cert.renew": "Renew the certificate by running its declared commands on the host",
   "stack.deploy": "Deploy the stack",
   "stack.rollback": "Roll the stack back to an earlier revision",
 };
@@ -726,6 +727,13 @@ export function PlanCard({
                 <span className="font-mono">{plan.target.account}</span>, for a runbook run. The
                 exact command is shown below. infra-plane cannot undo it.
               </span>
+            ) : plan.target.kind === "cert-renewal" ? (
+              <span data-slot="cert-renewal-target">
+                certificate <span className="font-mono">{plan.target.name}</span>, renewed on host{" "}
+                <span className="font-mono">{plan.target.entity}</span> as the account{" "}
+                <span className="font-mono">{plan.target.account}</span>. The exact commands are
+                shown below. infra-plane cannot undo it.
+              </span>
             ) : plan.target.kind === "network" ? (
               <>
                 {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
@@ -916,6 +924,15 @@ export function PlanCard({
                 <dt className="text-fg-muted">Timeout</dt>
                 <dd className="font-mono">{plan.fingerprint.timeoutSec} s</dd>
               </>
+            ) : "commandsSha256" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Expires</dt>
+                <dd className="font-mono">{plan.fingerprint.notAfter}</dd>
+                <dt className="text-fg-muted">Commands</dt>
+                <dd className="font-mono">{plan.fingerprint.commandsSha256.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Account</dt>
+                <dd className="font-mono">{plan.fingerprint.account}</dd>
+              </>
             ) : "argsSha256" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Tool</dt>
@@ -971,7 +988,9 @@ export function PlanCard({
                         ? "tool's offer"
                         : "commandSha256" in plan.fingerprint
                           ? "command or account"
-                          : "VM"}{" "}
+                          : "commandsSha256" in plan.fingerprint
+                            ? "certificate's expiry or the renewal commands"
+                            : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

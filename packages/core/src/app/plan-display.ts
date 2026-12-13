@@ -26,6 +26,7 @@ export const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "ext.call": "Call a pass-through tool:",
   "host.command": "Run a command on",
   "node.updates.refresh": "Refresh the update list of",
+  "cert.renew": "Renew the certificate of",
 };
 
 /** The name a plan's target goes by: a VM's name, a workload's, a stack's or a mount's. */

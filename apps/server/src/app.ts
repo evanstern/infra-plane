@@ -69,6 +69,7 @@ import { type BuiltAuthorization, buildAuthorization } from "./authz-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { buildCertRenewal } from "./cert-renewal-wiring.js";
 import { type BuiltCredentials, buildCredentials } from "./credentials-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDeployWiring } from "./deploy-wiring.js";
@@ -178,6 +179,8 @@ export const buildDomainServices = (
     readonly authz?: AuthorizationService;
     /** The runbook host-command port (spec 119); undefined builds it from the configuration. */
     readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
+    /** The certificate renewal port (spec 111); undefined builds it from the configuration. */
+    readonly certRenewalPort?: import("@infra-plane/core").CertRenewalPort | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
@@ -218,6 +221,8 @@ export const buildDomainServices = (
   hostPorts: BuiltHostPorts | null;
   /** The runbook host-command port (spec 119, ADR-0075); null when IP_RUNBOOK_COMMANDS is unset. */
   hostCommand: import("@infra-plane/core").HostCommandPort | null;
+  /** The certificate renewal port (spec 111, ADR-0094); null when IP_CERT_RENEWAL is unset. */
+  certRenewal: import("@infra-plane/core").CertRenewalPort | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
@@ -269,9 +274,18 @@ export const buildDomainServices = (
       });
   const housekeeping = deps.housekeeping ?? builtHousekeeping?.service ?? null;
   // Expiry watch (spec 065): the sources, their service and the collect job kind.
+  // The renewal port is built after the host-command port, so the expiry report reads it late.
+  const certHolder: { current: import("@infra-plane/core").CertRenewalPort | null } = {
+    current: null,
+  };
   const builtExpiry = deps.expiry
     ? null
-    : buildExpiry(deps.config, { clock: deps.clock, store: deps.store, inventory });
+    : buildExpiry(deps.config, {
+        clock: deps.clock,
+        store: deps.store,
+        inventory,
+        renewableItems: () => certHolder.current?.targets().map((t) => t.item) ?? [],
+      });
   const expiry = deps.expiry ?? builtExpiry?.service ?? null;
   const monitoring =
     deps.health && (deps.alerts || deps.config.alerts === null)
@@ -302,6 +316,16 @@ export const buildDomainServices = (
           hostAccess: hostPorts?.hostAccess,
         })
       : deps.hostCommand;
+  // Certificate renewal (spec 111): runs the declared commands over the host-command port.
+  const certRenewal =
+    deps.certRenewalPort === undefined
+      ? buildCertRenewal(deps.config, {
+          clock: deps.clock,
+          hostCommand,
+          expiryFakes: builtExpiry?.fakes ?? [],
+        })
+      : deps.certRenewalPort;
+  certHolder.current = certRenewal;
   const drills = buildDrills(deps.config, {
     store: deps.store,
     clock: deps.clock,
@@ -368,6 +392,7 @@ export const buildDomainServices = (
     ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
+    ...(certRenewal && expiry ? { cert: { port: certRenewal, expiry } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -394,6 +419,7 @@ export const buildDomainServices = (
     drillJob: drills ? drills.job({ gate, backups }) : null,
     hostPorts,
     hostCommand,
+    certRenewal,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
     provisioning: provisioningWiring,
@@ -468,6 +494,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     drillJob?: JobKind | null;
     hostPorts?: BuiltHostPorts | null;
     hostCommand?: import("@infra-plane/core").HostCommandPort | null;
+    certRenewal?: import("@infra-plane/core").CertRenewalPort | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
     provisioning?: ProvisioningWiring | null;
@@ -579,6 +606,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
   const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
   const runbookHostCommand = domain.hostCommand ?? deps.hostCommand ?? null;
+  const certRenewal = deps.certRenewalPort ?? domain.certRenewal ?? null;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -849,6 +877,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(storage ? { storage } : {}),
     ...(housekeeping ? { housekeeping } : {}),
     ...(expiry ? { expiry } : {}),
+    ...(certRenewal ? { certRenewal } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),

@@ -2,6 +2,7 @@ export * from "./agent-runtime.js";
 export * from "./alert-intake.js";
 export * from "./authorization.js";
 export * from "./backup-source.js";
+export * from "./cert-renewal.js";
 export * from "./check-source.js";
 export * from "./context-source.js";
 export * from "./credential-broker.js";

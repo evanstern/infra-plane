@@ -40,4 +40,6 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "host.command": false,
   // A refresh of the package lists changes no package and no VM (ADR-0093); there is nothing to undo.
   "node.updates.refresh": false,
+  // A renewal runs the operator's declared commands; nothing to snapshot or undo (ADR-0094).
+  "cert.renew": false,
 };

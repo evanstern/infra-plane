@@ -3,6 +3,7 @@
 import type { ExpiryReportView } from "@infra-plane/contracts";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { ItemsTable, TunnelsTable } from "~/components/expiry/expiry-tables";
+import { RenewArrival } from "~/components/expiry/renew-links";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getExpiryReport, isSignedOut, loadSignedIn } from "~/lib/api";
@@ -59,6 +60,7 @@ function ExpiryReport({ report }: { report: ExpiryReportView }) {
     <section className="space-y-6">
       <TreeButton />
       <h1 className="text-2xl font-semibold">Expiry</h1>
+      <RenewArrival />
       {failing.map((s) => (
         <p
           key={s.name}
