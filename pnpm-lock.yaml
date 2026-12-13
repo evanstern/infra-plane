@@ -301,6 +301,12 @@ importers:
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
+      '@infra-plane/audit-export-fake':
+        specifier: workspace:*
+        version: link:../../packages/audit-export-fake
+      '@infra-plane/audit-export-otlp':
+        specifier: workspace:*
+        version: link:../../packages/audit-export-otlp
       '@infra-plane/authz-cedar':
         specifier: workspace:*
         version: link:../../packages/authz-cedar
@@ -679,6 +685,26 @@ importers:
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/audit-export-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/audit-export-otlp:
+    dependencies:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core

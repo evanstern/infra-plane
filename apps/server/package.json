@@ -11,6 +11,8 @@
     "@infra-plane/agent-runtime-paperclip": "workspace:*",
     "@infra-plane/alerts-intake": "workspace:*",
     "@infra-plane/api": "workspace:*",
+    "@infra-plane/audit-export-fake": "workspace:*",
+    "@infra-plane/audit-export-otlp": "workspace:*",
     "@infra-plane/authz-cedar": "workspace:*",
     "@infra-plane/backup-archive": "workspace:*",
     "@infra-plane/backup-hypervisor": "workspace:*",
