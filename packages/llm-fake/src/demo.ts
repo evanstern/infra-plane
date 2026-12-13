@@ -484,7 +484,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
   ): AsyncGenerator<string, LlmStreamEnd, void> {
     const user = req.messages[req.messages.length - 1]?.content ?? "";
     if (req.purpose === "judge") {
-      const m = /^Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(user);
+      const m =
+        /^(?:This claim cites \d+ excerpts together; you see one\.\n\n)?Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(
+          user,
+        );
       await pause(judgeDelay, req.deadline, now);
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
       return { stopReason: "stop" };

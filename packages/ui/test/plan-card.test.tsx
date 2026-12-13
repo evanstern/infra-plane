@@ -27,6 +27,7 @@ describe("PlanCard, vm.backup", () => {
       screen.getByText(/Back up demo-web \(VMID 9001\) to demo-backup-store, snapshot mode/),
     ).toBeTruthy();
     expect(screen.getByText(/The newest backup is 12\.4 GiB\./)).toBeTruthy();
+    expect(screen.getAllByText(/snapshot mode, compressed with zstd/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: "Destructive action" })).toBeNull();
   });
 });

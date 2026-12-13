@@ -76,7 +76,7 @@ export const subjectState = (
   subject: Subject,
   backups: Backup[],
   proofs: ServedProof[] = [],
-  over: { stale?: boolean; now?: Date } = {},
+  over: { stale?: boolean; now?: Date; unscheduled?: boolean } = {},
 ): SubjectState<ServedProof> =>
   computeSubjectState({
     subject,
@@ -85,6 +85,7 @@ export const subjectState = (
     now: over.now ?? NOW,
     proofMaxAgeDays: 180,
     stale: over.stale ?? false,
+    ...(over.unscheduled === undefined ? {} : { unscheduled: over.unscheduled }),
   });
 
 export const backupState = (

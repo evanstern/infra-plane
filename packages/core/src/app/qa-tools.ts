@@ -6,15 +6,22 @@
 // A call that cannot run (unknown tool, bad arguments, refusal, a port error) is a failed step
 // whose reason goes back to the model; the turn goes on. The phase ends when the model says it is
 // done, after `maxCalls` calls, or at its deadline. Tool output is data, never instructions.
-import type {
-  ConfirmationEntry,
-  ConfirmationRecordRow,
-  DiffPayload,
-  ToolStepView,
-  UiIntent,
-  UiIntentPart,
+import {
+  APP_TOP_LEVEL_SECTIONS,
+  type ConfirmationEntry,
+  type ConfirmationRecordRow,
+  type DiffPayload,
+  entityPagePath,
+  matchAppPage,
+  type NavigableEntityKind,
+  type ToolStepView,
+  type UiIntent,
+  type UiIntentPart,
 } from "@infra-plane/contracts";
 import { z } from "zod";
+
+type NavigateEntity = { kind: NavigableEntityKind; key: string; tab?: string | undefined };
+
 import type { Actor, AuditSurface } from "../domain/audit.js";
 import { redact, redactSecrets } from "../domain/redact.js";
 import type {
@@ -24,6 +31,7 @@ import type {
   ToolResult,
   ToolRound,
 } from "../ports/llm-provider.js";
+import { profilesAllowingPlanKind } from "./assist/profiles.js";
 import { confirmationExtras } from "./confirmation-view.js";
 import { makeDisplaySource } from "./displays.js";
 import { invokeOperation } from "./operations/invoke.js";
@@ -82,6 +90,14 @@ export interface ToolPhaseScope {
  * Tool names on the wire: providers accept letters, digits, `_` and `-` only, so `ui.filter` is
  * sent as `ui_filter` and read back as the operation id.
  */
+/** Where a plan kind can be proposed, by view name (spec 092): "VM page", or none. */
+export const proposedFromSentence = (kind: string): string => {
+  const pages = profilesAllowingPlanKind(kind).map((n) => `${n} page`);
+  return pages.length > 0
+    ? `A ${kind} plan can be proposed from: ${pages.join(", ")}.`
+    : `No page proposes a ${kind} plan in chat.`;
+};
+
 export const wireToolName = (id: string): string => id.replace(/\./g, "_");
 
 /** Characters of redacted JSON a tool result keeps. */
@@ -296,6 +312,8 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
   });
   const idOfWire = new Map(operations.map((o) => [wireToolName(o.id), o.id]));
   const rounds: ToolRound[] = [];
+  /** Times each provider call id has appeared this turn. */
+  const usedIds = new Map<string, number>();
   const showOffered = operations.some((o) => o.id === SHOW_OPERATION_ID);
 
   // What `show` may name: earlier turns' stored results, and this turn's as they come in. This
@@ -361,6 +379,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           : null;
       try {
         await input.services.audit.record({
+          kind: "change",
           actor: input.actor,
           surface: input.surface,
           tool: call.name,
@@ -394,7 +413,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
       if (action !== undefined && !input.scope.planKinds.includes(String(action))) {
         return refuse(
           NOT_ALLOWED_ON_VIEW,
-          `refused (forbidden): plan_change ${String(action).slice(0, 40)} is ${NOT_ALLOWED_ON_VIEW}; the plan kinds here are ${input.scope.planKinds.join(", ") || "none"}`,
+          `refused (forbidden): plan_change ${String(action).slice(0, 40)} is ${NOT_ALLOWED_ON_VIEW}; the plan kinds here are ${input.scope.planKinds.join(", ") || "none"}. ${proposedFromSentence(String(action).slice(0, 40))} Tell the operator it was refused and where to propose it; do not offer to draft it here.`,
         );
       }
     }
@@ -421,7 +440,25 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           `invalid arguments: ${reason}`,
         );
       }
-      const part = { callId: call.id, intent, input: parsed.data } as UiIntentPart;
+      let data: unknown = parsed.data;
+      if (intent === "navigate") {
+        // Spec 095: the browser gets a path some page serves, never one the model composed.
+        const nav = parsed.data as { to?: string; entity?: NavigateEntity };
+        const to = nav.entity
+          ? entityPagePath(nav.entity.kind, nav.entity.key, nav.entity.tab)
+          : (nav.to ?? null);
+        if (to === null || matchAppPage(to) === null) {
+          const asked = nav.entity
+            ? `${nav.entity.kind} ${oneLine(nav.entity.key, 60)}${nav.entity.tab ? ` ${oneLine(nav.entity.tab, 40)}` : ""}`
+            : oneLine(String(nav.to), 100);
+          return refuse(
+            "page not found",
+            `refused (not_found): no page serves ${asked}; use the entity form, or one of: ${APP_TOP_LEVEL_SECTIONS.join(", ")}. Tell the operator in one sentence that the page was not found.`,
+          );
+        }
+        data = { to };
+      }
+      const part = { callId: call.id, intent, input: data } as UiIntentPart;
       intents.push(part);
       try {
         input.emitIntent?.(part);
@@ -624,12 +661,18 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     const calls = reply.calls.slice(0, maxCalls - steps.length);
     const results: ToolResult[] = [];
     for (const call of calls) {
+      // A provider may reuse a call id across rounds; the step gets a unique id, the model's round
+      // keeps the provider's own (spec 092 D1).
+      const seen = (usedIds.get(call.id) ?? 0) + 1;
+      usedIds.set(call.id, seen);
+      const stepId = seen === 1 ? call.id : `${call.id}~${seen}`;
       const { step, result, chunk } = await runCall({
         ...call,
+        id: stepId,
         name: idOfWire.get(call.name) ?? call.name,
       });
       steps.push(step);
-      results.push(result);
+      results.push({ ...result, callId: call.id });
       if (chunk) chunks.push(chunk);
       input.emit(step);
       // A record request ends the phase; calls after it in this round do not run.

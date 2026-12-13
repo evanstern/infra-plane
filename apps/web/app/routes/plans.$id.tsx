@@ -161,6 +161,9 @@ function PlanView({
         setNotice(
           "This plan changed while you were reviewing it. Review it again before deciding.",
         );
+      } else if (e instanceof ApiError && e.code === "authz.denied") {
+        // ADR-0100 D8: say why the decision is unavailable, with the server's reason.
+        setNotice(`You cannot ${decision} this plan. ${e.detail ?? e.message}`);
       } else {
         setError(e instanceof Error ? e.message : "Unexpected error");
       }
@@ -221,6 +224,17 @@ function PlanView({
           className="rounded-md border border-destructive p-3 text-sm text-destructive"
         >
           {error}
+        </p>
+      ) : null}
+
+      {plan.status === "pending" && plan.soleApprover === true ? (
+        <p role="status" data-slot="sole-approver" className="rounded-md border p-3 text-sm">
+          You are the only approver for this plan; your approval is recorded as a self-approval.
+        </p>
+      ) : null}
+      {plan.approval?.selfApproved === true ? (
+        <p role="status" data-slot="self-approved" className="rounded-md border p-3 text-sm">
+          Approved by the person who proposed it, as a self-approval: no other approver existed.
         </p>
       ) : null}
 

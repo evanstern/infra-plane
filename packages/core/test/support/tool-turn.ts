@@ -24,6 +24,8 @@ export interface ToolTurnOptions {
   readonly toolSet?: ToolSet;
   /** Further services the operations read (spec 042: an inbox, a timeline). */
   readonly extraServices?: Record<string, unknown>;
+  /** Replaces the harness's context sources (spec 094: a note that denies an action). */
+  readonly sources?: QaOptions["sources"];
 }
 
 export const callsOf = (...calls: { name: string; arguments: unknown }[]): ToolCompletion => ({
@@ -43,6 +45,7 @@ export const setupToolTurn = (opts: ToolTurnOptions) => {
     });
   let services: OperationServices | null = null;
   const tools: Partial<QaOptions> = {
+    ...(opts.sources ? { sources: opts.sources } : {}),
     tools: {
       registry: opts.registry ?? operationRegistry,
       ...(opts.toolSet ? { toolSet: opts.toolSet } : {}),

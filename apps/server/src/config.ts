@@ -4,7 +4,9 @@
 import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
+  type AuthzBindingInput,
   alertsConfigSchema,
+  authzBindingInputSchema,
   type BackupSkipEntry,
   backupSkipFileSchema,
   DEPENDENCY_SOURCES,
@@ -159,6 +161,11 @@ export interface HygieneTargetEntry {
    * base folder. Absent: the host cannot be an archive drill host. The key is never in the file.
    */
   readonly drill?: HygienePatchEntry;
+  /**
+   * The runbook account (spec 119, ADR-0075): the user a runbook's host command runs as. Absent:
+   * the host cannot run a command. The key is never in the file.
+   */
+  readonly runbook?: HygienePatchEntry;
 }
 
 /** The patch account of a hygiene target: its user, and the variable that holds its private key. */
@@ -453,6 +460,15 @@ export type IacConfig =
       readonly terraform: IacTerraformSettings;
     };
 
+/** Hypervisor host housekeeping (spec 110): where the reads come from and the check thresholds. */
+export interface HousekeepingConfig {
+  readonly source: "proxmox" | "fake";
+  /** A disk at or above this percent of rated life used is degraded. */
+  readonly wearoutPct: number;
+  /** A security update pending longer than this many days degrades the updates check. */
+  readonly securityGraceDays: number;
+}
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -468,7 +484,16 @@ export interface Config {
     readonly operatorSubjects: readonly string[];
     readonly allowInsecureHttp: boolean;
   };
+  /** Who may do what (spec 113): the engine, deployment policies and bindings to seed. */
+  readonly authz: {
+    readonly engine: "legacy" | "cedar";
+    /** Policy text from IP_AUTHZ_POLICY_FILE, named by its file name only. */
+    readonly policies: readonly { readonly name: string; readonly text: string }[];
+    readonly bindings: readonly AuthzBindingInput[];
+  };
   readonly planTtlMinutes: number;
+  /** Seconds a successful read is written to the audit log once per key; 0 writes all (IP_AUDIT_READ_WINDOW_SEC). */
+  readonly auditReadWindowSec: number;
   /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
   readonly timeZone: string;
   readonly hypervisor:
@@ -548,6 +573,8 @@ export interface Config {
   } | null;
   /** Pull requests one agent key may open per rolling 24 hours; 0 is no cap (IP_AGENT_PR_DAILY_MAX). */
   readonly agentPrDailyMax: number;
+  /** The credential broker (spec 115, ADR-0101). Every default keeps today's behaviour. */
+  readonly broker: BrokerConfig;
   /**
    * MCP search/fetch servers configured as context sources (spec 071), from IP_MCP_SOURCES_FILE.
    * Empty when unset. Each token comes from the variable its entry names (or that variable's
@@ -595,12 +622,19 @@ export interface Config {
   readonly mcpUpstreams: McpUpstreamsConfig | null;
   /** Storage health (spec 060). Null when neither IP_STORAGE nor IP_STORAGE_FILE is set. */
   readonly storage: StorageConfig | null;
+  /** Hypervisor host housekeeping (spec 110). Null when IP_HOUSEKEEPING is unset. */
+  readonly housekeeping: HousekeepingConfig | null;
   /** Expiry watch (spec 065). Null when neither IP_EXPIRY nor IP_EXPIRY_FILE is set. */
   readonly expiry: ExpiryConfig | null;
   /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
   readonly alerts: AlertsSettings | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
   readonly hygiene: HygieneConfig | null;
+  /**
+   * Runbook host commands (spec 119, ADR-0075): `ssh` (the hosts' runbook accounts), `fake` (the
+   * demo) or null (off: a command cell cannot run).
+   */
+  readonly runbookCommands: "ssh" | "fake" | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
   /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
@@ -638,6 +672,8 @@ export interface Config {
     readonly proofMaxAgeDays: number;
     /** Default target storage for `vm.backup`. */
     readonly vmStorage: string | undefined;
+    /** Default compression of a `vm.backup` plan (spec 107). */
+    readonly compress: "zstd" | "gzip" | "lzo" | "none";
     /** Path of the skip list file (spec 081); null when none is configured. */
     readonly skipFile: string | null;
     /** The skip file's entries: the baseline the app's records overlay. Empty without a file. */
@@ -676,6 +712,32 @@ export type AgentRuntimeConfig =
       readonly token: string;
       readonly agent: string | undefined;
     };
+
+/** Where a broker reads its root secret: the variables the deployment holds, or an item in the vault. */
+export type BrokerRootConfig =
+  | { readonly source: "env" }
+  | { readonly source: "vaultwarden"; readonly item: string };
+
+/** The credential broker's configuration (spec 115). */
+export interface BrokerConfig {
+  readonly proxmox: {
+    /** `static`: today's token. `mint`: a token per action. `fake`: the demo's. */
+    readonly mode: "static" | "mint" | "fake";
+    readonly role: string | undefined;
+    readonly root: BrokerRootConfig;
+  };
+  readonly github: {
+    /** `static`: today's token. `app`: an installation token per change. `fake`: the demo's. */
+    readonly mode: "static" | "app" | "fake";
+    readonly appId: string | undefined;
+    /** A file holding the App's private key; read for one issue and dropped. */
+    readonly keyFile: string | undefined;
+    readonly installationId: string | undefined;
+    readonly root: BrokerRootConfig;
+  };
+  /** The operator's `bw serve` endpoint; null when unset. */
+  readonly vaultwardenServeUrl: string | null;
+}
 
 export type Env = Readonly<Record<string, string | undefined>>;
 export type ReadSecretFile = (path: string) => string;
@@ -761,6 +823,20 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 120" })
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
+  IP_AUDIT_READ_WINDOW_SEC: z.coerce
+    .number({
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .int({
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .min(0, {
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .max(86400, {
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .default(600),
   IP_TIMEZONE: z.string().trim().min(1).default("UTC"),
   IP_HYPERVISOR: z.enum(["proxmox", "fake"], {
     error: 'must be "proxmox" or "fake"',
@@ -825,6 +901,20 @@ const schema = z.object({
     .default(10),
   IP_GITHUB_TOKEN: optional,
   IP_GITHUB_API_URL: optional,
+  // The credential broker (spec 115, ADR-0101). Unset keeps today's long-lived credentials.
+  IP_BROKER_PROXMOX: z
+    .enum(["static", "mint", "fake"], { error: 'must be "static" or "mint"' })
+    .default("static"),
+  IP_BROKER_PVE_ROLE: optional,
+  IP_BROKER_GITHUB: z
+    .enum(["static", "app", "fake"], { error: 'must be "static" or "app"' })
+    .default("static"),
+  IP_BROKER_GITHUB_APP_ID: optional,
+  IP_BROKER_GITHUB_APP_KEY_FILE: optional,
+  IP_BROKER_GITHUB_INSTALLATION_ID: optional,
+  IP_VAULTWARDEN_SERVE_URL: optional,
+  IP_BROKER_ROOT_PROXMOX: optional,
+  IP_BROKER_ROOT_GITHUB: optional,
   // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
   // golden set JSON file outside the repo; the name must equal the file's own `name`. Checked at
   // start-up; changing a file takes a restart. Example: IP_EVAL_SETS=site=/etc/ip/evals/site.json
@@ -913,12 +1003,26 @@ const schema = z.object({
   IP_MCP_UPSTREAMS_FILE: optional,
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
+  IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
+  IP_HOUSEKEEPING_WEAROUT_PCT: z.coerce
+    .number({ error: "must be a whole percent from 1 to 100" })
+    .int({ error: "must be a whole percent from 1 to 100" })
+    .min(1, { error: "must be a whole percent from 1 to 100" })
+    .max(100, { error: "must be a whole percent from 1 to 100" })
+    .default(80),
+  IP_HOUSEKEEPING_SECURITY_GRACE_DAYS: z.coerce
+    .number({ error: "must be a whole number of days from 0 to 365" })
+    .int({ error: "must be a whole number of days from 0 to 365" })
+    .min(0, { error: "must be a whole number of days from 0 to 365" })
+    .max(365, { error: "must be a whole number of days from 0 to 365" })
+    .default(7),
   IP_EXPIRY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_EXPIRY_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_ALERTS_FILE: optional,
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
+  IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
@@ -983,6 +1087,10 @@ const schema = z.object({
     .default(30),
   IP_BACKUP_VM_STORAGE: optional,
   IP_BACKUP_SKIP_FILE: optional,
+  // Authorization (spec 113): the engine, extra policies and seed bindings.
+  IP_AUTHZ: z.enum(["legacy", "cedar"], { error: "must be legacy or cedar" }).default("legacy"),
+  IP_AUTHZ_POLICY_FILE: optional,
+  IP_AUTHZ_BINDINGS_FILE: optional,
   IP_BACKUP_FLEECING_STORAGE: z
     .string()
     .trim()
@@ -990,6 +1098,11 @@ const schema = z.object({
       error: "must be a storage id: letters, digits, . - _, at most 100 characters",
     })
     .optional(),
+  IP_BACKUP_COMPRESS: z
+    .enum(["zstd", "gzip", "lzo", "none"], {
+      error: "must be one of zstd, gzip, lzo, none (see docs/backups.md)",
+    })
+    .default("zstd"),
   IP_BACKUP_WARN_SIZE_GB: z.coerce
     .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
     .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
@@ -1365,6 +1478,15 @@ const hygieneHostsFileSchema = z
           .strict()
           .optional(),
         drill: z
+          .object({
+            user: z.string().min(1, "must not be empty"),
+            identityEnv: z
+              .string()
+              .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+          })
+          .strict()
+          .optional(),
+        runbook: z
           .object({
             user: z.string().min(1, "must not be empty"),
             identityEnv: z
@@ -2166,15 +2288,21 @@ const readHygieneTargets = (
     if (t.drill && (env[t.drill.identityEnv] ?? "") === "") {
       add(at, `drill.identityEnv ${t.drill.identityEnv} is not set`);
     }
+    if (t.runbook && (env[t.runbook.identityEnv] ?? "") === "") {
+      add(at, `runbook.identityEnv ${t.runbook.identityEnv} is not set`);
+    }
   });
   if (problems.length > start) return null;
   // `patch` is left out, not undefined, for a target that has none.
-  return parsed.data.map(({ patch, drill, ...t }) => ({
+  return parsed.data.map(({ patch, drill, runbook, ...t }) => ({
     ...t,
     ...(patch ? { patch: { ...patch } } : {}),
     ...(drill ? { drill: { ...drill } } : {}),
+    ...(runbook ? { runbook: { ...runbook } } : {}),
   }));
 };
+
+const HEALTH_HYPERVISOR_DOCS = 'see docs/health-sources.md, "Hypervisor"';
 
 /**
  * Parses and checks the health sources file; problems name the file, the source and the rule,
@@ -2242,6 +2370,23 @@ const readHealthSources = (
     seen.add(s.name);
     if (s.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_HEALTH=fake)");
+      return;
+    }
+    if (s.kind === "hypervisor") {
+      // Spec 106 (ADR-0090): reads through the hypervisor already configured (IP_HYPERVISOR).
+      for (const k of [
+        "url",
+        "tokenEnv",
+        "usernameEnv",
+        "identityEnv",
+        "passwordEnv",
+        "placement",
+        "overrides",
+      ] as const) {
+        if (s[k] !== undefined) {
+          add(at, `${k} is not used by kind hypervisor; ${HEALTH_HYPERVISOR_DOCS}`);
+        }
+      }
       return;
     }
     if (s.url === undefined) add(at, "url is required");
@@ -3088,6 +3233,7 @@ const readStorageFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
+  proxmoxHypervisor: boolean,
 ): StorageConfigFile | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
@@ -3120,6 +3266,20 @@ const readStorageFile = (
     });
     if (i.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_STORAGE=fake)");
+      return;
+    }
+    if (i.kind === "proxmox") {
+      // Spec 108 R4: it reads through the configured Proxmox connection and names nothing else.
+      if (!proxmoxHypervisor) {
+        add(at, "kind proxmox needs IP_HYPERVISOR=proxmox (see docs/storage.md)");
+      }
+      for (const k of ["url", "userEnv", "passwordEnv", "caFile"] as const) {
+        if (i[k] !== undefined)
+          add(at, `${k} is not allowed for kind proxmox (see docs/storage.md)`);
+      }
+      if (i.shares.length > 0) {
+        add(at, "shares is not allowed for kind proxmox (see docs/storage.md)");
+      }
       return;
     }
     if (i.url === undefined) add(at, "url is required");
@@ -3263,6 +3423,114 @@ const readAlertsFile = (
     needEnv(`${at}tokenEnv: `, n.tokenEnv);
   });
   return problems.length > start ? null : c;
+};
+
+/** A Proxmox role name, spliced into an ACL call, so it is held strict. */
+const BROKER_ROLE = /^[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * Reads the credential broker's variables (spec 115). Problems name the variable and the rule,
+ * never a value. Static is the default for both kinds and needs nothing else.
+ */
+const readBroker = (
+  e: {
+    readonly NODE_ENV?: string | undefined;
+    readonly IP_BROKER_PROXMOX: "static" | "mint" | "fake";
+    readonly IP_BROKER_PVE_ROLE?: string | undefined;
+    readonly IP_BROKER_GITHUB: "static" | "app" | "fake";
+    readonly IP_BROKER_GITHUB_APP_ID?: string | undefined;
+    readonly IP_BROKER_GITHUB_APP_KEY_FILE?: string | undefined;
+    readonly IP_BROKER_GITHUB_INSTALLATION_ID?: string | undefined;
+    readonly IP_VAULTWARDEN_SERVE_URL?: string | undefined;
+    readonly IP_BROKER_ROOT_PROXMOX?: string | undefined;
+    readonly IP_BROKER_ROOT_GITHUB?: string | undefined;
+    readonly IP_CHANGE_REPOS?: string | undefined;
+    readonly IP_AGENT_PR_REPOS?: string | undefined;
+  },
+  hypervisor: Config["hypervisor"],
+  problems: string[],
+): BrokerConfig => {
+  const serve = e.IP_VAULTWARDEN_SERVE_URL;
+  if (serve !== undefined && !httpUrl.safeParse(serve).success) {
+    problems.push("IP_VAULTWARDEN_SERVE_URL: must be an http(s) URL");
+  }
+  const rootOf = (name: "IP_BROKER_ROOT_PROXMOX" | "IP_BROKER_ROOT_GITHUB"): BrokerRootConfig => {
+    const item = e[name];
+    if (item === undefined) return { source: "env" };
+    if (serve === undefined) {
+      problems.push(`${name}: needs IP_VAULTWARDEN_SERVE_URL (the vault the item is read from)`);
+    }
+    return { source: "vaultwarden", item };
+  };
+  const demoOnly = (name: string) => {
+    if (e.NODE_ENV === "production") {
+      problems.push(`${name}: fake is not allowed when NODE_ENV=production`);
+    }
+  };
+
+  const pveMode = e.IP_BROKER_PROXMOX;
+  if (pveMode === "mint") {
+    if (hypervisor.kind !== "proxmox") {
+      problems.push("IP_BROKER_PROXMOX: mint needs IP_HYPERVISOR=proxmox");
+    }
+    if (e.IP_BROKER_PVE_ROLE === undefined) {
+      problems.push("IP_BROKER_PVE_ROLE: is required when IP_BROKER_PROXMOX=mint");
+    } else if (!BROKER_ROLE.test(e.IP_BROKER_PVE_ROLE)) {
+      problems.push("IP_BROKER_PVE_ROLE: must be a Proxmox role name (letters, digits, . - _)");
+    }
+  } else {
+    if (e.IP_BROKER_PVE_ROLE !== undefined) {
+      problems.push("IP_BROKER_PVE_ROLE: is only used with IP_BROKER_PROXMOX=mint");
+    }
+    if (e.IP_BROKER_ROOT_PROXMOX !== undefined) {
+      problems.push("IP_BROKER_ROOT_PROXMOX: is only used with IP_BROKER_PROXMOX=mint");
+    }
+    if (pveMode === "fake") demoOnly("IP_BROKER_PROXMOX");
+  }
+
+  const ghMode = e.IP_BROKER_GITHUB;
+  const appVars = [
+    "IP_BROKER_GITHUB_APP_ID",
+    "IP_BROKER_GITHUB_APP_KEY_FILE",
+    "IP_BROKER_GITHUB_INSTALLATION_ID",
+    "IP_BROKER_ROOT_GITHUB",
+  ] as const;
+  if (ghMode === "app") {
+    if (e.IP_BROKER_GITHUB_APP_ID === undefined) {
+      problems.push("IP_BROKER_GITHUB_APP_ID: is required when IP_BROKER_GITHUB=app");
+    }
+    if (e.IP_BROKER_GITHUB_APP_KEY_FILE === undefined && e.IP_BROKER_ROOT_GITHUB === undefined) {
+      problems.push(
+        "IP_BROKER_GITHUB_APP_KEY_FILE: is required when IP_BROKER_GITHUB=app (or name the key's vault item in IP_BROKER_ROOT_GITHUB)",
+      );
+    }
+    if (e.IP_CHANGE_REPOS === undefined && e.IP_AGENT_PR_REPOS === undefined) {
+      problems.push(
+        "IP_BROKER_GITHUB: app needs IP_CHANGE_REPOS or IP_AGENT_PR_REPOS (the repositories it issues for)",
+      );
+    }
+  } else {
+    for (const v of appVars) {
+      if (e[v] !== undefined) problems.push(`${v}: is only used with IP_BROKER_GITHUB=app`);
+    }
+    if (ghMode === "fake") demoOnly("IP_BROKER_GITHUB");
+  }
+
+  return {
+    proxmox: {
+      mode: pveMode,
+      role: e.IP_BROKER_PVE_ROLE,
+      root: pveMode === "mint" ? rootOf("IP_BROKER_ROOT_PROXMOX") : { source: "env" },
+    },
+    github: {
+      mode: ghMode,
+      appId: e.IP_BROKER_GITHUB_APP_ID,
+      keyFile: e.IP_BROKER_GITHUB_APP_KEY_FILE,
+      installationId: e.IP_BROKER_GITHUB_INSTALLATION_ID,
+      root: ghMode === "app" ? rootOf("IP_BROKER_ROOT_GITHUB") : { source: "env" },
+    },
+    vaultwardenServeUrl: serve !== undefined ? serve.replace(/\/+$/, "") : null,
+  };
 };
 
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
@@ -3465,6 +3733,42 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       problems.push(`IP_BACKUP_SKIP_FILE: ${skipFile}: the file ${why}`);
     }
   }
+  const authzPolicies: { name: string; text: string }[] = [];
+  const authzBindings: AuthzBindingInput[] = [];
+  if (e.IP_AUTHZ_POLICY_FILE !== undefined) {
+    if (e.IP_AUTHZ === "legacy") {
+      problems.push("IP_AUTHZ_POLICY_FILE: needs IP_AUTHZ=cedar");
+    } else {
+      try {
+        authzPolicies.push({
+          name: e.IP_AUTHZ_POLICY_FILE.split("/").pop() ?? "policies.cedar",
+          text: read(e.IP_AUTHZ_POLICY_FILE),
+        });
+      } catch {
+        problems.push(`IP_AUTHZ_POLICY_FILE: ${e.IP_AUTHZ_POLICY_FILE}: the file cannot be read`);
+      }
+    }
+  }
+  if (e.IP_AUTHZ_BINDINGS_FILE !== undefined) {
+    if (e.IP_AUTHZ === "legacy") {
+      problems.push("IP_AUTHZ_BINDINGS_FILE: needs IP_AUTHZ=cedar");
+    } else {
+      const file = e.IP_AUTHZ_BINDINGS_FILE;
+      try {
+        const parsedBindings = z.array(authzBindingInputSchema).safeParse(JSON.parse(read(file)));
+        if (parsedBindings.success) authzBindings.push(...parsedBindings.data);
+        else {
+          for (const issue of parsedBindings.error.issues) {
+            const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+            problems.push(`IP_AUTHZ_BINDINGS_FILE: ${file}: ${where}${issue.message}`);
+          }
+        }
+      } catch (err) {
+        const why = err instanceof SyntaxError ? "is not valid JSON" : "cannot be read";
+        problems.push(`IP_AUTHZ_BINDINGS_FILE: ${file}: the file ${why}`);
+      }
+    }
+  }
   let runtime: RuntimeConfig | null = null;
   const runtimeFile = e.IP_RUNTIME_HOSTS_FILE;
   if (e.IP_RUNTIME !== undefined && runtimeFile !== undefined) {
@@ -3484,6 +3788,28 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
         pollSeconds: e.IP_RUNTIME_POLL_SECONDS,
       };
     }
+  }
+  let housekeeping: HousekeepingConfig | null = null;
+  if (e.IP_HOUSEKEEPING === "proxmox") {
+    if (e.IP_HYPERVISOR !== "proxmox") {
+      problems.push(
+        "IP_HOUSEKEEPING: proxmox needs IP_HYPERVISOR=proxmox (it reuses its connection); see docs/host-housekeeping.md",
+      );
+    }
+    housekeeping = {
+      source: "proxmox",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
+  } else if (e.IP_HOUSEKEEPING === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_HOUSEKEEPING: fake is not allowed when NODE_ENV=production");
+    }
+    housekeeping = {
+      source: "fake",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
   }
   let media: MediaConfig | null = null;
   const mediaFile = e.IP_MEDIA_FILE;
@@ -3554,7 +3880,13 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
     storage = { source: "fake" };
   } else if (storageFile !== undefined) {
-    const settings = readStorageFile(storageFile, read, values, problems);
+    const settings = readStorageFile(
+      storageFile,
+      read,
+      values,
+      problems,
+      hypervisor.kind === "proxmox",
+    );
     if (settings) storage = { source: "file", file: storageFile, settings };
   }
   let expiry: ExpiryConfig | null = null;
@@ -3597,6 +3929,20 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     if (targets) hygiene = { source: "file", file: hygieneFile, targets };
   } else if (e.IP_HYGIENE === "ssh") {
     hygiene = { source: "ssh" };
+  }
+  let runbookCommands: "ssh" | "fake" | null = null;
+  if (e.IP_RUNBOOK_COMMANDS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_RUNBOOK_COMMANDS: fake is not allowed when NODE_ENV=production");
+    }
+    runbookCommands = "fake";
+  } else if (e.IP_RUNBOOK_COMMANDS === "ssh") {
+    if (hygiene === null || hygiene.source === "fake") {
+      problems.push(
+        "IP_RUNBOOK_COMMANDS: ssh needs IP_HYGIENE=ssh or IP_HYGIENE_HOSTS_FILE (a command runs as the host's runbook account); docs/runbooks.md",
+      );
+    }
+    runbookCommands = "ssh";
   }
   let drill: DrillConfig | null = null;
   let drillArchive: DrillArchiveConfig | null = null;
@@ -3974,6 +4320,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  const broker = readBroker(e, hypervisor, problems);
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -3990,10 +4337,13 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       operatorSubjects: e.IP_OIDC_OPERATOR_SUBJECTS,
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
+    authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
+    auditReadWindowSec: e.IP_AUDIT_READ_WINDOW_SEC,
     timeZone: e.IP_TIMEZONE,
     hypervisor,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
+    housekeeping,
     media,
     llm,
     akashic,
@@ -4003,6 +4353,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     change,
     agentPr,
     agentPrDailyMax: e.IP_AGENT_PR_DAILY_MAX,
+    broker,
     mcpSources,
     evalSets,
     runtime,
@@ -4016,6 +4367,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     expiry,
     alerts,
     hygiene,
+    runbookCommands,
     drill,
     drillArchive,
     safetySnapshots: {
@@ -4050,6 +4402,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       skipEntries,
       warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
       fleecingStorage: e.IP_BACKUP_FLEECING_STORAGE,
+      compress: e.IP_BACKUP_COMPRESS,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };

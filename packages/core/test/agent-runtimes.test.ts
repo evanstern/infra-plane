@@ -30,6 +30,7 @@ const setup = (env: Record<string, string> = {}) => {
             revokedAt: null,
             lastUsedAt: null,
             toolSet: toolSet ?? null,
+            tier: "read-only",
           },
           secret: `ipk_secret_${n}`,
         };
@@ -181,6 +182,7 @@ describe("agent runtime check and capabilities (spec 079 D4)", () => {
             revokedAt: null,
             lastUsedAt: null,
             toolSet: null,
+            tier: "read-only",
           },
           secret: "ipk_secret",
         }),

@@ -1,0 +1,27 @@
+// infra-plane authorization schema (ADR-0100, spec 113).
+// Principals are people (User, in the Groups their sign-in names) and agent keys. Resources form the
+// inventory tree: every Resource is in the estate root, a VM is in its node, a stack in its VM or
+// host, a workload in its stack, a share in its storage instance. A role binding is a policy linked
+// from a role template: the principal holds the role over a Resource and everything under it.
+entity Group;
+entity Role;
+entity User in [Group, Role];
+entity AgentKey in [Group, Role] {
+  tier: String,
+};
+entity Resource in [Resource];
+
+type CallContext = {
+  effect: String,
+  reversible: Bool,
+  destructive: Bool,
+  proposedBySelf: Bool,
+  otherApprovers: Long,
+};
+
+action "read", "record", "change", "plan.propose", "plan.approve", "plan.apply", "plan.reject",
+  "settings.manage" appliesTo {
+  principal: [User, AgentKey],
+  resource: [Resource],
+  context: CallContext,
+};

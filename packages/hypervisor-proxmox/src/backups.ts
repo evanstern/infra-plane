@@ -1,5 +1,6 @@
 // Backups on Proxmox VE (spec 030, research R3). Reads storages and vzdump tasks; starts vzdump.
 import type {
+  BackupCompress,
   HypervisorBackup,
   PrecheckResult,
   TaskRef,
@@ -124,7 +125,7 @@ export const listBackups = async (client: PveClient): Promise<HypervisorBackup[]
 export const backup = async (
   client: PveClient,
   ref: VmRef,
-  opts: { storage: string; mode: "snapshot" },
+  opts: { storage: string; mode: "snapshot"; compress: BackupCompress },
   fleecingStorage?: string,
 ): Promise<TaskRef> =>
   String(
@@ -132,6 +133,7 @@ export const backup = async (
       vmid: ref.vmid,
       storage: opts.storage,
       mode: opts.mode,
+      compress: opts.compress === "none" ? 0 : opts.compress,
       ...(fleecingStorage === undefined
         ? {}
         : { fleecing: `enabled=1,storage=${fleecingStorage}` }),

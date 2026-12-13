@@ -10,9 +10,11 @@
 // With no catalog configured: the list is empty, a read of one service is 404 `catalog.not_found`,
 // a write is 409 `catalog.read_only`, and the coverage matrix has no rows. A write whose version is
 // stale answers 409 `catalog.conflict` with the current entry in `details.current`.
+
 import { catalogNameSchema, catalogPutRequestSchema } from "@infra-plane/contracts";
-import { GateError, isGateError, toCatalogRecord } from "@infra-plane/core";
+import { filterServices, GateError, isGateError, toCatalogRecord } from "@infra-plane/core";
 import { Hono } from "hono";
+import { allowOf } from "../auth/authorize.js";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { parseInput, readBody } from "./input.js";
@@ -28,7 +30,7 @@ export const catalogRoutes = (): Hono<ApiEnv> => {
       if (!catalog) return c.json({ entries: [], unreadable: [], readAt: null, unreachable: null });
       const s = await catalog.list();
       return c.json({
-        entries: s.entries.map(toCatalogRecord),
+        entries: await filterServices(s.entries.map(toCatalogRecord), allowOf(c)),
         unreadable: s.unreadable.map((u) => ({ ...u })),
         readAt: s.readAt === null ? null : s.readAt.toISOString(),
         unreachable: s.unreachable,

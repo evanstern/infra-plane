@@ -2,6 +2,7 @@
 // immediately before the claim; apply is refused unless every field matches.
 // Both captures MUST come from HypervisorPort.getVm: list reads may omit fields (for example a
 // null configDigest), and mixing the two reads would make every plan look drifted.
+import type { NodeRefreshFingerprint } from "@infra-plane/contracts";
 import type { Vm, VmStatus } from "../ports/hypervisor.js";
 import type { MountState, ProbedMount } from "../ports/mount-probe.js";
 import type { Workload } from "../ports/workload-runtime.js";
@@ -219,6 +220,35 @@ export const extDriftFields = (
   return EXT_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };
 
+/**
+ * Fingerprint of a `host.command` plan (spec 119): a hash of the command text, the timeout, the
+ * runbook account's user and whether the host still has one, and the per-target counter.
+ */
+export interface HostCommandFingerprint {
+  readonly commandSha256: string;
+  readonly timeoutSec: number;
+  readonly account: string;
+  readonly accountPresent: boolean;
+  readonly targetCounter: number;
+}
+
+export const HOST_COMMAND_DRIFT_FIELDS = [
+  "commandSha256",
+  "timeoutSec",
+  "account",
+  "accountPresent",
+  "targetCounter",
+] as const satisfies readonly (keyof HostCommandFingerprint)[];
+
+/** Names of the drift fields that differ; a host that is gone (null) is ["missing"]. */
+export const hostCommandDriftFields = (
+  planned: HostCommandFingerprint,
+  current: HostCommandFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return HOST_COMMAND_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
 /** What a plan's fingerprint can be. */
 export type PlanFingerprint =
   | Fingerprint
@@ -229,7 +259,9 @@ export type PlanFingerprint =
   | StackFingerprint
   | NetworkFingerprint
   | IacFingerprint
-  | ExtFingerprint;
+  | ExtFingerprint
+  | HostCommandFingerprint
+  | NodeRefreshFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
   "pendingHash",
@@ -303,4 +335,21 @@ export const workloadDriftFields = (
 ): string[] => {
   if (current === null) return ["missing"];
   return WORKLOAD_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+export type { NodeRefreshFingerprint };
+
+export const NODE_REFRESH_DRIFT_FIELDS = [
+  "pendingHash",
+  "pending",
+  "targetCounter",
+] as const satisfies readonly (keyof NodeRefreshFingerprint)[];
+
+/** Names of the drift fields that differ; a node that cannot be read (null) is ["missing"]. */
+export const nodeRefreshDriftFields = (
+  planned: NodeRefreshFingerprint,
+  current: NodeRefreshFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return NODE_REFRESH_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };

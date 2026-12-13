@@ -229,6 +229,17 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The plan has a warning that must be overridden on the plan page.",
   },
+  // Authorization (spec 113, ADR-0100).
+  "authz.denied": {
+    status: 403,
+    retryable: false,
+    message: "Your role does not allow that.",
+  },
+  "authz.last_owner": {
+    status: 409,
+    retryable: false,
+    message: "At least one owner must remain.",
+  },
   // Expiry watch (spec 065).
   "expiry.conflict": {
     status: 409,
@@ -516,6 +527,12 @@ export const ERROR_CODES = {
     status: 422,
     retryable: false,
     message: "This IaC runner cannot plan or apply.",
+  },
+  // Credential broker (spec 115, ADR-0101): the apply could not get a short-lived credential.
+  "credentials.unavailable": {
+    status: 503,
+    retryable: true,
+    message: "A credential for this change could not be issued; nothing was changed.",
   },
 } as const satisfies Record<
   string,

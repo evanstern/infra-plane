@@ -3,7 +3,7 @@
 number: 0022
 title: One capability registry with four effect classes
 date: 2026-12-11
-status: Accepted
+status: Accepted (decision 8 superseded by 0080)
 tags: [architecture, assistant, mcp, capabilities]
 ---
 

@@ -89,6 +89,23 @@ describe("requests and views", () => {
     ).toBe(false);
   });
 
+  it("the runbook account is a user and a key reference, and nothing else (spec 119 D4)", () => {
+    const ok = hostAccessPutRequestSchema.safeParse({
+      expectedVersion: null,
+      runbook: { user: "ip-runbook", keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" } },
+    });
+    expect(ok.success).toBe(true);
+    for (const bad of [
+      { user: "ip-runbook", keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" }, extra: 1 },
+      { user: "ip-runbook", keyRef: { kind: "env", name: "lower" } },
+      { user: "bad user", keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" } },
+    ]) {
+      expect(
+        hostAccessPutRequestSchema.safeParse({ expectedVersion: null, runbook: bad }).success,
+      ).toBe(false);
+    }
+  });
+
   it("a view's status is one of the four words", () => {
     const base = {
       entity: "vm:9001",
@@ -99,6 +116,7 @@ describe("requests and views", () => {
       hygiene: { user: "u", keyRef: { kind: "env", name: "k" }, sudo: false },
       patch: null,
       drill: null,
+      runbook: null,
       knownHosts: [],
       knownHostsPath: null,
       enabled: true,
@@ -112,6 +130,8 @@ describe("requests and views", () => {
         patchKey: null,
         drillUser: null,
         drillKey: null,
+        runbookUser: null,
+        runbookKey: null,
         knownHosts: null,
         enabled: "file",
       },

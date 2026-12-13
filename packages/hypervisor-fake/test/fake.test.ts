@@ -75,7 +75,7 @@ describe("fake hypervisor", () => {
 
 describe("fake backups (spec 030)", () => {
   const ref = { node: "node-a", vmid: 9001 };
-  const backup = { storage: "backups", mode: "snapshot" } as const;
+  const backup = { storage: "backups", mode: "snapshot", compress: "zstd" } as const;
 
   it("seeds a failed verification, a failed run and an orphaned backup", async () => {
     const hv = createFakeHypervisor();
@@ -84,6 +84,13 @@ describe("fake backups (spec 030)", () => {
     expect(all.some((b) => b.outcome === "failed")).toBe(true);
     const inventory = new Set((await hv.listVms()).map((v) => v.ref.vmid));
     expect(all.some((b) => !inventory.has(b.vmid))).toBe(true);
+  });
+
+  it("records the compression mode on the backup it creates (spec 107)", async () => {
+    const hv = createFakeHypervisor({ taskDelayMs: 2 });
+    await done(hv, await hv.backup(ref, { ...backup, compress: "gzip" }));
+    const mine = (await hv.listBackups()).filter((b) => b.vmid === ref.vmid && b.compress);
+    expect(mine.map((b) => b.compress)).toEqual(["gzip"]);
   });
 
   it("appends a backup when the task finishes and honours failNext", async () => {
@@ -101,7 +108,7 @@ describe("fake backups (spec 030)", () => {
   it("refuses an unknown storage and a locked VM, and can be made unreachable", async () => {
     const hv = createFakeHypervisor();
     const pre = (storage: string) =>
-      hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot" });
+      hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot", compress: "zstd" });
     expect((await pre("nope")).ok).toBe(false);
     hv.setLock(9001, "backup");
     expect((await pre("backups")).ok).toBe(false);
@@ -355,5 +362,42 @@ describe("templates, storages, bridges and addVm (spec 076)", () => {
       /20/,
     );
     expect(() => hv.addVm({ name: "x", node: "no-node", status: "running" })).toThrow(/node/);
+  });
+});
+
+describe("fake load and node history (spec 106)", () => {
+  const fixedClock = () => new Date("2026-01-01T00:00:00Z");
+
+  it("currentLoad serves a sample per node and visible VM", async () => {
+    const hv = createFakeHypervisor({ clock: fixedClock });
+    const samples = await hv.currentLoad(new Date("2026-01-01T00:01:00Z"));
+    const entities = samples.map((s) => s.entity);
+    expect(entities).toContain("node:node-a");
+    expect(entities).toContain("vm:9001");
+    // Templates and containers are hidden.
+    expect(entities).not.toContain("vm:9100");
+    expect(entities).not.toContain("vm:9101");
+    expect(samples.find((s) => s.entity === "vm:9001")).toMatchObject({
+      status: "up",
+      cpuPct: 20,
+      memPct: 50,
+    });
+    expect(samples.find((s) => s.entity === "vm:9004")?.status).toBe("down");
+    await expect(hv.currentLoad(new Date("2025-12-31T00:00:00Z"))).rejects.toMatchObject({
+      code: "Unreachable",
+    });
+  });
+
+  it("nodeResources and nodeMetrics are deterministic under the injected clock", async () => {
+    const hv = createFakeHypervisor({ clock: fixedClock });
+    const r = await hv.nodeResources("node-a");
+    expect(r).toMatchObject({ node: "node-a", cores: 16, memoryMiB: 64 * 1024 });
+    const a = await hv.nodeMetrics("node-a", "week");
+    const b = await hv.nodeMetrics("node-a", "week");
+    expect(a.points).toHaveLength(336);
+    expect(a.points).toEqual(b.points);
+    expect(a.points.at(-1)?.at.getTime()).toBe(fixedClock().getTime());
+    await expect(hv.nodeMetrics("nope", "day")).rejects.toMatchObject({ code: "NotFound" });
+    await expect(hv.nodeResources("nope")).rejects.toMatchObject({ code: "NotFound" });
   });
 });

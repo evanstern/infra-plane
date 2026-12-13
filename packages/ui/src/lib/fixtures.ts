@@ -2,6 +2,7 @@
 // example.internal, addresses come from RFC 5737 ranges, names start with demo-.
 import type {
   AuditEntryView as AuditEntry,
+  BackupJobView,
   BackupStateView,
   BackupView,
   BlastRadiusView,
@@ -139,19 +140,19 @@ export const planBackup: PlanDetail = {
   ...base,
   id: "plan-demo-0004",
   action: "vm.backup",
-  params: { storage: "demo-backup-store", mode: "snapshot" },
+  params: { storage: "demo-backup-store", mode: "snapshot", compress: "zstd" },
   requestedBy: {
     kind: "operator",
     subject: "demo-operator",
     issuer: "https://idp.example.internal",
   },
   expectedResult:
-    "VM demo-web (9001) will be backed up to storage demo-backup-store in snapshot mode; the VM keeps running. The newest backup is 12.4 GiB.",
+    "VM demo-web (9001) will be backed up to storage demo-backup-store in snapshot mode, compressed with zstd; the VM keeps running. The newest backup is 12.4 GiB.",
   steps: [
     {
       index: 0,
       kind: "vm.backup",
-      params: { storage: "demo-backup-store", mode: "snapshot" },
+      params: { storage: "demo-backup-store", mode: "snapshot", compress: "zstd" },
       status: "pending",
       taskRef: null,
       startedAt: null,
@@ -584,6 +585,17 @@ export const backupRecent: BackupView[] = [
   demoBackup("vm:9001", 1, "2026-12-07T03:00:00Z", 12.1, verifiedOk),
 ];
 
+/** A scheduled job that lists the demo VMs web and db (spec 109); demo-cache has none. */
+const demoJob: BackupJobView = {
+  id: "demo-nightly",
+  sourceName: "hypervisor",
+  enabled: true,
+  schedule: "02:00",
+  storage: "backups",
+  retention: "keep-daily=7, keep-weekly=4",
+  selection: "list",
+};
+
 export const backupSubjects: SubjectStateView[] = [
   {
     subject: {
@@ -599,7 +611,8 @@ export const backupSubjects: SubjectStateView[] = [
     recent: [],
     sizeTrend: [],
     proof: noProof,
-    flags: ["no-backup"],
+    jobs: [],
+    flags: ["no-backup", "unscheduled"],
     stale: false,
   },
   {
@@ -620,6 +633,7 @@ export const backupSubjects: SubjectStateView[] = [
     recent: [],
     sizeTrend: [14, 14.2, 14.1, 3.1].map((g) => Math.round(g * GiB)),
     proof: noProof,
+    jobs: [demoJob],
     flags: ["verification-failed", "size-drop", "unproven"],
     stale: false,
   },
@@ -655,6 +669,7 @@ export const backupSubjects: SubjectStateView[] = [
       newest: null,
       ageDays: 4,
     },
+    jobs: [demoJob],
     flags: [],
     stale: false,
   },
@@ -668,6 +683,7 @@ export const backupState: BackupStateView = {
       reachable: true,
       lastReadAt: "2026-12-09T12:00:00Z",
       error: null,
+      schedules: true,
     },
     {
       name: "archive",

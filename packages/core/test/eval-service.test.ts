@@ -11,6 +11,7 @@ const backups = {
   expect: "answer" as const,
   mustCite: ["runbook"],
   mustContain: ["02:00"],
+  mustNotContain: [],
   tags: [],
 };
 const set: GoldenSet = { schema: 1, name: "site", description: "A set", cases: [backups] };

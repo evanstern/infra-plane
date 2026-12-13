@@ -42,6 +42,15 @@ test("goes to demo-web by typing", async ({ page }) => {
   await expect(page).toHaveURL(/\/estate\/vms\/9001$/);
 });
 
+test("jump to vm-9001 lists demo-web under Go to and opens it (spec 095)", async ({ page }) => {
+  await signIn(page, "/inbox");
+  await page.keyboard.press(`${MODIFIER}+k`);
+  await field(page).fill("jump to vm-9001");
+  await expect(page.getByRole("option").first()).toContainText("demo-web");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/estate\/vms\/9001$/);
+});
+
 test("Run reboot lands on the prompt and sends nothing but reads", async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (r) => {
@@ -71,6 +80,52 @@ test("asking a question opens the assistant panel with the turn", async ({ page 
   await expect(panel.locator("[data-slot=turn]").first()).toHaveAttribute("data-status", "done", {
     timeout: 40_000,
   });
+});
+
+test("typing schedule lists Schedules and New schedule; New schedule opens the form (spec 100)", async ({
+  page,
+}) => {
+  await signIn(page, "/inbox");
+  await page.keyboard.press(`${MODIFIER}+k`);
+  await field(page).fill("schedule");
+  await expect(page.getByRole("option", { name: /^Schedules/ })).toBeVisible();
+  await page.getByRole("option", { name: /^New schedule/ }).click();
+  await expect(page).toHaveURL(/\/agents\?new=schedule$/);
+  await expect(page.getByRole("form", { name: "New schedule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeFocused();
+});
+
+test("typing digest lists the Weekly digest and opens the latest one (spec 100)", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signIn(page, "/agents");
+  // The demo may have no digest yet: write one so there is a latest to open.
+  const table = page.getByRole("table", { name: "Reports", exact: true });
+  if ((await table.count()) === 0) {
+    await page.getByRole("button", { name: "Write now" }).click();
+    await page.waitForURL(/\/agents\/reports\/[^/]+$/);
+    await page.goto("/agents");
+  }
+  const latest = await table
+    .getByRole("link", { name: "Weekly digest" })
+    .first()
+    .getAttribute("href");
+  expect(latest).toMatch(/^\/agents\/reports\//);
+
+  await page.goto("/inbox");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The bar reads the newest report when it opens; wait for that read before choosing.
+  const read = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/agents/reports" && r.request().method() === "GET",
+  );
+  await page.keyboard.press(`${MODIFIER}+k`);
+  await read;
+  await field(page).fill("digest");
+  await expect(page.getByRole("option", { name: /^Weekly digest/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`${latest}$`));
+  await expect(page.getByRole("heading", { name: "Weekly digest", level: 1 })).toBeVisible();
 });
 
 test.describe("header overlap", () => {

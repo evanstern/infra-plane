@@ -315,9 +315,14 @@ export const hypervisorContract = (
       gated("starts a backup and waits for its task", "create", true, async () => {
         const ref = h.fixtures.running;
         const storage = (await h.hv.listBackups())[0]?.storage ?? "backups";
-        const pre = await h.hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot" });
+        const pre = await h.hv.precheck(ref, {
+          kind: "vm.backup",
+          storage,
+          mode: "snapshot",
+          compress: "zstd",
+        });
         expect(pre.ok).toBe(true);
-        const task = await h.hv.backup(ref, { storage, mode: "snapshot" });
+        const task = await h.hv.backup(ref, { storage, mode: "snapshot", compress: "zstd" });
         await runOk(task);
         expect(await statusOf(ref)).toBe("running");
       });
@@ -327,6 +332,7 @@ export const hypervisorContract = (
           kind: "vm.backup",
           storage: "backups",
           mode: "snapshot",
+          compress: "zstd",
         });
         expect(result.ok).toBe(false);
         if (!result.ok) expect(result.reason.length).toBeGreaterThan(0);
@@ -374,6 +380,28 @@ export const hypervisorContract = (
         for (const b of bridges) expect(b.name.length).toBeGreaterThan(0);
       });
 
+      it("backup jobs are well formed when the capability is true", async (ctx) => {
+        if (h.hv.capabilities().backupJobs !== true) ctx.skip();
+        const res = await h.hv.listBackupJobs?.();
+        expect(res).toBeDefined();
+        if (!res) return;
+        const ids = res.jobs.map((j) => j.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const j of res.jobs) {
+          expect(j.id.length).toBeGreaterThan(0);
+          expect(typeof j.enabled).toBe("boolean");
+          expect(j.schedule.length).toBeGreaterThan(0);
+          expect(["all", "list", "pool", "other"]).toContain(j.selection);
+          for (const v of j.vmids) expect(Number.isInteger(v)).toBe(true);
+        }
+        for (const v of res.uncovered) expect(Number.isInteger(v)).toBe(true);
+      });
+
+      it("listBackupJobs with the capability false is absent or throws Invalid", async () => {
+        if (h.hv.capabilities().backupJobs === true || h.hv.listBackupJobs === undefined) return;
+        await expectPortError(h.hv.listBackupJobs(), "Invalid");
+      });
+
       it("a method whose capability is false is absent or throws Invalid", async () => {
         const caps = h.hv.capabilities();
         const calls: [
@@ -393,7 +421,7 @@ export const hypervisorContract = (
     });
 
     describe("11. resources, metrics, resize and console", () => {
-      type Cap = "resources" | "metrics" | "resizeDisk" | "console";
+      type Cap = "resources" | "metrics" | "resizeDisk" | "console" | "load" | "nodeMetrics";
       const gated = (title: string, needs: Cap, writes: boolean, fn: () => Promise<void>): void => {
         it(title, async (ctx) => {
           if (writes && opts.readOnly) ctx.skip();
@@ -466,6 +494,103 @@ export const hypervisorContract = (
           "NotFound",
         );
       });
+
+      gated(
+        "currentLoad reports one well-formed sample per entity (spec 106)",
+        "load",
+        false,
+        async () => {
+          const samples = (await h.hv.currentLoad?.(new Date(Date.now() + 60_000))) ?? [];
+          expect(samples.length).toBeGreaterThan(0);
+          expect(samples.some((s) => s.entity.startsWith("node:"))).toBe(true);
+          const seen = new Set<string>();
+          for (const s of samples) {
+            expect(s.entity).toMatch(/^(node:.+|vm:\d+)$/);
+            expect(seen.has(s.entity)).toBe(false);
+            seen.add(s.entity);
+            expect(s.name.length).toBeGreaterThan(0);
+            expect(["up", "down", "paused", "unknown"]).toContain(s.status);
+            expect(s.at).toBeInstanceOf(Date);
+            for (const pct of [s.cpuPct, s.memPct, s.diskPct]) {
+              if (pct !== null) {
+                expect(pct).toBeGreaterThanOrEqual(0);
+                expect(pct).toBeLessThanOrEqual(100);
+              }
+            }
+          }
+        },
+      );
+
+      gated(
+        "currentLoad with a deadline already past throws Unreachable",
+        "load",
+        false,
+        async () => {
+          await expectPortError(
+            (async () => h.hv.currentLoad?.(new Date(Date.now() - 1000)))(),
+            "Unreachable",
+          );
+        },
+      );
+
+      gated(
+        "nodeResources reports well-formed allocation (spec 106)",
+        "nodeMetrics",
+        false,
+        async () => {
+          const node = h.fixtures.running.node;
+          const res = await h.hv.nodeResources?.(node);
+          expect(res?.node).toBe(node);
+          expect(res?.cores).toBeGreaterThan(0);
+          expect(res?.sockets).toBeGreaterThan(0);
+          expect(res?.memoryMiB).toBeGreaterThan(0);
+          expect(res?.uptimeSec).toBeGreaterThanOrEqual(0);
+          expect(res?.readAt).toBeInstanceOf(Date);
+        },
+      );
+
+      gated(
+        "nodeMetrics returns ordered points in range per timeframe (spec 106)",
+        "nodeMetrics",
+        false,
+        async () => {
+          const node = h.fixtures.running.node;
+          for (const timeframe of ["hour", "day", "week"] as const) {
+            const m = await h.hv.nodeMetrics?.(node, timeframe);
+            expect(m?.node).toBe(node);
+            expect(m?.timeframe).toBe(timeframe);
+            expect(m?.readAt).toBeInstanceOf(Date);
+            const points = m?.points ?? [];
+            expect(points.length).toBeGreaterThan(0);
+            for (let i = 1; i < points.length; i++) {
+              expect(points[i]?.at.getTime()).toBeGreaterThanOrEqual(
+                points[i - 1]?.at.getTime() ?? 0,
+              );
+            }
+            for (const p of points) {
+              for (const pct of [p.cpuPct, p.memPct]) {
+                if (pct !== null) {
+                  expect(pct).toBeGreaterThanOrEqual(0);
+                  expect(pct).toBeLessThanOrEqual(100);
+                }
+              }
+            }
+          }
+        },
+      );
+
+      gated(
+        "nodeResources and nodeMetrics on an unknown node throw NotFound",
+        "nodeMetrics",
+        false,
+        async () => {
+          await expectPortError((async () => h.hv.nodeResources?.("no-such-node"))(), "NotFound");
+          await expectPortError(
+            (async () => h.hv.nodeMetrics?.("no-such-node", "day"))(),
+            "NotFound",
+          );
+        },
+      );
 
       gated(
         "resizeDisk grows to an absolute size and refuses a shrink",

@@ -5,11 +5,13 @@
 // renders it in its own format.
 import type { ErrorCode } from "@infra-plane/contracts";
 import type { z } from "zod";
-import type { Actor, AuditSurface, AuditVia } from "../../domain/audit.js";
+import type { Actor, AuditKind, AuditSurface, AuditVia } from "../../domain/audit.js";
 import { isPortError, type PortError } from "../../ports/errors.js";
+import { authorizeOperation } from "../authz/enforce.js";
 import type { OperationRegistry } from "./registry.js";
 import {
   type DisplayHost,
+  type EffectClass,
   type OperationCaller,
   type OperationContext,
   OperationRefusal,
@@ -73,6 +75,10 @@ export interface InvokeOptions {
   readonly onOutcomeEntry?: (entryId: string) => void;
 }
 
+/** Spec 101 D1: effect classes read and ui only look; record and change write (ADR-0022). */
+export const auditKindOfEffect = (effect: EffectClass): AuditKind =>
+  effect === "read" || effect === "ui" ? "read" : "change";
+
 export const invokeOperation = async (
   registry: OperationRegistry,
   id: string,
@@ -90,6 +96,7 @@ export const invokeOperation = async (
   const base = {
     surface: opts.surface,
     tool: op.id,
+    kind: auditKindOfEffect(op.effect),
     args: input,
     target: withExtra(op.audit?.target?.(input) ?? null),
     planId: op.audit?.planId?.(input) ?? null,
@@ -107,6 +114,17 @@ export const invokeOperation = async (
     });
     return { kind: "unauthenticated" };
   }
+  // Authorization (ADR-0100): the port decides before anything is written or run. A denial is
+  // audited as `authz.denied` with the deciding policy ids and refused here.
+  const guard = await authorizeOperation(opts.services, opts.actor, op, input, opts.surface);
+  if (!guard.allowed) {
+    return {
+      kind: "refused",
+      code: guard.error.code,
+      message: guard.error.message,
+      detail: guard.error.message,
+    };
+  }
   // Intent first: if the audit log cannot take it, the operation does not run.
   await audit.record({ ...base, actor: opts.actor, outcome: "allowed" });
   const ctx: OperationContext = {
@@ -117,7 +135,14 @@ export const invokeOperation = async (
     ...(opts.displays ? { displays: opts.displays } : {}),
   };
   try {
-    const result = (await op.run(ctx, input)) as Record<string, unknown>;
+    let result = (await op.run(ctx, input)) as Record<string, unknown>;
+    // A list a scoped caller may read only in part is cut down to what they may read (spec 113 D9c).
+    const authz = opts.services.authz;
+    if (authz?.enforcing && op.scopeFilter) {
+      result = (await op.scopeFilter(result, (key) =>
+        key === null ? authz.canRead(opts.actor, "estate") : authz.canRead(opts.actor, key),
+      )) as Record<string, unknown>;
+    }
     // An operation that creates a plan (plan_change) links its entry to the new plan.
     const created =
       base.planId === null &&
