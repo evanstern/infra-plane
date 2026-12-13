@@ -14,6 +14,15 @@ export interface StorageCapabilities {
   readonly shares: boolean;
   /** Shares carry a quota (`quotaBytes`); otherwise it is null on every share. */
   readonly quotas: boolean;
+  /** `volumeHistory` is served (spec 108); absent counts as false. */
+  readonly history?: boolean;
+}
+
+/** One point of an appliance's own capacity history for a volume. */
+export interface StorageHistoryPoint {
+  readonly at: Date;
+  readonly usedBytes: number;
+  readonly totalBytes: number;
 }
 
 export interface StorageVolume {
@@ -53,6 +62,12 @@ export interface StoragePort {
   listVolumes(deadline: Date): Promise<StorageVolume[]>;
   /** A `deadline` already past throws Unreachable. */
   listShares(deadline: Date): Promise<StorageShare[]>;
+  /**
+   * The appliance's own capacity history of one volume over the last `days`, oldest first (spec
+   * 108). Only when `capabilities().history`; otherwise absent or Unsupported. A `deadline`
+   * already past throws Unreachable.
+   */
+  volumeHistory?(id: string, days: number, deadline: Date): Promise<StorageHistoryPoint[]>;
   /**
    * The mode the last read used, or null before the first read or when the adapter has no modes.
    * It can change on a read (a 105 answer moves an admin read to File Station).
