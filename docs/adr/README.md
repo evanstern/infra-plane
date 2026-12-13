@@ -78,3 +78,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0100](0100-authorization-policy-engine.md)            | Authorization behind a port, Cedar embedded first, roles scoped to resources             | Accepted           |
 | [0101](0101-credential-broker.md)                      | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden   | Accepted           |
 | [0102](0102-group-approvers-by-signed-in-members.md)   | A group counts as an approver only through its signed-in members (amends 0100)           | Accepted           |
+| [0125](0125-knowledge-graph-view.md)                   | The knowledge graph view is the dependency map with documents added, behind its own port | Accepted           |
