@@ -149,8 +149,8 @@
       "id": "how-to-create-schedule",
       "question": "How do I create a schedule?",
       "expect": "answer",
-      "mustCite": ["schedules-and-agents#create-a-schedule"],
-      "mustContain": ["Schedules and agents"],
+      "mustCite": ["create-a-schedule"],
+      "mustContain": ["/agents"],
       "tags": ["document", "app-docs"]
     }
   ]

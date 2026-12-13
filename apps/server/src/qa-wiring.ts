@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { APP_PAGE_PATTERNS } from "@infra-plane/contracts";
 import type {
   AlertService,
   BackupService,
@@ -21,12 +22,12 @@ import type {
   LlmProviderPort,
   RuntimeInventoryService,
   StorageService,
+  WikiPort,
 } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
 import { createAkashicSource } from "@infra-plane/source-akashic";
 import { createAlertsSource } from "@infra-plane/source-alerts";
-import { APP_DOCS_SOURCE_NAME, createAppDocsSource } from "@infra-plane/source-app-docs";
 import { createBackupsSource } from "@infra-plane/source-backups";
 import {
   createFakeSource,
@@ -38,6 +39,7 @@ import { createHealthSource } from "@infra-plane/source-health";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
 import { createRuntimeSource } from "@infra-plane/source-runtime";
 import { createStorageSource } from "@infra-plane/source-storage";
+import { createWikiFolder, type WikiFolder } from "@infra-plane/wiki-folder";
 import type { Config, McpSourceEntry } from "./config.js";
 import {
   fakeHistorySource,
@@ -80,8 +82,8 @@ export interface QaAdapterFactories {
   llmOpenai: (config: OpenAiLlmConfig) => LlmAdapter;
   sourceAkashic: (config: AkashicSourceConfig, deadlineMs: number) => SourceAdapter;
   sourceHistory: (config: HistorySourceConfig) => SourceAdapter;
-  /** The bundled app-docs source (spec 096): the guides folder and the app's release version. */
-  sourceAppDocs: (options: { readonly dir: string; readonly version: string }) => SourceAdapter;
+  /** The bundled app-docs wiki (spec 096, ADR-0081): its folder and the app's release version. */
+  wikiAppDocs: (options: { readonly dir: string; readonly version: string }) => WikiFolder;
   /** One configured MCP search/fetch server (spec 071). */
   sourceMcp: (entry: McpSourceEntry) => SourceAdapter;
   sourceHypervisor: (
@@ -117,7 +119,14 @@ export const realQaFactories: QaAdapterFactories = {
   sourceAkashic: (c) =>
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
   sourceHistory: realHistorySource,
-  sourceAppDocs: (o) => createAppDocsSource({ dir: o.dir, version: o.version }),
+  wikiAppDocs: (o) =>
+    createWikiFolder({
+      dir: o.dir,
+      name: APP_DOCS_WIKI_NAME,
+      label: APP_DOCS_WIKI_LABEL,
+      version: o.version,
+      pages: APP_PAGE_PATTERNS,
+    }),
   sourceMcp: realMcpSource,
   sourceHypervisor: (hv, o) =>
     createHypervisorSource(hv, { name: LIVE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
@@ -146,7 +155,7 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
-  /** Akashic (when configured), the history source and the MCP sources (when configured), the app-docs source, the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
+  /** Akashic (when configured), the history source and the MCP sources (when configured), the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
@@ -162,12 +171,18 @@ export interface QaPorts {
   readonly engineService?: ContextEngineService;
   /** Demo only: the scripted document source, for its control port. Absent otherwise. */
   readonly fakeSource?: FakeSource;
+  /** The wikis the docs tools read, by name (spec 096): the bundled app-docs unless `IP_APP_DOCS=off`. */
+  readonly wikis?: ReadonlyMap<string, WikiPort>;
+  /** What is wrong with the wikis at start, one line each; the server logs them (spec 096 D3). */
+  readonly wikiProblems?: readonly string[];
   /** Probes behind `/readyz`. */
   readonly probes: QaProbes;
 }
 
 export const AKASHIC_SOURCE_NAME = "akashic";
-export { APP_DOCS_SOURCE_NAME };
+/** The bundled wiki's name, and the label its citations show (spec 096, ADR-0081). */
+export const APP_DOCS_WIKI_NAME = "app-docs";
+export const APP_DOCS_WIKI_LABEL = "App docs";
 export const LIVE_SOURCE_NAME = "hypervisor";
 export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
@@ -237,15 +252,6 @@ export const buildQaPorts = (
     sources.push(adapter);
     engine("source-mcp", adapter, entry.timeoutMs);
   }
-  // The app's own guides (spec 096, ADR-0081): a document source, on unless IP_APP_DOCS=off.
-  if (config.appDocs) {
-    sources.push(
-      factories.sourceAppDocs({
-        dir: config.appDocs.dir ?? defaultAppDocsDir(),
-        version: config.appDocs.version ?? packageVersion(),
-      }),
-    );
-  }
   // The hypervisor connection is always configured, so the live-state source is always on.
   sources.push(factories.sourceHypervisor(hypervisor, { uiBaseUrl: config.publicUrl }));
   // Backup state is live too, so it follows the hypervisor source (spec 030, R9).
@@ -268,10 +274,30 @@ export const buildQaPorts = (
     );
   }
 
+  // The app's own docs wiki (spec 096, ADR-0081): read through the docs tools, on unless
+  // IP_APP_DOCS=off. A malformed wiki still serves its valid notes; an unreadable folder turns the
+  // tools off and says why.
+  const wikis = new Map<string, WikiPort>();
+  const wikiProblems: string[] = [];
+  if (config.appDocs) {
+    try {
+      const wiki = factories.wikiAppDocs({
+        dir: config.appDocs.dir ?? defaultAppDocsDir(),
+        version: config.appDocs.version ?? packageVersion(),
+      });
+      wikis.set(wiki.describe().name, wiki);
+      for (const p of wiki.validate()) wikiProblems.push(`${p.note ?? "INDEX.md"}: ${p.message}`);
+    } catch (e) {
+      wikiProblems.push(e instanceof Error ? e.message : "the app docs wiki could not be read");
+    }
+  }
+
   return {
     llm,
     sources,
     engines,
+    ...(wikis.size > 0 ? { wikis } : {}),
+    ...(wikiProblems.length > 0 ? { wikiProblems } : {}),
     sourceDeadlineMs: config.sourceDeadlineMs,
     maxTurns: config.qaMaxTurns,
     judgeMaxTokens: config.qaJudgeMaxTokens,

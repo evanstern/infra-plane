@@ -18,8 +18,6 @@ const env: Env = {
   IP_HYPERVISOR: "fake",
   IP_LLM_KIND: "fake",
   IP_FAKE_SOURCE: "true",
-  // The app-docs source is on by default (spec 096); these cases count the sources and handles.
-  IP_APP_DOCS: "off",
 };
 const actor: Actor = {
   kind: "operator",

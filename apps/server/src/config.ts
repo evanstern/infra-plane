@@ -582,7 +582,7 @@ export interface Config {
   /** When a context engine reads unreachable or slow (spec 085 D1). */
   readonly engineLimits: { readonly unreachableAfter: number; readonly slowFraction: number };
   /**
-   * The bundled app-docs source (spec 096): null when `IP_APP_DOCS=off`. `dir` and `version` are
+   * The bundled app-docs wiki read through the docs tools (spec 096): null when `IP_APP_DOCS=off`. `dir` and `version` are
    * unset in development; the wiring then reads the repository's docs/help and the package version.
    */
   readonly appDocs: { readonly dir: string | null; readonly version: string | null } | null;
@@ -850,7 +850,7 @@ const schema = z.object({
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
-  // The bundled app-docs source (spec 096, ADR-0081): on by default. `IP_APP_DOCS_DIR` and
+  // The bundled app-docs wiki and its tools (spec 096, ADR-0081): on by default. `IP_APP_DOCS_DIR` and
   // `IP_APP_VERSION` are set by the image; development reads the repository's docs/help.
   IP_APP_DOCS: z
     .enum(["on", "off"], { error: 'must be "on" or "off" (see docs/deploy.md)' })

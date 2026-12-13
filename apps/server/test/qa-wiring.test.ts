@@ -9,7 +9,7 @@ import { createFakeSource } from "@infra-plane/source-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
 import { type Env, loadConfig } from "../src/config.js";
-import { buildQaPorts } from "../src/qa-wiring.js";
+import { buildQaPorts, realQaFactories } from "../src/qa-wiring.js";
 
 const base: Env = {
   IP_PUBLIC_URL: "http://localhost:8080",
@@ -20,8 +20,6 @@ const base: Env = {
   IP_OIDC_CLIENT_SECRET: "client-secret-value",
   IP_OIDC_OPERATOR_GROUP: "ops",
   IP_HYPERVISOR: "fake",
-  // The app-docs source is on by default (spec 096); the cases below that list sources turn it off.
-  IP_APP_DOCS: "off",
 };
 const openai: Env = {
   ...base,
@@ -43,26 +41,27 @@ describe("Q&A wiring", () => {
     expect(qa.judgeMaxTokens).toBe(256);
   });
 
-  it("adds the app-docs source by default as an exact-version document source (spec 096)", async () => {
-    const qa = buildQaPorts(
-      loadConfig({ ...base, IP_APP_DOCS: "on", IP_APP_VERSION: "1.4.0" }),
-      hv,
-    );
-    expect(qa.sources.map((s) => s.name)).toEqual(["app-docs", "hypervisor"]);
-    expect(qa.sources[0]?.capabilities()).toEqual({
-      currentVersion: true,
-      versionBasis: "exact",
-      kind: "document",
-    });
-    const hits = await qa.sources[0]?.search("create a schedule", new Date(Date.now() + 2000));
-    expect(hits?.[0]?.id).toBe("schedules-and-agents#create-a-schedule");
-    const item = await qa.sources[0]?.fetch(hits?.[0]?.id ?? "", new Date(Date.now() + 2000));
-    expect(item?.ref.version).toBe("1.4.0");
+  it("wires the app docs as a wiki, not a source, by default (spec 096, ADR-0081)", () => {
+    const qa = buildQaPorts(loadConfig({ ...base, IP_APP_VERSION: "1.4.0" }), hv);
+    expect(qa.sources.map((s) => s.name)).toEqual(["hypervisor"]);
+    const wiki = qa.wikis?.get("app-docs");
+    expect(wiki?.describe()).toEqual({ name: "app-docs", label: "App docs", version: "1.4.0" });
+    expect(wiki?.search("create a schedule", 3)[0]?.name).toBe("create-a-schedule");
+    expect(qa.wikiProblems).toBeUndefined();
   });
 
-  it("leaves the app-docs source out when IP_APP_DOCS=off", () => {
-    const qa = buildQaPorts(loadConfig(base), hv);
-    expect(qa.sources.map((s) => s.name)).toEqual(["hypervisor"]);
+  it("leaves the wiki out when IP_APP_DOCS=off", () => {
+    const qa = buildQaPorts(loadConfig({ ...base, IP_APP_DOCS: "off" }), hv);
+    expect(qa.wikis).toBeUndefined();
+  });
+
+  it("serves no wiki and says why when the docs folder cannot be read", () => {
+    const qa = buildQaPorts(
+      loadConfig({ ...base, IP_APP_DOCS_DIR: "/nonexistent/example.internal/help" }),
+      hv,
+    );
+    expect(qa.wikis).toBeUndefined();
+    expect(qa.wikiProblems?.[0]).toContain("cannot read the wiki folder");
   });
 
   it("adds Akashic only when its URL is set; the live source is always last and on", () => {
@@ -154,7 +153,7 @@ describe("Q&A wiring", () => {
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
-      sourceAppDocs: () => createFakeSource({ name: "app-docs", kind: "document" }),
+      wikiAppDocs: realQaFactories.wikiAppDocs,
       sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     await qa.probes.gateway?.(new Date());
@@ -170,7 +169,7 @@ describe("Q&A wiring", () => {
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
-      sourceAppDocs: () => createFakeSource({ name: "app-docs", kind: "document" }),
+      wikiAppDocs: realQaFactories.wikiAppDocs,
       sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     expect(bare.probes).toEqual({});
@@ -193,7 +192,7 @@ describe("Q&A wiring", () => {
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
-      sourceAppDocs: () => createFakeSource({ name: "app-docs", kind: "document" }),
+      wikiAppDocs: realQaFactories.wikiAppDocs,
       sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     expect(qa.llm).toBe(real);

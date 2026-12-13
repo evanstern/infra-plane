@@ -922,6 +922,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     reports,
     qaService,
     ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
+    ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
     evals:
       deps.evals ??
       buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),

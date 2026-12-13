@@ -32,12 +32,17 @@ answered case whose text holds one fails with `forbidden-phrase`, and the case t
 Answer quality names the phrase. The demo set has a case that asks about one demo VM with common
 words and forbids "no other note" and similar claims.
 
-## How-to questions: the app's own guides (spec 096)
+## How-to questions: the app's help wiki (spec 096)
 
-The `app-docs` source (ADR-0081) holds the operator guides in `docs/help`, one item per `##` section,
-with the app's release version as its version. A how-to question about a page or feature finds the
-matching section by word overlap, with the title weighted, and cites it as "App docs". Each item
-starts with a `Page:` line. When an answer cites one, the system prompt asks the assistant to name
-that page and, on a view that offers navigation, to offer to go there; it calls navigate only when
-the operator asked to go. The demo set has a case for "How do I create a schedule?". Turn the
-source off with `IP_APP_DOCS=off` (`docs/deploy.md`).
+The operator docs in `docs/help` are a wiki (ADR-0081), not a retrieval source: Markdown notes with
+front matter, `[[wikilinks]]` and an `INDEX.md`, read by the assistant through the `docs_index`,
+`docs_search` and `docs_read` tools. A how-to question is looked up with `docs_search` (word overlap,
+title and description weighted, question words ignored) or `docs_index`, and the note is read with
+`docs_read`; its links lead to related notes. A note that was read is cited as a document named "App
+docs", with the app's release version; an index or a search result is navigation and is not cited.
+Each note starts with a `Page:` line when it has a page. The answer prompt (rule 12, added when the
+tools are offered) asks the assistant to look how-to questions up, cite the note, name that page and,
+on a view that offers navigation, offer to go there; it calls navigate only when the operator asked
+to go. The demo set has a case for "How do I create a schedule?" that goes through the tools. Turn
+the tools off with `IP_APP_DOCS=off` (`docs/deploy.md`). The wiki check (`apps/server/test/wiki-check.test.ts`)
+runs in `pnpm check` and fails a broken link, an unlisted note or a page the app does not serve.

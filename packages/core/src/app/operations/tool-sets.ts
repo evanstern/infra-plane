@@ -223,6 +223,10 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     "plan_change",
     // After the reads, so a model sees the handle it can show (spec 039).
     "show",
+    // The app's help wiki (spec 096 D4); offered only when a wiki is configured.
+    "docs_index",
+    "docs_search",
+    "docs_read",
   ],
 };
 

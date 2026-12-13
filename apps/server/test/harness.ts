@@ -231,6 +231,9 @@ export const startHarness = async (
     IP_HYPERVISOR: "fake",
     ...(opts.timeZone ? { IP_TIMEZONE: opts.timeZone } : {}),
     ...(opts.agentRuntime ? { IP_AGENT_RUNTIME: opts.agentRuntime } : {}),
+    // The docs tools (spec 096) are off by default in harness tests so the pinned tool lists stay
+    // stable; a test turns them on with `configEnv`.
+    IP_APP_DOCS: "off",
     ...(opts.configEnv ?? {}),
   });
   const identity = await createOidcIdentity({

@@ -62,7 +62,7 @@ export const sourceLabel = (name: string, personal: readonly string[]): string =
 export const engineAddress = (name: string): string =>
   `/estate/engines/${encodeURIComponent(name)}`;
 
-/** The bundled app-docs source's name, as the server names it (spec 096). */
+/** The bundled app-docs wiki's name, as the server names it (the citation's source) (spec 096). */
 export const APP_DOCS_SOURCE = "app-docs";
 
 /**
