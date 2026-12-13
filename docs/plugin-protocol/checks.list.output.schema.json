@@ -31,16 +31,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "http",
-              "tcp",
-              "dns",
-              "container",
-              "share",
-              "volume",
-              "detector",
-              "other"
-            ]
+            "enum": ["http", "tcp", "dns", "container", "share", "volume", "detector", "other"]
           },
           "intervalSec": {
             "anyOf": [
@@ -99,13 +90,7 @@
                   ]
                 }
               },
-              "required": [
-                "at",
-                "success",
-                "durationMs",
-                "failedConditions",
-                "error"
-              ],
+              "required": ["at", "success", "durationMs", "failedConditions", "error"],
               "additionalProperties": false
             }
           },
@@ -129,20 +114,11 @@
             }
           }
         },
-        "required": [
-          "id",
-          "group",
-          "name",
-          "kind",
-          "intervalSec",
-          "results"
-        ],
+        "required": ["id", "group", "name", "kind", "intervalSec", "results"],
         "additionalProperties": false
       }
     }
   },
-  "required": [
-    "checks"
-  ],
+  "required": ["checks"],
   "additionalProperties": false
 }

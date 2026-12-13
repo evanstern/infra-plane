@@ -41,18 +41,11 @@
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "conditions",
-                  "interval",
-                  "history"
-                ],
+                "required": ["conditions", "interval", "history"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "port",
-              "capabilities"
-            ],
+            "required": ["port", "capabilities"],
             "additionalProperties": false
           },
           {
@@ -95,19 +88,11 @@
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "nativeQuery",
-                  "language",
-                  "retentionDays",
-                  "labels"
-                ],
+                "required": ["nativeQuery", "language", "retentionDays", "labels"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "port",
-              "capabilities"
-            ],
+            "required": ["port", "capabilities"],
             "additionalProperties": false
           },
           {
@@ -124,16 +109,11 @@
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "containers"
-                ],
+                "required": ["containers"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "port",
-              "capabilities"
-            ],
+            "required": ["port", "capabilities"],
             "additionalProperties": false
           },
           {
@@ -153,28 +133,17 @@
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "items",
-                  "tunnels"
-                ],
+                "required": ["items", "tunnels"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "port",
-              "capabilities"
-            ],
+            "required": ["port", "capabilities"],
             "additionalProperties": false
           }
         ]
       }
     }
   },
-  "required": [
-    "protocol",
-    "name",
-    "version",
-    "ports"
-  ],
+  "required": ["protocol", "name", "version", "ports"],
   "additionalProperties": false
 }

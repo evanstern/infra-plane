@@ -28,12 +28,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "error",
-                  "warn",
-                  "info",
-                  "debug"
-                ]
+                "enum": ["error", "warn", "info", "debug"]
               },
               {
                 "type": "null"
@@ -45,12 +40,7 @@
             "maxLength": 65536
           }
         },
-        "required": [
-          "at",
-          "labels",
-          "level",
-          "text"
-        ],
+        "required": ["at", "labels", "level", "text"],
         "additionalProperties": false
       }
     },
@@ -58,9 +48,6 @@
       "type": "boolean"
     }
   },
-  "required": [
-    "lines",
-    "more"
-  ],
+  "required": ["lines", "more"],
   "additionalProperties": false
 }

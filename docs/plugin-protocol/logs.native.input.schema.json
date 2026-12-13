@@ -23,11 +23,6 @@
       "maximum": 10000
     }
   },
-  "required": [
-    "text",
-    "from",
-    "to",
-    "limit"
-  ],
+  "required": ["text", "from", "to", "limit"],
   "additionalProperties": false
 }

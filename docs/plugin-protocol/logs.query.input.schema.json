@@ -21,10 +21,7 @@
               "maxLength": 1024
             }
           },
-          "required": [
-            "label",
-            "value"
-          ],
+          "required": ["label", "value"],
           "additionalProperties": false
         }
       }
@@ -49,12 +46,7 @@
       "anyOf": [
         {
           "type": "string",
-          "enum": [
-            "error",
-            "warn",
-            "info",
-            "debug"
-          ]
+          "enum": ["error", "warn", "info", "debug"]
         },
         {
           "type": "null"
@@ -77,14 +69,6 @@
       "maximum": 10000
     }
   },
-  "required": [
-    "selectors",
-    "terms",
-    "excludeTerms",
-    "level",
-    "from",
-    "to",
-    "limit"
-  ],
+  "required": ["selectors", "terms", "excludeTerms", "level", "from", "to", "limit"],
   "additionalProperties": false
 }

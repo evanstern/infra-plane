@@ -19,16 +19,11 @@
             "maximum": 9007199254740991
           }
         },
-        "required": [
-          "at",
-          "count"
-        ],
+        "required": ["at", "count"],
         "additionalProperties": false
       }
     }
   },
-  "required": [
-    "buckets"
-  ],
+  "required": ["buckets"],
   "additionalProperties": false
 }

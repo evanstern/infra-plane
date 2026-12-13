@@ -4,22 +4,13 @@
   "properties": {
     "code": {
       "type": "string",
-      "enum": [
-        "Unreachable",
-        "Forbidden",
-        "Invalid",
-        "Unsupported",
-        "NotFound"
-      ]
+      "enum": ["Unreachable", "Forbidden", "Invalid", "Unsupported", "NotFound"]
     },
     "message": {
       "type": "string",
       "maxLength": 1024
     }
   },
-  "required": [
-    "code",
-    "message"
-  ],
+  "required": ["code", "message"],
   "additionalProperties": false
 }

@@ -15,11 +15,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "certificate",
-              "domain",
-              "vpn-key"
-            ]
+            "enum": ["certificate", "domain", "vpn-key"]
           },
           "subject": {
             "type": "string",
@@ -47,13 +43,7 @@
             "maxLength": 1024
           }
         },
-        "required": [
-          "id",
-          "kind",
-          "subject",
-          "notAfter",
-          "detail"
-        ],
+        "required": ["id", "kind", "subject", "notAfter", "detail"],
         "additionalProperties": false
       }
     },
@@ -100,12 +90,7 @@
             ]
           }
         },
-        "required": [
-          "id",
-          "subject",
-          "online",
-          "lastSeen"
-        ],
+        "required": ["id", "subject", "online", "lastSeen"],
         "additionalProperties": false
       }
     },
@@ -122,28 +107,14 @@
           },
           "word": {
             "type": "string",
-            "enum": [
-              "unreachable",
-              "timeout",
-              "forbidden",
-              "not-found",
-              "invalid",
-              "unsupported"
-            ]
+            "enum": ["unreachable", "timeout", "forbidden", "not-found", "invalid", "unsupported"]
           }
         },
-        "required": [
-          "id",
-          "word"
-        ],
+        "required": ["id", "word"],
         "additionalProperties": false
       }
     }
   },
-  "required": [
-    "items",
-    "tunnels",
-    "errors"
-  ],
+  "required": ["items", "tunnels", "errors"],
   "additionalProperties": false
 }
