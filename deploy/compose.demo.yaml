@@ -225,7 +225,10 @@ services:
       # A second wiki beside the bundled app docs (spec 121): a placeholder folder, read through the
       # docs tools and listed in Settings > Wikis.
       IP_WIKIS_FILE: /srv/demo/wikis.yaml
+      # The audit span push with the fake exporter, so Settings > Audit export shows a cursor (spec 123).
+      IP_AUDIT_EXPORT_FILE: /srv/demo/audit-export.yaml
     volumes:
+      - ./demo/audit-export.yaml:/srv/demo/audit-export.yaml:ro
       - ./demo/wikis.yaml:/srv/demo/wikis.yaml:ro
       - ./demo/wikis:/srv/demo/wikis:ro
       - ./demo/backups:/srv/demo/backups:ro

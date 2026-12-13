@@ -6,6 +6,7 @@ import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
 import { LogsSettings } from "~/components/logs/logs-settings";
 import { AnswerQualitySection } from "~/components/settings/answer-quality-section";
+import { AuditExportSection } from "~/components/settings/audit-export-section";
 import { BackupSkipSection } from "~/components/settings/backup-skip-section";
 import { CredentialsSection } from "~/components/settings/credentials-section";
 import { EnginesLinkSection } from "~/components/settings/engines-link-section";
@@ -153,6 +154,7 @@ function SettingsForOwners({ csrf }: { csrf: string | null }) {
       <StorageSettings />
       <EnginesLinkSection />
       <WikisSection csrf={csrf} />
+      <AuditExportSection csrf={csrf} />
       <AnswerQualitySection />
       <RealmSection />
     </>
