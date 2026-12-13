@@ -5,6 +5,7 @@ import { queryAudit, verifyAudit } from "./audit.js";
 import { backupSkipList, backupSkipRemove, backupSkipSet } from "./backup-skip.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
+import { listCertRenewals } from "./cert-renewal.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
 import { docsOperations } from "./docs.js";
@@ -28,6 +29,7 @@ import {
   hostAccessReset,
   hostAccessSet,
 } from "./host-access.js";
+import { getHostHousekeeping } from "./housekeeping.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
@@ -157,6 +159,7 @@ export const operationRegistry = createRegistry([
   listDriftChecks,
   listSecrets,
   getHostHygiene,
+  getHostHousekeeping,
   listHostHygiene,
   hostAccessList,
   hostAccessSet,
@@ -167,6 +170,7 @@ export const operationRegistry = createRegistry([
   backupSkipSet,
   backupSkipRemove,
   listExpiry,
+  listCertRenewals,
   expirySetWindows,
   gatewayUpstreamsList,
   gatewayUpstreamSet,

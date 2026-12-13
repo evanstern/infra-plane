@@ -52,6 +52,7 @@ import {
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
+import { buildAuthorization } from "./authz-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
@@ -143,6 +144,16 @@ const main = async (): Promise<void> => {
   const audit = createAuditService(store, clock, {
     readWindowSec: config.auditReadWindowSec,
   });
+  // Authorization (spec 113): built before the gate, which asks it; the tree it reads is bound
+  // below once the inventory, runtime and catalog exist. start() refuses an invalid policy set and
+  // seeds owner bindings, so a switch to `cedar` cannot lock the operator out.
+  const authzBuilt = buildAuthorization(config, { store, audit, clock });
+  const authzSeeded = await authzBuilt.start();
+  if (authzSeeded.seededOwners + authzSeeded.seededBindings > 0) {
+    console.log(
+      `authorization: seeded ${authzSeeded.seededOwners} owner binding(s) and ${authzSeeded.seededBindings} from the bindings file`,
+    );
+  }
 
   // Workload-runtime hosts (spec 044): built from the configuration, absent when none is set.
   // A host's token is read from the environment variable its entry names; nothing here logs it.
@@ -178,10 +189,12 @@ const main = async (): Promise<void> => {
     monitoring,
     storage,
     builtStorage,
+    housekeeping,
     expiry,
     builtExpiry,
     hostPorts,
     hostCommand,
+    certRenewal,
     credentials,
   } = buildDomainServices({
     catalogHolder,
@@ -190,6 +203,7 @@ const main = async (): Promise<void> => {
     store,
     hypervisor,
     audit,
+    authz: authzBuilt.service,
     clock,
     ...(runtime ? { runtime } : {}),
   });
@@ -497,6 +511,7 @@ const main = async (): Promise<void> => {
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
     console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
+  authzBuilt.bind({ inventory, runtime, catalog: () => catalogRef });
   const qaService: Qa = buildQaService(
     { store, clock },
     qaPorts,
@@ -504,6 +519,7 @@ const main = async (): Promise<void> => {
       store,
       hypervisor,
       audit,
+      authz: authzBuilt.service,
       clock,
       agentKeys: createAgentKeyService(store, clock),
       inventory,
@@ -554,6 +570,7 @@ const main = async (): Promise<void> => {
     identity,
     hypervisor,
     audit,
+    authz: authzBuilt.service,
     clock,
     inventory,
     gate,
@@ -564,6 +581,7 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(housekeeping ? { housekeeping } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
@@ -600,6 +618,7 @@ const main = async (): Promise<void> => {
     ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
     // The runbook run service reads the host-command port from createApp's deps (spec 119).
     ...(hostCommand ? { hostCommand } : {}),
+    ...(certRenewal ? { certRenewalPort: certRenewal } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
@@ -623,6 +642,7 @@ const main = async (): Promise<void> => {
   follower.start();
   health?.start();
   storage?.start();
+  housekeeping?.start();
   alerts?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
@@ -650,6 +670,7 @@ const main = async (): Promise<void> => {
     follower.stop();
     health?.stop();
     storage?.stop();
+    housekeeping?.stop();
     void storageControl?.close();
     void expiryControl?.close();
     void mountControl?.close();

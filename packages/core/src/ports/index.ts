@@ -1,6 +1,8 @@
 export * from "./agent-runtime.js";
 export * from "./alert-intake.js";
+export * from "./authorization.js";
 export * from "./backup-source.js";
+export * from "./cert-renewal.js";
 export * from "./check-source.js";
 export * from "./context-source.js";
 export * from "./credential-broker.js";
@@ -16,6 +18,7 @@ export * from "./gateway-caller-auth.js";
 export * from "./host-actions.js";
 export * from "./host-command.js";
 export * from "./host-facts.js";
+export * from "./host-housekeeping.js";
 export * from "./hypervisor.js";
 export * from "./iac-runner.js";
 export * from "./identity.js";

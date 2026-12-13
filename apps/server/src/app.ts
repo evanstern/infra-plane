@@ -16,6 +16,7 @@ import {
 } from "@infra-plane/api";
 import {
   type AlertService,
+  type AuthorizationService,
   type BackupService,
   type BackupSkipService,
   type CatalogService,
@@ -46,6 +47,7 @@ import {
   type Gate,
   type GatewayService,
   type HealthService,
+  type HousekeepingService,
   type HygieneService,
   type ImageUpdatesService,
   type InventoryService,
@@ -63,9 +65,11 @@ import { createGatewayHandler, createMcpHandler, type McpServices } from "@infra
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
+import { type BuiltAuthorization, buildAuthorization } from "./authz-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { buildCertRenewal } from "./cert-renewal-wiring.js";
 import { type BuiltCredentials, buildCredentials } from "./credentials-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDeployWiring } from "./deploy-wiring.js";
@@ -78,6 +82,7 @@ import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { buildGateway } from "./gateway-wiring.js";
 import { type BuiltHostPorts, buildHostCommand, buildHostPorts } from "./host-wiring.js";
+import { type BuiltHousekeeping, buildHousekeeping } from "./housekeeping-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -158,6 +163,7 @@ export const buildDomainServices = (
     | "runtime"
     | "health"
     | "storage"
+    | "housekeeping"
     | "expiry"
     | "dependencyWiring"
     | "alerts"
@@ -169,8 +175,12 @@ export const buildDomainServices = (
   > & {
     readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
+    /** The authorization service the gate asks (spec 113); absent: the gate's own rules only. */
+    readonly authz?: AuthorizationService;
     /** The runbook host-command port (spec 119); undefined builds it from the configuration. */
     readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
+    /** The certificate renewal port (spec 111); undefined builds it from the configuration. */
+    readonly certRenewalPort?: import("@infra-plane/core").CertRenewalPort | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
@@ -192,6 +202,8 @@ export const buildDomainServices = (
   storage: StorageService | null;
   /** The storage adapters built here, for the demo control ports; absent when `deps.storage` was given. */
   builtStorage: BuiltStorage | null;
+  /** Null when no host housekeeping is configured (spec 110). Start-up starts and stops it. */
+  housekeeping: HousekeepingService | null;
   /** Null when no expiry source is configured (spec 065). Start-up seeds its schedule. */
   expiry: ExpiryService | null;
   /** The expiry sources built here, for the demo control port and the `expiry.collect` job kind. */
@@ -209,6 +221,8 @@ export const buildDomainServices = (
   hostPorts: BuiltHostPorts | null;
   /** The runbook host-command port (spec 119, ADR-0075); null when IP_RUNBOOK_COMMANDS is unset. */
   hostCommand: import("@infra-plane/core").HostCommandPort | null;
+  /** The certificate renewal port (spec 111, ADR-0094); null when IP_CERT_RENEWAL is unset. */
+  certRenewal: import("@infra-plane/core").CertRenewalPort | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
@@ -251,10 +265,27 @@ export const buildDomainServices = (
         vmMetrics: () => healthRef?.report().metrics ?? [],
       });
   const storage = deps.storage ?? builtStorage?.service ?? null;
+  // Host housekeeping (spec 110): a check source of the health service and the gate's `node` family.
+  const builtHousekeeping: BuiltHousekeeping | null = deps.housekeeping
+    ? null
+    : buildHousekeeping(deps.config, {
+        clock: deps.clock,
+        intervalMs: (deps.config.health?.pollSeconds ?? 60) * 1000,
+      });
+  const housekeeping = deps.housekeeping ?? builtHousekeeping?.service ?? null;
   // Expiry watch (spec 065): the sources, their service and the collect job kind.
+  // The renewal port is built after the host-command port, so the expiry report reads it late.
+  const certHolder: { current: import("@infra-plane/core").CertRenewalPort | null } = {
+    current: null,
+  };
   const builtExpiry = deps.expiry
     ? null
-    : buildExpiry(deps.config, { clock: deps.clock, store: deps.store, inventory });
+    : buildExpiry(deps.config, {
+        clock: deps.clock,
+        store: deps.store,
+        inventory,
+        renewableItems: () => certHolder.current?.targets().map((t) => t.item) ?? [],
+      });
   const expiry = deps.expiry ?? builtExpiry?.service ?? null;
   const monitoring =
     deps.health && (deps.alerts || deps.config.alerts === null)
@@ -268,6 +299,7 @@ export const buildDomainServices = (
           ...(expiry ? { expiry } : {}),
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
+          ...(housekeeping ? { housekeeping } : {}),
         });
   const health = deps.health ?? monitoring?.health?.service ?? null;
   healthRef = health;
@@ -284,6 +316,16 @@ export const buildDomainServices = (
           hostAccess: hostPorts?.hostAccess,
         })
       : deps.hostCommand;
+  // Certificate renewal (spec 111): runs the declared commands over the host-command port.
+  const certRenewal =
+    deps.certRenewalPort === undefined
+      ? buildCertRenewal(deps.config, {
+          clock: deps.clock,
+          hostCommand,
+          expiryFakes: builtExpiry?.fakes ?? [],
+        })
+      : deps.certRenewalPort;
+  certHolder.current = certRenewal;
   const drills = buildDrills(deps.config, {
     store: deps.store,
     clock: deps.clock,
@@ -326,6 +368,7 @@ export const buildDomainServices = (
     backupSkip,
     audit: deps.audit,
     clock: deps.clock,
+    ...(deps.authz ? { authz: deps.authz } : {}),
     adapter: deps.config.hypervisor.kind,
     ...(deployWiring ? { stack: deployWiring.stack } : {}),
     ...(networkWiring ? { network: networkWiring.gate } : {}),
@@ -337,16 +380,19 @@ export const buildDomainServices = (
       ? { backupDefaultStorage: deps.config.backup.vmStorage }
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
+    backupCompress: deps.config.backup.compress,
     ...(deps.config.backup.warnSizeBytes !== null
       ? { backupWarnBytes: deps.config.backup.warnSizeBytes }
       : {}),
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
     ...(storage ? { storage } : {}),
+    ...(housekeeping ? { housekeeping: { housekeeping } } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
+    ...(certRenewal && expiry ? { cert: { port: certRenewal, expiry } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -363,6 +409,7 @@ export const buildDomainServices = (
     monitoring,
     storage,
     builtStorage,
+    housekeeping,
     expiry,
     builtExpiry,
     dependencyWiring,
@@ -372,6 +419,7 @@ export const buildDomainServices = (
     drillJob: drills ? drills.job({ gate, backups }) : null,
     hostPorts,
     hostCommand,
+    certRenewal,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
     provisioning: provisioningWiring,
@@ -418,6 +466,10 @@ export const buildQaService = (
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
+  // Authorization (spec 113): handed in by start-up, or built from the configuration (tests). The
+  // gate below asks it, so it exists before the gate does; the tree it reads is bound afterwards.
+  const builtAuthz = deps.authz ? null : buildAuthorization(deps.config, deps);
+  const authz: AuthorizationService = deps.authz ?? (builtAuthz as BuiltAuthorization).service;
   const catalogHolder: { current: CatalogService | undefined } = deps.catalogHolder ?? {
     current: undefined,
   };
@@ -432,6 +484,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
     storage?: StorageService | null;
+    housekeeping?: HousekeepingService | null;
     expiry?: ExpiryService | null;
     builtExpiry?: BuiltExpiry | null;
     dependencyWiring?: DependencyWiring;
@@ -441,6 +494,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     drillJob?: JobKind | null;
     hostPorts?: BuiltHostPorts | null;
     hostCommand?: import("@infra-plane/core").HostCommandPort | null;
+    certRenewal?: import("@infra-plane/core").CertRenewalPort | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
     provisioning?: ProvisioningWiring | null;
@@ -449,9 +503,10 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
-      : buildDomainServices({ ...deps, catalogHolder, gatewayHolder });
+      : buildDomainServices({ ...deps, authz, catalogHolder, gatewayHolder });
   const runtime = deps.runtime ?? domain.runtime ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
+  const housekeeping = deps.housekeeping ?? domain.housekeeping ?? null;
   const expiry: ExpiryService | undefined = deps.expiry ?? domain.expiry ?? undefined;
   const dependencyWiring =
     deps.dependencyWiring ??
@@ -551,6 +606,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
   const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
   const runbookHostCommand = domain.hostCommand ?? deps.hostCommand ?? null;
+  const certRenewal = deps.certRenewalPort ?? domain.certRenewal ?? null;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -563,6 +619,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           hypervisor: deps.hypervisor,
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
+          ...(housekeeping ? { housekeeping } : {}),
           ...(expiry ? { expiry } : {}),
         });
   const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
@@ -796,8 +853,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     clock: deps.clock,
     runbookMatch: deps.config.runbookMatch,
   });
+  builtAuthz?.bind({
+    inventory: domain.inventory,
+    runtime,
+    catalog: () => catalogRef,
+  });
   const services: AppServices = {
     ...deps,
+    authz,
     sessions: createSessionManager({
       store: deps.store,
       clock: deps.clock,
@@ -812,7 +875,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(housekeeping ? { housekeeping } : {}),
     ...(expiry ? { expiry } : {}),
+    ...(certRenewal ? { certRenewal } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),

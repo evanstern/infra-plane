@@ -134,6 +134,7 @@ const main = async (): Promise<void> => {
     deployRunners,
     monitoring,
     storage,
+    housekeeping,
     builtStorage,
     expiry,
   } = buildDomainServices({
@@ -185,6 +186,7 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(housekeeping ? { housekeeping } : {}),
     ...(expiry ? { expiry } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
@@ -211,6 +213,7 @@ const main = async (): Promise<void> => {
   follower.start();
   health?.start();
   storage?.start();
+  housekeeping?.start();
   alerts?.start();
   const hono = getRequestListener(app.fetch);
 
@@ -250,6 +253,7 @@ const main = async (): Promise<void> => {
     follower.stop();
     health?.stop();
     storage?.stop();
+    housekeeping?.stop();
     alerts?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));

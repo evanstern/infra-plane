@@ -1,5 +1,6 @@
 // Agent keys on the wire (GET/POST /api/agent-keys, POST /api/agent-keys/:id/revoke).
 import { z } from "zod";
+import { authzTierSchema } from "./authorization.js";
 import { EXT_ENTRY_PATTERN } from "./mcp-gateway.js";
 
 export const agentKeySchema = z.object({
@@ -15,6 +16,8 @@ export const agentKeySchema = z.object({
   prRepos: z.array(z.string()).default([]),
   /** The key's tool-set id, or null for the default agent set (spec 078 D3 adds `+ext:` entries). */
   toolSet: z.string().nullable().default(null),
+  /** What the key may do whatever its tool set lists (ADR-0100 decision 5, spec 113 D7). */
+  tier: authzTierSchema.default("destructive"),
 });
 export type AgentKeyView = z.infer<typeof agentKeySchema>;
 
@@ -43,8 +46,14 @@ export const createAgentKeyRequestSchema = z.object({
     .array(z.string().regex(EXT_ENTRY_PATTERN, "ext:* or ext:<server>"))
     .max(50)
     .optional(),
+  /** The key's tier; omitted means `read-only` (spec 113 D7). */
+  tier: authzTierSchema.optional(),
 });
 export type CreateAgentKeyRequest = z.infer<typeof createAgentKeyRequestSchema>;
 
 /** `:id` of POST /api/agent-keys/:id/revoke. */
 export const agentKeyIdParamSchema = z.object({ id: z.string().min(1) });
+
+/** PUT /api/agent-keys/:id/tier. */
+export const setAgentKeyTierRequestSchema = z.object({ tier: authzTierSchema });
+export type SetAgentKeyTierRequest = z.infer<typeof setAgentKeyTierRequestSchema>;

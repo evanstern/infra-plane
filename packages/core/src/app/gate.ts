@@ -15,9 +15,11 @@ import {
   type BackupEstimateView,
   type BackupPlanDisks,
   type BlastRadiusView,
+  isCertRenewPlanAction,
   isDrillPlanAction,
   isExtPlanAction,
   isHostCommandPlanAction,
+  isHousekeepingPlanAction,
   isIacPlanAction,
   isNetworkPlanAction,
   isStackPlanAction,
@@ -26,12 +28,14 @@ import {
   type PlanWarning,
 } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
+import { actorKeyOf } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
 import { newId } from "../domain/ids.js";
 import {
   applyRefusal,
   effectiveStatus,
   GateError,
+  isCertRenewalTarget,
   isDrillTarget,
   isExtTarget,
   isHostCommandTarget,
@@ -39,6 +43,7 @@ import {
   isLive,
   isMountTarget,
   isNetworkTarget,
+  isNodeTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -58,15 +63,26 @@ import {
   type TaskLogRecord,
   taskLogId,
 } from "../domain/task-log.js";
+import type { AuthzAction, AuthzContext } from "../ports/authorization.js";
 import { credentialAudit, type IssuedCredential } from "../ports/credential-broker.js";
 import { isPortError } from "../ports/errors.js";
-import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
+import type {
+  BackupCompress,
+  HypervisorAction,
+  HypervisorPort,
+  TaskRef,
+  Vm,
+  VmRef,
+} from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { planResourceKey, resourceKeyOfInput } from "./authz/resources.js";
+import type { AuthorizationService } from "./authz/service.js";
 import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js";
 import type { BackupSkipService } from "./backups/skip-list.js";
 import { type CredentialService, CredentialsUnavailableError } from "./credentials/service.js";
+import { type CertGateOptions, createCertFamily } from "./gate-cert.js";
 import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import { createExtFamily, type ExtGateOptions } from "./gate-ext.js";
@@ -80,6 +96,7 @@ import type {
 import { timeoutParam } from "./gate-family.js";
 import { createHostFamily, type HostGateOptions } from "./gate-host.js";
 import { createHostCommandFamily, type HostCommandGateOptions } from "./gate-host-command.js";
+import { createHousekeepingFamily, type HousekeepingGateOptions } from "./gate-housekeeping.js";
 import { createIacFamily, type IacGateOptions } from "./gate-iac.js";
 import { createNetworkFamily, type NetworkGateOptions } from "./gate-network.js";
 import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
@@ -116,7 +133,13 @@ export interface ApprovalRecord extends StoredRecord {
   readonly via?: ApprovalVia;
   /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
   readonly overriddenWarnings?: readonly string[];
+  /** The proposer approved their own destructive plan because no other approver exists. */
+  readonly selfApproved?: true;
+  readonly selfApprovedReason?: string;
 }
+
+/** Why a self-approval was allowed (ADR-0100 decision 6). */
+export const SELF_APPROVAL_REASON = "no other approver";
 
 interface TargetCounterRecord extends StoredRecord {
   readonly target: Readonly<Record<string, unknown>>;
@@ -165,6 +188,8 @@ export interface GateOptions {
   readonly backupStepDeadlineMs?: number;
   /** Target storage of a `vm.backup` plan that names none (IP_BACKUP_VM_STORAGE). */
   readonly backupDefaultStorage?: string;
+  /** Default compression of a `vm.backup` plan that names none (IP_BACKUP_COMPRESS, spec 107). */
+  readonly backupCompress?: BackupCompress;
   /**
    * The skip list (spec 081): a `vm.backup` plan is refused when a listed disk of the VM has no
    * false `backup` option. Absent: no entries.
@@ -208,6 +233,10 @@ export interface GateOptions {
   readonly ext?: ExtGateOptions;
   /** Runbook host commands (spec 119); absent: `host.command` is refused as unsupported. */
   readonly hostCommand?: HostCommandGateOptions;
+  /** Hypervisor host housekeeping (spec 110); absent: `node.updates.refresh` is refused as unsupported. */
+  readonly housekeeping?: HousekeepingGateOptions;
+  /** Certificate renewal (spec 111); absent: `cert.renew` is refused as unsupported. */
+  readonly cert?: CertGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -221,6 +250,11 @@ export interface GateOptions {
   readonly credentials?: Pick<CredentialService, "issue" | "revoke">;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
+  /**
+   * The authorization service (spec 113). With roles enforced the gate asks it on plan, approve,
+   * reject and apply; absent, or under `legacy`, the gate's own rules apply unchanged.
+   */
+  readonly authz?: AuthorizationService;
 }
 
 /** Merges the radii of several targets into one: entries once each, the first target names it. */
@@ -264,6 +298,11 @@ export interface Gate {
     opts?: DecisionOptions,
   ): Promise<PlanRecord>;
   applyChange(caller: GateCaller, id: string, opts?: { waitSec?: number }): Promise<PlanRecord>;
+  /**
+   * True when this person proposed the pending destructive plan and no other approver exists, so
+   * their approval would be a self-approval (ADR-0100 decision 6). False under `legacy`.
+   */
+  isSoleApprover(actor: Actor, plan: PlanRecord): Promise<boolean>;
   taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<ServedTaskLogPage>;
   /** Start-up recovery: plans left applying become applied / unknown. Returns how many. */
   recover(): Promise<number>;
@@ -303,6 +342,10 @@ const lastBackupText = (target: { hasPrevious: boolean; lastSizeBytes: number | 
     ? "The size of the newest backup is not known."
     : `The newest backup is ${formatSize(target.lastSizeBytes)}.`;
 };
+
+/** The compression phrase of a backup plan's expected result (spec 107). */
+const compressText = (c: BackupCompress): string =>
+  c === "none" ? "uncompressed" : `compressed with ${c}`;
 
 /** The warning code of a backup estimated above the limit (spec 081 D9). */
 export const BACKUP_TOO_BIG = "backup.too-big";
@@ -483,6 +526,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
+      case "cert.renew":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -564,7 +609,12 @@ export const createGate = (opts: GateOptions): Gate => {
           throw new GateError("bad-input", "mode must be snapshot");
         }
         const storage = backupStorageParam(raw.storage);
-        const p = storage === undefined ? { mode } : { storage, mode };
+        const compress = backupCompressParam(raw.compress);
+        const p = {
+          ...(storage === undefined ? {} : { storage }),
+          mode,
+          ...(compress === undefined ? {} : { compress }),
+        };
         return { params: p, steps: [], checks: [], snapshotName: null, snapshotNames: null };
       }
     }
@@ -577,6 +627,14 @@ export const createGate = (opts: GateOptions): Gate => {
         "bad-input",
         "storage must be a storage id: letters, digits, . - _, at most 100 characters",
       );
+    }
+    return v;
+  };
+
+  const backupCompressParam = (v: unknown): BackupCompress | undefined => {
+    if (v === undefined) return undefined;
+    if (v !== "zstd" && v !== "gzip" && v !== "lzo" && v !== "none") {
+      throw new GateError("bad-input", "compress must be one of zstd, gzip, lzo, none");
     }
     return v;
   };
@@ -605,7 +663,9 @@ export const createGate = (opts: GateOptions): Gate => {
         "no backup storage is known for this VM: name one in the plan or set a default storage",
       );
     }
-    const p = { storage, mode: "snapshot" as const };
+    const compress =
+      (prepared.params.compress as BackupCompress | undefined) ?? opts.backupCompress ?? "zstd";
+    const p = { storage, mode: "snapshot" as const, compress };
     return {
       prepared: {
         params: p,
@@ -636,6 +696,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
+      case "cert.renew":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -730,6 +792,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
       isHostCommandTarget(plan.target) ||
+      isNodeTarget(plan.target) ||
+      isCertRenewalTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
@@ -760,6 +824,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
+      case "cert.renew":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -790,7 +856,12 @@ export const createGate = (opts: GateOptions): Gate => {
       case "snapshot.delete":
         return hypervisor.deleteSnapshot(ref, { name: p.name as string, ...w });
       case "vm.backup":
-        return hypervisor.backup(ref, { storage: p.storage as string, mode: "snapshot", ...w });
+        return hypervisor.backup(ref, {
+          storage: p.storage as string,
+          mode: "snapshot",
+          compress: p.compress as BackupCompress,
+          ...w,
+        });
     }
   };
 
@@ -996,6 +1067,48 @@ export const createGate = (opts: GateOptions): Gate => {
     }
   };
 
+  // ---- authorization (spec 113) -----------------------------------------------------------
+
+  /** Asks the authorization service; throws `authz.denied`. A no-op under `legacy` or without it. */
+  const authorize = async (
+    actor: Actor,
+    action: AuthzAction,
+    resource: string,
+    context: AuthzContext,
+  ): Promise<void> => {
+    const authz = opts.authz;
+    if (!authz?.enforcing) return;
+    const d = await authz.check(actor, action, resource, { effect: "change", ...context });
+    if (d.decision === "deny") throw authz.refusal(action, resource, d);
+  };
+
+  /** Destructive per the plan's own hint, or risky per the risk table (ADR-0041). */
+  const isDestructive = (plan: PlanRecord): boolean =>
+    plan.destructive || (opts.risk ?? RISKY_ACTIONS)[plan.action] === true;
+
+  const planContext = async (
+    plan: PlanRecord,
+    actor: Actor,
+    approving = false,
+  ): Promise<AuthzContext> => {
+    const destructive = isDestructive(plan);
+    const proposedBySelf = actorKeyOf(plan.requestedBy) === actorKeyOf(actor);
+    const base: AuthzContext = {
+      effect: "change",
+      destructive,
+      reversible: !destructive,
+      proposedBySelf,
+    };
+    // ADR-0100 decision 6: the second-person rule holds only while another approver exists.
+    if (approving && destructive && proposedBySelf && opts.authz?.enforcing) {
+      return {
+        ...base,
+        otherApprovers: await opts.authz.otherApprovers(actor, planResourceKey(plan)),
+      };
+    }
+    return base;
+  };
+
   // ---- operations -------------------------------------------------------------------------
 
   const decide = async (
@@ -1010,6 +1123,18 @@ export const createGate = (opts: GateOptions): Gate => {
       throw new GateError("not-operator", "only an operator can approve or reject a plan");
     }
     const plan = await withExpiry(await load(id));
+    await authorize(
+      actor,
+      decision === "approve" ? "plan.approve" : "plan.reject",
+      planResourceKey(plan),
+      await planContext(plan, actor, decision === "approve"),
+    );
+    // A destructive plan its proposer approves, because no other approver exists (ADR-0100 D6).
+    const selfApproved =
+      decision === "approve" &&
+      opts.authz?.enforcing === true &&
+      isDestructive(plan) &&
+      actorKeyOf(plan.requestedBy) === actorKeyOf(actor);
     // ADR-0022 item 8: a destructive plan is approved on the plan page only.
     if (decision === "approve" && decisionOpts.via === "chat" && plan.destructive) {
       throw new GateError("bad-input", "a destructive plan can be approved only on the plan page");
@@ -1052,6 +1177,7 @@ export const createGate = (opts: GateOptions): Gate => {
       decidedAt: iso(),
       ...(decisionOpts.via === undefined ? {} : { via: decisionOpts.via }),
       ...(warnings.length > 0 ? { overriddenWarnings: warnings.map((w) => w.code) } : {}),
+      ...(selfApproved ? { selfApproved: true, selfApprovedReason: SELF_APPROVAL_REASON } : {}),
     };
     const next = {
       ...plan,
@@ -1088,7 +1214,9 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("route.") &&
       !action.startsWith("iac.") &&
       !action.startsWith("dns.") &&
-      !action.startsWith("ext."),
+      !action.startsWith("ext.") &&
+      !action.startsWith("node.") &&
+      !action.startsWith("cert."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -1174,6 +1302,8 @@ export const createGate = (opts: GateOptions): Gate => {
         case "iac.apply":
         case "ext.call":
         case "host.command":
+        case "node.updates.refresh":
+        case "cert.renew":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -1203,7 +1333,7 @@ export const createGate = (opts: GateOptions): Gate => {
           break;
         }
         case "vm.backup":
-          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)} ${estimateText(backupEstimate)}`;
+          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode, ${compressText(prepared.params.compress as BackupCompress)}; the VM keeps running. ${lastBackupText(backupTarget)} ${estimateText(backupEstimate)}`;
           break;
       }
       const counter = await ensureCounter(vmCounter(vmid));
@@ -1292,6 +1422,10 @@ export const createGate = (opts: GateOptions): Gate => {
     ...(opts.iac ? [createIacFamily(kit, opts.iac)] : []),
     ...(opts.ext ? [createExtFamily(kit, opts.ext)] : []),
     ...(opts.hostCommand ? [createHostCommandFamily(kit, opts.hostCommand)] : []),
+    ...(opts.housekeeping
+      ? [createHousekeepingFamily(kit, { ...opts.housekeeping, adapter })]
+      : []),
+    ...(opts.cert ? [createCertFamily(kit, opts.cert)] : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -1299,6 +1433,12 @@ export const createGate = (opts: GateOptions): Gate => {
     if (found) return found;
     if (action.startsWith("drill.")) {
       throw new GateError("unsupported", "restore drills are not configured");
+    }
+    if (action === "cert.renew") {
+      throw new GateError(
+        "unsupported",
+        "certificate renewal is off (set IP_CERT_RENEWAL); docs/cert-renewal.md",
+      );
     }
     if (action === "host.command") {
       throw new GateError(
@@ -1317,6 +1457,12 @@ export const createGate = (opts: GateOptions): Gate => {
     }
     if (action.startsWith("iac.")) {
       throw new GateError("unsupported", "applying IaC changes is not configured");
+    }
+    if (action.startsWith("node.")) {
+      throw new GateError(
+        "unsupported",
+        "host housekeeping is not configured (set IP_HOUSEKEEPING)",
+      );
     }
     if (action.startsWith("ext.")) {
       throw new GateError("unsupported", "pass-through tools are not configured");
@@ -1355,7 +1501,9 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillTarget(target) ||
       isMountTarget(target) ||
       isExtTarget(target) ||
-      isHostCommandTarget(target)
+      isHostCommandTarget(target) ||
+      isNodeTarget(target) ||
+      isCertRenewalTarget(target)
     ) {
       return null;
     }
@@ -1389,6 +1537,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacPlanAction(action) ||
       isExtPlanAction(action) ||
       isHostCommandPlanAction(action) ||
+      isHousekeepingPlanAction(action) ||
+      isCertRenewPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1406,7 +1556,9 @@ export const createGate = (opts: GateOptions): Gate => {
       isNetworkTarget(t) ||
       isIacTarget(t) ||
       isExtTarget(t) ||
-      isHostCommandTarget(t)
+      isHostCommandTarget(t) ||
+      isNodeTarget(t) ||
+      isCertRenewalTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {
@@ -1443,6 +1595,10 @@ export const createGate = (opts: GateOptions): Gate => {
           "only an operator's runbook run can plan a host command",
         );
       }
+      await authorize(caller.actor, "plan.propose", resourceKeyOfInput(input), {
+        effect: "change",
+        reversible: true,
+      });
       const id = newId("plan");
       const risky = risk[action] === true;
       if (risky) guardable(action);
@@ -1505,6 +1661,14 @@ export const createGate = (opts: GateOptions): Gate => {
       return { items, nextCursor: res.nextCursor };
     },
 
+    async isSoleApprover(actor, plan) {
+      if (!opts.authz?.enforcing || actor.kind !== "operator" || plan.status !== "pending") {
+        return false;
+      }
+      if (!isDestructive(plan) || actorKeyOf(plan.requestedBy) !== actorKeyOf(actor)) return false;
+      return (await opts.authz.otherApprovers(actor, planResourceKey(plan))) === 0;
+    },
+
     approve: (actor, displayName, id, planVersion, o) =>
       decide("approve", actor, displayName, id, planVersion, o),
     reject: (actor, displayName, id, planVersion, o) =>
@@ -1516,6 +1680,10 @@ export const createGate = (opts: GateOptions): Gate => {
       // A host command changes a host: an operator applies it (ADR-0075).
       if (isHostCommandPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply a host command");
+      }
+      // A renewal runs commands on a host: an operator applies it (ADR-0094).
+      if (isCertRenewPlanAction(plan.action) && caller.actor.kind !== "operator") {
+        throw new GateError("not-operator", "only an operator can apply a certificate renewal");
       }
       // A deploy changes a host: an operator applies it. An agent may plan one, never apply it.
       if (isStackPlanAction(plan.action) && caller.actor.kind !== "operator") {
@@ -1529,6 +1697,12 @@ export const createGate = (opts: GateOptions): Gate => {
       if (isIacPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply IaC changes");
       }
+      await authorize(
+        caller.actor,
+        "plan.apply",
+        planResourceKey(plan),
+        await planContext(plan, caller.actor),
+      );
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;
 

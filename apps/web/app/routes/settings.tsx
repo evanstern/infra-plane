@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
@@ -13,7 +13,9 @@ import { ExpiryWindowsSection } from "~/components/settings/expiry-windows-secti
 import { HostAccessSection } from "~/components/settings/host-access-section";
 import { McpServersSection } from "~/components/settings/mcp-servers-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
+import { PeopleAccessSection } from "~/components/settings/people-access-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
+import { getAuthzMe } from "~/lib/api";
 import { type AssistantMode, applyAssistantMode } from "~/lib/assistant-mode";
 import { applyThemeChoice, type ThemeChoice } from "~/lib/theme";
 import { settingsView } from "~/lib/views";
@@ -102,6 +104,14 @@ export function AssistantModeSetting({ initial }: { initial: AssistantMode }) {
 // Later cards add their sections here (sources, models, routing).
 export default function SettingsPage() {
   const root = useRouteLoaderData<typeof rootLoader>("root");
+  // Settings belong to owners (ADR-0100 D6): everyone else sees why, and only Appearance.
+  const [owner, setOwner] = useState<boolean | null>(null);
+  useEffect(() => {
+    getAuthzMe().then(
+      (me) => setOwner(me.settings),
+      () => setOwner(true),
+    );
+  }, []);
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Settings</h1>
@@ -116,17 +126,31 @@ export default function SettingsPage() {
           <AssistantModeSetting initial={root?.assistantMode ?? "docked"} />
         </CardContent>
       </Card>
-      <HostAccessSection csrf={root?.csrf ?? null} />
+      {owner === false ? (
+        <p role="status" className="text-sm text-muted-foreground" data-slot="settings-owner-only">
+          The other settings are managed by owners. Ask an owner if something needs changing.
+        </p>
+      ) : null}
+      {owner === true ? <SettingsForOwners csrf={root?.csrf ?? null} /> : null}
+    </section>
+  );
+}
+
+function SettingsForOwners({ csrf }: { csrf: string | null }) {
+  return (
+    <>
+      <PeopleAccessSection csrf={csrf} />
+      <HostAccessSection csrf={csrf} />
       <CredentialsSection />
-      <BackupSkipSection csrf={root?.csrf ?? null} />
-      <McpServersSection csrf={root?.csrf ?? null} />
-      <NotificationsSection csrf={root?.csrf ?? null} />
-      <ExpiryWindowsSection csrf={root?.csrf ?? null} />
+      <BackupSkipSection csrf={csrf} />
+      <McpServersSection csrf={csrf} />
+      <NotificationsSection csrf={csrf} />
+      <ExpiryWindowsSection csrf={csrf} />
       <AgentRuntimesSettings />
       <LogsSettings />
       <StorageSettings />
       <EnginesLinkSection />
       <AnswerQualitySection />
-    </section>
+    </>
   );
 }

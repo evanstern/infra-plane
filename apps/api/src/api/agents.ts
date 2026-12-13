@@ -17,6 +17,7 @@
 // GET  /api/agents/reports/:id            → AgentReportView            (agent.report.get)
 // POST /api/agents/reports { sections? }  → 201 AgentReportView        (agent.report.write; the
 //      last seven days, written now. The schedule's job writes the same report on its cadence.)
+
 import {
   type AgentReportList,
   type AgentReportView,
@@ -43,6 +44,7 @@ import {
   agentReportListView,
   agentReportView,
   agentRuntimeView,
+  filterAgentRuns,
   GateError,
   investigateSubject,
   listRunPullRequests,
@@ -50,6 +52,7 @@ import {
   runView,
 } from "@infra-plane/core";
 import { Hono } from "hono";
+import { allowOf } from "../auth/authorize.js";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { asRecord, parseInput, readBody } from "./input.js";
@@ -140,7 +143,7 @@ export const agentRoutes = (): Hono<ApiEnv> => {
         ...(query.cursor ? { cursor: query.cursor } : {}),
       });
       return c.json({
-        runs: page.items.map(runSummaryView),
+        runs: await filterAgentRuns(page.items.map(runSummaryView), allowOf(c)),
         nextCursor: page.nextCursor,
       } as DeepReadonly<RunList>);
     });

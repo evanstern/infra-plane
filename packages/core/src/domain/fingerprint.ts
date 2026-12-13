@@ -2,6 +2,7 @@
 // immediately before the claim; apply is refused unless every field matches.
 // Both captures MUST come from HypervisorPort.getVm: list reads may omit fields (for example a
 // null configDigest), and mixing the two reads would make every plan look drifted.
+import type { NodeRefreshFingerprint } from "@infra-plane/contracts";
 import type { Vm, VmStatus } from "../ports/hypervisor.js";
 import type { MountState, ProbedMount } from "../ports/mount-probe.js";
 import type { Workload } from "../ports/workload-runtime.js";
@@ -248,6 +249,36 @@ export const hostCommandDriftFields = (
   return HOST_COMMAND_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };
 
+/**
+ * Fingerprint of a `cert.renew` plan (spec 111): the expiry item's not-after as the expiry watch
+ * last read it, a hash of the renew and reload argv lists, the timeout, the account's user and the
+ * per-target counter. A certificate renewed elsewhere since the plan moves not-after: drift.
+ */
+export interface CertRenewalFingerprint {
+  readonly notAfter: string;
+  readonly commandsSha256: string;
+  readonly timeoutSec: number;
+  readonly account: string;
+  readonly targetCounter: number;
+}
+
+export const CERT_RENEWAL_DRIFT_FIELDS = [
+  "notAfter",
+  "commandsSha256",
+  "timeoutSec",
+  "account",
+  "targetCounter",
+] as const satisfies readonly (keyof CertRenewalFingerprint)[];
+
+/** Names of the drift fields that differ; an entry or item that is gone (null) is ["missing"]. */
+export const certRenewalDriftFields = (
+  planned: CertRenewalFingerprint,
+  current: CertRenewalFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return CERT_RENEWAL_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
 /** What a plan's fingerprint can be. */
 export type PlanFingerprint =
   | Fingerprint
@@ -259,7 +290,9 @@ export type PlanFingerprint =
   | NetworkFingerprint
   | IacFingerprint
   | ExtFingerprint
-  | HostCommandFingerprint;
+  | HostCommandFingerprint
+  | NodeRefreshFingerprint
+  | CertRenewalFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
   "pendingHash",
@@ -333,4 +366,21 @@ export const workloadDriftFields = (
 ): string[] => {
   if (current === null) return ["missing"];
   return WORKLOAD_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+export type { NodeRefreshFingerprint };
+
+export const NODE_REFRESH_DRIFT_FIELDS = [
+  "pendingHash",
+  "pending",
+  "targetCounter",
+] as const satisfies readonly (keyof NodeRefreshFingerprint)[];
+
+/** Names of the drift fields that differ; a node that cannot be read (null) is ["missing"]. */
+export const nodeRefreshDriftFields = (
+  planned: NodeRefreshFingerprint,
+  current: NodeRefreshFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return NODE_REFRESH_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };

@@ -3,7 +3,6 @@
 // loopback with strict host keys. No other host is contacted.
 import { createServer } from "node:net";
 import { isNetworkError, NetworkError } from "@infra-plane/core";
-import { utils } from "ssh2";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createSshManagedDir,
@@ -11,6 +10,7 @@ import {
   type SftpSession,
   type SshFileTargetConfig,
 } from "../src/index.js";
+import { fixedEd25519Key } from "./support/fixed-keys.js";
 import {
   blobOf,
   clientKey,
@@ -304,7 +304,7 @@ describe("ssh managed-directory transport (ssh2 against a local SFTP server)", (
   it("maps a refused key to auth and a closed port to unreachable", async () => {
     running = await startSftp();
     const t = createSshManagedDir({
-      target: target(running.port, { privateKey: utils.generateKeyPairSync("ed25519").private }),
+      target: target(running.port, { privateKey: fixedEd25519Key(0x33).private }),
       dir: D,
       prefix: "ip-",
       readFile: () => known(running?.port ?? 0, hostKey.public),

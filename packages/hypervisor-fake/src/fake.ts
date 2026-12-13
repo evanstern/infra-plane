@@ -772,7 +772,12 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     },
     backup: async (ref, o) => {
       note(o);
-      const vm = act(ref, { kind: "vm.backup", storage: o.storage, mode: o.mode });
+      const vm = act(ref, {
+        kind: "vm.backup",
+        storage: o.storage,
+        mode: o.mode,
+        compress: o.compress,
+      });
       return startTask("backup", () => {
         const at = clock();
         const sizeBytes = vm.diskMax;
@@ -785,6 +790,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
           outcome: "ok",
           sizeBytes: Math.floor(sizeBytes / 5),
           verification: null,
+          compress: o.compress,
         });
       });
     },

@@ -11,6 +11,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { Link } from "react-router";
+import { RenewButton } from "~/components/expiry/renew-links";
 import { daysLeftText, KIND_LABEL } from "~/lib/expiry";
 import { entityHref, entityLabel } from "~/lib/health";
 
@@ -39,6 +40,7 @@ export function ItemsTable({
   /** The Health tab is already on the entity, so it leaves the column out. */
   showEntity?: boolean;
 }) {
+  const canRenew = items.some((i) => i.renewable === true);
   return (
     <div className="relative overflow-x-auto">
       <Table aria-label="Expiry items">
@@ -51,6 +53,7 @@ export function ItemsTable({
             <TableHead>Days left</TableHead>
             <TableHead>State</TableHead>
             <TableHead>Last read</TableHead>
+            {canRenew ? <TableHead>Renew</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -71,6 +74,13 @@ export function ItemsTable({
                 <StatusBadge family="Expiry" state={i.state} stale={stale(i, nowMs)} />
               </TableCell>
               <TableCell className="tabular-nums">{formatAgo(i.readAt, nowMs)}</TableCell>
+              {canRenew ? (
+                <TableCell>
+                  {i.renewable === true && i.kind === "certificate" ? (
+                    <RenewButton itemId={i.id} subject={i.subject} />
+                  ) : null}
+                </TableCell>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>

@@ -88,6 +88,7 @@ export const PLAN_WORDS: Readonly<Record<PlanAction, PlanWords>> = {
   },
   // The command text is never echoed; the row names the host it ran on.
   "host.command": { label: "command", main: (i) => quoted(i.target?.name) },
+  "node.updates.refresh": { label: "update-list refresh" },
   "route.sync": { label: "route sync", main: (i) => quoted(i.params.proxy) },
   "dns.sync": { label: "DNS sync", main: (i) => quoted(i.params.dns) },
   "iac.apply": {
@@ -102,6 +103,7 @@ export const PLAN_WORDS: Readonly<Record<PlanAction, PlanWords>> = {
       return server !== null && tool !== null ? clip(`${server}.${tool}`) : tool;
     },
   },
+  "cert.renew": { label: "certificate renewal", main: (i) => quoted(i.target?.name) },
 };
 
 export const isPlanAction = (v: unknown): v is PlanAction =>

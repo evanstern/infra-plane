@@ -18,6 +18,7 @@ import type {
 import type { z } from "zod";
 import type { Actor, AuditVia } from "../../domain/audit.js";
 import type { KeepRule } from "../../domain/safety-snapshots.js";
+import type { CertRenewalPort } from "../../ports/cert-renewal.js";
 import type { ForgeChangePort } from "../../ports/forge-change.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { KnowledgeStorePort } from "../../ports/knowledge-store.js";
@@ -27,6 +28,7 @@ import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
+import type { AuthorizationService } from "../authz/service.js";
 import type { BackupSkipService } from "../backups/skip-list.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
@@ -43,6 +45,7 @@ import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
 import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
+import type { HousekeepingService } from "../housekeeping/service.js";
 import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { ImageUpdatesService } from "../image-updates/service.js";
@@ -67,6 +70,8 @@ export interface OperationServices {
   readonly store: RecordStorePort;
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
+  /** The authorization service (spec 113); absent in tests that predate it: nothing is checked. */
+  readonly authz?: AuthorizationService;
   readonly clock: () => Date;
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
@@ -82,6 +87,8 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The expiry service; present when an expiry source is configured (spec 065). */
   readonly expiry?: ExpiryService;
+  /** The certificate renewal port; present when IP_CERT_RENEWAL is configured (spec 111). */
+  readonly certRenewal?: CertRenewalPort;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
@@ -104,6 +111,8 @@ export interface OperationServices {
   readonly coverage?: CoverageService;
   /** The storage service; present when storage is configured (spec 060). */
   readonly storage?: StorageService;
+  /** The host housekeeping service; present when `IP_HOUSEKEEPING` is set (spec 110). */
+  readonly housekeeping?: HousekeepingService;
   /** The drift service; present when a desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
   /** The scheduled drift checks; present when a desired-state source or an IaC workspace is configured (spec 073). */
@@ -441,6 +450,15 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
    */
   readonly settledLink?: (result: O) => { readonly href: string; readonly label: string } | null;
   readonly audit?: OperationAudit<I, O>;
+  /**
+   * Lists only (spec 113 D9c): drops from a result what the caller may not read. `allow` answers
+   * for one entity key; null asks about an item that names no entity. An operation without it that
+   * names no entity is a read of the whole estate and needs an unscoped read.
+   */
+  readonly scopeFilter?: (
+    result: O,
+    allow: (entityKey: string | null) => Promise<boolean>,
+  ) => Promise<O>;
   run(ctx: OperationContext, input: I): Promise<O>;
 }
 

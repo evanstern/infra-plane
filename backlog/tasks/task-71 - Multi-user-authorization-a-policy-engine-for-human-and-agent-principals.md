@@ -1,10 +1,11 @@
 ---
 id: TASK-71
 title: 'Multi-user authorization: a policy engine for human and agent principals'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:00Z'
+updated_date: '2026-12-12T21:56:00Z'
 labels:
   - placeholder
   - roadmap
@@ -40,4 +41,8 @@ ordinal: 70000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on the Policy page in the user menu, and on the plan page as who may approve (docs/design/product/SPEC.md sections 12, 14.6). Until it lands the product is designed for one operator. No design-system additions.
+
+Lane D wave 4. Evan's W4-OC-2 picks 2026-12-12 20:52Z: Cedar embedded; roles scoped to resources; owner and operators approve, proposer can't approve own destructive plan. ADR-0100 (Accepted on those picks), spec 113 (specs/113-authorization).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->

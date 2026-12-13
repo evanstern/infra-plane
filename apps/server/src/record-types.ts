@@ -47,4 +47,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "runbook-run",
   "host-command-run",
   "credential",
+  "authz-binding",
+  "authz-person",
 ];

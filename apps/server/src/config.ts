@@ -4,9 +4,13 @@
 import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
+  type AuthzBindingInput,
   alertsConfigSchema,
+  authzBindingInputSchema,
   type BackupSkipEntry,
   backupSkipFileSchema,
+  type CertRenewalEntry,
+  certRenewalFileSchema,
   DEPENDENCY_SOURCES,
   ENGINE_NAME_RESERVED,
   type ExpiryConfigFile,
@@ -128,6 +132,14 @@ export type ExpiryConfig =
       readonly source: "file";
       readonly file: string;
       readonly settings: ExpiryConfigFile;
+    };
+/** Certificate renewal (spec 111): none, the demo's fake renewal, or a deployment file. */
+export type CertRenewalConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly entries: readonly CertRenewalEntry[];
     };
 /** Alerts and detectors (spec 059): none, the demo's fake notifier and senders, or a file. */
 export type AlertsSettings =
@@ -458,6 +470,15 @@ export type IacConfig =
       readonly terraform: IacTerraformSettings;
     };
 
+/** Hypervisor host housekeeping (spec 110): where the reads come from and the check thresholds. */
+export interface HousekeepingConfig {
+  readonly source: "proxmox" | "fake";
+  /** A disk at or above this percent of rated life used is degraded. */
+  readonly wearoutPct: number;
+  /** A security update pending longer than this many days degrades the updates check. */
+  readonly securityGraceDays: number;
+}
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -472,6 +493,13 @@ export interface Config {
     readonly operatorGroup: string | undefined;
     readonly operatorSubjects: readonly string[];
     readonly allowInsecureHttp: boolean;
+  };
+  /** Who may do what (spec 113): the engine, deployment policies and bindings to seed. */
+  readonly authz: {
+    readonly engine: "legacy" | "cedar";
+    /** Policy text from IP_AUTHZ_POLICY_FILE, named by its file name only. */
+    readonly policies: readonly { readonly name: string; readonly text: string }[];
+    readonly bindings: readonly AuthzBindingInput[];
   };
   readonly planTtlMinutes: number;
   /** Seconds a successful read is written to the audit log once per key; 0 writes all (IP_AUDIT_READ_WINDOW_SEC). */
@@ -609,6 +637,8 @@ export interface Config {
   readonly mcpUpstreams: McpUpstreamsConfig | null;
   /** Storage health (spec 060). Null when neither IP_STORAGE nor IP_STORAGE_FILE is set. */
   readonly storage: StorageConfig | null;
+  /** Hypervisor host housekeeping (spec 110). Null when IP_HOUSEKEEPING is unset. */
+  readonly housekeeping: HousekeepingConfig | null;
   /** Expiry watch (spec 065). Null when neither IP_EXPIRY nor IP_EXPIRY_FILE is set. */
   readonly expiry: ExpiryConfig | null;
   /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
@@ -620,6 +650,11 @@ export interface Config {
    * demo) or null (off: a command cell cannot run).
    */
   readonly runbookCommands: "ssh" | "fake" | null;
+  /**
+   * Certificate renewal (spec 111, ADR-0094): `file` (the entries of IP_CERT_RENEWAL_FILE, run over
+   * the host-command port), `fake` (the demo) or null (off: no Renew is offered).
+   */
+  readonly certRenewal: CertRenewalConfig | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
   /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
@@ -657,6 +692,8 @@ export interface Config {
     readonly proofMaxAgeDays: number;
     /** Default target storage for `vm.backup`. */
     readonly vmStorage: string | undefined;
+    /** Default compression of a `vm.backup` plan (spec 107). */
+    readonly compress: "zstd" | "gzip" | "lzo" | "none";
     /** Path of the skip list file (spec 081); null when none is configured. */
     readonly skipFile: string | null;
     /** The skip file's entries: the baseline the app's records overlay. Empty without a file. */
@@ -993,6 +1030,19 @@ const schema = z.object({
   IP_MCP_UPSTREAMS_FILE: optional,
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
+  IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
+  IP_HOUSEKEEPING_WEAROUT_PCT: z.coerce
+    .number({ error: "must be a whole percent from 1 to 100" })
+    .int({ error: "must be a whole percent from 1 to 100" })
+    .min(1, { error: "must be a whole percent from 1 to 100" })
+    .max(100, { error: "must be a whole percent from 1 to 100" })
+    .default(80),
+  IP_HOUSEKEEPING_SECURITY_GRACE_DAYS: z.coerce
+    .number({ error: "must be a whole number of days from 0 to 365" })
+    .int({ error: "must be a whole number of days from 0 to 365" })
+    .min(0, { error: "must be a whole number of days from 0 to 365" })
+    .max(365, { error: "must be a whole number of days from 0 to 365" })
+    .default(7),
   IP_EXPIRY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_EXPIRY_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
@@ -1000,6 +1050,8 @@ const schema = z.object({
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
+  IP_CERT_RENEWAL: z.enum(["fake", "file"], { error: 'must be "fake" or "file"' }).optional(),
+  IP_CERT_RENEWAL_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
@@ -1064,6 +1116,10 @@ const schema = z.object({
     .default(30),
   IP_BACKUP_VM_STORAGE: optional,
   IP_BACKUP_SKIP_FILE: optional,
+  // Authorization (spec 113): the engine, extra policies and seed bindings.
+  IP_AUTHZ: z.enum(["legacy", "cedar"], { error: "must be legacy or cedar" }).default("legacy"),
+  IP_AUTHZ_POLICY_FILE: optional,
+  IP_AUTHZ_BINDINGS_FILE: optional,
   IP_BACKUP_FLEECING_STORAGE: z
     .string()
     .trim()
@@ -1071,6 +1127,11 @@ const schema = z.object({
       error: "must be a storage id: letters, digits, . - _, at most 100 characters",
     })
     .optional(),
+  IP_BACKUP_COMPRESS: z
+    .enum(["zstd", "gzip", "lzo", "none"], {
+      error: "must be one of zstd, gzip, lzo, none (see docs/backups.md)",
+    })
+    .default("zstd"),
   IP_BACKUP_WARN_SIZE_GB: z.coerce
     .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
     .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
@@ -3285,6 +3346,37 @@ const readStorageFile = (
 };
 
 /**
+ * Parses and checks the certificate renewal file (spec 111 R3). JSON `{ "entries": [...] }`. Problems
+ * name the file, the entry and the rule, and point at docs/cert-renewal.md; they never echo a
+ * command argument. Whether an entry's item is one the expiry watch reports, and whether its host is
+ * a host-access entity, is checked per call, not here.
+ */
+const readCertRenewalFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): readonly CertRenewalEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_CERT_RENEWAL_FILE: ${file}: ${where}${msg} (see docs/cert-renewal.md)`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = certRenewalFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length > 0 ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  return problems.length > start ? null : parsed.data.entries;
+};
+
+/**
  * Parses and checks the expiry watch file (spec 065 D12). JSON. Problems name the file, the entry
  * and the rule, and point at docs/expiry.md; never a credential. A Tailscale API key is named by
  * an environment variable that must be set.
@@ -3701,6 +3793,42 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       problems.push(`IP_BACKUP_SKIP_FILE: ${skipFile}: the file ${why}`);
     }
   }
+  const authzPolicies: { name: string; text: string }[] = [];
+  const authzBindings: AuthzBindingInput[] = [];
+  if (e.IP_AUTHZ_POLICY_FILE !== undefined) {
+    if (e.IP_AUTHZ === "legacy") {
+      problems.push("IP_AUTHZ_POLICY_FILE: needs IP_AUTHZ=cedar");
+    } else {
+      try {
+        authzPolicies.push({
+          name: e.IP_AUTHZ_POLICY_FILE.split("/").pop() ?? "policies.cedar",
+          text: read(e.IP_AUTHZ_POLICY_FILE),
+        });
+      } catch {
+        problems.push(`IP_AUTHZ_POLICY_FILE: ${e.IP_AUTHZ_POLICY_FILE}: the file cannot be read`);
+      }
+    }
+  }
+  if (e.IP_AUTHZ_BINDINGS_FILE !== undefined) {
+    if (e.IP_AUTHZ === "legacy") {
+      problems.push("IP_AUTHZ_BINDINGS_FILE: needs IP_AUTHZ=cedar");
+    } else {
+      const file = e.IP_AUTHZ_BINDINGS_FILE;
+      try {
+        const parsedBindings = z.array(authzBindingInputSchema).safeParse(JSON.parse(read(file)));
+        if (parsedBindings.success) authzBindings.push(...parsedBindings.data);
+        else {
+          for (const issue of parsedBindings.error.issues) {
+            const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+            problems.push(`IP_AUTHZ_BINDINGS_FILE: ${file}: ${where}${issue.message}`);
+          }
+        }
+      } catch (err) {
+        const why = err instanceof SyntaxError ? "is not valid JSON" : "cannot be read";
+        problems.push(`IP_AUTHZ_BINDINGS_FILE: ${file}: the file ${why}`);
+      }
+    }
+  }
   let runtime: RuntimeConfig | null = null;
   const runtimeFile = e.IP_RUNTIME_HOSTS_FILE;
   if (e.IP_RUNTIME !== undefined && runtimeFile !== undefined) {
@@ -3720,6 +3848,28 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
         pollSeconds: e.IP_RUNTIME_POLL_SECONDS,
       };
     }
+  }
+  let housekeeping: HousekeepingConfig | null = null;
+  if (e.IP_HOUSEKEEPING === "proxmox") {
+    if (e.IP_HYPERVISOR !== "proxmox") {
+      problems.push(
+        "IP_HOUSEKEEPING: proxmox needs IP_HYPERVISOR=proxmox (it reuses its connection); see docs/host-housekeeping.md",
+      );
+    }
+    housekeeping = {
+      source: "proxmox",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
+  } else if (e.IP_HOUSEKEEPING === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_HOUSEKEEPING: fake is not allowed when NODE_ENV=production");
+    }
+    housekeeping = {
+      source: "fake",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
   }
   let media: MediaConfig | null = null;
   const mediaFile = e.IP_MEDIA_FILE;
@@ -3853,6 +4003,40 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       );
     }
     runbookCommands = "ssh";
+  }
+  let certRenewal: CertRenewalConfig | null = null;
+  const certMode = e.IP_CERT_RENEWAL ?? (e.IP_CERT_RENEWAL_FILE !== undefined ? "file" : undefined);
+  if (certMode === "fake") {
+    if (e.IP_CERT_RENEWAL_FILE !== undefined) {
+      problems.push("IP_CERT_RENEWAL: fake is not allowed together with IP_CERT_RENEWAL_FILE");
+    }
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_CERT_RENEWAL: fake is not allowed when NODE_ENV=production");
+    }
+    if (expiry?.source !== "fake") {
+      problems.push(
+        "IP_CERT_RENEWAL: fake needs IP_EXPIRY=fake (it renews the demo's certificate)",
+      );
+    }
+    certRenewal = { source: "fake" };
+  } else if (certMode === "file") {
+    const certFile = e.IP_CERT_RENEWAL_FILE;
+    if (certFile === undefined) {
+      problems.push("IP_CERT_RENEWAL: file needs IP_CERT_RENEWAL_FILE; docs/cert-renewal.md");
+    } else {
+      if (expiry === null) {
+        problems.push(
+          "IP_CERT_RENEWAL: file needs the expiry watch (IP_EXPIRY_FILE); docs/cert-renewal.md",
+        );
+      }
+      if (runbookCommands === null) {
+        problems.push(
+          "IP_CERT_RENEWAL: file needs IP_RUNBOOK_COMMANDS=ssh (a renewal runs as the host's runbook account); docs/cert-renewal.md",
+        );
+      }
+      const entries = readCertRenewalFile(certFile, read, problems);
+      if (entries) certRenewal = { source: "file", file: certFile, entries };
+    }
   }
   let drill: DrillConfig | null = null;
   let drillArchive: DrillArchiveConfig | null = null;
@@ -4247,11 +4431,13 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       operatorSubjects: e.IP_OIDC_OPERATOR_SUBJECTS,
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
+    authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
     auditReadWindowSec: e.IP_AUDIT_READ_WINDOW_SEC,
     timeZone: e.IP_TIMEZONE,
     hypervisor,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
+    housekeeping,
     media,
     llm,
     akashic,
@@ -4276,6 +4462,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     alerts,
     hygiene,
     runbookCommands,
+    certRenewal,
     drill,
     drillArchive,
     safetySnapshots: {
@@ -4314,6 +4501,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       skipEntries,
       warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
       fleecingStorage: e.IP_BACKUP_FLEECING_STORAGE,
+      compress: e.IP_BACKUP_COMPRESS,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };

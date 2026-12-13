@@ -11,6 +11,7 @@
     "@infra-plane/agent-runtime-paperclip": "workspace:*",
     "@infra-plane/alerts-intake": "workspace:*",
     "@infra-plane/api": "workspace:*",
+    "@infra-plane/authz-cedar": "workspace:*",
     "@infra-plane/backup-archive": "workspace:*",
     "@infra-plane/backup-hypervisor": "workspace:*",
     "@infra-plane/catalog-akashic": "workspace:*",

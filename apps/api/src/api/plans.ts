@@ -12,6 +12,7 @@
 //
 // Every call is audited once by `audited` (./audited.ts): succeeded, refused (a GateError, with its
 // reason) or failed. The gate itself audits only the apply lifecycle (intent and outcome).
+
 import {
   type DeepReadonly,
   isHostCommandPlanAction,
@@ -32,6 +33,7 @@ import {
   type ApprovalRecord,
   type AuditEntry,
   auditEntryJson,
+  filterPlans,
   GateError,
   isFinal,
   planJson,
@@ -39,6 +41,8 @@ import {
 } from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { allowOf } from "../auth/authorize.js";
+import { operatorActor } from "../auth/session.js";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { asRecord, parseInput, readBody } from "./input.js";
@@ -85,12 +89,17 @@ export const planRoutes = (): Hono<ApiEnv> => {
               params: b.params ?? {},
             },
           }
-        : b.action === "drill.cleanup"
+        : b.action === "cert.renew"
           ? {
-              target: { drillTarget: asRecord(b.params).targetId ?? null },
+              target: { item: asRecord(b.params).item ?? null },
               args: { action: b.action, params: b.params ?? {} },
             }
-          : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
+          : b.action === "drill.cleanup"
+            ? {
+                target: { drillTarget: asRecord(b.params).targetId ?? null },
+                args: { action: b.action, params: b.params ?? {} },
+              }
+            : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
       async (actor, produced) => {
         const input = parseInput(planChangeRequestSchema, raw);
         // A host command is planned only by a runbook run, never from a bare request (ADR-0075).
@@ -113,7 +122,7 @@ export const planRoutes = (): Hono<ApiEnv> => {
         );
         produced.planId = plan.id;
         // A workload plan's entry carries the plan's own target (stack included), as approve does.
-        if (workload) produced.target = { ...plan.target };
+        if (workload || plan.action === "cert.renew") produced.target = { ...plan.target };
         return c.json(planJson(plan) satisfies DeepReadonly<PlanView>, 201);
       },
     );
@@ -133,7 +142,7 @@ export const planRoutes = (): Hono<ApiEnv> => {
         { limit: 50, ...(query.cursor ? { cursor: query.cursor } : {}) },
       );
       return c.json({
-        plans: res.items.map(planJson),
+        plans: await filterPlans(res.items.map(planJson), allowOf(c)),
         nextCursor: res.nextCursor,
       } satisfies DeepReadonly<PlanPage>);
     });
@@ -157,6 +166,7 @@ export const planRoutes = (): Hono<ApiEnv> => {
         ...planJson(plan),
         approval: approval ? { ...approval, createdAt: isoOf(approval.createdAt) } : null,
         rawChange: planRawChange(plan),
+        soleApprover: await gate.isSoleApprover(operatorActor(c.get("session")), plan),
         trail: trail.items.map(auditEntryJson),
       } satisfies DeepReadonly<PlanDetailView>);
     });
@@ -181,7 +191,7 @@ export const planRoutes = (): Hono<ApiEnv> => {
             : { overrideWarnings: asRecord(raw).overrideWarnings }),
         },
       },
-      async (actor) => {
+      async (actor, produced) => {
         parseInput(planIdParamSchema, c.req.param());
         const { planVersion, via, overrideWarnings } = parseInput(planDecisionRequestSchema, raw);
         const opts = {
@@ -189,11 +199,21 @@ export const planRoutes = (): Hono<ApiEnv> => {
           ...(overrideWarnings === undefined || decision === "reject" ? {} : { overrideWarnings }),
         };
         const session = c.get("session");
-        const { gate } = c.get("services");
+        const { gate, store } = c.get("services");
         const plan =
           decision === "approve"
             ? await gate.approve(actor, session.displayName, id, planVersion, opts)
             : await gate.reject(actor, session.displayName, id, planVersion, opts);
+        // A self-approval (ADR-0100 decision 6) is flagged in the audit entry with its reason.
+        if (decision === "approve" && plan.approvalId) {
+          const approval = await store.get<ApprovalRecord>("approval", plan.approvalId);
+          if (approval?.selfApproved === true) {
+            produced.args = {
+              selfApproved: true,
+              reason: approval.selfApprovedReason ?? "no other approver",
+            };
+          }
+        }
         return c.json(planJson(plan) satisfies DeepReadonly<PlanView>);
       },
     );

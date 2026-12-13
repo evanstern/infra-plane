@@ -152,6 +152,9 @@
       "path": "packages/identity-fake"
     },
     {
+      "path": "packages/authz-cedar"
+    },
+    {
       "path": "packages/llm-openai"
     },
     {

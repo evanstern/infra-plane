@@ -1,11 +1,11 @@
 ---
 id: TASK-112
 title: 'Restore drills: scope the token with a resource pool'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T02:54:00Z'
-updated_date: '2026-12-12T10:12:00Z'
+updated_date: '2026-12-13T03:23:00Z'
 labels:
   - debt
 dependencies: []
@@ -38,3 +38,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Two drills in a row are proven against the fixture. The pool rule was checked against the Proxmox VE 8.4 source on a real host. A drill on the real host with the pool is still to do: it needs the pool and its rights, which the operator must approve.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged and live in production since 2026-12-12. The first drills and backups on the real host are tests 14 to 16 of the live test plan.
+<!-- SECTION:FINAL_SUMMARY:END -->

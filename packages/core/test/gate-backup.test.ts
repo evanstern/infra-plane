@@ -45,11 +45,11 @@ describe("vm.backup plan", () => {
     const p = await plan(h);
     expect(p.action).toBe("vm.backup");
     expect(p.destructive).toBe(false);
-    expect(p.params).toEqual({ storage: "store1", mode: "snapshot" });
+    expect(p.params).toEqual({ storage: "store1", mode: "snapshot", compress: "zstd" });
     expect(p.steps).toHaveLength(1);
     expect(p.steps[0]).toMatchObject({
       kind: "vm.backup",
-      params: { storage: "store1", mode: "snapshot" },
+      params: { storage: "store1", mode: "snapshot", compress: "zstd" },
     });
     expect(p.expectedResult).toContain("web");
     expect(p.expectedResult).toContain("101");
@@ -109,6 +109,37 @@ describe("vm.backup plan", () => {
     expect(await codeOf(plan(c))).toBe("precheck-failed");
   });
 
+  it("compress: zstd by default, the config default next, the plan's own param first (spec 107 SC2)", async () => {
+    const a = withBackups({ backupDefaultStorage: "store1" });
+    expect((await plan(a)).params.compress).toBe("zstd");
+    const b = withBackups({ backupDefaultStorage: "store1", backupCompress: "gzip" });
+    expect((await plan(b)).params.compress).toBe("gzip");
+    expect((await plan(b, 101, { compress: "lzo" })).params.compress).toBe("lzo");
+    expect((await plan(b, 101, { compress: "none" })).params.compress).toBe("none");
+  });
+
+  it("compress: the mode is in the step, and a bad value is bad-input (spec 107 SC2)", async () => {
+    const h = withBackups({ backupDefaultStorage: "store1" });
+    const p = await plan(h, 101, { compress: "lzo" });
+    expect(p.steps[0]?.params).toMatchObject({ compress: "lzo" });
+    const q = await plan(h, 101, { compress: "none" });
+    expect(q.steps[0]?.params).toMatchObject({ compress: "none" });
+    for (const bad of ["bzip2", "", 7, "ZSTD"]) {
+      expect(await codeOf(plan(h, 101, { compress: bad }))).toBe("bad-input");
+    }
+  });
+
+  it("compress: the expected result names the mode, or says uncompressed (spec 107 SC3)", async () => {
+    const h = withBackups({ backupDefaultStorage: "store1" });
+    expect((await plan(h)).expectedResult).toContain("compressed with zstd");
+    expect((await plan(h, 101, { compress: "gzip" })).expectedResult).toContain(
+      "compressed with gzip",
+    );
+    const none = (await plan(h, 101, { compress: "none" })).expectedResult;
+    expect(none).toContain("uncompressed");
+    expect(none).not.toContain("compressed with");
+  });
+
   it("refuses bad params with bad-input", async () => {
     const h = withBackups({ backupDefaultStorage: "store1" });
     expect(await codeOf(plan(h, 101, { storage: 7 }))).toBe("bad-input");
@@ -162,9 +193,17 @@ describe("vm.backup apply", () => {
       {
         action: "backup",
         ref: { node: "node-a", vmid: 101 },
-        args: { storage: "store1", mode: "snapshot" },
+        args: { storage: "store1", mode: "snapshot", compress: "zstd" },
       },
     ]);
+  });
+
+  it("calls the hypervisor with the resolved compression mode (spec 107)", async () => {
+    const h = withBackups({ backupDefaultStorage: "store1", backupCompress: "gzip" });
+    h.hv.script({ runs: 1 });
+    const p = await planApproved(h, "vm.backup", 101, { compress: "none" });
+    await h.gate.applyChange(opCaller, p.id);
+    expect(h.hv.calls[0]?.args).toMatchObject({ compress: "none" });
   });
 
   it("captures the task log", async () => {

@@ -22,6 +22,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "vm.backup": "Back up the VM to a backup storage",
   "host.patch": "Install pending package updates on the VM",
   "host.command": "Run a shell command on the host",
+  "cert.renew": "Renew the certificate by running its declared commands on the host",
   "stack.deploy": "Deploy the stack",
   "stack.rollback": "Roll the stack back to an earlier revision",
 };
@@ -251,14 +252,21 @@ const stepMessageOf = (plan: PlanDetail, step: PlanDetail["steps"][number]): str
 };
 
 /**
- * The summary line of a `vm.backup` plan (FR-021): the VM, the storage, the mode and what the
+ * The summary line of a `vm.backup` plan (FR-021): the VM, the storage, the mode, the compression and what the
  * newest backup weighed. The size comes from the plan's expected result, which the gate writes.
  */
 export function backupSummary(plan: PlanDetail): string {
   const storage =
     typeof plan.params.storage === "string" ? plan.params.storage : "the default storage";
   const mode = typeof plan.params.mode === "string" ? plan.params.mode : "snapshot";
-  return `Back up ${targetLabel(plan)} to ${storage}, ${mode} mode`;
+  const compress = plan.params.compress;
+  const compression =
+    compress === "none"
+      ? ", uncompressed"
+      : typeof compress === "string"
+        ? `, compressed with ${compress}`
+        : "";
+  return `Back up ${targetLabel(plan)} to ${storage}, ${mode} mode${compression}`;
 }
 
 // Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
@@ -279,7 +287,7 @@ const targetLabel = (plan: PlanDetail) =>
     ? `${plan.target.workloadName} (on ${plan.target.host})`
     : plan.target.kind === "stack"
       ? `${plan.target.stack} (on ${plan.target.host})`
-      : plan.target.kind === "mount" || plan.target.kind === "ext"
+      : plan.target.kind === "mount" || plan.target.kind === "ext" || plan.target.kind === "node"
         ? plan.target.name
         : plan.target.kind === "drill"
           ? `${plan.target.name} (drill target ${plan.target.targetId})`
@@ -701,6 +709,10 @@ export function PlanCard({
                   </>
                 ) : null}
               </span>
+            ) : plan.target.kind === "node" ? (
+              <span data-slot="node-target">
+                hypervisor node <span className="font-mono">{plan.target.node}</span>
+              </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
             ) : plan.target.kind === "ext" ? (
@@ -714,6 +726,13 @@ export function PlanCard({
                 host <span className="font-mono">{plan.target.entity}</span>, as the account{" "}
                 <span className="font-mono">{plan.target.account}</span>, for a runbook run. The
                 exact command is shown below. infra-plane cannot undo it.
+              </span>
+            ) : plan.target.kind === "cert-renewal" ? (
+              <span data-slot="cert-renewal-target">
+                certificate <span className="font-mono">{plan.target.name}</span>, renewed on host{" "}
+                <span className="font-mono">{plan.target.entity}</span> as the account{" "}
+                <span className="font-mono">{plan.target.account}</span>. The exact commands are
+                shown below. infra-plane cannot undo it.
               </span>
             ) : plan.target.kind === "network" ? (
               <>
@@ -905,6 +924,15 @@ export function PlanCard({
                 <dt className="text-fg-muted">Timeout</dt>
                 <dd className="font-mono">{plan.fingerprint.timeoutSec} s</dd>
               </>
+            ) : "commandsSha256" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Expires</dt>
+                <dd className="font-mono">{plan.fingerprint.notAfter}</dd>
+                <dt className="text-fg-muted">Commands</dt>
+                <dd className="font-mono">{plan.fingerprint.commandsSha256.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Account</dt>
+                <dd className="font-mono">{plan.fingerprint.account}</dd>
+              </>
             ) : "argsSha256" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Tool</dt>
@@ -960,7 +988,9 @@ export function PlanCard({
                         ? "tool's offer"
                         : "commandSha256" in plan.fingerprint
                           ? "command or account"
-                          : "VM"}{" "}
+                          : "commandsSha256" in plan.fingerprint
+                            ? "certificate's expiry or the renewal commands"
+                            : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

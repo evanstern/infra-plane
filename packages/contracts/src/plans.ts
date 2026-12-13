@@ -2,6 +2,11 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
+import {
+  certRenewalFingerprintSchema,
+  certRenewalPlanTargetSchema,
+  isCertRenewPlanAction,
+} from "./cert-renewal.js";
 import { blastRadiusSchema } from "./dependencies.js";
 import {
   deployPreviewSchema,
@@ -14,6 +19,12 @@ import {
   hostCommandPlanTargetSchema,
   isHostCommandPlanAction,
 } from "./host-command.js";
+import {
+  HOUSEKEEPING_NODE_PATTERN,
+  isHousekeepingPlanAction,
+  nodePlanTargetSchema,
+  nodeRefreshFingerprintSchema,
+} from "./host-housekeeping.js";
 import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
 import { extFingerprintSchema, extPlanTargetSchema, isExtPlanAction } from "./mcp-gateway.js";
 import {
@@ -57,6 +68,8 @@ export const PLAN_ACTIONS = [
   "iac.apply",
   "ext.call",
   "host.command",
+  "node.updates.refresh",
+  "cert.renew",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -99,10 +112,19 @@ export type VmStatus = z.infer<typeof vmStatusSchema>;
 
 const params = z.record(z.string(), z.unknown());
 
-/** Params of a `vm.backup` plan: the target storage and the mode (snapshot keeps the VM running). */
+/** Compression of a VM backup (spec 107): hypervisor-neutral names. */
+export const BACKUP_COMPRESS_MODES = ["zstd", "gzip", "lzo", "none"] as const;
+export const backupCompressSchema = z.enum(BACKUP_COMPRESS_MODES);
+export type BackupCompress = z.infer<typeof backupCompressSchema>;
+
+/**
+ * Params of a `vm.backup` plan: the target storage, the mode (snapshot keeps the VM running) and
+ * the compression (absent: the deployment's default, zstd unless IP_BACKUP_COMPRESS says otherwise).
+ */
 export const vmBackupParamsSchema = z.object({
   storage: z.string().min(1).optional(),
   mode: z.literal("snapshot").optional(),
+  compress: backupCompressSchema.optional(),
 });
 export type VmBackupParams = z.infer<typeof vmBackupParamsSchema>;
 
@@ -155,6 +177,8 @@ export const planTargetSchema = z.union([
   iacPlanTargetSchema,
   extPlanTargetSchema,
   hostCommandPlanTargetSchema,
+  nodePlanTargetSchema,
+  certRenewalPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -207,6 +231,8 @@ export const planFingerprintSchema = z.union([
   iacFingerprintSchema,
   extFingerprintSchema,
   hostCommandFingerprintSchema,
+  nodeRefreshFingerprintSchema,
+  certRenewalFingerprintSchema,
 ]);
 
 /**
@@ -304,6 +330,10 @@ export const approvalSchema = z.object({
   via: approvalViaSchema.optional(),
   /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
   overriddenWarnings: z.array(z.string()).optional(),
+  /** True when the proposer approved their own destructive plan because no other approver exists. */
+  selfApproved: z.literal(true).optional(),
+  /** Why the self-approval was allowed; present with `selfApproved`. */
+  selfApprovedReason: z.string().optional(),
 });
 export type ApprovalView = z.infer<typeof approvalSchema>;
 
@@ -311,6 +341,11 @@ export const planDetailSchema = planSchema.extend({
   approval: approvalSchema.nullable(),
   /** The raw change of the plan; absent until the API serves it. */
   rawChange: planRawChangeSchema.optional(),
+  /**
+   * True when the signed-in person proposed this pending destructive plan and no other approver
+   * exists: their approval is recorded as a self-approval (ADR-0100 decision 6).
+   */
+  soleApprover: z.boolean().optional(),
   trail: z.array(auditEntrySchema),
 });
 export type PlanDetailView = z.infer<typeof planDetailSchema>;
@@ -420,6 +455,44 @@ export const refinePlanChange = (
     }
     if (v.host === undefined) {
       ctx.addIssue({ code: "custom", path: ["host"], message: `host is required for ${v.action}` });
+    }
+  } else if (isHousekeepingPlanAction(v.action)) {
+    // A package-list refresh names its hypervisor node in params (spec 110); no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.node, not ${k}`,
+        });
+      }
+    }
+    const node = v.params?.node;
+    if (typeof node !== "string" || !HOUSEKEEPING_NODE_PATTERN.test(node)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "node"],
+        message: `${v.action} takes params.node: the hypervisor node name`,
+      });
+    }
+  } else if (isCertRenewPlanAction(v.action)) {
+    // A renewal names the expiry item in params.item (spec 111); no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.item (an expiry item id), not ${k}`,
+        });
+      }
+    }
+    const item = v.params?.item;
+    if (typeof item !== "string" || item.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "item"],
+        message: `${v.action} takes params.item, the expiry item to renew`,
+      });
     }
   } else if (isExtPlanAction(v.action)) {
     // A pass-through call names its server and tool in params (spec 078 D5); no VM, host or workload.
