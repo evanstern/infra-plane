@@ -8,8 +8,8 @@
 The dependency map (spec 055) shows what runs on what. The documents about those entities live in
 the context sources and the service catalog. TASK-80 puts them in one browsable view: an entity,
 what is around it, and the documents about all of it. The three open choices (graph source, how a
-document names its entity, focus) are on operator decision card W5-OC-1; the decisions below are
-the recommendations, built as written (ADR-0125).
+document names its entity, focus) were put to the operator by decision cards (W5-OC-1). He picked
+the recommendations on 2026-12-13; the decisions below are those picks (ADR-0125).
 
 ## Design decisions
 

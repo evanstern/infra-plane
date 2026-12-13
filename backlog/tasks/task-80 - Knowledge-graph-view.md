@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:23:03Z'
+updated_date: '2026-12-13T06:23:59Z'
 labels:
   - roadmap
   - slice
@@ -44,4 +44,8 @@ ordinal: 79000
 Product design (TASK-96): Lives in the Estate map view: the dependency map of TASK-47 with documents added (docs/design/product/SPEC.md section 14.3). Uses the structured-graph rendering of the diagram block (TASK-95); no model-written diagrams.
 
 Built on spec 132 / ADR-0125. Open: operator card W5-OC-1 (recommendation built). AC 7 open: store-postgres tests need Docker (not available here) and the e2e spec was not run locally. Follow-up card TASK-152 (Akashic adapter).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+2026-12-13: Evan picked all three W5-OC-1 recommendations (our map + optional engine graphs; declared links + search hints; one entity, expand by click). The follow-up card is TASK-153, not TASK-152 (152 belongs to lane A).
 <!-- SECTION:NOTES:END -->

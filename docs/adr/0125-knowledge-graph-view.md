@@ -16,9 +16,9 @@ graph (design research feature A12). Three questions were open on the card: wher
 from (the card asked whether a context engine's own graph is reused rather than rebuilt), how a
 document is tied to an entity, and what the view shows at a time.
 
-Operator decision card W5-OC-1 holds the three choices. It was still open when this was built; the
-choices below are the orchestrator's recommendations, built as written. The orchestrator updates
-this note when the card is answered.
+The operator chose on 2026-12-13, by decision cards (W5-OC-1): "Our map, engine graphs optional",
+"Declared links, search as hints" and "One entity, expand by click". All three match the
+recommendations this was built on.
 
 ## Decision
 
