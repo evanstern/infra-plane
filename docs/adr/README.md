@@ -80,4 +80,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0102](0102-group-approvers-by-signed-in-members.md)   | A group counts as an approver only through its signed-in members (amends 0100)                        | Accepted           |
 | [0115](0115-adopter-manifest.md)                       | An adopter manifest replaces the non-secret variables and files; secrets never in it                  | Accepted           |
 | [0116](0116-starting-an-agent-run-is-a-record.md)      | Starting an agent run is a record with its own mark (settles 0022 item 9)                             | Accepted           |
+| [0120](0120-network-discovery-and-source-of-truth.md)  | Network discovery and source-of-truth sync are ports; scans and adoption are gated plans              | Accepted           |
 | [0121](0121-learned-baselines-and-metrics-history.md)  | Learned activity baselines read history in place; own hourly rollups only as a fallback (amends 0030) | Accepted           |
+| [0125](0125-knowledge-graph-view.md)                   | The knowledge graph view is the dependency map with documents added, behind its own port              | Accepted           |
+| [0126](0126-household-status-page.md)                  | A household status page: a household role, four plain states, operator-written reasons                | Accepted           |

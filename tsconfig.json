@@ -89,6 +89,18 @@
       "path": "packages/secrets-vaultwarden"
     },
     {
+      "path": "packages/discovery-fake"
+    },
+    {
+      "path": "packages/discovery-pihole"
+    },
+    {
+      "path": "packages/discovery-nmap"
+    },
+    {
+      "path": "packages/sot-netbox"
+    },
+    {
       "path": "packages/expiry-fake"
     },
     {

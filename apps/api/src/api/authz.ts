@@ -49,6 +49,7 @@ export const authzRoutes = (): Hono<ApiEnv> => {
       enforcing: authz?.enforcing ?? false,
       settings,
       canChange: roles.includes("owner") || roles.includes("operator"),
+      householdOnly: authz ? await authz.householdOnly(actor) : false,
     } satisfies AuthzMe);
   });
 

@@ -102,7 +102,14 @@ test.describe("header", () => {
 
     await page.getByRole("button", { name: /Account menu/ }).click();
     const items = page.getByRole("menuitem");
-    await expect(items).toHaveText(["Audit", "Secrets", "Agent keys", "Settings", "Sign out"]);
+    await expect(items).toHaveText([
+      "Audit",
+      "Secrets",
+      "Agent keys",
+      "Household status",
+      "Settings",
+      "Sign out",
+    ]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
   });

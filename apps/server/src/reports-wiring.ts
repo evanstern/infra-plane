@@ -11,6 +11,7 @@ import {
   createAuditEventSource,
   createBackupEventSource,
   createDeployEventSource,
+  createDiscoveryEventSource,
   createEngineEventSource,
   createImageUpdatesEventSource,
   createIncidentEventSource,
@@ -45,6 +46,7 @@ export const buildTimeline = (
   provisioning?: Pick<ProvisioningService, "list" | "listApplies">,
   imageUpdates?: Pick<ImageUpdatesService, "bumps">,
   engines?: Pick<ContextEngineService, "stateChanges">,
+  discovery = false,
 ): TimelineService =>
   createTimelineService({
     sources: [
@@ -59,6 +61,7 @@ export const buildTimeline = (
       ...(provisioning ? [createProvisioningEventSource(provisioning)] : []),
       ...(imageUpdates ? [createImageUpdatesEventSource(imageUpdates)] : []),
       ...(engines ? [createEngineEventSource(engines)] : []),
+      ...(discovery ? [createDiscoveryEventSource(store)] : []),
     ],
     decorate: createIncidentGrouper(store),
     // An agent's row shows its key's label (spec 099 D5); a key no longer listed keeps its id.

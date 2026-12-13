@@ -11,7 +11,7 @@ const ok = (input: unknown) => planChangeRequestSchema.safeParse(input).success;
 
 describe("node.updates.refresh on the wire", () => {
   it("is the last plan action", () => {
-    expect(PLAN_ACTIONS.at(-2)).toBe("node.updates.refresh");
+    expect(PLAN_ACTIONS.at(-5)).toBe("node.updates.refresh");
   });
 
   it("takes params.node and nothing at the top level", () => {

@@ -19,6 +19,8 @@ export const DEPLOY_PREVIEW_KINDS = [
   "host-command",
   // The cert.renew family (spec 111): the host, account, timeout and exact argv lists.
   "cert-renewal",
+  // The network.scan plan (spec 129): the subnet, the probes and the traffic they send.
+  "network-scan",
 ] as const;
 export const deployPreviewKindSchema = z.enum(DEPLOY_PREVIEW_KINDS);
 export type DeployPreviewKind = z.infer<typeof deployPreviewKindSchema>;

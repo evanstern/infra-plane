@@ -1,5 +1,6 @@
-// Demo catalog for the fake runtime's stacks (`createDemoRuntimes`): three services (the proxy declares it routes to the shop), one whose stack
-// holds an unpinned image and one that expects no backup.
+// Demo catalog for the fake runtime's stacks (`createDemoRuntimes`): four services (the proxy
+// declares it routes to the shop), one whose stack holds an unpinned image and one that expects no
+// backup. The shop, the proxy and local DNS are marked for the household status page (spec 133).
 import type { CatalogEntryInput } from "@infra-plane/core";
 
 export const demoCatalogEntries = (): CatalogEntryInput[] => [
@@ -12,6 +13,11 @@ export const demoCatalogEntries = (): CatalogEntryInput[] => [
     backup: { expected: "subject", subject: "service:shop" },
     notes: "",
     dependsOn: [],
+    household: {
+      show: true,
+      name: "The family shop",
+      description: "Where the family orders things online.",
+    },
   },
   {
     name: "proxy",
@@ -22,6 +28,11 @@ export const demoCatalogEntries = (): CatalogEntryInput[] => [
     backup: { expected: "none", reason: "Stateless; rebuilt from its Compose file." },
     notes: "",
     dependsOn: [{ service: "shop", label: "routes to" }],
+    household: {
+      show: true,
+      name: "Web gateway",
+      description: "How the family reaches the sites.",
+    },
   },
   {
     name: "dns",
@@ -32,6 +43,7 @@ export const demoCatalogEntries = (): CatalogEntryInput[] => [
     backup: { expected: "none", reason: "Records come from the repository." },
     notes: "",
     dependsOn: [],
+    household: { show: true, name: "Network names" },
   },
   {
     name: "scratch",

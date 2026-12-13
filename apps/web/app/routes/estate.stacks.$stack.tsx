@@ -169,6 +169,7 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
     <div className="space-y-6">
       <EntityFrame
         kind="stack"
+        mapKey={`stack:${key}`}
         base={base}
         shown={tabs}
         breadcrumb={[

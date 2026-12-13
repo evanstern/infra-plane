@@ -44,6 +44,8 @@ export interface FxVm {
   disks: Record<string, { volume: string; sizeGiB: number }>;
   /** Bytes the guest agent reports as used; absent: PVE reports 0 (spec 106). */
   diskUsed?: number;
+  /** What the guest agent's `network-get-interfaces` answers; absent: the agent is not running (spec 129). */
+  agentInterfaces?: readonly Record<string, unknown>[];
 }
 
 interface FxTask {
@@ -92,6 +94,7 @@ const seedVms = (): FxVm[] => {
     // A linked clone of the template 107: its disk names the base volume (spec 076, R5).
     vm(102, "stopped-vm", {
       status: "stopped",
+      extraConfig: { net0: "virtio=02:00:00:00:10:02,bridge=vmbr0" },
       disks: {
         scsi0: {
           // Built at run time: the deny-list rejects a literal VM-name-shaped string (ADR-0002).
@@ -100,7 +103,28 @@ const seedVms = (): FxVm[] => {
         },
       },
     }),
-    vm(103, "ignores-shutdown", { ignoresShutdown: true }),
+    vm(103, "ignores-shutdown", {
+      ignoresShutdown: true,
+      extraConfig: {
+        net0: "virtio=02:00:00:00:10:03,bridge=vmbr0",
+        net1: "e1000=02:00:00:00:10:13,bridge=vmbr1",
+      },
+      agentInterfaces: [
+        {
+          name: "lo",
+          "hardware-address": "00:00:00:00:00:00",
+          "ip-addresses": [{ "ip-address": "127.0.0.1", "ip-address-type": "ipv4" }],
+        },
+        {
+          name: "eth0",
+          "hardware-address": "02:00:00:00:10:03",
+          "ip-addresses": [
+            { "ip-address": "192.0.2.13", "ip-address-type": "ipv4" },
+            { "ip-address": "fe80::1", "ip-address-type": "ipv6" },
+          ],
+        },
+      ],
+    }),
     vm(104, "no-snapshot-storage", { snapshotFeature: false }),
     vm(105, "memory-blocked", { extraConfig: { "amd-sev": "type=std" } }),
     vm(106, "locked-vm", { lock: "backup" }),
@@ -817,6 +841,11 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         });
       }
       if (rest === "config") return reply(res, configOf(v));
+      if (rest === "agent/network-get-interfaces") {
+        return v.agentInterfaces
+          ? reply(res, { result: v.agentInterfaces })
+          : fail(res, 500, "QEMU guest agent is not running");
+      }
       if (rest === "rrddata") {
         const frame = query.get("timeframe") ?? "";
         const count = { hour: 60, day: 48, week: 56, month: 1440 }[frame];

@@ -20,6 +20,7 @@ export const toCatalogRecord = (entry: CatalogEntry): CatalogRecord => ({
   backup: entry.backup ? { ...entry.backup } : null,
   notes: entry.notes,
   dependsOn: (entry.dependsOn ?? []).map((d) => ({ service: d.service, label: d.label })),
+  ...(entry.household ? { household: { ...entry.household } } : {}),
   version: entry.version,
   updatedAt: entry.updatedAt.toISOString(),
   updatedBy: entry.updatedBy,

@@ -20,6 +20,7 @@ import {
   type AuthzTier,
   type AuthzValidation,
   ESTATE_RESOURCE,
+  HOUSEHOLD_RESOURCE,
   SETTINGS_RESOURCE,
 } from "../../ports/authorization.js";
 import type { Identity } from "../../ports/identity.js";
@@ -135,8 +136,19 @@ export interface AuthorizationService {
    * be listed). Agent keys never count.
    */
   otherApprovers(actor: Actor, resource: string): Promise<number>;
-  /** True when the actor holds any binding, so a scope-filtered list may be served to them. */
+  /**
+   * True when the actor holds a binding that is not the household role, so a scope-filtered list
+   * may be served to them. A household person is refused every list (ADR-0126).
+   */
   mayList(actor: Actor): Promise<boolean>;
+  /**
+   * True when the actor may read the household status page (ADR-0126): a household binding, or
+   * any other binding (an operator or viewer sees the page too). Always true for a signed-in
+   * person under `legacy`, where every operator may do everything.
+   */
+  canViewHousehold(actor: Actor): Promise<boolean>;
+  /** True when the actor holds the household role and no other: the web app shows them /status only. */
+  householdOnly(actor: Actor): Promise<boolean>;
   /** The roles the actor holds anywhere (every operator is an owner under `legacy`). */
   rolesOf(actor: Actor): Promise<AuthzRole[]>;
   listBindings(): Promise<AuthzBinding[]>;
@@ -181,8 +193,14 @@ export class AuthzInputError extends Error {
 export const isAuthzTier = (v: unknown): v is AuthzTier =>
   (AUTHZ_TIERS as readonly unknown[]).includes(v);
 
-const roleNeeded = (action: AuthzAction): string =>
-  action === "read" ? "viewer" : action === "settings.manage" ? "owner" : "operator";
+const roleNeeded = (action: AuthzAction, resource?: string): string =>
+  resource === HOUSEHOLD_RESOURCE
+    ? "household"
+    : action === "read"
+      ? "viewer"
+      : action === "settings.manage"
+        ? "owner"
+        : "operator";
 
 const toBinding = (r: BindingRecord): AuthzBinding => ({
   id: r.id,
@@ -297,7 +315,9 @@ export const createAuthorizationService = (
     }
     const bindings = forced ?? relevant(principal, await loadBindings());
     const ancestors =
-      resource === ESTATE_RESOURCE || resource === SETTINGS_RESOURCE
+      resource === ESTATE_RESOURCE ||
+      resource === SETTINGS_RESOURCE ||
+      resource === HOUSEHOLD_RESOURCE
         ? []
         : [...(await parentage.ancestors(resource))];
     return port.decide({
@@ -331,7 +351,7 @@ export const createAuthorizationService = (
     const message =
       d.reason !== "" && d.policyIds.length > 0
         ? `${d.reason}${policies}`
-        : `${action} on ${resource} needs the ${roleNeeded(action)} role${resource === ESTATE_RESOURCE ? " over everything" : " in scope"}`;
+        : `${action} on ${resource} needs the ${roleNeeded(action, resource)} role${resource === ESTATE_RESOURCE ? " over everything" : " in scope"}`;
     return new GateError("authz.denied", message, { action, resource, policyIds: d.policyIds });
   };
 
@@ -354,7 +374,7 @@ export const createAuthorizationService = (
 
   const validateInput = (input: BindingInput): void => {
     if (!(AUTHZ_ROLES as readonly string[]).includes(input.role)) {
-      throw new AuthzInputError("role must be owner, operator or viewer");
+      throw new AuthzInputError("role must be owner, operator, viewer or household");
     }
     if (!["user", "group", "agent"].includes(input.principal.kind)) {
       throw new AuthzInputError("principal kind must be user, group or agent");
@@ -374,6 +394,16 @@ export const createAuthorizationService = (
     }
     if (input.role === "owner" && input.scope !== "all") {
       throw new AuthzInputError("an owner binding covers everything; its scope must be `all`");
+    }
+    if (input.role === "household") {
+      if (input.scope !== "all") {
+        throw new AuthzInputError(
+          "a household binding covers the status page only; its scope must be `all`",
+        );
+      }
+      if (input.principal.kind === "agent") {
+        throw new AuthzInputError("an agent key cannot hold the household role");
+      }
     }
   };
 
@@ -500,7 +530,23 @@ export const createAuthorizationService = (
       if (actor.kind === "system") return true;
       const principal = await principalOf(actor);
       if (principal === null) return false;
+      return relevant(principal, await loadBindings()).some((b) => b.role !== "household");
+    },
+
+    async canViewHousehold(actor) {
+      if (!enforcing) return actor.kind !== "anonymous";
+      if (actor.kind !== "operator") return false;
+      const principal = await principalOf(actor);
+      if (principal === null) return false;
       return relevant(principal, await loadBindings()).length > 0;
+    },
+
+    async householdOnly(actor) {
+      if (!enforcing || actor.kind !== "operator") return false;
+      const principal = await principalOf(actor);
+      if (principal === null) return false;
+      const mine = relevant(principal, await loadBindings());
+      return mine.length > 0 && mine.every((b) => b.role === "household");
     },
 
     listBindings: loadBindings,

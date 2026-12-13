@@ -104,6 +104,9 @@ export const PLAN_WORDS: Readonly<Record<PlanAction, PlanWords>> = {
     },
   },
   "cert.renew": { label: "certificate renewal", main: (i) => quoted(i.target?.name) },
+  "network.scan": { label: "network scan", main: (i) => quoted(i.target?.name) },
+  "device.adopt": { label: "device adoption", main: (i) => quoted(i.target?.name) },
+  "device.ignore": { label: "device ignore", main: (i) => quoted(i.target?.name) },
 };
 
 export const isPlanAction = (v: unknown): v is PlanAction =>

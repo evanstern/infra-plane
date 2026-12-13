@@ -8,6 +8,7 @@ import { getCoverage, getService, listServices, updateService } from "./catalog.
 import { listCertRenewals } from "./cert-renewal.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
+import { listDiscoveredDevices } from "./discovery.js";
 import { docsOperations } from "./docs.js";
 import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
@@ -29,6 +30,7 @@ import {
   hostAccessReset,
   hostAccessSet,
 } from "./host-access.js";
+import { clearStatusNote, setStatusNote } from "./household.js";
 import { getHostHousekeeping } from "./housekeeping.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
@@ -58,6 +60,7 @@ import {
   knowledgeCaptureLesson,
   knowledgeUndoCapture,
 } from "./knowledge.js";
+import { getKnowledgeGraph } from "./knowledge-graph.js";
 import { knowledgeOperations } from "./knowledge-search.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { listDnsRecords, listRoutes } from "./network.js";
@@ -117,6 +120,10 @@ export {
   OPEN_RUNBOOK_CHANGE_OPERATION_ID,
   UNDO_CAPTURE_OPERATION_ID,
 } from "./knowledge.js";
+export * from "./wikis.js";
+
+import { wikiOperations } from "./wikis.js";
+
 export * from "./knowledge-search.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
@@ -171,8 +178,11 @@ export const operationRegistry = createRegistry([
   backupSkipList,
   backupSkipSet,
   backupSkipRemove,
+  setStatusNote,
+  clearStatusNote,
   listExpiry,
   listCertRenewals,
+  listDiscoveredDevices,
   expirySetWindows,
   gatewayUpstreamsList,
   gatewayUpstreamSet,
@@ -202,6 +212,7 @@ export const operationRegistry = createRegistry([
   listTimeline,
   getDependencies,
   getBlastRadius,
+  getKnowledgeGraph,
   show,
   inboxList,
   inboxItem,
@@ -249,5 +260,6 @@ export const operationRegistry = createRegistry([
   ...uiOperations,
   ...runbookOperations,
   ...docsOperations,
+  ...wikiOperations,
   ...knowledgeOperations,
 ]);

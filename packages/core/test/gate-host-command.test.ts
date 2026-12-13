@@ -57,7 +57,7 @@ const resultOf = async (s: Setup, planId: string) =>
 
 describe("host.command in the tables", () => {
   it("is the last plan action but node.updates.refresh and cert.renew, and unguarded by a safety snapshot", () => {
-    expect(PLAN_ACTIONS.at(-3)).toBe("host.command");
+    expect(PLAN_ACTIONS.at(-6)).toBe("host.command");
     expect(RISKY_ACTIONS["host.command"]).toBe(false);
   });
 });

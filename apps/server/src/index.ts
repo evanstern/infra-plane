@@ -58,11 +58,13 @@ import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
+import { startConfiguredDiscoveryControl } from "./discovery-wiring.js";
 import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
+import { seedDemoStatusNote } from "./household-wiring.js";
 import { startHistoryControl } from "./history-control.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
@@ -78,6 +80,7 @@ import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
+import { withWikis } from "./wikis-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;
@@ -199,6 +202,7 @@ const main = async (): Promise<void> => {
     hostPorts,
     hostCommand,
     certRenewal,
+    discovery: discoveryWiring,
     credentials,
   } = buildDomainServices({
     catalogHolder,
@@ -211,6 +215,8 @@ const main = async (): Promise<void> => {
     clock,
     ...(runtime ? { runtime } : {}),
   });
+
+  const discovery = discoveryWiring?.service;
 
   // Demo only: the fake storage instances and the fake mount probe have control ports, and the
   // demo history is seeded as capacity samples (quickstart step 1).
@@ -360,6 +366,8 @@ const main = async (): Promise<void> => {
     }) ?? undefined;
   // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
   if (deploys) await seedDemoDeploys(config, deploys, clock);
+  // The demo's one household status note (spec 133), so the status page shows a reason.
+  if (await seedDemoStatusNote(config, store, clock)) console.log("seeded the demo status note");
   // Scheduled drift checks (spec 073): stack, config and IaC evidence, and the opt-in reconcile.
   const driftChecksBuilt =
     buildDriftChecks(config, {
@@ -427,6 +435,7 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(expiry ? { expiry } : {}),
     ...(drills ? { drills: drills.service } : {}),
+    ...(discovery ? { discovery } : {}),
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
@@ -496,10 +505,21 @@ const main = async (): Promise<void> => {
     ...(logsFakeStore ? { fakeStore: logsFakeStore } : {}),
   });
   const logs = builtLogs?.service;
-  const qaPorts = withEngines(
-    withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }),
-    { store, clock, timeZone: config.timeZone, limits: config.engineLimits },
+  const qaPorts = withWikis(
+    withEngines(withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }), {
+      store,
+      clock,
+      timeZone: config.timeZone,
+      limits: config.engineLimits,
+    }),
+    { store, clock, config },
   );
+  // The records are layered over the file's wikis before the first turn; a wiki that cannot be
+  // read is logged once and listed in Settings, and never stops the others (spec 121 D1).
+  await qaPorts.wikiConfig?.refresh();
+  for (const problem of qaPorts.wikiConfig?.problemLines() ?? []) {
+    if (!problem.startsWith("app-docs:")) console.warn(`wiki ${problem}`);
+  }
   enginesHolder.current = qaPorts.engineService;
   catalogRef = builtCatalog?.catalog;
   catalogHolder.current = catalogRef;
@@ -564,6 +584,7 @@ const main = async (): Promise<void> => {
         provisioningWiring?.service,
         imageUpdates,
         qaPorts.engineService,
+        discovery !== undefined,
       ),
       ...(alerts ? { alerts } : {}),
       ...(detectors ? { detectors } : {}),
@@ -572,6 +593,7 @@ const main = async (): Promise<void> => {
       qaService,
       ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
       ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+      ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
       // The knowledge tools search the same sources the answer path does (spec 120).
       knowledge: createKnowledgeService({
         sources: qaPorts.sources,
@@ -656,6 +678,8 @@ const main = async (): Promise<void> => {
     // The runbook run service reads the host-command port from createApp's deps (spec 119).
     ...(hostCommand ? { hostCommand } : {}),
     ...(certRenewal ? { certRenewalPort: certRenewal } : {}),
+    // createApp does not build the discovery service when the gate is handed in (spec 129).
+    ...(discoveryWiring ? { discoveryWiring } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
@@ -670,6 +694,8 @@ const main = async (): Promise<void> => {
   });
   // Demo only: a port that merges a fake pull request (IP_IAC=fake; spec 076 quickstart step 3).
   const provisioningControl = await startConfiguredProvisioningControl(provisioningWiring?.demo);
+  // Demo only: a port that changes the fake devices' ports and makes sources fail (spec 129).
+  const discoveryControl = await startConfiguredDiscoveryControl(discoveryWiring?.demo);
   backups.start();
   const stopTicker = startTicker({
     service: scheduler,
@@ -681,6 +707,7 @@ const main = async (): Promise<void> => {
   storage?.start();
   housekeeping?.start();
   alerts?.start();
+  discovery?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -712,6 +739,8 @@ const main = async (): Promise<void> => {
     void expiryControl?.close();
     void mountControl?.close();
     alerts?.stop();
+    discovery?.stop();
+    void discoveryControl?.close();
     void alertsControl?.close();
     void historyControl?.close();
     void runtimeControl?.close();

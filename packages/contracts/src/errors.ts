@@ -140,6 +140,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Household status page (spec 133).
+  "household.note_invalid": {
+    status: 400,
+    retryable: false,
+    message: "That status note is not valid.",
+  },
   // Host access settings (spec 064).
   "host_access.conflict": {
     status: 409,
@@ -160,6 +166,22 @@ export const ERROR_CODES = {
     status: 400,
     retryable: false,
     message: "Those host access settings are not valid.",
+  },
+  // Configured wikis (spec 121).
+  "wiki.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The wiki settings changed; reload and try again.",
+  },
+  "wiki.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That wiki is not configured.",
+  },
+  "wiki.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those wiki settings are not valid.",
   },
   // Incidents and postmortem drafts (spec 066).
   "incident.not_found": {

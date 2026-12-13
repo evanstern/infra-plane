@@ -70,6 +70,9 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "host_access.not_found": [404, false],
   "host_access.read_only": [409, false],
   "host_access.invalid": [400, false],
+  "wiki.conflict": [409, false],
+  "wiki.not_found": [404, false],
+  "wiki.invalid": [400, false],
   "expiry.conflict": [409, false],
   "expiry.invalid": [400, false],
   "expiry.not_configured": [409, false],
@@ -131,6 +134,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "iac.plan_failed": [502, false],
   "iac.apply_unsupported": [422, false],
   "credentials.unavailable": [503, true],
+  "household.note_invalid": [400, false],
 };
 
 describe("error registry", () => {

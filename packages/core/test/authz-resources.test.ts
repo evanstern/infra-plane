@@ -19,4 +19,13 @@ describe("planResourceKey", () => {
   it("names the VM of a plan with a vmid and no more specific target", () => {
     expect(planResourceKey(plan({ kind: "vm" }, 101))).toBe("vm:101");
   });
+
+  it("names the device of a device plan and the estate for a scan (ADR-0120)", () => {
+    expect(
+      planResourceKey(plan({ kind: "discovery", subject: "device", key: "02-00-00-00-00-0a" })),
+    ).toBe("device:02-00-00-00-00-0a");
+    expect(planResourceKey(plan({ kind: "discovery", subject: "scan", key: "192.0.2.0/24" }))).toBe(
+      "estate",
+    );
+  });
 });

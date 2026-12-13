@@ -50,6 +50,10 @@ export type RecordType =
   | "credential"
   | "authz-binding"
   | "authz-person"
+  | "status-note"
+  | "discovered-device"
+  | "network-scan"
+  | "wiki"
   | "history-point";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
