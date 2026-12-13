@@ -13,6 +13,8 @@ import {
 export type FakeImageFailure = "unreachable" | "forbidden" | "rate-limited";
 
 export interface FakeImageSourceOptions {
+  /** Clock for deadline checks; defaults to wall time at the composition root. */
+  readonly clock?: () => Date;
   readonly id: string;
   readonly findings?: readonly SourceFinding[];
   /** Whether the source reports the pull request that carries an update. Default true. */
@@ -30,6 +32,7 @@ export interface FakeImageSource extends ImageUpdateSourcePort {
 }
 
 export const createFakeImageSource = (opts: FakeImageSourceOptions): FakeImageSource => {
+  const clock = opts.clock ?? (() => new Date());
   let findings = [...(opts.findings ?? [])];
   let failure: { kind: FakeImageFailure; sticky: boolean } | null = null;
   let reads = 0;
@@ -39,7 +42,7 @@ export const createFakeImageSource = (opts: FakeImageSourceOptions): FakeImageSo
     },
     async listFindings(deadline: Date): Promise<ImageSourceResult> {
       reads++;
-      if (deadline.getTime() <= Date.now()) {
+      if (deadline.getTime() <= clock().getTime()) {
         throw new PortError("Unreachable", "the deadline had passed");
       }
       if (failure) {

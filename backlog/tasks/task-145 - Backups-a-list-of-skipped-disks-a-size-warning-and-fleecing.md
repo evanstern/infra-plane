@@ -1,11 +1,11 @@
 ---
 id: TASK-145
 title: 'Backups: a list of skipped disks, a size warning and fleecing'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T11:05:00Z'
-updated_date: '2026-12-12T11:05:00Z'
+updated_date: '2026-12-13T03:23:00Z'
 labels: []
 dependencies: []
 priority: high
@@ -37,3 +37,9 @@ This card was TASK-135 in the first commits and in the branch name; another card
 
 Proven against fixtures. On a real Proxmox VE 8.4 host: the token holds Datastore.AllocateSpace on the fleecing storage, and setting backup=0 on a disk as root worked on a running VM. A backup with fleecing is still to do.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged and live in production since 2026-12-12. The first drills and backups on the real host are tests 14 to 16 of the live test plan.
+<!-- SECTION:FINAL_SUMMARY:END -->

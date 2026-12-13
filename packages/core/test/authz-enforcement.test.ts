@@ -123,7 +123,37 @@ describe("the gate asks the authorization service", () => {
     expect(approval).toMatchObject({ selfApproved: true, selfApprovedReason: "no other approver" });
   });
 
-  it("a second owner, an in-scope operator or a group binding means no self-approval", async () => {
+  it("a group with no other signed-in member leaves the proposer the sole approver (ADR-0102)", async () => {
+    const { h, authz } = await setup();
+    await authz.addBinding("test", {
+      principal: { kind: "group", id: "ops" },
+      role: "owner",
+      scope: "all",
+    });
+    await authz.rememberPerson({
+      subject: "alice",
+      issuer: "https://idp.test",
+      displayName: "Alice",
+      groups: ["ops"],
+      idToken: "x",
+    });
+    h.hv.addSnapshot(101, "snap1");
+    const plan = await h.gate.planChange(
+      { actor: ALICE, surface: "ui" },
+      { action: "snapshot.rollback", vmid: 101, params: { name: "snap1" } },
+    );
+    expect(await h.gate.isSoleApprover(ALICE, plan)).toBe(true);
+    await authz.rememberPerson({
+      subject: "carol",
+      issuer: "https://idp.test",
+      displayName: "Carol",
+      groups: ["other"],
+      idToken: "x",
+    });
+    expect(await h.gate.isSoleApprover(ALICE, plan)).toBe(true);
+  });
+
+  it("a second owner, an in-scope operator or a signed-in member of a group means no self-approval", async () => {
     for (const extra of ["owner", "operator-in-scope", "group"] as const) {
       const { h, authz } = await setup();
       await bind(authz, "alice", "owner", "all");
@@ -134,6 +164,14 @@ describe("the gate asks the authorization service", () => {
           principal: { kind: "group", id: "ops" },
           role: "operator",
           scope: "all",
+        });
+        // ADR-0102: a group counts through its members who have signed in.
+        await authz.rememberPerson({
+          subject: "bob",
+          issuer: "https://idp.test",
+          displayName: "Bob",
+          groups: ["ops"],
+          idToken: "x",
         });
       }
       h.hv.addSnapshot(101, "snap1");

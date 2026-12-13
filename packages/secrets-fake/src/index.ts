@@ -30,6 +30,8 @@ export interface FakeSecretSourceSeed {
   readonly id: string;
   readonly secrets?: readonly FakeSecretSeed[];
   readonly references?: readonly FakeReferenceSeed[];
+  /** Clock the deadline is compared with. Default: wall time. */
+  readonly now?: () => Date;
 }
 
 export interface FakeSecretSource extends SecretSourcePort {
@@ -42,6 +44,7 @@ export interface FakeSecretSource extends SecretSourcePort {
 }
 
 export const createFakeSecretSource = (seed: FakeSecretSourceSeed): FakeSecretSource => {
+  const now = seed.now ?? (() => new Date());
   let secrets = [...(seed.secrets ?? [])];
   let references = [...(seed.references ?? [])];
   let unreachable = false;
@@ -66,7 +69,7 @@ export const createFakeSecretSource = (seed: FakeSecretSourceSeed): FakeSecretSo
       forbidden = on;
     },
     async list(deadline): Promise<SecretListing> {
-      if (deadline.getTime() <= Date.now())
+      if (deadline.getTime() <= now().getTime())
         throw new PortError("Unreachable", `${seed.id} read past its deadline`);
       if (unreachable) throw new PortError("Unreachable", `${seed.id} unreachable`);
       if (forbidden) throw new PortError("Forbidden", `${seed.id} refused the credential`);

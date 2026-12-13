@@ -13,6 +13,8 @@ import {
 } from "@infra-plane/core";
 
 export interface FakeDnsOptions {
+  /** Clock for deadline checks; defaults to wall time at the composition root. */
+  readonly clock?: () => Date;
   readonly id: string;
   readonly records?: readonly DnsRecord[];
   /** Keys (`<name> <type>`) managed at the start, or a provider read at each apply. */
@@ -26,6 +28,7 @@ export interface FakeDns extends DnsRecordsPort {
 }
 
 export const createFakeDns = (opts: FakeDnsOptions): FakeDns => {
+  const clock = opts.clock ?? (() => new Date());
   const zone = new Map<string, DnsRecord>();
   for (const r of opts.records ?? []) zone.set(dnsKey(r), r);
   const created = new Set<string>();
@@ -37,7 +40,7 @@ export const createFakeDns = (opts: FakeDnsOptions): FakeDns => {
   const itemFail = new Map<string, NetworkErrorWord>();
   let calls = 0;
   const guard = (deadline: Date): void => {
-    if (deadline.getTime() <= Date.now()) {
+    if (deadline.getTime() <= clock().getTime()) {
       throw new NetworkError("timeout", "the deadline had already passed");
     }
   };

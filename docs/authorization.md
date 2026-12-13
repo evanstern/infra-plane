@@ -74,15 +74,15 @@ A key made before tiers existed takes the tier that keeps what its tool set allo
 
 Owners and in-scope operators approve. The person who proposed a destructive plan (a destructive
 hint or a risky step, ADR-0041) cannot approve it while another approver exists: another owner,
-or an operator whose scope covers the plan's target. A group binding that covers the target counts
-as another approver, because the members of a group cannot be listed. A non-destructive plan can
-be self-approved. The plan page says why a decision is refused.
+or an operator whose scope covers the plan's target. A group binding counts through its members
+who have signed in (ADR-0102): another person whose groups at their last sign-in include an
+approving group is another approver. A non-destructive plan can be self-approved. The plan page says why a decision is refused.
 
 When no one else could approve, the proposer may approve their own destructive plan. The plan page
 says "You are the only approver for this plan; your approval is recorded as a self-approval." The
 approval carries `selfApproved` with the reason "no other approver", and the audit entry of the
-approval carries `selfApproved: true`. This is what a single-owner site sees; seed that owner by
-subject (`IP_OIDC_OPERATOR_SUBJECTS`) and not by a group, which would count as a second approver.
+approval carries `selfApproved: true`. This is what a single-owner site sees, whether the owner is
+seeded by subject (`IP_OIDC_OPERATOR_SUBJECTS`) or by group (`IP_OIDC_OPERATOR_GROUP`).
 
 ## Refusals and the audit log
 
