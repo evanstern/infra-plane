@@ -125,11 +125,13 @@ export const createAkashicKnowledgeStore = (
   /** The ids of the entries carrying this URN as a tag (a stray entry with the tag but not the URN is skipped). */
   const idsByUrn = async (urn: string, deadline: Date): Promise<string[]> => {
     const raw = await tool("get_knowledge_by_tag", { tag: urnTag(urn) }, deadline);
-    if (!isRecord(raw) || !Array.isArray(raw.entries)) {
+    if (!isRecord(raw) || (raw.entries !== null && !Array.isArray(raw.entries))) {
       throw new PortError("Invalid", "akashic get_knowledge_by_tag returned no entries list");
     }
+    // Akashic answers `entries: null` (not `[]`) when no entry carries the tag.
+    const found: unknown[] = raw.entries ?? [];
     const ids: string[] = [];
-    for (const h of raw.entries) {
+    for (const h of found) {
       const id = isRecord(h) ? str(h.id) : null;
       if (id && strings(isRecord(h) ? h.tags : []).includes(urnTag(urn))) ids.push(id);
     }

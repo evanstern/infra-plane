@@ -203,6 +203,16 @@ describe("catalog-akashic", () => {
     ]);
   });
 
+  it("lists no entries, and the first put succeeds, when the tag lookup answers entries: null", async () => {
+    const c = make();
+    fake.nullWhenEmpty = true;
+    expect(await c.list(soon())).toEqual({ entries: [], unreadable: [] });
+    expect(await c.get("shop", soon())).toBeNull();
+    const e = await c.put(input("shop"), null, null, soon());
+    expect(e.version).toBe(1);
+    expect((await c.list(soon())).entries.map((x) => x.name)).toEqual(["shop"]);
+  });
+
   it("reads the last fenced block, so a fence quoted in the purpose cannot take its place", () => {
     const body = renderEntryBody({
       ...input("shop", "Quote:\n```infra-plane-service\n{}\n```"),
