@@ -1,9 +1,11 @@
 ---
 id: TASK-149
 title: 'Assistant tool: search the knowledge sources with its own query'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T20:38:45Z'
+updated_date: '2026-12-13T05:51:36Z'
 labels:
   - cited-qa
   - assistant
@@ -24,3 +26,9 @@ Follow-up of TASK-114 (spec 091). The assistant cannot search the notes again wi
 - [ ] #2 Notes found this way are cited with documented provenance, not live
 - [ ] #3 A test covers a first retrieval that misses and a tool search that finds the note
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 120 (wave 5 lane A): knowledge_search (navigation) + knowledge_fetch (document evidence, provenance documented) over the answer path's knowledge sources; rule 13; demo eval case. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
