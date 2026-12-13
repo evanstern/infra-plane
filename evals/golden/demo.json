@@ -144,6 +144,14 @@
       "mustCite": ["notes:note-spare"],
       "mustContain": ["closet"],
       "tags": ["document", "personal"]
+    },
+    {
+      "id": "how-to-create-schedule",
+      "question": "How do I create a schedule?",
+      "expect": "answer",
+      "mustCite": ["create-a-schedule"],
+      "mustContain": ["/agents"],
+      "tags": ["document", "app-docs"]
     }
   ]
 }

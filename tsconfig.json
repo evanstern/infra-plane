@@ -188,6 +188,9 @@
       "path": "packages/source-storage"
     },
     {
+      "path": "packages/wiki-folder"
+    },
+    {
       "path": "packages/source-alerts"
     },
     {

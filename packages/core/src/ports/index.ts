@@ -38,4 +38,5 @@ export * from "./root-secret.js";
 export * from "./secret-source.js";
 export * from "./service-catalog.js";
 export * from "./storage.js";
+export * from "./wiki.js";
 export * from "./workload-runtime.js";

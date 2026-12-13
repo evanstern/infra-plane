@@ -8,6 +8,7 @@
 backlog
 specs
 docs
+!docs/help
 deploy
 **/node_modules
 **/dist

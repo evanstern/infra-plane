@@ -609,6 +609,11 @@ export interface Config {
   readonly sourceDeadlineMs: number;
   /** When a context engine reads unreachable or slow (spec 085 D1). */
   readonly engineLimits: { readonly unreachableAfter: number; readonly slowFraction: number };
+  /**
+   * The bundled app-docs wiki read through the docs tools (spec 096): null when `IP_APP_DOCS=off`. `dir` and `version` are
+   * unset in development; the wiring then reads the repository's docs/help and the package version.
+   */
+  readonly appDocs: { readonly dir: string | null; readonly version: string | null } | null;
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
   readonly qaJudgeMaxTokens: number;
@@ -882,6 +887,13 @@ const schema = z.object({
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
+  // The bundled app-docs wiki and its tools (spec 096, ADR-0081): on by default. `IP_APP_DOCS_DIR` and
+  // `IP_APP_VERSION` are set by the image; development reads the repository's docs/help.
+  IP_APP_DOCS: z
+    .enum(["on", "off"], { error: 'must be "on" or "off" (see docs/deploy.md)' })
+    .default("on"),
+  IP_APP_DOCS_DIR: optional,
+  IP_APP_VERSION: optional,
   // MCP search/fetch sources (spec 071): a JSON file of entries; each names the variable that holds
   // its bearer token (`tokenEnv`), never the token. See docs/mcp-sources.md.
   IP_MCP_SOURCES_FILE: optional,
@@ -4471,6 +4483,10 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       unreachableAfter: e.IP_ENGINE_UNREACHABLE_AFTER,
       slowFraction: e.IP_ENGINE_SLOW_FRACTION,
     },
+    appDocs:
+      e.IP_APP_DOCS === "off"
+        ? null
+        : { dir: e.IP_APP_DOCS_DIR ?? null, version: e.IP_APP_VERSION ?? null },
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
     backup: {

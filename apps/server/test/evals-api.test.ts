@@ -12,7 +12,9 @@ import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 let h: Harness;
 let plain: Harness;
 beforeAll(async () => {
-  h = await startHarness({ configEnv: { IP_LLM_KIND: "fake", IP_FAKE_SOURCE: "true" } });
+  h = await startHarness({
+    configEnv: { IP_LLM_KIND: "fake", IP_FAKE_SOURCE: "true", IP_APP_DOCS: "on" },
+  });
   plain = await startHarness();
 });
 afterAll(async () => {

@@ -310,6 +310,8 @@ const main = async (): Promise<void> => {
     storage ?? undefined,
     alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
   );
+  // A malformed docs wiki still serves its valid notes; the problems are logged once (spec 096 D3).
+  for (const problem of qaPortsBase.wikiProblems ?? []) console.warn(`app docs wiki: ${problem}`);
   let sourceControl: FakeSourceControl | null = null;
   if (config.fakeSource?.controlPort && qaPortsBase.fakeSource) {
     sourceControl = await startFakeSourceControl(
@@ -539,6 +541,7 @@ const main = async (): Promise<void> => {
       ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
       qaService,
       ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
+      ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
       qaReview: createQaReview(store),
       inbox,
       incidents: incidentsBuilt.service,

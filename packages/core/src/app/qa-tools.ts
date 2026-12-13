@@ -34,6 +34,7 @@ import type {
 import { profilesAllowingPlanKind } from "./assist/profiles.js";
 import { confirmationExtras } from "./confirmation-view.js";
 import { makeDisplaySource } from "./displays.js";
+import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
 import { invokeOperation } from "./operations/invoke.js";
 import { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./operations/plans.js";
 import { createRegistry } from "./operations/registry.js";
@@ -185,6 +186,12 @@ export const capToolOutput = (value: unknown): string => {
   return json.length > TOOL_OUTPUT_CAP ? json.slice(0, TOOL_OUTPUT_CAP) + TOOL_CUT_MARKER : json;
 };
 
+/** A document's own text for a chunk: secrets redacted, cut at the same cap as a tool result. */
+const capToolText = (text: string): string => {
+  const clean = redactSecrets(text);
+  return clean.length > TOOL_OUTPUT_CAP ? clean.slice(0, TOOL_OUTPUT_CAP) + TOOL_CUT_MARKER : clean;
+};
+
 /** Plans re-read on a later turn (spec 040 decision 6). */
 export const MAX_PLAN_REREADS = 4;
 
@@ -301,6 +308,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     question: input.question,
     sourceTitles: input.sourceTitles,
     canShow: operations.some((o) => o.id === SHOW_OPERATION_ID),
+    docsTools: operations.some((o) => o.id === DOCS_READ_OPERATION_ID),
     canPlan: operations.some(
       (o) =>
         o.id === PLAN_CHANGE_OPERATION_ID ||
@@ -580,16 +588,33 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           validTime(op?.evidence?.asOf?.(outcome.value) ?? null) ??
           validTime(confirmedAtOf(outcome.value)) ??
           startedAt.toISOString();
-        const chunk: ToolChunk = {
-          callId: call.id,
-          source: `live:${call.name}`,
-          itemId: `${call.name}/${call.id}`,
-          title: target ? `${call.name} · ${target}` : call.name,
-          ref: { locator: `tool:${call.name}`, version: asOf, url: null },
-          updatedAt: asOf,
-          kind: "live",
-          text,
-        };
+        // An operation that declares a document result (spec 096 D4) is cited as a document with
+        // the version its source gives; a result with no document to cite makes no chunk.
+        const doc = op?.evidence?.document;
+        const documented = doc && parsed?.success ? doc(parsed.data, outcome.value) : null;
+        const chunk: ToolChunk | null = doc
+          ? documented
+            ? {
+                callId: call.id,
+                source: documented.source,
+                itemId: documented.itemId,
+                title: documented.title,
+                ref: { locator: documented.locator, version: documented.version, url: null },
+                updatedAt: validTime(documented.updatedAt ?? null) ?? asOf,
+                kind: "document",
+                text: documented.text === undefined ? text : capToolText(documented.text),
+              }
+            : null
+          : {
+              callId: call.id,
+              source: `live:${call.name}`,
+              itemId: `${call.name}/${call.id}`,
+              title: target ? `${call.name} · ${target}` : call.name,
+              ref: { locator: `tool:${call.name}`, version: asOf, url: null },
+              updatedAt: asOf,
+              kind: "live",
+              text,
+            };
         const kept = storeResult(outcome.value);
         stored.set(call.id, { result: kept.result, resultCut: kept.cut, asOf });
         const handle = `S${(input.lastHandle ?? 0) + chunks.length + 1}`;
