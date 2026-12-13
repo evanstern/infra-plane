@@ -44,6 +44,10 @@ export const ASSIST_BASE_TOOLS: readonly string[] = [
   "get_vm",
   "show",
   "ui.navigate",
+  // The app's own help wiki (spec 096 D4); offered only when a wiki is configured.
+  "docs_index",
+  "docs_search",
+  "docs_read",
 ];
 
 const none = { records: [], planKinds: [] } as const;

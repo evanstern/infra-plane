@@ -19,7 +19,15 @@ import { request } from "./api";
  * not import the core; the panel uses this only to split "Tools here" into the view's tools and
  * the base set.
  */
-export const BASE_TOOL_IDS: readonly string[] = ["list_timeline", "get_vm", "show", "ui.navigate"];
+export const BASE_TOOL_IDS: readonly string[] = [
+  "list_timeline",
+  "get_vm",
+  "show",
+  "ui.navigate",
+  "docs_index",
+  "docs_search",
+  "docs_read",
+];
 
 /** The names the Ask screen shows for where a question was asked. `base` is not a place. */
 export const PROFILE_NAMES: Record<AssistProfileId, string> = {

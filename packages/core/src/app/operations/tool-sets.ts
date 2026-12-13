@@ -95,6 +95,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "runbook_list",
     "runbook_get",
     "runbook_get_run",
+    // The app's help wiki (spec 096 D4); offered only when a wiki is configured.
+    "docs_index",
+    "docs_search",
+    "docs_read",
   ],
 };
 
@@ -260,6 +264,7 @@ export const portFeatures = (
         | "provisioning"
         | "imageUpdates"
         | "engines"
+        | "wikis"
       >
     >,
 ): PortFeatures => ({
@@ -322,6 +327,8 @@ export const portFeatures = (
   ...(services.imageUpdates ? { imageUpdates: { configured: true } } : {}),
   // The engine service exists when an external context engine is configured (spec 082).
   ...(services.engines ? { engines: { configured: services.engines.names().length > 0 } } : {}),
+  // The docs tools exist when at least one wiki is configured (spec 096).
+  ...(services.wikis && services.wikis.size > 0 ? { wikis: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

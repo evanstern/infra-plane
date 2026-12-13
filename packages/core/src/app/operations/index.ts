@@ -7,6 +7,7 @@ import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
+import { docsOperations } from "./docs.js";
 import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
 import { fetchEngineItem, searchEngine } from "./engines.js";
@@ -97,6 +98,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
+export * from "./docs.js";
 export * from "./ext.js";
 export { FIX_PR_KINDS, isForbiddenFixPath, OPEN_FIX_PR_OPERATION_ID } from "./fix-pr.js";
 export {
@@ -239,4 +241,5 @@ export const operationRegistry = createRegistry([
   imageOpenBumpPr,
   ...uiOperations,
   ...runbookOperations,
+  ...docsOperations,
 ]);

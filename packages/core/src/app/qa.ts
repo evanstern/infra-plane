@@ -55,6 +55,7 @@ import {
 } from "./assist/index.js";
 import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
+import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
 import {
   buildExtOperations,
   CHAT_BASE_TOOL_SET,
@@ -660,6 +661,8 @@ export const createQa = (opts: QaOptions): Qa => {
       let contextChunks: readonly ToolChunk[] = [];
       // Spec 094: what this turn's tools can do, as a live source after the context chunks.
       let capabilitiesChunks: readonly ToolChunk[] = [];
+      // Spec 096 D5: the docs tools were offered on this turn, so the answer prompt carries rule 12.
+      let docsOffered = false;
       if (c.profile && c.context && opts.tools) {
         contextChunks = await readContextChunks(
           c.profile,
@@ -695,6 +698,7 @@ export const createQa = (opts: QaOptions): Qa => {
               ),
               ...ext,
             ];
+        docsOffered = operations.some((o) => o.id === DOCS_READ_OPERATION_ID);
         const capabilities = buildCapabilitiesChunk({ profile: c.profile, operations, clock });
         if (capabilities) capabilitiesChunks = [capabilities];
         if (operations.length > 0) {
@@ -887,6 +891,7 @@ export const createQa = (opts: QaOptions): Qa => {
           : {}),
         ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
         ...(capabilitiesChunks.length > 0 ? { capabilities: true } : {}),
+        ...(docsOffered ? { docsTools: true } : {}),
       });
 
       const splitter = createSentenceSplitter();

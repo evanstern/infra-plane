@@ -1,48 +1,47 @@
 import { describe, expect, it } from "vitest";
-import {
-  APP_DOCS_SOURCE_NAME,
-  buildAnswerMessages,
-  type PromptChunk,
-} from "../src/app/qa-prompts.js";
+import { buildAnswerMessages, buildToolMessages } from "../src/app/qa-prompts.js";
 
-const chunk = (source: string): PromptChunk => ({
-  handle: "S1",
-  source,
-  title: "Schedules and agents: Create a schedule",
-  kind: "document",
-  version: "1.0.0",
-  text: "Page: /agents\n\nChoose New schedule.",
-});
-
-const system = (chunks: PromptChunk[], canNavigate?: boolean): string => {
+const system = (docsTools?: boolean, canNavigate?: boolean): string => {
   const messages = buildAnswerMessages({
     question: "How do I create a schedule?",
-    chunks,
+    chunks: [],
     history: [],
+    ...(docsTools === undefined ? {} : { docsTools }),
     ...(canNavigate === undefined ? {} : { canNavigate }),
   });
   return messages[0]?.content ?? "";
 };
 
-describe("app-docs answer rule (spec 096 D4)", () => {
-  it("is named app-docs", () => {
-    expect(APP_DOCS_SOURCE_NAME).toBe("app-docs");
+describe("app-docs answer rule 12 (spec 096 D5)", () => {
+  it("is absent when the docs tools were not offered", () => {
+    expect(system(false, true)).not.toContain("12.");
+    expect(system()).not.toContain("docs_read");
   });
 
-  it("is absent when no app-docs chunk is supplied", () => {
-    expect(system([chunk("akashic")], true)).not.toContain("Page:");
-  });
-
-  it("names the page when an app-docs chunk is supplied", () => {
-    const text = system([chunk("app-docs")]);
-    expect(text).toContain("Page:");
+  it("tells the model to look how-to questions up, cite the note and name the page", () => {
+    const text = system(true);
+    expect(text).toContain("12.");
+    expect(text).toContain("docs_search");
+    expect(text).toContain("docs_read");
     expect(text).toContain("name the page");
+    expect(text).toContain("Do not answer how-to questions from memory");
     expect(text).not.toContain("offer to go");
   });
 
   it("offers to go there only when navigation is offered on the turn", () => {
-    const text = system([chunk("app-docs")], true);
+    const text = system(true, true);
     expect(text).toContain("offer to go");
     expect(text).toContain("only if the operator asked to go");
+  });
+
+  it("adds the lookup rule to the tool-phase prompt only when the tools are offered", () => {
+    const tool = (docsTools?: boolean) =>
+      buildToolMessages({
+        question: "how do I create a schedule?",
+        sourceTitles: [],
+        ...(docsTools === undefined ? {} : { docsTools }),
+      })[0]?.content ?? "";
+    expect(tool(true)).toContain("docs_search");
+    expect(tool()).not.toContain("docs_search");
   });
 });
