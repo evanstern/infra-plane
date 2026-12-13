@@ -2,7 +2,13 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { BackupFlagBadge, VerificationBadge } from "../src/components/ds/backup-badges";
+import {
+  BackupFlagBadge,
+  SOURCE_CHECK_DESCRIPTION,
+  SourceCheckBadge,
+  SourceCheckHead,
+  VerificationBadge,
+} from "../src/components/ds/backup-badges";
 import { BackupRow } from "../src/components/ds/backup-row";
 import { ProofForm } from "../src/components/ds/proof-form";
 import { SizeTrend } from "../src/components/ds/size-trend";
@@ -20,6 +26,31 @@ describe("flag and verification badges", () => {
       <VerificationBadge verification={{ state: "unverified", reason: null, checkedAt: null }} />,
     );
     expect(screen.getByText("unverified")).toBeTruthy();
+  });
+});
+
+describe("SourceCheckBadge", () => {
+  const badge = (state: "verified" | "failed" | "pending" | "unverified") => {
+    const { container } = render(
+      <SourceCheckBadge verification={{ state, reason: null, checkedAt: null }} />,
+    );
+    return container.querySelector('[data-slot="status-badge"]');
+  };
+  it.each([
+    ["verified", "checked", "ok"],
+    ["failed", "check failed", "danger"],
+    ["pending", "checking", "neutral"],
+    ["unverified", "not checked", "neutral"],
+  ] as const)("%s reads %s in the %s hue", (state, label, hue) => {
+    const el = badge(state);
+    expect(el?.textContent).toContain(label);
+    expect(el?.getAttribute("data-hue")).toBe(hue);
+  });
+  it("never styles not checked as a warning or danger", () => {
+    const hue = badge("unverified")?.getAttribute("data-hue");
+    expect(hue).not.toBe("warn");
+    expect(hue).not.toBe("danger");
+    expect(hue).not.toBe("action");
   });
 });
 
@@ -103,5 +134,22 @@ describe("ProofForm", () => {
     expect(screen.getByRole("alert").textContent).toBe("no");
     rerender(<ProofForm backups={[]} onSubmit={vi.fn()} />);
     expect(screen.getByText(/no backup to prove/)).toBeTruthy();
+  });
+});
+
+describe("SourceCheckHead", () => {
+  it("names the column and describes it as the source's own check", () => {
+    render(
+      <table>
+        <thead>
+          <tr>
+            <SourceCheckHead />
+          </tr>
+        </thead>
+      </table>,
+    );
+    const head = screen.getByRole("columnheader", { name: "Source check" });
+    expect(head.getAttribute("title")).toBe(SOURCE_CHECK_DESCRIPTION);
+    expect(head).toHaveProperty("textContent");
   });
 });

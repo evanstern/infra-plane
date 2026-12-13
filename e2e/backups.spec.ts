@@ -57,16 +57,16 @@ test.describe("backup proof walk", () => {
 
     // The archive with a wrong sidecar fails verification.
     await expect(subjectRow(page, "service:wiki")).toContainText("verification failed");
-    // The archive with a correct sidecar is verified and only unproven.
-    await expect(subjectRow(page, "service:db")).toContainText("verified");
+    // The archive with a correct sidecar passes the source check (spec 102) and is only unproven.
+    await expect(subjectRow(page, "service:db")).toContainText("checked");
     // "unproven" until the proof test below has run once on this stack; "passed" after.
     await expect(subjectRow(page, "service:db")).toContainText(/unproven|passed/);
     await expect(subjectRow(page, "service:db")).not.toContainText("verification failed");
 
-    // Undeclared folder and orphaned VM backup are listed, unverified, and carry no flag.
+    // Undeclared folder and orphaned VM backup are listed, not checked, and carry no flag.
     const undeclared = subjectRow(page, "service:orphan-share");
     await expect(undeclared).toContainText("not declared");
-    await expect(undeclared).toContainText("unverified");
+    await expect(undeclared).toContainText("not checked");
     await expect(undeclared).not.toContainText("no backup");
     const orphaned = subjectRow(page, "vm:9999");
     await expect(orphaned).toContainText("not in inventory");

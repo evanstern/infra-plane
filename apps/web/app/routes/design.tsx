@@ -9,7 +9,12 @@ import {
 } from "@infra-plane/ui/components/ai/prompt-input";
 import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
-import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
+import {
+  BackupFlagBadge,
+  SourceCheckBadge,
+  SourceCheckHead,
+  VerificationBadge,
+} from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { BlastRadiusList } from "@infra-plane/ui/components/ds/blast-radius-list";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
@@ -188,7 +193,7 @@ function BackupDemo() {
             <TableHead>Subject</TableHead>
             <TableHead>Kind</TableHead>
             <TableHead>Last backup</TableHead>
-            <TableHead>Verification</TableHead>
+            <SourceCheckHead />
             <TableHead>Size</TableHead>
             <TableHead>Flags</TableHead>
             <TableHead>Restore proof</TableHead>
@@ -216,6 +221,9 @@ function BackupDemo() {
           <BackupFlagBadge key={f} flag={f} />
         ))}
         <VerificationBadge verification={{ state: "unverified", reason: null, checkedAt: null }} />
+        {(["verified", "failed", "pending", "unverified"] as const).map((state) => (
+          <SourceCheckBadge key={state} verification={{ state, reason: null, checkedAt: null }} />
+        ))}
         <SizeTrend sizes={[10, 11, 12, 6].map((g) => g * 1024 ** 3)} />
       </div>
       <PlanCard plan={planBackup} nowMs={NOW} />

@@ -1,6 +1,6 @@
 // Spec 030, Phase 5: the Backups page, the subject page and the proof form posting its body.
 import { backupRecent, backupState, backupSubjects } from "@infra-plane/ui/lib/fixtures";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,7 +33,7 @@ describe("Backups page", () => {
         <BackupsPage loaderData={backupState} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("columnheader", { name: "Verification" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Source check" })).toBeTruthy();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows.map((r) => r.getAttribute("data-subject"))).toEqual(
       backupSubjects.map((s) => s.subject.key),
@@ -178,13 +178,65 @@ describe("Backup subject page", () => {
       { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
     );
     render(<RouterProvider router={router} />);
-    await screen.findByLabelText("Restore passed");
+    await screen.findAllByLabelText("Restore passed");
     const badges = [...document.querySelectorAll("[data-slot=status-badge]")].map(
       (b) => b.textContent,
     );
     expect(badges).toContain("passed");
     expect(badges).toContain("failed");
     expect(badges).not.toContain("succeeded");
+  });
+
+  it("shows the restore proof on the backup it covers and No proof on the others", async () => {
+    const covered = backupRecent[2];
+    const proof = {
+      ...(backupSubjects[2]?.proof.newestPassed as object),
+      id: "p-covered",
+      backupSourceName: covered?.sourceName,
+      backupId: covered?.id,
+      outcome: "passed",
+    };
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok-1" }),
+          children: [
+            {
+              path: "estate/reports/backups/:key",
+              element: (
+                <BackupSubjectPage
+                  loaderData={{
+                    key: "vm:9001",
+                    detail: { ...detail, proofs: [proof] },
+                    canBackUp: false,
+                    missing: false,
+                  }}
+                />
+              ),
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
+    );
+    render(<RouterProvider router={router} />);
+    const head = await screen.findByRole("columnheader", { name: "Source check" });
+    expect(head.getAttribute("title")).toBe(
+      "The backup source's own integrity check. A restore proof is separate.",
+    );
+    expect(head.getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Restore proof" })).toBeTruthy();
+    const recentTable = screen.getAllByRole("table")[0] as HTMLElement;
+    const rows = within(recentTable)
+      .getAllByRole("row")
+      .filter((r) => r.querySelector("td"));
+    const withProof = rows[2]?.querySelectorAll("td")[5];
+    expect(withProof?.textContent).toContain("passed");
+    expect(withProof?.querySelector("a")?.getAttribute("href")).toBe("#proof-p-covered");
+    expect(document.getElementById("proof-p-covered")).toBeTruthy();
+    expect(rows.filter((r) => r.textContent?.includes("No proof")).length).toBe(2);
   });
 
   it("posts the proof body with the CSRF token to the encoded proofs path", async () => {
