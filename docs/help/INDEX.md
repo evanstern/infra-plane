@@ -37,6 +37,7 @@ Start at [[overview]].
 - [[resolve-an-incident]] — resolve an incident and file its postmortem.
 - [[add-a-service]] — put a service in the catalogue.
 - [[set-up-host-access]] — tell infra-plane how to reach a host for hygiene, patching and drills.
+- [[add-a-wiki]] — let the assistant read another wiki, such as a lab or repository wiki, besides these docs.
 
 ## Concepts
 

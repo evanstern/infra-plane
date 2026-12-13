@@ -2,10 +2,10 @@
 
 name: settings
 title: Settings
-description: The Settings page: theme and assistant panel layout, host access, skipped disks, answer quality, expiry windows, notifications and MCP servers.
+description: The Settings page: theme and assistant panel layout, host access, wikis, skipped disks, answer quality, expiry windows, notifications and MCP servers.
 kind: page
 page: /settings
-related: [set-up-host-access, assistant, estate]
+related: [set-up-host-access, add-a-wiki, assistant, estate]
 ---
 
 # Settings
@@ -20,6 +20,10 @@ choose Docked, which sits beside the page, or Overlay, which floats over it.
 ## Set up host access
 
 Under "Host access" choose "Add host". See [[set-up-host-access]].
+
+## Add a wiki
+
+Under "Wikis" choose "Add wiki" to let the assistant read another wiki. See [[add-a-wiki]].
 
 ## Skip a disk in backups
 
