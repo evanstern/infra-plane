@@ -32,6 +32,7 @@ import {
   type ProvisioningProfile,
   provisioningProfileSchema,
   RESERVED_ENGINE_NAMES,
+  type RealmView,
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
@@ -47,6 +48,7 @@ import {
 import { compilePattern } from "@infra-plane/desired-iac-dir";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+import { applyRealm } from "./realm-layer.js";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
 export interface RuntimeHostEntry {
@@ -707,6 +709,8 @@ export interface Config {
     readonly fleecingStorage: string | undefined;
     readonly stepDeadlineMs: number;
   };
+  /** Where each variable and section came from (spec 125); never a secret value. */
+  readonly realm: RealmView;
 }
 
 /**
@@ -3593,7 +3597,7 @@ const readBroker = (
   };
 };
 
-export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
+const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> => {
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
   for (const [k, v] of Object.entries(values)) if (v === "") values[k] = undefined;
@@ -4505,4 +4509,30 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };
+};
+
+/** Every variable the loader reads; the realm layer refuses a manifest setting not in this list. */
+export const CONFIG_VARIABLES: readonly string[] = [
+  ...Object.keys(schema.shape).filter((k) => k.startsWith("IP_")),
+  "IP_REALM_FILE",
+];
+
+/**
+ * Loads the configuration. An adopter manifest (`IP_REALM_FILE`, spec 125) sits below the
+ * environment as a baseline: its settings fill unset variables and its sections stand in for the
+ * files; with no manifest this is exactly the environment and files, as before.
+ */
+export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
+  const layer = applyRealm(env, read, CONFIG_VARIABLES);
+  let base: Omit<Config, "realm">;
+  try {
+    base = loadBaseConfig(layer.env, layer.read);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      throw new ConfigError([...layer.problems, ...err.problems.map(layer.rename)]);
+    }
+    throw err;
+  }
+  if (layer.problems.length > 0) throw new ConfigError([...layer.problems]);
+  return { ...base, realm: layer.view() };
 };
