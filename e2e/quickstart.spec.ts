@@ -166,6 +166,7 @@ test.describe("quickstart walk", () => {
     await page.goto("/agent-keys");
     const keyName = `e2e-agent-${Date.now()}`;
     await page.getByLabel("Name", { exact: true }).fill(keyName);
+    await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByText(`Key created: ${keyName}`)).toBeVisible();
     const key = (await page.locator("code").first().textContent())?.trim() ?? "";

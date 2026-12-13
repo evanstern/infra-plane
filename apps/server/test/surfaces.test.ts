@@ -270,6 +270,7 @@ describe("/api", () => {
         "prRepos",
         "prefix",
         "revokedAt",
+        "tier",
         "toolSet",
         "upstreams",
       ].sort(),

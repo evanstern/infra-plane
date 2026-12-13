@@ -1,0 +1,99 @@
+// Authorization port (ADR-0100, spec 113). One decision point that says who or what may run which
+// action on which resource, for people and agents alike. Adapters: `legacy` (every operator may do
+// everything), `cedar` (the Cedar WASM engine, packages/authz-cedar) and a `fake` for tests.
+
+import { AUTHZ_ACTIONS, AUTHZ_ROLES, AUTHZ_TIERS } from "@infra-plane/contracts";
+
+export { AUTHZ_ACTIONS, AUTHZ_ROLES, AUTHZ_TIERS };
+export type AuthzRole = (typeof AUTHZ_ROLES)[number];
+export type AuthzAction = (typeof AUTHZ_ACTIONS)[number];
+/** Agent tiers (ADR-0100 decision 5): what an agent key may do, whatever tools it lists. */
+export type AuthzTier = (typeof AUTHZ_TIERS)[number];
+
+/** The root every resource sits under; the scope `all` is a binding on it. */
+export const ESTATE_RESOURCE = "estate";
+/** The resource of Settings and access management. */
+export const SETTINGS_RESOURCE = "settings";
+
+export type AuthzPrincipal =
+  | { readonly kind: "user"; readonly id: string; readonly groups: readonly string[] }
+  | { readonly kind: "agent"; readonly id: string; readonly tier: AuthzTier };
+
+export interface AuthzResource {
+  /** An entity key (`vm:100`, `stack:host/name`, ...), or `estate` / `settings`. */
+  readonly key: string;
+  /** Keys of the resource's ancestors in the inventory tree, nearest first, without `estate`. */
+  readonly ancestors: readonly string[];
+}
+
+/** Facts about the call that a policy may test. */
+export interface AuthzContext {
+  /** The effect class of the operation (ADR-0022). */
+  readonly effect?: "read" | "ui" | "record" | "change";
+  /** False for a change that the operation itself marks destructive. */
+  readonly reversible?: boolean;
+  /** A destructive plan (destructive hint or risky, ADR-0041). */
+  readonly destructive?: boolean;
+  /** The caller proposed the plan this request is about. */
+  readonly proposedBySelf?: boolean;
+  /**
+   * How many other people could approve this plan: owners, and operators whose scope covers it,
+   * not counting the caller; a group binding counts as one, since its members cannot be listed.
+   * The service computes it for a plan approval. Absent means "assume another approver exists".
+   */
+  readonly otherApprovers?: number;
+}
+
+export interface AuthzBindingPrincipal {
+  readonly kind: "user" | "group" | "agent";
+  readonly id: string;
+}
+
+/** A role given to a subject, a group or an agent key over a scope. */
+export interface AuthzBinding {
+  readonly id: string;
+  readonly principal: AuthzBindingPrincipal;
+  readonly role: AuthzRole;
+  /** `all`, or the entity keys the role covers (and everything under them). */
+  readonly scope: "all" | readonly string[];
+  readonly createdBy: string;
+  readonly createdAt: string;
+}
+
+export interface AuthzRequest {
+  readonly principal: AuthzPrincipal;
+  readonly action: AuthzAction;
+  readonly resource: AuthzResource;
+  readonly context: AuthzContext;
+  /** The bindings that can apply to the principal (its own and its groups'). */
+  readonly bindings: readonly AuthzBinding[];
+}
+
+export interface AuthzDecision {
+  readonly decision: "allow" | "deny";
+  /** Ids of the policies that decided (a binding's id for a role grant); empty for a default deny. */
+  readonly policyIds: readonly string[];
+  /** A short reason that never names other people's bindings. */
+  readonly reason: string;
+}
+
+export interface AuthzValidation {
+  readonly ok: boolean;
+  readonly errors: readonly { readonly policyId: string; readonly message: string }[];
+}
+
+export interface AuthzCapabilities {
+  /** The adapter's name: `legacy`, `cedar`, `fake`. */
+  readonly engine: string;
+  /** True when the adapter enforces roles and scopes; false for `legacy`. */
+  readonly roles: boolean;
+  /** Policy files in use, as names only. */
+  readonly policySources: readonly string[];
+}
+
+export interface AuthorizationPort {
+  decide(request: AuthzRequest): AuthzDecision;
+  /** Start-up check: the schema and every policy. A policy that fails is named. */
+  validate(): AuthzValidation;
+  capabilities(): AuthzCapabilities;
+}

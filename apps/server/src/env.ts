@@ -10,6 +10,7 @@ import type {
   AgentRuntimeService,
   AlertService,
   AuditService,
+  AuthorizationService,
   BackupService,
   BackupSkipService,
   CatalogService,
@@ -77,6 +78,12 @@ export interface AppDeps {
   readonly identity: IdentityPort;
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
+  /**
+   * Who may do what (spec 113). Start-up builds it first so the gate can ask it; createApp builds
+   * one from the configuration when omitted (tests). Anything createApp needs from it in
+   * production must be passed from index.ts too.
+   */
+  readonly authz?: AuthorizationService;
   readonly clock: () => Date;
   /** Shared inventory poll; createApp builds one from the hypervisor when omitted. */
   readonly inventory?: InventoryService;

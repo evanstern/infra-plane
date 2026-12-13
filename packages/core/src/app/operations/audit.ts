@@ -1,9 +1,11 @@
 // Read-only audit operations (T083): query_audit and verify_audit. Same filters and bodies as
 // GET /api/audit and POST /api/audit/verify. `outcome` is a plain string so a bad value reaches
 // the shared validator and is refused AND audited (a schema enum would reject it unaudited).
+
 import { z } from "zod";
 import { AUDIT_KINDS, AUDIT_OUTCOMES, AUDIT_SURFACES } from "../../domain/audit.js";
 import { isGateError } from "../../domain/plan.js";
+import { filterAuditEntries } from "../authz/filters.js";
 import { parseAuditQuery, runAuditQuery } from "../surface-views.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
@@ -30,6 +32,10 @@ export const queryAudit = defineOperation({
   }),
   effect: "read",
   hints: READ_ONLY,
+  scopeFilter: async (r, allow) => ({
+    ...r,
+    entries: await filterAuditEntries(r.entries as Parameters<typeof filterAuditEntries>[0], allow),
+  }),
   run: async ({ services }, args) => {
     try {
       return { ...(await runAuditQuery(services, parseAuditQuery(args))) };

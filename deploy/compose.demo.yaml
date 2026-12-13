@@ -108,7 +108,9 @@ services:
       IP_OIDC_ISSUER: http://issuer.localhost:9400
       IP_OIDC_CLIENT_ID: infra-plane-demo
       IP_OIDC_CLIENT_SECRET: demo-only-client-secret # DEMO ONLY
-      IP_OIDC_OPERATOR_GROUP: infra-plane-operators
+      # The demo owner is one person, bound by subject: a group binding would count as another
+      # approver for the second-person rule (ADR-0100 decision 6).
+      IP_OIDC_OPERATOR_SUBJECTS: fake-operator
       IP_OIDC_ALLOW_INSECURE_HTTP: "true"
       IP_HYPERVISOR: fake
       IP_FAKE_CONTROL_PORT: "9500"
@@ -160,6 +162,12 @@ services:
       # Spec 067: demo VM 9001 declares a database check, an http check and a failing advisory
       # check; the fake guest answers them.
       IP_DRILLS_FILE: /srv/demo/drills.json
+      # Who may do what (spec 113): the Cedar engine, with the demo operator as owner (from the
+      # operator group), the fake viewer as viewer on all, and the fake media operator as operator
+      # on the shop stack only. Sign in as viewer@example.internal or media@example.internal to
+      # see each. Production keeps the default (legacy) unless it sets IP_AUTHZ itself.
+      IP_AUTHZ: cedar
+      IP_AUTHZ_BINDINGS_FILE: /srv/demo/authz-bindings.json
       # Storage health (spec 060): two fake storage instances (five shares), a fake mount probe
       # with three client mounts on the fake VMs, and 60 days of seeded capacity history.
       IP_STORAGE: fake
@@ -213,3 +221,4 @@ services:
       - ./demo/backups:/srv/demo/backups:ro
       - ./demo/backup-subjects.json:/srv/demo/backup-subjects.json:ro
       - ./demo/drills.json:/srv/demo/drills.json:ro
+      - ./demo/authz-bindings.json:/srv/demo/authz-bindings.json:ro

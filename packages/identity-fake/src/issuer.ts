@@ -29,6 +29,13 @@ export const FAKE_USERS: Readonly<Record<string, FakeUser>> = {
     name: "Fake Viewer",
     groups: [],
   },
+  // The demo's scoped operator (spec 113 D14): admitted by a role binding, not by a group.
+  "media@example.internal": {
+    sub: "fake-media",
+    email: "media@example.internal",
+    name: "Fake Media Operator",
+    groups: [],
+  },
   "outsider@example.internal": {
     sub: "fake-outsider",
     email: "outsider@example.internal",

@@ -1,6 +1,7 @@
 // Operations for the Inbox (spec 034 D5): two reads and three record writes. A write changes only
 // infra-plane's own `inbox-disposition` records, never an external system, so none is a plan.
 // A GateError becomes an OperationRefusal, so the audit wrapper records it as `refused`.
+
 import {
   inboxDismissRequestSchema,
   inboxItemIdSchema,
@@ -8,6 +9,7 @@ import {
 } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError } from "../../domain/plan.js";
+import { filterInboxList } from "../authz/filters.js";
 import { inboxItemDetailJson, inboxListJson } from "../inbox/views.js";
 import { defineOperation } from "./registry.js";
 import { type OperationContext, type RecordPreview, refusalOf } from "./types.js";
@@ -58,6 +60,10 @@ export const inboxList = defineOperation({
   input: z.object({}),
   effect: "read",
   hints: READ_ONLY,
+  scopeFilter: async (r, allow) =>
+    ({
+      ...(await filterInboxList(r as unknown as Parameters<typeof filterInboxList>[0], allow)),
+    }) as Record<string, unknown>,
   run: async ({ services }) => ({ ...inboxListJson(await gated(() => services.inbox.list())) }),
 });
 

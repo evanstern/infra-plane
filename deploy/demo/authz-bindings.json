@@ -1,0 +1,12 @@
+[
+  {
+    "principal": { "kind": "user", "id": "fake-viewer" },
+    "role": "viewer",
+    "scope": "all"
+  },
+  {
+    "principal": { "kind": "user", "id": "fake-media" },
+    "role": "operator",
+    "scope": ["stack:docker-example-01/shop"]
+  }
+]
