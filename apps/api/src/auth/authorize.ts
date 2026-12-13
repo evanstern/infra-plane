@@ -78,6 +78,9 @@ export const resourceOfPath = (path: string, query: URLSearchParams): string | n
   const entity = query.get("entity");
   if (entity && /^[a-z]+:.+/.test(entity) && /^\/(dependencies|blast-radius)$/.test(path))
     return entity;
+  // The knowledge graph names its entity as `focus`; without one it is an estate-wide read (spec 132).
+  const focus = query.get("focus");
+  if (focus && /^[a-z]+:.+/.test(focus) && path === "/knowledge-graph") return focus;
   return null;
 };
 

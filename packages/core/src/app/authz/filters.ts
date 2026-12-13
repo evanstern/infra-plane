@@ -153,3 +153,29 @@ export const filterServices = <T extends { readonly name: string }>(
   services: readonly T[],
   allow: Allow,
 ) => keep(services, allow, (s) => [`service:${s.name}`]);
+
+interface KnowledgeGraphLike {
+  readonly entities: readonly { readonly key: string }[];
+  readonly edges: readonly { readonly from: string; readonly to: string }[];
+  readonly documents: readonly {
+    readonly links: readonly { readonly key: string }[];
+  }[];
+}
+
+/**
+ * The knowledge graph cut to what the caller may read (spec 132): entities they may not read go,
+ * with the edges that touch them; a document keeps only its links to readable entities and is
+ * dropped when none is left, so a document about an out-of-scope entity never shows.
+ */
+export const filterKnowledgeGraph = async <V extends KnowledgeGraphLike>(
+  view: V,
+  allow: Allow,
+): Promise<V> => {
+  const entities = await keep(view.entities, allow, (e) => [e.key]);
+  const readable = new Set(entities.map((e) => e.key));
+  const edges = view.edges.filter((e) => readable.has(e.from) && readable.has(e.to));
+  const documents = view.documents
+    .map((d) => ({ ...d, links: d.links.filter((l) => readable.has(l.key)) }))
+    .filter((d) => d.links.length > 0);
+  return { ...view, entities, edges, documents };
+};
