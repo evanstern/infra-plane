@@ -176,6 +176,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     <div className="space-y-6">
       <EntityFrame
         kind="vm"
+        mapKey={`vm:${vm.vmid}`}
         base={`/estate/vms/${vm.vmid}`}
         shown={tabs}
         breadcrumb={[

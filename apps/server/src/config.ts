@@ -38,6 +38,9 @@ import {
   type RealmView,
   type StorageConfigFile,
   storageConfigFileSchema,
+  WIKIS_DOCS_PAGE,
+  type WikiConfigEntry,
+  wikiConfigEntrySchema,
 } from "@infra-plane/contracts";
 import {
   archiveBaseProblem,
@@ -629,6 +632,11 @@ export interface Config {
    * unset in development; the wiring then reads the repository's docs/help and the package version.
    */
   readonly appDocs: { readonly dir: string | null; readonly version: string | null } | null;
+  /**
+   * Wikis of the same format beside the bundled one (spec 121), from IP_WIKIS_FILE: the baseline
+   * the app's own wiki records are layered over. Empty when the variable is unset.
+   */
+  readonly wikis: readonly WikiConfigEntry[];
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
   readonly qaJudgeMaxTokens: number;
@@ -665,6 +673,12 @@ export interface Config {
    * demo) or null (off: a command cell cannot run).
    */
   readonly runbookCommands: "ssh" | "fake" | null;
+  /**
+   * Knowledge graph source (spec 132, ADR-0125): a context engine's own edges on the knowledge
+   * graph view. `fake` (the demo) or null (no engine edges; the dependency map and documents still
+   * show).
+   */
+  readonly knowledgeGraph: "fake" | null;
   /**
    * Certificate renewal (spec 111, ADR-0094): `file` (the entries of IP_CERT_RENEWAL_FILE, run over
    * the host-command port), `fake` (the demo) or null (off: no Renew is offered).
@@ -918,6 +932,9 @@ const schema = z.object({
     .default("on"),
   IP_APP_DOCS_DIR: optional,
   IP_APP_VERSION: optional,
+  // Other wikis of the same format the docs tools read (spec 121): a YAML or JSON file. The app's
+  // own records are layered over it (Settings > Wikis). See docs/wikis.md.
+  IP_WIKIS_FILE: optional,
   // MCP search/fetch sources (spec 071): a JSON file of entries; each names the variable that holds
   // its bearer token (`tokenEnv`), never the token. See docs/mcp-sources.md.
   IP_MCP_SOURCES_FILE: optional,
@@ -1074,6 +1091,7 @@ const schema = z.object({
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
+  IP_KNOWLEDGE_GRAPH: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_CERT_RENEWAL: z.enum(["fake", "file"], { error: 'must be "fake" or "file"' }).optional(),
   IP_CERT_RENEWAL_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
@@ -2065,6 +2083,63 @@ const readModels = (
     judgeMinAgreement:
       e.IP_JUDGE_MIN_AGREEMENT ?? f.judgeMinAgreement ?? DEFAULT_JUDGE_MIN_AGREEMENT,
   };
+};
+
+/**
+ * Parses and checks the wikis file (spec 121 D1): YAML or JSON, `{ wikis: [...] }` or the list
+ * itself. Every problem names the file, the wiki and the key, and ends with the docs page, so a
+ * bad file fails at start-up with where to look. A folder that cannot be read is not a start-up
+ * error: that wiki is listed with its problem in Settings and the others are served.
+ */
+const readWikisFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): WikiConfigEntry[] => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_WIKIS_FILE: ${file}: ${where}${msg}; see ${WIKIS_DOCS_PAGE}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file));
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return [];
+  }
+  const list: unknown =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as { wikis?: unknown }).wikis
+      : raw;
+  if (!Array.isArray(list) || list.length === 0) {
+    add("", "must be a list of wikis, or an object with a non-empty `wikis` list");
+    return [];
+  }
+  const out: WikiConfigEntry[] = [];
+  const seen = new Set<string>();
+  list.forEach((item, i) => {
+    const nm =
+      item && typeof item === "object" && typeof (item as { name?: unknown }).name === "string"
+        ? ` "${(item as { name: string }).name}"`
+        : "";
+    const parsed = wikiConfigEntrySchema.safeParse(item);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = issue.path.join(".");
+        add(`[${i}]${nm}: ${key}${key ? ": " : ""}`, issue.message);
+      }
+      return;
+    }
+    if (seen.has(parsed.data.name)) {
+      add(`[${i}] "${parsed.data.name}": name: `, "must be unique");
+      return;
+    }
+    seen.add(parsed.data.name);
+    out.push(parsed.data);
+  });
+  return problems.length > start ? [] : out;
 };
 
 const mcpSourcesFileSchema = z
@@ -3857,6 +3932,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     e.IP_MCP_SOURCES_FILE === undefined
       ? []
       : (readMcpSources(e.IP_MCP_SOURCES_FILE, read, values, fakeSource !== null, problems) ?? []);
+  const wikis = e.IP_WIKIS_FILE === undefined ? [] : readWikisFile(e.IP_WIKIS_FILE, read, problems);
   const evalSets =
     e.IP_EVAL_SETS === undefined
       ? []
@@ -4119,6 +4195,13 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       );
     }
     runbookCommands = "ssh";
+  }
+  let knowledgeGraph: "fake" | null = null;
+  if (e.IP_KNOWLEDGE_GRAPH === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_KNOWLEDGE_GRAPH: fake is not allowed when NODE_ENV=production");
+    }
+    knowledgeGraph = "fake";
   }
   let certRenewal: CertRenewalConfig | null = null;
   const certMode = e.IP_CERT_RENEWAL ?? (e.IP_CERT_RENEWAL_FILE !== undefined ? "file" : undefined);
@@ -4579,6 +4662,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     alerts,
     hygiene,
     runbookCommands,
+    knowledgeGraph,
     certRenewal,
     drill,
     drillArchive,
@@ -4604,6 +4688,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       e.IP_APP_DOCS === "off"
         ? null
         : { dir: e.IP_APP_DOCS_DIR ?? null, version: e.IP_APP_VERSION ?? null },
+    wikis,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
     backup: {

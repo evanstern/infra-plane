@@ -130,7 +130,7 @@ export const migrateManifest = (env: Env, read: (path: string) => string): Migra
       try {
         sections[info.section] = parseJsonOrYaml(text);
       } catch {
-        problems.push(`${name}: ${value}: the file is not valid JSON`);
+        problems.push(`${name}: ${value}: the file is not valid JSON or YAML`);
         continue;
       }
     }

@@ -54,6 +54,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "authz-person": ["conditionalWrite"],
   // Model providers, roles and the local-only switch the app overrides the file with (spec 122).
   "model-config": ["conditionalWrite"],
+  // One record per configured wiki, edited in place; a remove is a tombstone (spec 121).
+  wiki: ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

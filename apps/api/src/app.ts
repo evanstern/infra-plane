@@ -30,6 +30,7 @@ import { imageUpdateCheckRoutes, imageUpdateRoutes } from "./api/image-updates.j
 import { inboxRoutes } from "./api/inbox.js";
 import { incidentRoutes } from "./api/incidents.js";
 import { inventoryRoutes } from "./api/inventory.js";
+import { knowledgeGraphRoutes } from "./api/knowledge-graph.js";
 import { logsRoutes } from "./api/logs.js";
 import { mcpUpstreamRoutes } from "./api/mcp-upstreams.js";
 import { modelRoutes } from "./api/models.js";
@@ -47,6 +48,7 @@ import { vmRoutes } from "./api/snapshots.js";
 import { storageRoutes } from "./api/storage.js";
 import { timelineRoutes } from "./api/timeline.js";
 import { vmResourceRoutes } from "./api/vm-resources.js";
+import { wikiRoutes } from "./api/wikis.js";
 import { requireAuthorization } from "./auth/authorize.js";
 import { authRoutes } from "./auth/routes.js";
 import { requireCsrf, requireSession } from "./auth/session.js";
@@ -103,6 +105,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/secrets", secretsRoutes());
   app.route("/credentials", credentialsRoutes());
   app.route("/", dependencyRoutes());
+  app.route("/", knowledgeGraphRoutes());
   app.route("/drills", drillRoutes());
   app.route("/evals", evalRoutes());
   app.route("/health", healthRoutes());
@@ -111,6 +114,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/expiry", expiryRoutes());
   app.route("/host-access", hostAccessRoutes());
   app.route("/models", modelRoutes());
+  app.route("/wikis", wikiRoutes());
   app.route("/hypervisor", hypervisorRoutes());
   app.route("/provisioning", provisioningRoutes());
   app.route("/vm-proposals", vmProposalRoutes());

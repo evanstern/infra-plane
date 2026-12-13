@@ -746,6 +746,45 @@
     }
   },
   {
+    "name": "get_knowledge_graph",
+    "description": "Reads the dependency map around one entity with the documents about it: what it needs and what needs it up to two steps away, and the documents linked to those entities. A link is `declared` (the document's front matter lists the entity), `catalog` (the service's catalog docs) or `search` (a guess: the document matched a search for the entity). Without `focus` the whole estate is returned with catalog links only. `skipped` names a source that failed or ran out of time, so the answer may be incomplete.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "focus": {
+          "description": "An entity key: vm:<vmid>, node:<name>, stack:<host>/<stack> or service:<name>.",
+          "type": "string",
+          "pattern": "^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\\/.+|workload:[^/]+\\/.+|share:[^/]+\\/.+|engine:.+)$|^host:.+$"
+        },
+        "depth": {
+          "default": 2,
+          "description": "Steps from the focus to follow: 1 or 2.",
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            }
+          ]
+        },
+        "hints": {
+          "default": true,
+          "description": "Include documents that only matched a search for the focus (guesses).",
+          "type": "boolean"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "inbox_list",
     "description": "Lists what needs the operator: items ranked in three groups (cannot-wait, this-week, when-you-can), oldest first within a group, with counts and a summary of snoozed and dismissed items. Each item names its pill, entity, next action and the reason for its rank.",
     "inputSchema": {
@@ -1006,6 +1045,72 @@
         }
       },
       "required": ["runId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "knowledge_search",
+    "description": "Searches the configured knowledge sources (the notes, documents, history and MCP sources the answer's own retrieval searches) with a query you write: names, synonyms, an entity's id. Returns ranked hits (source, itemId, title, snippet) and the sources that failed or timed out. Use it when the supplied notes do not answer the question, then read the best hits with knowledge_fetch. Live state (VMs, backups, health, logs) is not searched here; it has its own tools. A hit is not citable until you fetch it.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "The search query."
+        },
+        "sources": {
+          "description": "Names of configured knowledge sources to search; default every one.",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "limit": {
+          "description": "How many hits at most; default 5.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": ["query"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "knowledge_fetch",
+    "description": "Fetches one item of a knowledge source by the source name and item id a knowledge_search hit gave, and returns its text. An item you fetch can be cited; it is a note or document, not live state.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The source's name, as a hit gave it."
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The item id, as a hit gave it."
+        }
+      },
+      "required": ["source", "itemId"]
     },
     "annotations": {
       "readOnlyHint": true,

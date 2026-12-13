@@ -1,0 +1,10 @@
+# The demo's second wiki (spec 121): a placeholder folder, read through the docs tools. Nothing
+# here names a site. The path is the folder's place inside the container.
+wikis:
+  - name: lab-wiki
+    label: Lab wiki
+    adapter: folder
+    path: /srv/demo/wikis/lab
+    version:
+      basis: fixed
+      value: demo-1

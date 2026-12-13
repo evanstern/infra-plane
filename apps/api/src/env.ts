@@ -39,6 +39,7 @@ import type {
   IncidentService,
   InventoryService,
   KeepRule,
+  KnowledgeGraphService,
   LogService,
   ModelService,
   NetworkService,
@@ -59,6 +60,7 @@ import type {
   VmProposer,
   VmResourcesService,
   VmTranscodesService,
+  WikiConfigService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -112,6 +114,8 @@ export interface ApiServices {
   readonly hostAccess?: HostAccessService;
   /** Model providers and roles (spec 122); absent when no model is configured. */
   readonly models?: ModelService;
+  /** Wiki settings (spec 121); the server always builds it. */
+  readonly wikiConfig?: WikiConfigService;
   /** The backup skip list (spec 081); the server always builds it. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
@@ -148,6 +152,8 @@ export interface ApiServices {
   readonly imageBumps: ImageBumpProposer;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
+  /** The knowledge graph: the dependency map with documents added (spec 132). */
+  readonly knowledgeGraph?: KnowledgeGraphService;
   readonly inbox: InboxService;
   /** Incidents and postmortem drafts (spec 066). */
   readonly incidents: IncidentService;

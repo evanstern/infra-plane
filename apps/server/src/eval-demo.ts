@@ -14,6 +14,7 @@ import {
   checkThresholds,
   createAuditService,
   createInventoryService,
+  createKnowledgeService,
   createQa,
   type EvalRunResult,
   type OperationServices,
@@ -91,6 +92,13 @@ export const runDemoEval = async (
     hypervisor,
     clock,
     wikis: new Map([[wiki.describe().name, wiki]]),
+    // The knowledge tools search the same sources the answer path does (spec 120).
+    knowledge: createKnowledgeService({
+      sources: [docs, fakeHistorySource(), fakeNotesSource(), live],
+      deadlineMs: 2_000,
+      clock,
+      entityNames: buildEntityNames({ inventory }),
+    }),
   } as unknown as OperationServices;
   const qa = createQa({
     store,
@@ -102,7 +110,16 @@ export const runDemoEval = async (
     tools: {
       registry: operationRegistry,
       services: () => services,
-      toolSet: { id: "eval.docs", operations: ["docs_index", "docs_search", "docs_read"] },
+      toolSet: {
+        id: "eval.docs",
+        operations: [
+          "docs_index",
+          "docs_search",
+          "docs_read",
+          "knowledge_search",
+          "knowledge_fetch",
+        ],
+      },
     },
     // The names the app passes (spec 091): the fake estate's VM and node names.
     entityNames: buildEntityNames({ inventory }),

@@ -11,6 +11,7 @@ import {
   createAuditService,
   createConsoleSessions,
   createInboxService,
+  createKnowledgeService,
   createQaReview,
   type GatewayService,
   type HypervisorPort,
@@ -76,6 +77,7 @@ import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
+import { withWikis } from "./wikis-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;
@@ -485,10 +487,21 @@ const main = async (): Promise<void> => {
     ...(logsFakeStore ? { fakeStore: logsFakeStore } : {}),
   });
   const logs = builtLogs?.service;
-  const qaPorts = withEngines(
-    withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }),
-    { store, clock, timeZone: config.timeZone, limits: config.engineLimits },
+  const qaPorts = withWikis(
+    withEngines(withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }), {
+      store,
+      clock,
+      timeZone: config.timeZone,
+      limits: config.engineLimits,
+    }),
+    { store, clock, config },
   );
+  // The records are layered over the file's wikis before the first turn; a wiki that cannot be
+  // read is logged once and listed in Settings, and never stops the others (spec 121 D1).
+  await qaPorts.wikiConfig?.refresh();
+  for (const problem of qaPorts.wikiConfig?.problemLines() ?? []) {
+    if (!problem.startsWith("app-docs:")) console.warn(`wiki ${problem}`);
+  }
   enginesHolder.current = qaPorts.engineService;
   catalogRef = builtCatalog?.catalog;
   catalogHolder.current = catalogRef;
@@ -527,6 +540,10 @@ const main = async (): Promise<void> => {
   if (interrupted > 0)
     console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
   authzBuilt.bind({ inventory, runtime, catalog: () => catalogRef });
+  const entityNamesOf = buildEntityNames({
+    inventory,
+    ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}),
+  });
   const qaService: Qa = buildQaService(
     { store, clock },
     qaPorts,
@@ -557,6 +574,14 @@ const main = async (): Promise<void> => {
       qaService,
       ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
       ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+      ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
+      // The knowledge tools search the same sources the answer path does (spec 120).
+      knowledge: createKnowledgeService({
+        sources: qaPorts.sources,
+        deadlineMs: qaPorts.sourceDeadlineMs,
+        clock,
+        entityNames: entityNamesOf,
+      }),
       qaReview: createQaReview(store),
       inbox,
       incidents: incidentsBuilt.service,
@@ -573,7 +598,7 @@ const main = async (): Promise<void> => {
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
     }),
-    buildEntityNames({ inventory, ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}) }),
+    entityNamesOf,
   );
   // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
   // the one-per-VM-per-operator rule holds across both.

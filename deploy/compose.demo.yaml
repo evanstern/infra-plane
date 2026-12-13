@@ -148,6 +148,8 @@ services:
       # Runbook host commands (spec 119): the demo VM 9004 has a fake runbook account, and the demo
       # runbook's one command returns a fixed output. No host is touched.
       IP_RUNBOOK_COMMANDS: fake
+      # Knowledge graph (spec 132): a fake context engine adds two edges to the map's Documents mode.
+      IP_KNOWLEDGE_GRAPH: fake
       # Certificate renewal (spec 111): the demo's expiring wiki certificate has one renewal entry;
       # applying its plan moves the date 90 days out in the fake expiry source. No host is touched.
       IP_CERT_RENEWAL: fake
@@ -222,7 +224,12 @@ services:
       IP_BACKUP_ARCHIVE_DIR: /srv/demo/backups
       IP_BACKUP_SUBJECTS_FILE: /srv/demo/backup-subjects.json
       IP_BACKUP_REFRESH_SEC: "30"
+      # A second wiki beside the bundled app docs (spec 121): a placeholder folder, read through the
+      # docs tools and listed in Settings > Wikis.
+      IP_WIKIS_FILE: /srv/demo/wikis.yaml
     volumes:
+      - ./demo/wikis.yaml:/srv/demo/wikis.yaml:ro
+      - ./demo/wikis:/srv/demo/wikis:ro
       - ./demo/backups:/srv/demo/backups:ro
       - ./demo/backup-subjects.json:/srv/demo/backup-subjects.json:ro
       - ./demo/drills.json:/srv/demo/drills.json:ro

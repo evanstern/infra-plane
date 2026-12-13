@@ -2,10 +2,10 @@
 
 name: settings
 title: Settings
-description: The Settings page: theme and assistant panel layout, host access, models, skipped disks, answer quality, expiry windows, notifications and MCP servers.
+description: The Settings page: theme and assistant panel layout, host access, models, wikis, skipped disks, answer quality, expiry windows, notifications and MCP servers.
 kind: page
 page: /settings
-related: [set-up-host-access, use-local-models, assistant, estate]
+related: [set-up-host-access, use-local-models, add-a-wiki, assistant, estate]
 ---
 
 # Settings
@@ -25,6 +25,10 @@ Under "Host access" choose "Add host". See [[set-up-host-access]].
 
 Under "Models", see each provider and which model each role uses, test a provider, turn on "Local only"
 and see what sends data off the local network. See [[use-local-models]].
+
+## Add a wiki
+
+Under "Wikis" choose "Add wiki" to let the assistant read another wiki. See [[add-a-wiki]].
 
 ## Skip a disk in backups
 

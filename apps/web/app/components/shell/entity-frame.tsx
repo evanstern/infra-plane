@@ -11,6 +11,7 @@ import { cn } from "@infra-plane/ui/lib/utils";
 import { Boxes, ChevronDown, Container, HardDrive, Library, Monitor, Server } from "lucide-react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { mapAddress } from "~/lib/dependency-map";
 import { type EntityKind, type EntityTab, visibleTabs } from "~/lib/entity-tabs";
 import type { TreeFlag } from "~/lib/tree";
 import { TreeButton } from "./tree-drawer";
@@ -50,6 +51,7 @@ export function EntityFrame({
   pills,
   actions,
   flags,
+  mapKey,
   children,
 }: {
   kind: EntityKind;
@@ -60,6 +62,8 @@ export function EntityFrame({
   pills?: React.ReactNode;
   actions?: React.ReactNode;
   flags?: Readonly<Record<string, TreeFlag>>;
+  /** The entity's key; with it the header offers "Open in map" (spec 132). */
+  mapKey?: string;
   children?: React.ReactNode;
 }) {
   const { pathname } = useLocation();
@@ -124,6 +128,14 @@ export function EntityFrame({
           <Icon aria-hidden className="size-5 shrink-0 text-[var(--ic-neutral)]" />
           <h1 className="mono text-2xl font-semibold">{name}</h1>
           {pills}
+          {mapKey ? (
+            <Link
+              to={mapAddress(mapKey)}
+              className="text-sm text-[var(--fg-accent)] underline-offset-2 hover:underline"
+            >
+              Open in map
+            </Link>
+          ) : null}
           {actions ? <div className="ml-auto">{actions}</div> : null}
         </div>
       </div>

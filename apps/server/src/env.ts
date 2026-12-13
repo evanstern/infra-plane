@@ -44,6 +44,8 @@ import type {
   InventoryService,
   JobKind,
   KeepRule,
+  KnowledgeGraphService,
+  KnowledgeService,
   KnowledgeStorePort,
   LogService,
   NetworkService,
@@ -254,6 +256,8 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
+  /** The dependency map with documents added (spec 132). */
+  readonly knowledgeGraph: KnowledgeGraphService;
   /** Executable runbooks and their runs (spec 118). */
   readonly runbooks: RunbookService;
   /** Capture from a conversation: draft, submit, open a research item (spec 072). */
@@ -268,6 +272,8 @@ export interface AppServices extends AppDeps {
   readonly realm?: import("@infra-plane/contracts").RealmView;
   /** The context engines (spec 082); absent when none is configured. */
   readonly engines?: ContextEngineService;
+  /** Search and fetch over the knowledge sources (spec 120). */
+  readonly knowledge?: KnowledgeService;
 }
 
 export interface AppEnv {

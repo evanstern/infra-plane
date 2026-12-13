@@ -31,6 +31,7 @@ import {
   createImageBumpProposer,
   createInboxService,
   createInventoryService,
+  createKnowledgeService,
   createQa,
   createQaCapture,
   createQaConfirmations,
@@ -88,6 +89,7 @@ import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildIncidents } from "./incidents-wiring.js";
+import { buildKnowledgeGraph } from "./knowledge-graph-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -101,6 +103,7 @@ import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
 import { mountWeb } from "./web.js";
+import { withWikis } from "./wikis-wiring.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
 
@@ -785,20 +788,26 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
       });
   const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
-  const qaPorts = withEngines(
-    deps.qa
-      ? qaBase
-      : withLogsSource(qaBase, builtLogs, {
-          clock: deps.clock,
-          uiBaseUrl: deps.config.publicUrl,
-        }),
-    {
-      store: deps.store,
-      clock: deps.clock,
-      timeZone: deps.config.timeZone,
-      limits: deps.config.engineLimits,
-    },
+  const qaPorts = withWikis(
+    withEngines(
+      deps.qa
+        ? qaBase
+        : withLogsSource(qaBase, builtLogs, {
+            clock: deps.clock,
+            uiBaseUrl: deps.config.publicUrl,
+          }),
+      {
+        store: deps.store,
+        clock: deps.clock,
+        timeZone: deps.config.timeZone,
+        limits: deps.config.engineLimits,
+      },
+    ),
+    { store: deps.store, clock: deps.clock, config: deps.config },
   );
+  // Start-up awaits this itself; here the records are layered over the file's wikis as soon as
+  // the store answers, and the settings routes read them again on every call.
+  void qaPorts.wikiConfig?.refresh().catch(() => undefined);
   enginesHolder.current = qaPorts.engineService;
   const timeline = buildTimeline(
     deps.store,
@@ -843,14 +852,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     });
   // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
   deps.reportBinding?.bind(reports);
+  const entityNamesOf = buildEntityNames({
+    inventory: domain.inventory,
+    ...(catalog ? { catalog } : {}),
+  });
   const qaService: Qa =
-    deps.qaService ??
-    buildQaService(
-      deps,
-      qaPorts,
-      () => services,
-      buildEntityNames({ inventory: domain.inventory, ...(catalog ? { catalog } : {}) }),
-    );
+    deps.qaService ?? buildQaService(deps, qaPorts, () => services, entityNamesOf);
   const documents = createDocumentService({
     sources: qaPorts.sources,
     deadlineMs: qaPorts.sourceDeadlineMs,
@@ -942,6 +949,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
       }),
     documents,
+    // The dependency map with documents added (spec 132, ADR-0125).
+    knowledgeGraph: buildKnowledgeGraph({
+      config: deps.config,
+      dependencies: dependencyWiring.service,
+      catalog,
+      sources: qaPorts.sources,
+      clock: deps.clock,
+    }),
     // Executable runbooks (spec 118): runs are records; every step is an operation call.
     runbooks: createRunbookService({
       store: deps.store,
@@ -994,6 +1009,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qaService,
     ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+    ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
+    // The knowledge tools search the same sources the answer path does (spec 120).
+    knowledge: createKnowledgeService({
+      sources: qaPorts.sources,
+      deadlineMs: qaPorts.sourceDeadlineMs,
+      clock: deps.clock,
+      entityNames: entityNamesOf,
+    }),
     evals:
       deps.evals ??
       buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),

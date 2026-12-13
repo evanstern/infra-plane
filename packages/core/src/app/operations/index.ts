@@ -58,6 +58,8 @@ import {
   knowledgeCaptureLesson,
   knowledgeUndoCapture,
 } from "./knowledge.js";
+import { getKnowledgeGraph } from "./knowledge-graph.js";
+import { knowledgeOperations } from "./knowledge-search.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import {
   modelList,
@@ -123,6 +125,11 @@ export {
   OPEN_RUNBOOK_CHANGE_OPERATION_ID,
   UNDO_CAPTURE_OPERATION_ID,
 } from "./knowledge.js";
+export * from "./wikis.js";
+
+import { wikiOperations } from "./wikis.js";
+
+export * from "./knowledge-search.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
@@ -212,6 +219,7 @@ export const operationRegistry = createRegistry([
   listTimeline,
   getDependencies,
   getBlastRadius,
+  getKnowledgeGraph,
   show,
   inboxList,
   inboxItem,
@@ -258,4 +266,6 @@ export const operationRegistry = createRegistry([
   ...uiOperations,
   ...runbookOperations,
   ...docsOperations,
+  ...wikiOperations,
+  ...knowledgeOperations,
 ]);

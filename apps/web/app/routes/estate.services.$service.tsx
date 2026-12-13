@@ -59,6 +59,7 @@ export default function ServiceLayout({ loaderData }: Route.ComponentProps) {
     <div className="space-y-6">
       <EntityFrame
         kind="service"
+        mapKey={`service:${name}`}
         base={base}
         shown={tabs}
         breadcrumb={[

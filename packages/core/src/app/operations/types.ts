@@ -52,6 +52,8 @@ import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { KnowledgeService } from "../knowledge.js";
+import type { KnowledgeGraphService } from "../knowledge-graph/service.js";
 import type { LogService } from "../logs/service.js";
 import type { ModelService } from "../models/service.js";
 import type { NetworkService } from "../network/service.js";
@@ -65,6 +67,7 @@ import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import type { TimelineService } from "../timeline.js";
 import type { VmResourcesService } from "../vm-resources.js";
+import type { WikiConfigService } from "../wikis/service.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
 export interface OperationServices {
@@ -124,6 +127,8 @@ export interface OperationServices {
   readonly secrets?: SecretsService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
+  /** The knowledge graph: the dependency map with documents added (spec 132). */
+  readonly knowledgeGraph?: KnowledgeGraphService;
   /** The network service; present when proxy or DNS instances are configured (spec 074). */
   readonly network?: NetworkService;
   /** The provisioning service; present when a profile is configured (spec 076). */
@@ -153,6 +158,10 @@ export interface OperationServices {
   readonly forgeChange?: ForgeChangeConfig;
   /** Wikis the docs tools read, by name (spec 096, ADR-0081); absent or empty: the tools are off. */
   readonly wikis?: ReadonlyMap<string, WikiPort>;
+  /** The configured wikis and their settings (spec 121); absent: wiki_list and the writes are off. */
+  readonly wikiConfig?: WikiConfigService;
+  /** Search and fetch over the knowledge sources (spec 120); absent or empty: the tools are off. */
+  readonly knowledge?: KnowledgeService;
   /** The forge write side for agent fix pull requests; absent: the operation refuses (spec 117 D2). */
   readonly agentPr?: AgentPrConfig;
 }
