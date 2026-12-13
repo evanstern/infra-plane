@@ -254,6 +254,8 @@ export interface PveFixture {
   /** Host housekeeping answers (spec 110); tests may change them (restore after). */
   readonly housekeeping: {
     updates: Record<string, Record<string, unknown>[]>;
+    /** Nodes whose `apt/update` read answers 403 (a token without Sys.Modify). Spec 128. */
+    refuseUpdates: Set<string>;
     disks: Record<string, Record<string, unknown>[]>;
     /** Health text `disks/smart` answers per device. */
     smart: Record<string, string>;
@@ -296,6 +298,7 @@ export const startPveFixture = async (): Promise<PveFixture> => {
     },
   ];
   const housekeeping: PveFixture["housekeeping"] = {
+    refuseUpdates: new Set(),
     updates: {
       "pve-a": [
         {
@@ -562,6 +565,9 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       }
       const what = hk[2];
       if (what === "apt/update" && method === "GET") {
+        if (housekeeping.refuseUpdates.has(node)) {
+          return fail(res, 403, `Permission check failed (/nodes/${node}, Sys.Modify)`);
+        }
         return reply(res, housekeeping.updates[node] ?? []);
       }
       if (what === "apt/update" && method === "POST") {

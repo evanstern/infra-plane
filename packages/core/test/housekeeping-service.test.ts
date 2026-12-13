@@ -17,6 +17,7 @@ interface Host {
   disks: Omit<HousekeepingDisk, "at">[];
   firewall: { cluster: boolean | null; node: boolean | null };
   fail: boolean;
+  refuseUpdates: string | null;
   refreshed: number;
 }
 
@@ -43,6 +44,7 @@ const setup = () => {
     disks: [disk("/dev/sda", "passed", 10)],
     firewall: { cluster: true, node: true },
     fail: false,
+    refuseUpdates: null,
     refreshed: 0,
   };
   const guard = () => {
@@ -53,7 +55,11 @@ const setup = () => {
     kind: "test",
     capabilities: () => ({ updates: true, disks: true, firewall: true, refreshUpdates: true }),
     listNodes: async () => (guard(), ["node-a"]),
-    pendingUpdates: async () => (guard(), { packages: host.updates, at: clock() }),
+    pendingUpdates: async () => {
+      guard();
+      if (host.refuseUpdates !== null) throw new PortError("Forbidden", host.refuseUpdates);
+      return { packages: host.updates, at: clock() };
+    },
     disks: async () => (guard(), host.disks.map((d) => ({ ...d, at: clock() }))),
     firewall: async (): Promise<HousekeepingFirewall> => (
       guard(), { ...host.firewall, at: clock() }
@@ -189,5 +195,31 @@ describe("housekeeping service checks (spec 110 SC2)", () => {
     const fresh = await t.service.readPending("node-a", new Date(Date.now() + 5000));
     expect(fresh.packages).toHaveLength(2);
     expect(t.service.node("node-a")?.updates?.pending).toBe(2);
+  });
+
+  it("keeps the reason of a refused updates read and still evaluates disks and firewall (spec 128)", async () => {
+    const t = setup();
+    t.host.refuseUpdates = "the token lacks the example right on /nodes/node-a";
+    await t.service.refreshNow();
+    const view = t.service.node("node-a");
+    expect(view?.updates).toBeNull();
+    expect((await t.state("/updates"))?.state).toBe("unknown");
+    expect((await t.state("/updates"))?.detail).toBe(
+      "the pending updates could not be read: the token lacks the example right on /nodes/node-a",
+    );
+    expect((await t.state("/disk/sda"))?.state).toBe("up");
+    expect((await t.state("/firewall"))?.state).toBe("up");
+    expect(view?.disks).toHaveLength(1);
+    expect(view?.firewall).toEqual({ cluster: true, node: true });
+  });
+
+  it("keeps today's text for a code with no reason", async () => {
+    const t = setup();
+    t.host.fail = true;
+    await t.service.refreshNow();
+    t.host.fail = false;
+    t.host.refuseUpdates = null;
+    await t.service.refreshNow();
+    expect((await t.state("/updates"))?.state).toBe("up");
   });
 });
