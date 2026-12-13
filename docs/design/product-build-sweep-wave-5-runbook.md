@@ -94,16 +94,16 @@ blocks:
 
 ## Execution log
 
-| Lane | Task     | Spec | Status | Dispatches | PR  | Merged   | Notes                                                                      |
-| ---- | -------- | ---- | ------ | ---------- | --- | -------- | -------------------------------------------------------------------------- |
-| A    | TASK-149 | 120  | merged | 1 sonnet   | 134 | d0deb507 | knowledge_search + knowledge_fetch (document citations)                    |
-| A    | TASK-152 | 121  | built  | 1 sonnet   |     |          | IP_WIKIS_FILE + app records (host-access layering), Settings Wikis section |
-| A    | TASK-76  |      | To Do  |            |     |          |                                                                            |
-| A    | TASK-86  |      | To Do  |            |     |          |                                                                            |
-| B    | TASK-74  |      | To Do  |            |     |          |                                                                            |
-| B    | TASK-75  |      | To Do  |            |     |          |                                                                            |
-| C    | TASK-151 | 128  | merged |            | 133 | f26d438b | housekeeping guide names the right right                                   |
-| C    | TASK-79  |      | To Do  |            |     |          |                                                                            |
-| C    | TASK-103 |      | To Do  |            |     |          |                                                                            |
-| D    | TASK-80  | 132  | merged |            | 138 | d28b279e | knowledge graph view, get_knowledge_graph                                  |
-| D    | TASK-84  |      | To Do  |            |     |          |                                                                            |
+| Lane | Task     | Spec | Status  | Dispatches | PR  | Merged   | Notes                                                          |
+| ---- | -------- | ---- | ------- | ---------- | --- | -------- | -------------------------------------------------------------- |
+| A    | TASK-149 | 120  | merged  | 1 sonnet   | 134 | d0deb507 | knowledge_search + knowledge_fetch                             |
+| A    | TASK-152 | 121  | merged  | 1 sonnet   | 141 | 90203b66 | IP_WIKIS_FILE + app records, Settings Wikis section            |
+| A    | TASK-76  | 122  | PR 142  | 1 sonnet   | 142 |          | ADR-0110 Proposed (3 cards open)                               |
+| A    | TASK-86  | 123  | PR open | 1 sonnet   |     |          | ADR-0111 Proposed (2 cards open); audit spans + approval guard |
+| B    | TASK-74  |      | To Do   |            |     |          |                                                                |
+| B    | TASK-75  |      | To Do   |            |     |          |                                                                |
+| C    | TASK-151 | 128  | merged  |            | 133 | f26d438b | housekeeping guide fix                                         |
+| C    | TASK-79  |      | To Do   |            |     |          |                                                                |
+| C    | TASK-103 |      | To Do   |            |     |          |                                                                |
+| D    | TASK-80  | 132  | merged  |            | 138 | d28b279e | knowledge graph view                                           |
+| D    | TASK-84  | 133  | merged  |            | 140 | 18f59029 | household status page, ADR-0126                                |
