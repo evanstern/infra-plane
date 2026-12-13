@@ -356,6 +356,7 @@ export const buildDomainServices = (
       ? { backupDefaultStorage: deps.config.backup.vmStorage }
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
+    backupCompress: deps.config.backup.compress,
     ...(deps.config.backup.warnSizeBytes !== null
       ? { backupWarnBytes: deps.config.backup.warnSizeBytes }
       : {}),

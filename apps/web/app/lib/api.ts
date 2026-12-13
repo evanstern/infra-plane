@@ -460,9 +460,21 @@ export function recordRestoreProof(
   );
 }
 
-/** "Back up now": a `vm.backup` plan with the server's default storage and snapshot mode. */
-export function createBackupPlan(vmid: number, csrf: string | null): Promise<Plan> {
-  return createPlan("vm.backup", vmid, { mode: "snapshot" }, csrf);
+/**
+ * "Back up now": a `vm.backup` plan with the server's default storage and snapshot mode. It names
+ * a compression mode only when given one; otherwise the server's default (zstd) applies.
+ */
+export function createBackupPlan(
+  vmid: number,
+  csrf: string | null,
+  compress?: "zstd" | "gzip" | "lzo" | "none",
+): Promise<Plan> {
+  return createPlan(
+    "vm.backup",
+    vmid,
+    { mode: "snapshot", ...(compress ? { compress } : {}) },
+    csrf,
+  );
 }
 
 // ---- Inbox (spec 034) ----

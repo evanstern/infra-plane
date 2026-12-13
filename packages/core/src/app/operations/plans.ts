@@ -59,8 +59,9 @@ export const planChange = defineOperation({
     "includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), " +
     "snapshot.delete ({names}: 1 to 20 snapshot names of the VM; destructive, so an operator " +
     "approves it on the plan page only), " +
-    'vm.backup ({storage?, mode?: "snapshot"}; backs up a running VM to the named or default ' +
-    "storage). Workload actions (with host and workloadId from get_stack): workload.restart " +
+    'vm.backup ({storage?, mode?: "snapshot", compress?: "zstd" | "gzip" | "lzo" | "none"}; ' +
+    "backs up a running VM to the named or default storage, compressed with zstd unless the " +
+    "deployment sets another default or the plan names a mode). Workload actions (with host and workloadId from get_stack): workload.restart " +
     "({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). " +
     "Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; " +
     "propose_remount is the shorter way). " +

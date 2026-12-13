@@ -64,7 +64,14 @@ import {
 import type { AuthzAction, AuthzContext } from "../ports/authorization.js";
 import { credentialAudit, type IssuedCredential } from "../ports/credential-broker.js";
 import { isPortError } from "../ports/errors.js";
-import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
+import type {
+  BackupCompress,
+  HypervisorAction,
+  HypervisorPort,
+  TaskRef,
+  Vm,
+  VmRef,
+} from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
@@ -178,6 +185,8 @@ export interface GateOptions {
   readonly backupStepDeadlineMs?: number;
   /** Target storage of a `vm.backup` plan that names none (IP_BACKUP_VM_STORAGE). */
   readonly backupDefaultStorage?: string;
+  /** Default compression of a `vm.backup` plan that names none (IP_BACKUP_COMPRESS, spec 107). */
+  readonly backupCompress?: BackupCompress;
   /**
    * The skip list (spec 081): a `vm.backup` plan is refused when a listed disk of the VM has no
    * false `backup` option. Absent: no entries.
@@ -328,6 +337,10 @@ const lastBackupText = (target: { hasPrevious: boolean; lastSizeBytes: number | 
     ? "The size of the newest backup is not known."
     : `The newest backup is ${formatSize(target.lastSizeBytes)}.`;
 };
+
+/** The compression phrase of a backup plan's expected result (spec 107). */
+const compressText = (c: BackupCompress): string =>
+  c === "none" ? "uncompressed" : `compressed with ${c}`;
 
 /** The warning code of a backup estimated above the limit (spec 081 D9). */
 export const BACKUP_TOO_BIG = "backup.too-big";
@@ -590,7 +603,12 @@ export const createGate = (opts: GateOptions): Gate => {
           throw new GateError("bad-input", "mode must be snapshot");
         }
         const storage = backupStorageParam(raw.storage);
-        const p = storage === undefined ? { mode } : { storage, mode };
+        const compress = backupCompressParam(raw.compress);
+        const p = {
+          ...(storage === undefined ? {} : { storage }),
+          mode,
+          ...(compress === undefined ? {} : { compress }),
+        };
         return { params: p, steps: [], checks: [], snapshotName: null, snapshotNames: null };
       }
     }
@@ -603,6 +621,14 @@ export const createGate = (opts: GateOptions): Gate => {
         "bad-input",
         "storage must be a storage id: letters, digits, . - _, at most 100 characters",
       );
+    }
+    return v;
+  };
+
+  const backupCompressParam = (v: unknown): BackupCompress | undefined => {
+    if (v === undefined) return undefined;
+    if (v !== "zstd" && v !== "gzip" && v !== "lzo" && v !== "none") {
+      throw new GateError("bad-input", "compress must be one of zstd, gzip, lzo, none");
     }
     return v;
   };
@@ -631,7 +657,9 @@ export const createGate = (opts: GateOptions): Gate => {
         "no backup storage is known for this VM: name one in the plan or set a default storage",
       );
     }
-    const p = { storage, mode: "snapshot" as const };
+    const compress =
+      (prepared.params.compress as BackupCompress | undefined) ?? opts.backupCompress ?? "zstd";
+    const p = { storage, mode: "snapshot" as const, compress };
     return {
       prepared: {
         params: p,
@@ -819,7 +847,12 @@ export const createGate = (opts: GateOptions): Gate => {
       case "snapshot.delete":
         return hypervisor.deleteSnapshot(ref, { name: p.name as string, ...w });
       case "vm.backup":
-        return hypervisor.backup(ref, { storage: p.storage as string, mode: "snapshot", ...w });
+        return hypervisor.backup(ref, {
+          storage: p.storage as string,
+          mode: "snapshot",
+          compress: p.compress as BackupCompress,
+          ...w,
+        });
     }
   };
 
@@ -1289,7 +1322,7 @@ export const createGate = (opts: GateOptions): Gate => {
           break;
         }
         case "vm.backup":
-          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)} ${estimateText(backupEstimate)}`;
+          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode, ${compressText(prepared.params.compress as BackupCompress)}; the VM keeps running. ${lastBackupText(backupTarget)} ${estimateText(backupEstimate)}`;
           break;
       }
       const counter = await ensureCounter(vmCounter(vmid));
