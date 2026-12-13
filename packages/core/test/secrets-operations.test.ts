@@ -171,7 +171,11 @@ describe("secret.rotation-overdue", () => {
     expect(kind?.group).toBe("when-you-can");
     // The expiry kinds of spec 065 and vm.proposal of spec 076 come after it.
     const own = INBOX_KINDS.filter(
-      (k) => !k.id.startsWith("expiry.") && k.id !== "tunnel.down" && k.id !== "vm.proposal",
+      (k) =>
+        !k.id.startsWith("expiry.") &&
+        k.id !== "tunnel.down" &&
+        k.id !== "vm.proposal" &&
+        k.id !== "device.unknown",
     );
     expect(own.at(-1)?.id).toBe("secret.rotation-overdue");
   });

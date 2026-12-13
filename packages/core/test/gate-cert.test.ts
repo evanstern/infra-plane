@@ -71,7 +71,7 @@ const approveAndApply = async (s: Setup, p: PlanRecord): Promise<PlanRecord> => 
 
 describe("cert.renew in the tables", () => {
   it("is the last plan action and unguarded by a safety snapshot", () => {
-    expect(PLAN_ACTIONS.at(-1)).toBe("cert.renew");
+    expect(PLAN_ACTIONS.at(-4)).toBe("cert.renew");
     expect(RISKY_ACTIONS["cert.renew"]).toBe(false);
   });
 });
