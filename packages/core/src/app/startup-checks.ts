@@ -52,6 +52,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   // A role binding is edited in place; a person record is refreshed at each sign-in (spec 113).
   "authz-binding": ["conditionalWrite"],
   "authz-person": ["conditionalWrite"],
+  // One slot per subject, signal and hour of the retention ring, overwritten by compare-and-set (spec 130).
+  "history-point": ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

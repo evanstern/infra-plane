@@ -512,6 +512,8 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     hour: { step: 60_000, count: 60 },
     day: { step: 30 * 60_000, count: 48 },
     week: { step: 30 * 60_000, count: 336 },
+    // Spec 130: 30 days of 30-minute points (Proxmox serves about 30-minute points for a month).
+    month: { step: 30 * 60_000, count: 1440 },
   };
 
   /** Deterministic wave around the VM's typical use: a function of the absolute time slot. */

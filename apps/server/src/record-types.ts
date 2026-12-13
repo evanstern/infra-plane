@@ -49,4 +49,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "credential",
   "authz-binding",
   "authz-person",
+  "history-point",
 ];

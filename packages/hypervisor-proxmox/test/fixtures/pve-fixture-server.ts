@@ -527,11 +527,11 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         });
       }
       const frame = query.get("timeframe") ?? "";
-      const count = { hour: 60, day: 48, week: 56 }[frame];
+      const count = { hour: 60, day: 48, week: 56, month: 1440 }[frame];
       if (count === undefined || query.get("cf") !== "AVERAGE") {
         return fail(res, 400, "Parameter verification failed. - timeframe: invalid");
       }
-      const step = { hour: 60, day: 1800, week: 10800 }[frame] ?? 60;
+      const step = { hour: 60, day: 1800, week: 10800, month: 1800 }[frame] ?? 60;
       const end = Math.floor(1_700_100_000 / step) * step;
       return reply(
         res,
@@ -819,11 +819,11 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       if (rest === "config") return reply(res, configOf(v));
       if (rest === "rrddata") {
         const frame = query.get("timeframe") ?? "";
-        const count = { hour: 60, day: 48, week: 56 }[frame];
+        const count = { hour: 60, day: 48, week: 56, month: 1440 }[frame];
         if (count === undefined || query.get("cf") !== "AVERAGE") {
           return fail(res, 400, "Parameter verification failed. - timeframe: invalid");
         }
-        const step = { hour: 60, day: 1800, week: 10800 }[frame] ?? 60;
+        const step = { hour: 60, day: 1800, week: 10800, month: 1800 }[frame] ?? 60;
         const end = Math.floor(1_700_100_000 / step) * step;
         const maxmem = v.memory * 1024 * 1024;
         return reply(

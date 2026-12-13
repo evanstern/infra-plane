@@ -87,6 +87,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_alert_groups",
     "get_alert_group",
     "list_detectors",
+    "get_detector_baseline",
     "list_incidents",
     "get_incident",
     "schedule_list",

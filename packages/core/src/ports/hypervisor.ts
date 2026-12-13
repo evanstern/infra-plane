@@ -200,7 +200,8 @@ export interface VmResources {
   readonly readAt: Date;
 }
 
-export type MetricTimeframe = "hour" | "day" | "week";
+/** `month` (spec 130) is the longest RRD window the learned detector reads; the UI offers the first three. */
+export type MetricTimeframe = "hour" | "day" | "week" | "month";
 
 export interface MetricPoint {
   readonly at: Date;

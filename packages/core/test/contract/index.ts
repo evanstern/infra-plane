@@ -86,6 +86,11 @@ export {
   mediaServerContract,
 } from "./media-server.contract.js";
 export {
+  type MetricsHistoryFixtures,
+  type MetricsHistoryHarness,
+  metricsHistoryContract,
+} from "./metrics-history.contract.js";
+export {
   type MetricsSourceFixtures,
   type MetricsSourceHarness,
   metricsSourceContract,

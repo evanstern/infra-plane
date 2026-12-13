@@ -8,6 +8,7 @@ export type AlertsErrorCode = Extract<
   | "alerts.unknown_sender"
   | "alerts.unknown_group"
   | "alerts.unknown_notifier"
+  | "alerts.unknown_detector"
 >;
 
 export class AlertsError extends Error {
