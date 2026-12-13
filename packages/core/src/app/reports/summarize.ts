@@ -96,7 +96,7 @@ export const summarizeSections = async (
         continue;
       }
       const reply = await opts.llm.complete({
-        purpose: "answer",
+        purpose: "draft",
         messages: [
           { role: "system", content: SYSTEM },
           { role: "user", content: promptFor(s, periodText) },
