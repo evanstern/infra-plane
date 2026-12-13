@@ -152,11 +152,18 @@ export const authorizationContract = (
       const b = [binding("o", { kind: "user", id: "a" }, "operator")];
       const self = port.decide(
         req(user("a"), "plan.approve", "vm:1", b, {
-          context: { effect: "change", destructive: true, proposedBySelf: true },
+          context: { effect: "change", destructive: true, proposedBySelf: true, otherApprovers: 1 },
         }),
       );
       expect(self.decision).toBe("deny");
       expect(self.policyIds).toContain("forbid-self-approval");
+      // With no other approver the proposer may approve; the service computes the count.
+      const sole = port.decide(
+        req(user("a"), "plan.approve", "vm:1", b, {
+          context: { effect: "change", destructive: true, proposedBySelf: true, otherApprovers: 0 },
+        }),
+      );
+      expect(sole.decision).toBe("allow");
       const other = port.decide(
         req(user("a"), "plan.approve", "vm:1", b, {
           context: { effect: "change", destructive: true, proposedBySelf: false },

@@ -108,7 +108,9 @@ services:
       IP_OIDC_ISSUER: http://issuer.localhost:9400
       IP_OIDC_CLIENT_ID: infra-plane-demo
       IP_OIDC_CLIENT_SECRET: demo-only-client-secret # DEMO ONLY
-      IP_OIDC_OPERATOR_GROUP: infra-plane-operators
+      # The demo owner is one person, bound by subject: a group binding would count as another
+      # approver for the second-person rule (ADR-0100 decision 6).
+      IP_OIDC_OPERATOR_SUBJECTS: fake-operator
       IP_OIDC_ALLOW_INSECURE_HTTP: "true"
       IP_HYPERVISOR: fake
       IP_FAKE_CONTROL_PORT: "9500"

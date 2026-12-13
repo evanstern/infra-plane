@@ -79,7 +79,12 @@ describe("sign-in and Settings (SC6, SC7)", () => {
 
   it("only an owner reaches Settings and access (non-owners get 403)", async () => {
     for (const user of ["viewer", "media"]) {
-      for (const path of ["/api/authz", "/api/agent-keys", "/api/mcp-upstreams"]) {
+      for (const path of [
+        "/api/authz",
+        "/api/agent-keys",
+        "/api/mcp-upstreams",
+        "/api/credentials",
+      ]) {
         const res = await as(user, "GET", path);
         expect(res.status, `${user} ${path}`).toBe(403);
         expect(await codeOf(res)).toBe("authz.denied");
@@ -92,6 +97,7 @@ describe("sign-in and Settings (SC6, SC7)", () => {
       expect(add.status).toBe(403);
     }
     expect((await as("operator", "GET", "/api/agent-keys")).status).toBe(200);
+    expect((await as("operator", "GET", "/api/credentials")).status).toBe(200);
     const me = (await (await as("viewer", "GET", "/api/authz/me")).json()) as Record<
       string,
       unknown

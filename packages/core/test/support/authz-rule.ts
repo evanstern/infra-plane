@@ -30,11 +30,17 @@ export const roleRule = (req: AuthzRequest): AuthzDecision => {
       return { decision: "deny", policyIds: ["tier-reversible"], reason: "not reversible" };
     }
   }
-  if (action === "plan.approve" && context.destructive && context.proposedBySelf) {
+  if (
+    action === "plan.approve" &&
+    context.destructive &&
+    context.proposedBySelf &&
+    (context.otherApprovers ?? 1) > 0
+  ) {
     return {
       decision: "deny",
       policyIds: ["forbid-self-approval"],
-      reason: "the person who proposed a destructive plan cannot approve it",
+      reason:
+        "the person who proposed a destructive plan cannot approve it while another owner or operator can",
     };
   }
   const chain = new Set(["estate", resource.key, ...resource.ancestors]);

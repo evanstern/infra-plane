@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createAuditService } from "../src/app/audit-service.js";
 import {
   type Actor,
+  type ApprovalRecord,
   createAuthorizationService,
   createFakeAuthorization,
   createLegacyAuthorization,
@@ -104,6 +105,80 @@ describe("the gate asks the authorization service", () => {
     expect((err as Error).message).toContain("cannot approve");
     const ok = await h.gate.approve(person("carol"), "Carol", plan.id, plan.version);
     expect(ok.status).toBe("approved");
+  });
+
+  it("the sole owner can approve their own destructive plan, flagged as a self-approval", async () => {
+    const { h, authz } = await setup();
+    await bind(authz, "alice", "owner", "all");
+    await bind(authz, "vera", "viewer", "all"); // a viewer is not an approver
+    h.hv.addSnapshot(101, "snap1");
+    const plan = await h.gate.planChange(
+      { actor: ALICE, surface: "ui" },
+      { action: "snapshot.rollback", vmid: 101, params: { name: "snap1" } },
+    );
+    expect(await h.gate.isSoleApprover(ALICE, plan)).toBe(true);
+    const ok = await h.gate.approve(ALICE, "Alice", plan.id, plan.version);
+    expect(ok.status).toBe("approved");
+    const approval = await h.store.get<ApprovalRecord>("approval", ok.approvalId as string);
+    expect(approval).toMatchObject({ selfApproved: true, selfApprovedReason: "no other approver" });
+  });
+
+  it("a second owner, an in-scope operator or a group binding means no self-approval", async () => {
+    for (const extra of ["owner", "operator-in-scope", "group"] as const) {
+      const { h, authz } = await setup();
+      await bind(authz, "alice", "owner", "all");
+      if (extra === "owner") await bind(authz, "bob", "owner", "all");
+      if (extra === "operator-in-scope") await bind(authz, "bob", "operator", ["node:node-a"]);
+      if (extra === "group") {
+        await authz.addBinding("test", {
+          principal: { kind: "group", id: "ops" },
+          role: "operator",
+          scope: "all",
+        });
+      }
+      h.hv.addSnapshot(101, "snap1");
+      const plan = await h.gate.planChange(
+        { actor: ALICE, surface: "ui" },
+        { action: "snapshot.rollback", vmid: 101, params: { name: "snap1" } },
+      );
+      expect(await h.gate.isSoleApprover(ALICE, plan)).toBe(false);
+      await expect(h.gate.approve(ALICE, "Alice", plan.id, plan.version)).rejects.toMatchObject({
+        code: "authz.denied",
+      });
+    }
+  });
+
+  it("an operator whose scope misses the plan, or an agent binding, is not another approver", async () => {
+    const { h, authz } = await setup();
+    await bind(authz, "alice", "owner", "all");
+    await bind(authz, "bob", "operator", ["node:node-b"]);
+    await authz.addBinding("test", {
+      principal: { kind: "agent", id: "key1" },
+      role: "operator",
+      scope: "all",
+    });
+    h.hv.addSnapshot(101, "snap1");
+    const plan = await h.gate.planChange(
+      { actor: ALICE, surface: "ui" },
+      { action: "snapshot.rollback", vmid: 101, params: { name: "snap1" } },
+    );
+    expect((await h.gate.approve(ALICE, "Alice", plan.id, plan.version)).status).toBe("approved");
+  });
+
+  it("approving from chat is decided by the same check as the plan page", async () => {
+    const { h, authz } = await setup();
+    await bind(authz, "alice", "owner", "all");
+    await bind(authz, "bob", "operator", ["node:node-b"]);
+    const plan = await h.gate.planChange(
+      { actor: ALICE, surface: "ui" },
+      { action: "vm.reboot", vmid: 101 },
+    );
+    await expect(
+      h.gate.approve(BOB, "Bob", plan.id, plan.version, { via: "chat" }),
+    ).rejects.toMatchObject({ code: "authz.denied" });
+    expect(
+      (await h.gate.approve(ALICE, "Alice", plan.id, plan.version, { via: "chat" })).status,
+    ).toBe("approved");
   });
 
   it("the scheduler may plan but never approve", async () => {

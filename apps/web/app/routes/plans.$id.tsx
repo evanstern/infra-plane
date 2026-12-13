@@ -227,6 +227,17 @@ function PlanView({
         </p>
       ) : null}
 
+      {plan.status === "pending" && plan.soleApprover === true ? (
+        <p role="status" data-slot="sole-approver" className="rounded-md border p-3 text-sm">
+          You are the only approver for this plan; your approval is recorded as a self-approval.
+        </p>
+      ) : null}
+      {plan.approval?.selfApproved === true ? (
+        <p role="status" data-slot="self-approved" className="rounded-md border p-3 text-sm">
+          Approved by the person who proposed it, as a self-approval: no other approver existed.
+        </p>
+      ) : null}
+
       <PlanCard
         plan={plan}
         nowMs={nowMs}

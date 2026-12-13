@@ -22,8 +22,12 @@ The engine sits behind a port, so another one can replace Cedar without touching
 | operator | Read, record, change and every plan action (propose, approve, apply, reject) |
 | viewer   | Read                                                                         |
 
-Only owners manage Settings, agent keys and bindings. Operators and viewers see a Settings page
-that says so.
+Only owners manage Settings, agent keys and bindings. Settings, Credentials is owner-only too. Operators
+and viewers see a Settings page that says so.
+
+Every plan action is a change under these rules, a `host.command` plan from a runbook included: it
+is scoped to the host or VM it runs on, and only an operator's run can propose it. Approving a plan
+from the assistant (ADR-0080) goes through the same approve check as the plan page.
 
 ## Scopes
 
@@ -69,8 +73,16 @@ A key made before tiers existed takes the tier that keeps what its tool set allo
 ## Approving plans
 
 Owners and in-scope operators approve. The person who proposed a destructive plan (a destructive
-hint or a risky step, ADR-0041) cannot approve it; another owner or in-scope operator must. A
-non-destructive plan can be self-approved. The plan page says why a decision is refused.
+hint or a risky step, ADR-0041) cannot approve it while another approver exists: another owner,
+or an operator whose scope covers the plan's target. A group binding that covers the target counts
+as another approver, because the members of a group cannot be listed. A non-destructive plan can
+be self-approved. The plan page says why a decision is refused.
+
+When no one else could approve, the proposer may approve their own destructive plan. The plan page
+says "You are the only approver for this plan; your approval is recorded as a self-approval." The
+approval carries `selfApproved` with the reason "no other approver", and the audit entry of the
+approval carries `selfApproved: true`. This is what a single-owner site sees; seed that owner by
+subject (`IP_OIDC_OPERATOR_SUBJECTS`) and not by a group, which would count as a second approver.
 
 ## Refusals and the audit log
 
@@ -110,10 +122,12 @@ Both ship in `packages/authz-cedar/policies/`.
 - `schema.cedarschema`: `User`, `AgentKey` (with `tier`), `Group`, `Role`, and `Resource`, which
   forms the tree. Eight actions: `read`, `record`, `change`, `plan.propose`, `plan.approve`,
   `plan.apply`, `plan.reject`, `settings.manage`. The context carries `effect`, `reversible`,
-  `destructive` and `proposedBySelf`.
+  `destructive`, `proposedBySelf` and `otherApprovers` (how many other people could approve; the
+  service computes it for a plan approval).
 - `base.cedar`: one template per role, linked once per binding, so a decision names the binding
   that granted it; and four forbids: agents never decide plans or manage Settings, the tier
-  caps, and no self-approval of destructive plans. A forbid always wins.
+  caps, and no self-approval of a destructive plan while `otherApprovers` is above zero. A forbid always
+  wins.
 
 ## Adding a policy
 

@@ -52,8 +52,11 @@ when {
   (!context.reversible || context.destructive)
 };
 
-// The person who proposed a destructive plan cannot approve it; another owner or operator must.
+// The person who proposed a destructive plan cannot approve it while another owner, or an operator
+// with the plan's target in scope, could. The service counts them into context.otherApprovers (a
+// group binding counts as one: its members cannot be listed). With none, the proposer may approve
+// and the approval is recorded and audited as a self-approval (ADR-0100 decision 6).
 @id("forbid-self-approval")
-@reason("the person who proposed a destructive plan cannot approve it")
+@reason("the person who proposed a destructive plan cannot approve it while another owner or operator can")
 forbid (principal, action == Action::"plan.approve", resource)
-when { context.destructive && context.proposedBySelf };
+when { context.destructive && context.proposedBySelf && context.otherApprovers > 0 };

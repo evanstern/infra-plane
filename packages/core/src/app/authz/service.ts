@@ -129,6 +129,12 @@ export interface AuthorizationService {
    * filter, so a read-only key is not offered a tool it can never use.
    */
   tierAllows(keyId: string, action: AuthzAction, context?: AuthzContext): Promise<boolean>;
+  /**
+   * How many other people could approve a plan on this resource: owners, and operators whose scope
+   * covers it, without the actor. A group binding that covers it counts as one (its members cannot
+   * be listed). Agent keys never count.
+   */
+  otherApprovers(actor: Actor, resource: string): Promise<number>;
   /** True when the actor holds any binding, so a scope-filtered list may be served to them. */
   mayList(actor: Actor): Promise<boolean>;
   /** The roles the actor holds anywhere (every operator is an owner under `legacy`). */
@@ -448,6 +454,25 @@ export const createAuthorizationService = (
       const principal = await principalOf(actor);
       if (principal === null) return [];
       return [...new Set(relevant(principal, await loadBindings()).map((b) => b.role))];
+    },
+
+    async otherApprovers(actor, resource) {
+      if (!enforcing) return 1;
+      const ancestors =
+        resource === ESTATE_RESOURCE || resource === SETTINGS_RESOURCE
+          ? []
+          : await parentage.ancestors(resource);
+      const chain = new Set([ESTATE_RESOURCE, resource, ...ancestors]);
+      const self = actor.kind === "operator" ? actor.subject : null;
+      const people = new Set<string>();
+      let group = false;
+      for (const b of await loadBindings()) {
+        if (b.role !== "owner" && b.role !== "operator") continue;
+        if (b.scope !== "all" && !b.scope.some((k) => chain.has(k))) continue;
+        if (b.principal.kind === "user" && b.principal.id !== self) people.add(b.principal.id);
+        else if (b.principal.kind === "group") group = true;
+      }
+      return people.size + (group ? 1 : 0);
     },
 
     async mayList(actor) {

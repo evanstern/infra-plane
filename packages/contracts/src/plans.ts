@@ -304,6 +304,10 @@ export const approvalSchema = z.object({
   via: approvalViaSchema.optional(),
   /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
   overriddenWarnings: z.array(z.string()).optional(),
+  /** True when the proposer approved their own destructive plan because no other approver exists. */
+  selfApproved: z.literal(true).optional(),
+  /** Why the self-approval was allowed; present with `selfApproved`. */
+  selfApprovedReason: z.string().optional(),
 });
 export type ApprovalView = z.infer<typeof approvalSchema>;
 
@@ -311,6 +315,11 @@ export const planDetailSchema = planSchema.extend({
   approval: approvalSchema.nullable(),
   /** The raw change of the plan; absent until the API serves it. */
   rawChange: planRawChangeSchema.optional(),
+  /**
+   * True when the signed-in person proposed this pending destructive plan and no other approver
+   * exists: their approval is recorded as a self-approval (ADR-0100 decision 6).
+   */
+  soleApprover: z.boolean().optional(),
   trail: z.array(auditEntrySchema),
 });
 export type PlanDetailView = z.infer<typeof planDetailSchema>;

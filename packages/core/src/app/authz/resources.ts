@@ -122,6 +122,9 @@ export const planResourceKey = (plan: Pick<PlanRecord, "target" | "vmid">): stri
       return `workload:${String(t.host)}/${String(t.workloadId)}`;
     case "stack":
       return `stack:${String(t.host)}/${String(t.stack)}`;
+    case "host-command":
+      // A host command runs on one entity (a host or a VM): the plan is about that entity.
+      return asKey(t.entity) ?? (plan.vmid !== null ? `vm:${plan.vmid}` : ESTATE_RESOURCE);
     case "mount":
       return typeof t.share === "string" && t.share.includes("/")
         ? `share:${t.share}`

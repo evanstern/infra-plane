@@ -22,7 +22,8 @@ The operator chose, by decision cards on 2026-12-12 (W4-OC-2):
 
 - the policy engine: **Cedar, embedded**;
 - the role model: **roles scoped to resources**;
-- plan approval: **owner and operators**, and the proposer of a destructive plan cannot approve it.
+- plan approval: **owner and operators**, and the proposer of a destructive plan cannot approve it
+  while another person could (the second-person rule holds only while a second person exists).
 
 His standing rules apply: every integration is a port with adapters, configurable in the app and
 by configuration, documented well enough for an AI-guided setup.
@@ -52,7 +53,13 @@ by configuration, documented well enough for an AI-guided setup.
    The tier is checked server-side on every call, whatever tools the key lists.
 6. **Approval.** Owners approve any plan. Operators approve plans whose target is in scope. The
    person who proposed a destructive plan (destructive hint, or risky per ADR-0041) cannot approve
-   it; another owner or operator must. A plan proposed by an agent or by the scheduler is
+   it while another person could: another owner, or an operator whose scope covers the plan's
+   target. When no one else holds either, the proposer may approve it themselves; the approval is
+   recorded on the plan and audited with `selfApproved: true` and the reason "no other approver",
+   and the plan page says so. The service counts the other eligible approvers and passes the count
+   to the engine as `context.otherApprovers`. A group binding counts as one eligible approver
+   without counting its members (they are not enumerable), so a group binding that covers the
+   plan means a second person is assumed. A plan proposed by an agent or by the scheduler is
    approved by a person as before.
 7. **One enforcement point per surface.** Every operation call (API, MCP, chat, runbook) asks the
    port before it runs, with the entity named in its input as the resource when there is one. The

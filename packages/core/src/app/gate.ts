@@ -120,7 +120,13 @@ export interface ApprovalRecord extends StoredRecord {
   readonly via?: ApprovalVia;
   /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
   readonly overriddenWarnings?: readonly string[];
+  /** The proposer approved their own destructive plan because no other approver exists. */
+  readonly selfApproved?: true;
+  readonly selfApprovedReason?: string;
 }
+
+/** Why a self-approval was allowed (ADR-0100 decision 6). */
+export const SELF_APPROVAL_REASON = "no other approver";
 
 interface TargetCounterRecord extends StoredRecord {
   readonly target: Readonly<Record<string, unknown>>;
@@ -273,6 +279,11 @@ export interface Gate {
     opts?: DecisionOptions,
   ): Promise<PlanRecord>;
   applyChange(caller: GateCaller, id: string, opts?: { waitSec?: number }): Promise<PlanRecord>;
+  /**
+   * True when this person proposed the pending destructive plan and no other approver exists, so
+   * their approval would be a self-approval (ADR-0100 decision 6). False under `legacy`.
+   */
+  isSoleApprover(actor: Actor, plan: PlanRecord): Promise<boolean>;
   taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<ServedTaskLogPage>;
   /** Start-up recovery: plans left applying become applied / unknown. Returns how many. */
   recover(): Promise<number>;
@@ -1023,12 +1034,28 @@ export const createGate = (opts: GateOptions): Gate => {
   const isDestructive = (plan: PlanRecord): boolean =>
     plan.destructive || (opts.risk ?? RISKY_ACTIONS)[plan.action] === true;
 
-  const planContext = (plan: PlanRecord, actor: Actor): AuthzContext => ({
-    effect: "change",
-    destructive: isDestructive(plan),
-    reversible: !isDestructive(plan),
-    proposedBySelf: actorKeyOf(plan.requestedBy) === actorKeyOf(actor),
-  });
+  const planContext = async (
+    plan: PlanRecord,
+    actor: Actor,
+    approving = false,
+  ): Promise<AuthzContext> => {
+    const destructive = isDestructive(plan);
+    const proposedBySelf = actorKeyOf(plan.requestedBy) === actorKeyOf(actor);
+    const base: AuthzContext = {
+      effect: "change",
+      destructive,
+      reversible: !destructive,
+      proposedBySelf,
+    };
+    // ADR-0100 decision 6: the second-person rule holds only while another approver exists.
+    if (approving && destructive && proposedBySelf && opts.authz?.enforcing) {
+      return {
+        ...base,
+        otherApprovers: await opts.authz.otherApprovers(actor, planResourceKey(plan)),
+      };
+    }
+    return base;
+  };
 
   // ---- operations -------------------------------------------------------------------------
 
@@ -1048,8 +1075,14 @@ export const createGate = (opts: GateOptions): Gate => {
       actor,
       decision === "approve" ? "plan.approve" : "plan.reject",
       planResourceKey(plan),
-      planContext(plan, actor),
+      await planContext(plan, actor, decision === "approve"),
     );
+    // A destructive plan its proposer approves, because no other approver exists (ADR-0100 D6).
+    const selfApproved =
+      decision === "approve" &&
+      opts.authz?.enforcing === true &&
+      isDestructive(plan) &&
+      actorKeyOf(plan.requestedBy) === actorKeyOf(actor);
     // ADR-0022 item 8: a destructive plan is approved on the plan page only.
     if (decision === "approve" && decisionOpts.via === "chat" && plan.destructive) {
       throw new GateError("bad-input", "a destructive plan can be approved only on the plan page");
@@ -1092,6 +1125,7 @@ export const createGate = (opts: GateOptions): Gate => {
       decidedAt: iso(),
       ...(decisionOpts.via === undefined ? {} : { via: decisionOpts.via }),
       ...(warnings.length > 0 ? { overriddenWarnings: warnings.map((w) => w.code) } : {}),
+      ...(selfApproved ? { selfApproved: true, selfApprovedReason: SELF_APPROVAL_REASON } : {}),
     };
     const next = {
       ...plan,
@@ -1549,6 +1583,14 @@ export const createGate = (opts: GateOptions): Gate => {
       return { items, nextCursor: res.nextCursor };
     },
 
+    async isSoleApprover(actor, plan) {
+      if (!opts.authz?.enforcing || actor.kind !== "operator" || plan.status !== "pending") {
+        return false;
+      }
+      if (!isDestructive(plan) || actorKeyOf(plan.requestedBy) !== actorKeyOf(actor)) return false;
+      return (await opts.authz.otherApprovers(actor, planResourceKey(plan))) === 0;
+    },
+
     approve: (actor, displayName, id, planVersion, o) =>
       decide("approve", actor, displayName, id, planVersion, o),
     reject: (actor, displayName, id, planVersion, o) =>
@@ -1577,7 +1619,7 @@ export const createGate = (opts: GateOptions): Gate => {
         caller.actor,
         "plan.apply",
         planResourceKey(plan),
-        planContext(plan, caller.actor),
+        await planContext(plan, caller.actor),
       );
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;

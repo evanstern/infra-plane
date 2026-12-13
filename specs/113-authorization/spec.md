@@ -40,8 +40,14 @@ approve it.
   change operations that declare an inverse; destructive → any. An agent's binding gives scope; the
   tier caps actions. The tool set still limits which tools it sees.
 - **D8. Approval.** `plan.approve` allowed for owners, and for operators when the plan's target is
-  in scope. Denied when the plan is destructive (destructive hint or risky, ADR-0041) and the
-  approver is the person who proposed it. The plan page says why Approve is unavailable.
+  in scope. Denied when the plan is destructive (destructive hint or risky, ADR-0041), the approver
+  is the person who proposed it, and another eligible approver exists: another person who is an
+  owner, or an operator with the target in scope (a group binding that covers it counts as one,
+  since group members cannot be listed). The service computes the count and passes it as
+  `context.otherApprovers`. When none exists, the proposer may approve it themselves: the approval
+  is recorded on the plan and audited with `selfApproved: true` and reason "no other approver", and
+  the plan page says "You are the only approver for this plan; your approval is recorded as a
+  self-approval." Otherwise the plan page says why Approve is unavailable.
 - **D9. Enforcement points.** (a) `invokeOperation` asks before running any operation, resource =
   the entity key found in the input (`vmid`, `entity`, `node`, ...; an operation without one uses
   resource `estate`). (b) The gate asks on propose, approve, reject, apply. (c) List reads filter
@@ -76,8 +82,10 @@ approve it.
   operation and plan action, on API, MCP and chat.
 - **SC3** A scoped operator sees only in-scope entities in the estate tree, inventory, Inbox,
   Timeline, audit and search, and can propose/approve/apply only in scope.
-- **SC4** The proposer of a destructive plan cannot approve it; another operator in scope can;
-  a non-destructive plan can be self-approved by an operator.
+- **SC4** The proposer of a destructive plan cannot approve it while another owner or in-scope
+  operator exists; that person can. With no other approver, the proposer may approve it and the
+  approval is flagged as a self-approval in the plan and the audit log. A non-destructive plan can
+  be self-approved by an operator.
 - **SC5** Agent tiers cap effect classes server-side even when the tool set lists a tool; MCP
   tools/list hides forbidden tools.
 - **SC6** Start-up refuses an invalid policy file with the policy id; seeds owner bindings; refuses

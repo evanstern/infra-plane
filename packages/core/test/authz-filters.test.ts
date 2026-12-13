@@ -38,6 +38,15 @@ describe("list filters by scope", () => {
     expect(await filterPlans(plans, allowing([], true))).toHaveLength(1);
   });
 
+  it("host.command plans, by the host or VM they run on", async () => {
+    const plans = [
+      { target: { kind: "host-command", entity: "host:h1" }, vmid: null },
+      { target: { kind: "host-command", entity: "vm:2" }, vmid: 2 },
+    ] as unknown as Parameters<typeof filterPlans>[0];
+    expect(await filterPlans(plans, allowing(["host:h1"]))).toHaveLength(1);
+    expect(await filterPlans(plans, allowing(["vm:2"]))).toHaveLength(1);
+  });
+
   it("timeline events, with and without an entity", async () => {
     const events = [{ entity: "vm:1" }, { entity: "vm:2" }, { entity: null }];
     expect(await filterTimelineEvents(events, allowing(["vm:1"]))).toEqual([{ entity: "vm:1" }]);

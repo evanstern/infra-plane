@@ -36,6 +36,12 @@ export interface AuthzContext {
   readonly destructive?: boolean;
   /** The caller proposed the plan this request is about. */
   readonly proposedBySelf?: boolean;
+  /**
+   * How many other people could approve this plan: owners, and operators whose scope covers it,
+   * not counting the caller; a group binding counts as one, since its members cannot be listed.
+   * The service computes it for a plan approval. Absent means "assume another approver exists".
+   */
+  readonly otherApprovers?: number;
 }
 
 export interface AuthzBindingPrincipal {

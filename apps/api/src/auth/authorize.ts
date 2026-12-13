@@ -20,6 +20,7 @@ import { operatorActor } from "./session.js";
 const SETTINGS_ALL = [
   /^\/agent-keys(\/|$)/,
   /^\/authz(\/|$)/,
+  /^\/credentials(\/|$)/,
   /^\/mcp-upstreams(\/|$)/,
   /^\/host-access(\/|$)/,
 ];

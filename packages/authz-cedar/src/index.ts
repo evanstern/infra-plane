@@ -192,6 +192,7 @@ export const createCedarAuthorization = (
           reversible: context.reversible ?? true,
           destructive: context.destructive ?? false,
           proposedBySelf: context.proposedBySelf ?? false,
+          otherApprovers: context.otherApprovers ?? 1,
         },
         policies: { ...policySet, templateLinks: links },
         entities: entities as never,

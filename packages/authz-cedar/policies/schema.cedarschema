@@ -16,6 +16,7 @@ type CallContext = {
   reversible: Bool,
   destructive: Bool,
   proposedBySelf: Bool,
+  otherApprovers: Long,
 };
 
 action "read", "record", "change", "plan.propose", "plan.approve", "plan.apply", "plan.reject",
