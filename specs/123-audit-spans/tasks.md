@@ -11,5 +11,5 @@ Commit each task as `TASK-86 T0xx: <summary>`. Tests first.
 - [x] T005 Tests, then build: Audit page "Export spans", Settings "Audit export"; demo; e2e walk
 - [x] T006 Approval guard: audit each approval surface, record findings in the spec notes, fix the
       gaps (raw change beside agent text, approval bound to the shown version)
-- [ ] T007 Docs: docs/audit-export.md, deploy.md, adopting.md row, help notes
+- [x] T007 Docs: docs/audit-export.md, deploy.md, adopting.md row, help notes
 - [ ] T008 `pnpm check` and record totals here

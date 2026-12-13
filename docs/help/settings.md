@@ -5,7 +5,7 @@ title: Settings
 description: The Settings page: theme and assistant panel layout, host access, wikis, skipped disks, answer quality, expiry windows, notifications and MCP servers.
 kind: page
 page: /settings
-related: [set-up-host-access, add-a-wiki, assistant, estate]
+related: [set-up-host-access, add-a-wiki, export-audit-spans, assistant, estate]
 ---
 
 # Settings
@@ -24,6 +24,10 @@ Under "Host access" choose "Add host". See [[set-up-host-access]].
 ## Add a wiki
 
 Under "Wikis" choose "Add wiki" to let the assistant read another wiki. See [[add-a-wiki]].
+
+## Audit export
+
+Under "Audit export" choose "Set up audit export" to push the audit log to a collector as spans. See [[export-audit-spans]].
 
 ## Skip a disk in backups
 
