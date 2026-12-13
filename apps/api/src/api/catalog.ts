@@ -5,13 +5,20 @@
 // GET /api/services/:name    → CatalogEntry                                  (catalog.get)
 // PUT /api/services/:name    → CatalogEntry   record write, CSRF as other writes (catalog.put)
 // GET /api/services/:name/disagreements → FactDisagreement[]            (catalog.disagreements, spec 056)
+// GET    /api/services/:name/status-note → { note }   (household.status_note.get, spec 133)
+// PUT    /api/services/:name/status-note → StatusNoteView  body { text, expiresAt? } (household.status_note.set)
+// DELETE /api/services/:name/status-note → { cleared }     (household.status_note.clear)
 // GET /api/coverage          → Coverage                                      (coverage.get)
 //
 // With no catalog configured: the list is empty, a read of one service is 404 `catalog.not_found`,
 // a write is 409 `catalog.read_only`, and the coverage matrix has no rows. A write whose version is
 // stale answers 409 `catalog.conflict` with the current entry in `details.current`.
 
-import { catalogNameSchema, catalogPutRequestSchema } from "@infra-plane/contracts";
+import {
+  catalogNameSchema,
+  catalogPutRequestSchema,
+  statusNoteInputSchema,
+} from "@infra-plane/contracts";
 import { filterServices, GateError, isGateError, toCatalogRecord } from "@infra-plane/core";
 import { Hono } from "hono";
 import { allowOf } from "../auth/authorize.js";
@@ -56,6 +63,43 @@ export const catalogRoutes = (): Hono<ApiEnv> => {
       const entry = await catalog?.get(name);
       if (!entry) throw new GateError("catalog.not_found", "That service is not in the catalog.");
       return c.json((await drift?.disagreements(name)) ?? []);
+    });
+  });
+
+  const notesOf = (c: { get(k: "services"): ApiEnv["Variables"]["services"] }) => {
+    const s = c.get("services").statusNotes;
+    if (!s) throw new GateError("unsupported", "Status notes are not available.");
+    return s;
+  };
+
+  r.get("/:name/status-note", (c) => {
+    const raw = c.req.param("name");
+    return audited(c, "household.status_note.get", { target: { name: raw } }, async () => {
+      return c.json({ note: await notesOf(c).get(nameOf(raw)) });
+    });
+  });
+
+  r.put("/:name/status-note", async (c) => {
+    const raw = c.req.param("name");
+    const body = await readBody(c);
+    const sent = body !== null && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const args = { name: raw, text: sent.text, expiresAt: sent.expiresAt ?? null };
+    return audited(
+      c,
+      "household.status_note.set",
+      { target: { name: raw }, args },
+      async (actor) => {
+        const name = nameOf(raw);
+        const input = parseInput(statusNoteInputSchema, body);
+        return c.json(await notesOf(c).set(actor, name, input));
+      },
+    );
+  });
+
+  r.delete("/:name/status-note", (c) => {
+    const raw = c.req.param("name");
+    return audited(c, "household.status_note.clear", { target: { name: raw } }, async (actor) => {
+      return c.json({ cleared: await notesOf(c).clear(actor, nameOf(raw)) });
     });
   });
 

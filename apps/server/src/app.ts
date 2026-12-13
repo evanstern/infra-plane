@@ -28,6 +28,7 @@ import {
   createConsoleSessions,
   createDocumentService,
   createGate,
+  createHouseholdStatusService,
   createImageBumpProposer,
   createInboxService,
   createInventoryService,
@@ -36,6 +37,7 @@ import {
   createQaConfirmations,
   createQaReview,
   createRunbookService,
+  createStatusNoteService,
   createVmProposer,
   createVmResourcesService,
   createVmTranscodes,
@@ -858,6 +860,20 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     runtime,
     catalog: () => catalogRef,
   });
+  // The household status page (spec 133): notes the operators write, and the view over the marked
+  // catalog services, their health and the open incidents.
+  const statusNotes = createStatusNoteService({
+    store: deps.store,
+    clock: deps.clock,
+    ...(catalog ? { catalog } : {}),
+  });
+  const household = createHouseholdStatusService({
+    clock: deps.clock,
+    notes: statusNotes,
+    incidents,
+    ...(catalog ? { catalog } : {}),
+    ...(health ? { health } : {}),
+  });
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
@@ -915,6 +931,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qaReview: createQaReview(deps.store),
     inbox,
     incidents,
+    statusNotes,
+    household,
     vmResources,
     consoleSessions,
     ...(transcodes ? { transcodes } : {}),

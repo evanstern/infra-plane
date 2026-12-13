@@ -7,6 +7,7 @@ import {
   type Allow,
   type AuthzAction,
   ESTATE_RESOURCE,
+  HOUSEHOLD_RESOURCE,
   planResourceKey,
   resourceKeyOfInput,
   SETTINGS_RESOURCE,
@@ -99,7 +100,12 @@ export const requireAuthorization = (): MiddlewareHandler<ApiEnv> => async (c, n
   let action: AuthzAction;
   let resource: string;
   let listOnly = false;
-  if (
+  if (read && path === "/household/status") {
+    // The household status page (ADR-0126): the household role, or anyone who holds a binding.
+    if (await authz.canViewHousehold(actor)) return next();
+    action = "read";
+    resource = HOUSEHOLD_RESOURCE;
+  } else if (
     SETTINGS_ALL.some((re) => re.test(path)) ||
     (!read && SETTINGS_WRITES.some((re) => re.test(path)))
   ) {

@@ -33,6 +33,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HouseholdStatusService,
   HousekeepingService,
   HygieneService,
   HypervisorPort,
@@ -59,6 +60,7 @@ import type {
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
+  StatusNoteService,
   StorageService,
   TimelineService,
   VmProposer,
@@ -234,6 +236,10 @@ export interface AppServices extends AppDeps {
   readonly inbox: InboxService;
   /** Incidents and postmortem drafts (spec 066). */
   readonly incidents: IncidentService;
+  /** The notes operators write on services for the household status page (spec 133). */
+  readonly statusNotes: StatusNoteService;
+  /** The household status page's view over the catalog, health, incidents and notes (spec 133). */
+  readonly household: HouseholdStatusService;
   readonly vmResources: VmResourcesService;
   readonly consoleSessions: ConsoleSessions;
   /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */

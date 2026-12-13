@@ -29,6 +29,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HouseholdStatusService,
   HousekeepingService,
   HygieneService,
   HypervisorPort,
@@ -53,6 +54,7 @@ import type {
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
+  StatusNoteService,
   StorageService,
   TimelineService,
   VmProposer,
@@ -119,6 +121,10 @@ export interface ApiServices {
   readonly safetyKeepRule?: KeepRule;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
+  /** The household status page's view (spec 133); the server always builds it. */
+  readonly household?: HouseholdStatusService;
+  /** The status notes operators write on services (spec 133); the server always builds it. */
+  readonly statusNotes?: StatusNoteService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
   /** The drift service; absent when no desired-state source is configured (spec 056). */
