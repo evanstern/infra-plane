@@ -9,7 +9,7 @@ This runbook carries over everything in the wave-1 to wave-4 runbooks
 includes the source order, the lanes, tiers and dispatch, the per-PR gates, and W3-OC-1 to
 W4-OC-5. Read those first. This file adds wave 5's scope, order, checkpoints and log.
 
-**Status:** proposed · operator sign-off: pending
+**Status:** signed off · operator sign-off: Evan, 2026-12-13 05:50Z ("Sign off, lanes merge on green")
 
 ## State when this runbook was written (2026-12-13, about 04:50Z)
 
