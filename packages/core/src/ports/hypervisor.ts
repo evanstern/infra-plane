@@ -1,5 +1,6 @@
 // Hypervisor port — see specs/001-vm-lifecycle/contracts/hypervisor-port.md.
 // Adapters throw only PortError with codes Unreachable | NotFound | Forbidden | Conflict | Invalid.
+import type { IssuedCredential } from "./credential-broker.js";
 
 export interface VmRef {
   readonly node: string;
@@ -87,6 +88,24 @@ export interface VmBackupDisk {
   readonly physical: boolean;
 }
 
+/** A scheduled backup job in hypervisor terms (spec 109). Guests are vmids. */
+export interface HypervisorBackupJob {
+  readonly id: string;
+  readonly enabled: boolean;
+  readonly schedule: string;
+  readonly storage: string | null;
+  readonly retention: string | null;
+  /** The vmids the job covers, resolved from its selection. */
+  readonly vmids: readonly number[];
+  readonly selection: "all" | "list" | "pool" | "other";
+}
+
+export interface HypervisorBackupJobs {
+  readonly jobs: readonly HypervisorBackupJob[];
+  /** Guests no job covers, as the hypervisor reports them. */
+  readonly uncovered: readonly number[];
+}
+
 export interface HypervisorCapabilities {
   readonly power: { readonly start: boolean; readonly shutdown: boolean; readonly reboot: boolean };
   readonly snapshots: {
@@ -114,6 +133,14 @@ export interface HypervisorCapabilities {
   readonly templates?: boolean;
   readonly storages?: boolean;
   readonly bridges?: boolean;
+  /** Spec 109 (ADR-0092). Absent reads as false; gates `listBackupJobs`. */
+  readonly backupJobs?: boolean;
+  /**
+   * Spec 106 (ADR-0090). Absent reads as false. `load` gates `currentLoad`; `nodeMetrics` gates
+   * `nodeResources` and `nodeMetrics`. A call whose capability is false throws `Invalid`.
+   */
+  readonly load?: boolean;
+  readonly nodeMetrics?: boolean;
 }
 
 /** A VM template (spec 076 C7): a VM the hypervisor marks as a template, with its clones if known. */
@@ -190,6 +217,41 @@ export interface VmMetrics {
   readonly readAt: Date;
 }
 
+export type LoadStatus = "up" | "down" | "paused" | "unknown";
+
+/** Current load of one node or VM (spec 106). Percentages are 0 to 100, or null when unknown. */
+export interface LoadSample {
+  /** `node:<name>` or `vm:<id>`. */
+  readonly entity: string;
+  readonly name: string;
+  readonly status: LoadStatus;
+  readonly cpuPct: number | null;
+  readonly memPct: number | null;
+  readonly diskPct: number | null;
+  readonly at: Date;
+}
+
+/** A node's allocation (spec 106). */
+export interface NodeResources {
+  readonly node: string;
+  readonly cores: number;
+  readonly sockets: number;
+  readonly memoryMiB: number;
+  /** Root disk, bytes. `used` is null when the hypervisor does not say. */
+  readonly diskTotalBytes: number | null;
+  readonly diskUsedBytes: number | null;
+  readonly uptimeSec: number;
+  readonly readAt: Date;
+}
+
+/** History of one node, oldest point first. */
+export interface NodeMetrics {
+  readonly node: string;
+  readonly timeframe: MetricTimeframe;
+  readonly points: readonly MetricPoint[];
+  readonly readAt: Date;
+}
+
 /**
  * A live byte channel to a VM console. The server pipes it to the operator's browser and sees
  * nothing else: no ticket, credential or hypervisor address crosses this interface.
@@ -228,6 +290,15 @@ export type PrecheckResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: string };
 
+/**
+ * Options every write call takes (spec 115): a short-lived credential for this one call. When
+ * present the adapter authenticates the call with it instead of its configured token; when absent
+ * it behaves exactly as before.
+ */
+export interface HypervisorWriteOptions {
+  readonly credential?: IssuedCredential;
+}
+
 export interface HypervisorPort {
   capabilities(): HypervisorCapabilities;
   listNodes(): Promise<HvNode[]>;
@@ -239,27 +310,30 @@ export interface HypervisorPort {
   listSnapshots(ref: VmRef): Promise<Snapshot[]>;
   /** Per-target support check at plan time: lock, storage support, memory-state blockers, name rules. */
   precheck(ref: VmRef, action: HypervisorAction): Promise<PrecheckResult>;
-  start(ref: VmRef): Promise<TaskRef>;
+  start(ref: VmRef, opts?: HypervisorWriteOptions): Promise<TaskRef>;
   /** Graceful only. MUST NOT force-stop (FR-015). */
-  shutdown(ref: VmRef, opts: { timeoutSec?: number }): Promise<TaskRef>;
-  reboot(ref: VmRef, opts: { timeoutSec?: number }): Promise<TaskRef>;
+  shutdown(ref: VmRef, opts: { timeoutSec?: number } & HypervisorWriteOptions): Promise<TaskRef>;
+  reboot(ref: VmRef, opts: { timeoutSec?: number } & HypervisorWriteOptions): Promise<TaskRef>;
   createSnapshot(
     ref: VmRef,
-    opts: { name: string; description: string; includeMemory: boolean },
+    opts: { name: string; description: string; includeMemory: boolean } & HypervisorWriteOptions,
   ): Promise<TaskRef>;
   /** MUST NOT start the VM afterwards; a snapshot with memory state resumes running by design. */
-  rollback(ref: VmRef, opts: { name: string }): Promise<TaskRef>;
+  rollback(ref: VmRef, opts: { name: string } & HypervisorWriteOptions): Promise<TaskRef>;
   /**
    * Deletes one snapshot of the VM (spec 050). The precheck refuses an unknown name, a locked VM
    * and the hypervisor's "current" pseudo-entry; a snapshot the hypervisor will not delete (for
    * example one with children, where it refuses) ends the task failed. Throws Invalid when
    * capabilities().snapshots.delete is false.
    */
-  deleteSnapshot(ref: VmRef, opts: { name: string }): Promise<TaskRef>;
+  deleteSnapshot(ref: VmRef, opts: { name: string } & HypervisorWriteOptions): Promise<TaskRef>;
   /** Empty when capabilities().backups.list is false. */
   listBackups(): Promise<HypervisorBackup[]>;
   /** Throws Invalid when capabilities().backups.create is false. */
-  backup(ref: VmRef, opts: { storage: string; mode: "snapshot" }): Promise<TaskRef>;
+  backup(
+    ref: VmRef,
+    opts: { storage: string; mode: "snapshot" } & HypervisorWriteOptions,
+  ): Promise<TaskRef>;
   taskStatus(task: TaskRef): Promise<TaskState>;
   taskLog(task: TaskRef, opts: { fromLine: number }): Promise<TaskLogPage>;
   /**
@@ -267,6 +341,8 @@ export interface HypervisorPort {
    * adapter cannot say, and the gate then skips the skip-list check.
    */
   backupDisks?(ref: VmRef): Promise<readonly VmBackupDisk[]>;
+  /** Spec 109. Present when capabilities().backupJobs; read only. Throws Invalid when it is false. */
+  listBackupJobs?(): Promise<HypervisorBackupJobs>;
   /** Present when capabilities().resources. Throws NotFound for a missing VM. */
   vmResources?(ref: VmRef): Promise<VmResources>;
   /** Present when capabilities().metrics. Throws NotFound for a missing VM. */
@@ -275,13 +351,24 @@ export interface HypervisorPort {
    * Present when capabilities().resizeDisk. Grow only, to an absolute size: Invalid when the size
    * is not larger than the current one, NotFound for an unknown disk.
    */
-  resizeDisk?(ref: VmRef, disk: string, newSizeGiB: number): Promise<TaskRef>;
+  resizeDisk?(
+    ref: VmRef,
+    disk: string,
+    newSizeGiB: number,
+    opts?: HypervisorWriteOptions,
+  ): Promise<TaskRef>;
   /**
    * Present when capabilities().console. Signs in and prepares a session (Forbidden when the
    * console credential is refused, Conflict when the VM is not running); the handle holds every
    * ticket and credential inside the adapter.
    */
   openConsole?(ref: VmRef): Promise<ConsoleHandle>;
+  /** Present when capabilities().load. One sample per node and per VM. A past deadline throws Unreachable. */
+  currentLoad?(deadline: Date): Promise<LoadSample[]>;
+  /** Present when capabilities().nodeMetrics. Throws NotFound for an unknown node. */
+  nodeResources?(node: string): Promise<NodeResources>;
+  /** Present when capabilities().nodeMetrics. Throws NotFound for an unknown node. */
+  nodeMetrics?(node: string, timeframe: MetricTimeframe): Promise<NodeMetrics>;
   /** Present when capabilities().templates. VM templates only; read only. */
   listTemplates?(): Promise<HvTemplate[]>;
   /** Present when capabilities().storages. Read only. */

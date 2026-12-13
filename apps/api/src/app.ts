@@ -12,6 +12,7 @@ import { auditRoutes } from "./api/audit.js";
 import { backupSkipRoutes } from "./api/backup-skip.js";
 import { backupRoutes } from "./api/backups.js";
 import { catalogRoutes, coverageRoutes } from "./api/catalog.js";
+import { credentialsRoutes } from "./api/credentials.js";
 import { dependencyRoutes } from "./api/dependencies.js";
 import { deployRoutes } from "./api/deploys.js";
 import { driftRoutes } from "./api/drift.js";
@@ -30,6 +31,7 @@ import { inventoryRoutes } from "./api/inventory.js";
 import { logsRoutes } from "./api/logs.js";
 import { mcpUpstreamRoutes } from "./api/mcp-upstreams.js";
 import { networkRoutes } from "./api/network.js";
+import { nodeResourceRoutes } from "./api/node-resources.js";
 import { planRoutes } from "./api/plans.js";
 import { hypervisorRoutes, provisioningRoutes, vmProposalRoutes } from "./api/provisioning.js";
 import { qaRoutes } from "./api/qa.js";
@@ -62,6 +64,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.use("*", async (c, next) => {
     if (c.req.header("authorization") !== undefined) {
       await services.audit.record({
+        kind: "change",
         actor: { kind: "anonymous" },
         surface: "ui",
         tool: `${c.req.method} ${c.req.path}`,
@@ -91,6 +94,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/drift-checks", driftCheckRoutes());
   app.route("/stacks", reconcileRoutes());
   app.route("/secrets", secretsRoutes());
+  app.route("/credentials", credentialsRoutes());
   app.route("/", dependencyRoutes());
   app.route("/drills", drillRoutes());
   app.route("/evals", evalRoutes());
@@ -116,6 +120,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/runtime", runtimeRoutes());
   app.route("/storage", storageRoutes());
   app.route("/services", catalogRoutes());
+  app.route("/nodes", nodeResourceRoutes());
   app.route("/vms", vmRoutes());
   app.route("/vms", vmResourceRoutes());
   app.route("/audit", auditRoutes());

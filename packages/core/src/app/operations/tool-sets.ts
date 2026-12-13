@@ -25,6 +25,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_vm_metrics",
     "get_rightsizing_hints",
     "propose_disk_grow",
+    "get_node_resources",
+    "get_node_metrics",
     "get_plan",
     "apply_change",
     "get_task_log",

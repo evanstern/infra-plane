@@ -80,6 +80,7 @@ export const enginesRoutes = (): Hono<ApiEnv> => {
       c,
       "engines.search",
       {
+        kind: "read",
         target: { entity: `engine:${name}` },
         args: { engine: name, query: asRecord(raw).query ?? null },
       },
@@ -105,6 +106,7 @@ export const enginesRoutes = (): Hono<ApiEnv> => {
       c,
       "engines.fetch",
       {
+        kind: "read",
         target: { entity: `engine:${name}` },
         args: { engine: name, id: asRecord(raw).id ?? null },
       },

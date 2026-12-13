@@ -293,7 +293,7 @@ export function McpServersCard({
           </p>
         ) : null}
         {list.upstreams.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

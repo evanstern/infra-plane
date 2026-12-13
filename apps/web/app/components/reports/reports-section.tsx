@@ -59,7 +59,7 @@ export function ReportsSection({ initial }: { initial: ReportList }) {
   return (
     <section aria-labelledby="reports-heading" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="reports-heading" className="text-lg font-semibold">
+        <h2 id="reports-heading" tabIndex={-1} className="text-lg font-semibold outline-none">
           Reports
         </h2>
         <Button type="button" disabled={busy} onClick={() => void writeNow()}>

@@ -50,6 +50,11 @@ test.describe("backup proof walk", () => {
     }).toPass({ timeout: 120_000, intervals: [2_000, 5_000, 10_000] });
     await expect(subjectRow(page, "service:queue")).toContainText("no backup");
 
+    // Spec 109: the demo hypervisor has two scheduled jobs; demo-off (vm:9004) is in neither.
+    await expect(subjectRow(page, "vm:9004")).toContainText("Not scheduled");
+    await expect(subjectRow(page, "vm:9001")).toContainText("demo-nightly");
+    await expect(subjectRow(page, "vm:9001")).not.toContainText("Not scheduled");
+
     // The archive with a wrong sidecar fails verification.
     await expect(subjectRow(page, "service:wiki")).toContainText("verification failed");
     // The archive with a correct sidecar is verified and only unproven.

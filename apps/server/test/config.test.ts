@@ -61,6 +61,19 @@ describe("loadConfig", () => {
     );
   });
 
+  it("reads IP_AUDIT_READ_WINDOW_SEC, defaults to 600, and refuses a value outside 0-86400", () => {
+    expect(loadConfig(base).auditReadWindowSec).toBe(600);
+    expect(loadConfig({ ...base, IP_AUDIT_READ_WINDOW_SEC: "0" }).auditReadWindowSec).toBe(0);
+    expect(loadConfig({ ...base, IP_AUDIT_READ_WINDOW_SEC: "86400" }).auditReadWindowSec).toBe(
+      86400,
+    );
+    for (const bad of ["-1", "86401", "1.5", "ten"]) {
+      const err = failure({ ...base, IP_AUDIT_READ_WINDOW_SEC: bad });
+      expect(err.message).toContain("IP_AUDIT_READ_WINDOW_SEC");
+      expect(err.message).toContain("docs/deploy.md");
+    }
+  });
+
   it("reads IP_TIMEZONE, defaults to UTC, and refuses an unknown zone", () => {
     expect(loadConfig(base).timeZone).toBe("UTC");
     expect(loadConfig({ ...base, IP_TIMEZONE: "Europe/Berlin" }).timeZone).toBe("Europe/Berlin");

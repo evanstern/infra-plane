@@ -110,8 +110,14 @@ describe("entity tabs", () => {
     expect(ENTITY_TABS.vm[0]?.path).toBe("");
   });
 
-  it("gives a node its Overview, Health, Changes and Logs", () => {
-    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual(["overview", "health", "changes", "logs"]);
+  it("gives a node its Overview, Health, Resources (spec 106), Changes and Logs", () => {
+    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual([
+      "overview",
+      "health",
+      "resources",
+      "changes",
+      "logs",
+    ]);
   });
 
   it("hides a tab the entity has nothing to show on, keeping the order", () => {

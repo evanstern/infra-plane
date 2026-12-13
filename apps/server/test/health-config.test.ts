@@ -102,6 +102,18 @@ describe("health configuration", () => {
     );
   });
 
+  it("accepts a hypervisor source with no url or credential and refuses fields it does not use (spec 106)", () => {
+    const hv = { name: "load-example", kind: "hypervisor", thresholds: { diskWarn: 70 } };
+    const c = withSources([hv, beszel], creds);
+    expect(c.health?.source === "file" && c.health.sources[0]).toMatchObject({
+      kind: "hypervisor",
+    });
+    const p = problemsOf([{ ...hv, url: "http://x.example.internal", passwordEnv: "X" }]);
+    expect(p).toContain("url is not used by kind hypervisor");
+    expect(p).toContain("passwordEnv is not used by kind hypervisor");
+    expect(p).toContain("docs/health-sources.md");
+  });
+
   it("refuses an env variable that is not set, by variable name only", () => {
     const p = problemsOf([gatus, beszel], { IP_TEST_GATUS_USER: "u" });
     expect(p).toContain("passwordEnv IP_TEST_GATUS_PASS is not set");
@@ -190,6 +202,40 @@ describe("health wiring", () => {
     const built = buildHealth(config, { clock, env: creds });
     const names = built?.service.report().sources.map((s) => s.name);
     expect(names).toEqual(["status-example", "metrics-example"]);
+  });
+
+  it("a hypervisor source reads through the app's hypervisor and places samples on node and VM entities", async () => {
+    const config = withSources([{ name: "load-example", kind: "hypervisor" }]);
+    const hv = createFakeHypervisor();
+    const built = buildHealth(config, { clock: () => new Date(), hypervisor: hv });
+    await built?.service.refreshNow();
+    const report = built?.service.report();
+    expect(report?.sources.map((s) => [s.name, s.kind, s.reachable])).toEqual([
+      ["load-example", "hypervisor", true],
+    ]);
+    const entities = report?.metrics.map((m) => m.entity) ?? [];
+    expect(entities).toContain("node:node-a");
+    expect(entities).toContain("vm:9001");
+    expect(report?.metrics.every((m) => m.source === "load-example")).toBe(true);
+  });
+
+  it("start-up refuses a hypervisor source with no hypervisor or one without load, naming the doc", () => {
+    const config = withSources([{ name: "load-example", kind: "hypervisor" }]);
+    expect(() => buildHealth(config, { clock })).toThrow(/docs\/health-sources\.md/);
+    const hv = createFakeHypervisor();
+    const noLoad = { ...hv, capabilities: () => ({ ...hv.capabilities(), load: false }) };
+    expect(() => buildHealth(config, { clock, hypervisor: noLoad })).toThrow(
+      /does not report load.*docs\/health-sources\.md/,
+    );
+  });
+
+  it("IP_HEALTH=fake adds a hypervisor source beside the fake Beszel when the hypervisor reports load", async () => {
+    const config = loadConfig({ ...base, IP_HEALTH: "fake" });
+    const built = buildHealth(config, { clock, hypervisor: createFakeHypervisor() });
+    await built?.service.refreshNow();
+    expect(built?.service.report().sources.map((s) => s.name)).toEqual(
+      expect.arrayContaining(["demo-checks", "demo-metrics", "demo-hypervisor"]),
+    );
   });
 
   it("an unset variable at build time refuses by variable name only", () => {

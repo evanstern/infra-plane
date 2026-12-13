@@ -122,4 +122,38 @@ test.describe("unified timeline", () => {
       expect(new Set(keys).size).toBe(keys.length);
     }
   });
+
+  // Spec 099: rows name the action and its parameter, and the search finds a change by that name.
+  test("a named snapshot is found by its name, and its rows name the action", async ({ page }) => {
+    test.setTimeout(150_000);
+    const snap = `e2e-find-${Date.now()}`;
+    await signIn(page);
+    await page.goto("/estate/vms/9003/snapshots");
+    await page.getByLabel("Name", { exact: true }).fill(snap);
+    await page.getByRole("button", { name: "Take snapshot" }).click();
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    const planId = page.url().split("/plans/")[1] ?? "";
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
+
+    // The search rides the address and matches the parameter; only this snapshot's rows remain.
+    await page.goto("/timeline");
+    await page.getByLabel("Search").fill(snap);
+    await expect(page).toHaveURL(/q=e2e-find-/);
+    const mine = rows(page).filter({ has: page.locator(`a[href="/plans/${planId}"]`) });
+    await expect(mine).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(3);
+
+    // Each row names the action and the snapshot, not "a change"; the operator shows by name.
+    await expect(mine.filter({ hasText: `Proposed snapshot "${snap}" of` })).toHaveCount(1);
+    await expect(mine.filter({ hasText: `Approved snapshot "${snap}" of` })).toHaveCount(1);
+    await expect(mine.filter({ hasText: `Applied snapshot "${snap}" on` })).toHaveCount(1);
+    await expect(mine.first().locator("[data-slot=actor-tag]")).not.toContainText("@");
+
+    // A name that matches nothing says so.
+    await page.getByLabel("Search").fill("no-such-change-anywhere");
+    await expect(page.getByText(/No changes match/)).toBeVisible();
+  });
 });

@@ -6,6 +6,7 @@ import {
   type BackupService,
   type ContextEngineService,
   type CoverageService,
+  createAgentKeyService,
   createAlertEventSource,
   createAuditEventSource,
   createBackupEventSource,
@@ -60,6 +61,9 @@ export const buildTimeline = (
       ...(engines ? [createEngineEventSource(engines)] : []),
     ],
     decorate: createIncidentGrouper(store),
+    // An agent's row shows its key's label (spec 099 D5); a key no longer listed keeps its id.
+    agentLabels: async () =>
+      new Map((await createAgentKeyService(store).list()).map((k) => [k.id, k.name])),
   });
 
 /** A label for the digest record; the model name or "fake", never a URL or a key. */

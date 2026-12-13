@@ -9,7 +9,7 @@ export const MOUNT_MODES = ["rw", "ro"] as const;
 export const SHARE_PROTOCOLS = ["nfs", "smb", "other"] as const;
 /** The Capacity state family (spec 060, additions proposal): `full` uses the warn hue. */
 export const CAPACITY_STATES = ["ok", "filling", "full", "unknown"] as const;
-export const STORAGE_INSTANCE_KINDS = ["synology", "fake"] as const;
+export const STORAGE_INSTANCE_KINDS = ["synology", "proxmox", "fake"] as const;
 export const MOUNT_PROBE_KINDS = ["ssh", "fake"] as const;
 
 export const volumeStatusSchema = z.enum(VOLUME_STATUSES);

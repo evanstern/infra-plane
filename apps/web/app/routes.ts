@@ -13,6 +13,7 @@ export default [
   route("estate/nodes/:node", "routes/estate.nodes.$node.tsx", [
     index("routes/estate.nodes.$node._index.tsx"),
     route("health", "routes/estate.nodes.$node.health.tsx"),
+    route("resources", "routes/estate.nodes.$node.resources.tsx"),
     route("changes", "routes/estate.nodes.$node.changes.tsx"),
     route("logs", "routes/estate.nodes.$node.logs.tsx"),
   ]),

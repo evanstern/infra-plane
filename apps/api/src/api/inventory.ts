@@ -34,6 +34,7 @@ export const inventoryRoutes = (): Hono<ApiEnv> => {
     await services.audit.record({
       actor: operatorActor(c.get("session")),
       surface: "ui",
+      kind: "read",
       tool: "inventory.read",
       outcome: "succeeded",
     });
@@ -46,6 +47,7 @@ export const inventoryRoutes = (): Hono<ApiEnv> => {
     await services.audit.record({
       actor: operatorActor(c.get("session")),
       surface: "ui",
+      kind: "read",
       tool: "inventory.watch",
       outcome: "succeeded",
     });

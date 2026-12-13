@@ -40,7 +40,7 @@ export function ItemsTable({
   showEntity?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <Table aria-label="Expiry items">
         <TableHeader>
           <TableRow>
@@ -89,7 +89,7 @@ export function TunnelsTable({
   showEntity?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <Table aria-label="Tunnels">
         <TableHeader>
           <TableRow>

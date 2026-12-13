@@ -8,6 +8,7 @@ import {
   GateError,
   isDrillTarget,
   isExtTarget,
+  isHostCommandTarget,
   isIacTarget,
   isMountTarget,
   isNetworkTarget,
@@ -17,6 +18,7 @@ import {
   type PlanRecord,
   type PlanStep,
 } from "../domain/plan.js";
+import type { IssuedCredential } from "../ports/credential-broker.js";
 import type { HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
 import type {
   ActionFamily,
@@ -40,7 +42,7 @@ export interface DiskFamilyDeps {
   readonly follow: (
     plan: PlanRecord,
     step: PlanStep,
-    start: (ref: VmRef) => Promise<TaskRef>,
+    start: (ref: VmRef, credential?: IssuedCredential) => Promise<TaskRef>,
   ) => Promise<PlanStep["status"]>;
 }
 
@@ -58,6 +60,7 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
       isNetworkTarget(plan.target) ||
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
+      isHostCommandTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
@@ -147,12 +150,14 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
       driftFields(planned as Fingerprint, current as Fingerprint | null),
 
     runStep: (plan, step) =>
-      deps.follow(plan, step, (ref) => {
+      deps.follow(plan, step, (ref, credential) => {
         const p = step.params as { disk: string; newSizeGiB: number };
         if (!hypervisor.resizeDisk) {
           throw new GateError("unsupported", `${DISK_GROW_ACTION} is not supported`);
         }
-        return hypervisor.resizeDisk(ref, p.disk, p.newSizeGiB);
+        return credential
+          ? hypervisor.resizeDisk(ref, p.disk, p.newSizeGiB, { credential })
+          : hypervisor.resizeDisk(ref, p.disk, p.newSizeGiB);
       }),
   };
 };

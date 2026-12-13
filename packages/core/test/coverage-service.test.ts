@@ -193,6 +193,18 @@ describe("backed up and restore tested", () => {
     expect(cov.rows[0]?.gaps).toBe(2);
   });
 
+  it("turns the Backed up cell bad for the unscheduled flag (spec 109)", async () => {
+    const cov = await make([entry("shop")], {
+      backups: backupsOf([subject("service:shop", { flags: ["unscheduled"] })]),
+    }).get();
+    expect(cell(cov, "shop", "backed-up")).toMatchObject({
+      family: "backup-flag",
+      state: "unscheduled",
+      label: "Not scheduled",
+    });
+    expect(cov.rows[0]?.gaps).toBeGreaterThanOrEqual(1);
+  });
+
   it("falls back to the newest verification state, and to 'passed' for a proven restore", async () => {
     const cov = await make([entry("shop")], {
       backups: backupsOf([subject("service:shop")]),

@@ -18,5 +18,5 @@
   `/estate/vm/101`); `entityPagePath` per kind; schema refine (exactly one of to/entity).
 - core: the live case — navigate `{to: "/estate/vm/101"}` is refused with `page not found` and no
   intent is emitted; `{entity: {kind: "vm", key: "101"}}` emits `/estate/vms/101`.
-- web: routes sync test; command bar "Jump to vm-101", "go to 101", "VM 101", "101" list the VM
+- web: routes sync test; command bar "Jump to vm-9001", "go to 9001", "VM 9001", "9001" list the VM
   under Go to; e2e (command bar spec) one case: typing "jump to vm-<demo id>" shows the VM under Go to.

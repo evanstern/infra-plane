@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import {
+  AUDIT_KINDS,
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
+  type AuditKind,
   type AuditOutcome,
   type AuditSurface,
   type AuditVia,
@@ -9,12 +11,28 @@ import {
 import type { StoredRecord } from "../ports/record-store.js";
 
 export type Actor =
-  | { readonly kind: "operator"; readonly subject: string; readonly issuer: string }
+  | {
+      readonly kind: "operator";
+      readonly subject: string;
+      readonly issuer: string;
+      /** Display name from the identity claims; only on entries written after spec 099. */
+      readonly name?: string;
+    }
   | { readonly kind: "agent"; readonly keyId: string }
   | { readonly kind: "anonymous" }
   | { readonly kind: "system" };
 
-export { AUDIT_OUTCOMES, AUDIT_SURFACES, type AuditOutcome, type AuditSurface, type AuditVia };
+export {
+  AUDIT_KINDS,
+  AUDIT_OUTCOMES,
+  AUDIT_SURFACES,
+  type AuditKind,
+  type AuditOutcome,
+  type AuditSurface,
+  type AuditVia,
+};
+export const isAuditKind = (v: unknown): v is AuditKind =>
+  (AUDIT_KINDS as readonly unknown[]).includes(v);
 export const isAuditOutcome = (v: unknown): v is AuditOutcome =>
   (AUDIT_OUTCOMES as readonly unknown[]).includes(v);
 
@@ -41,6 +59,8 @@ export interface AuditBody extends StoredRecord {
   readonly actorKey?: string;
   /** Target VM id for exact-match filtering; null when the call names no VM. Absent on old entries. */
   readonly vmid?: number | null;
+  /** "read" or "change" (spec 101). Absent on old entries; hashed like every other field when present. */
+  readonly kind?: AuditKind;
   /** "assistant" when the chat tool loop made the call for the actor. Absent on old entries. */
   readonly via?: AuditVia;
   /** Conversation of an assistant call. Absent on old entries and on calls outside a turn. */

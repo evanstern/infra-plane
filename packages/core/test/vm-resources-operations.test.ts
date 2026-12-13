@@ -103,6 +103,63 @@ describe("read operations", () => {
   });
 });
 
+describe("node operations (spec 106)", () => {
+  const nodeSetup = (caps = true) => {
+    const s = setup();
+    s.h.hv.caps = { ...s.h.hv.caps, nodeMetrics: caps };
+    s.h.hv.nodeResourceFacts.set("node-a", {
+      node: "node-a",
+      cores: 16,
+      sockets: 1,
+      memoryMiB: 65536,
+      diskTotalBytes: 100,
+      diskUsedBytes: 40,
+      uptimeSec: 3600,
+      readAt: new Date(T0),
+    });
+    s.h.hv.nodeMetricPoints.set("node-a:week", week);
+    return s;
+  };
+
+  it("get_node_resources states allocation with a read time", async () => {
+    const { call } = nodeSetup();
+    const r = await call("get_node_resources", { node: "node-a" });
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.value).toMatchObject({ supported: true, node: "node-a", cores: 16, uptimeSec: 3600 });
+    expect(r.value.readAt).toBe("2026-01-08T00:00:00.000Z");
+  });
+
+  it("get_node_metrics returns the series, day by default, with no hints", async () => {
+    const { call } = nodeSetup();
+    const w = await call("get_node_metrics", { node: "node-a", timeframe: "week" });
+    expect(w.kind === "ok" && (w.value.points as unknown[]).length).toBe(336);
+    expect(w.kind === "ok" && "hints" in w.value).toBe(false);
+    const d = await call("get_node_metrics", { node: "node-a" });
+    expect(d.kind === "ok" && d.value.timeframe).toBe("day");
+    expect((await call("get_node_metrics", { node: "node-a", timeframe: "year" })).kind).toBe(
+      "invalid",
+    );
+  });
+
+  it("refuses an unknown node as not-found", async () => {
+    const { call } = nodeSetup();
+    const r = await call("get_node_resources", { node: "nope" });
+    expect(r).toMatchObject({ kind: "refused", code: "not-found" });
+  });
+
+  it("is in the default tool set only when the adapter reports nodeMetrics", () => {
+    const withCap = nodeSetup().services;
+    const without = nodeSetup(false).services;
+    const idsOf = (s: typeof withCap) =>
+      resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, portFeatures(s)).map((o) => o.id);
+    expect(idsOf(withCap)).toEqual(
+      expect.arrayContaining(["get_node_resources", "get_node_metrics"]),
+    );
+    expect(idsOf(without)).not.toContain("get_node_resources");
+  });
+});
+
 describe("propose_disk_grow", () => {
   it("proposes a pending plan and never approves or applies it", async () => {
     const { call, h } = setup();

@@ -191,6 +191,17 @@ const hasSizeDrop = (backups: readonly Backup[]): boolean => {
 
 // -------------------------------------------------------------------------------- flags
 
+/** A scheduled job that lists a subject, as served (spec 109). */
+export interface SubjectJob {
+  readonly id: string;
+  readonly sourceName: string;
+  readonly enabled: boolean;
+  readonly schedule: string;
+  readonly storage: string | null;
+  readonly retention: string | null;
+  readonly selection: "all" | "list" | "pool" | "other";
+}
+
 export interface SubjectStateInput<P extends RestoreProof = RestoreProof> {
   readonly subject: Subject;
   /** Every backup of this subject, from every source, in any order. */
@@ -200,6 +211,10 @@ export interface SubjectStateInput<P extends RestoreProof = RestoreProof> {
   readonly proofMaxAgeDays: number;
   /** True when a source contributing to the subject is unreachable. */
   readonly stale: boolean;
+  /** Spec 109: the jobs that list the subject. Absent: none. */
+  readonly jobs?: readonly SubjectJob[];
+  /** Spec 109: schedules are known and no enabled job covers the subject. Absent: false. */
+  readonly unscheduled?: boolean;
 }
 
 export interface SubjectState<P extends RestoreProof = RestoreProof> {
@@ -208,6 +223,8 @@ export interface SubjectState<P extends RestoreProof = RestoreProof> {
   readonly recent: readonly Backup[];
   readonly sizeTrend: readonly number[];
   readonly proof: ProofSummary<P>;
+  /** Spec 109: the jobs that list the subject; empty when none are known. */
+  readonly jobs: readonly SubjectJob[];
   readonly flags: readonly BackupFlag[];
   readonly stale: boolean;
 }
@@ -233,6 +250,8 @@ const flagsFor = (input: SubjectStateInput, proof: ProofSummary): BackupFlag[] =
   }
   if (newestOk === null && subject.notBackedUp !== null) return [];
 
+  // Spec 109: only a VM can be unscheduled; a service has no job to be left out of.
+  if (input.unscheduled === true && subject.kind === "vm") flags.add("unscheduled");
   if (newestOk === null) flags.add("no-backup");
   if (proof.newest?.outcome === "failed") flags.add("restore-failed");
   if (
@@ -259,6 +278,7 @@ export const computeSubjectState = <P extends RestoreProof = RestoreProof>(
     recent: newestFirst.slice(0, RECENT_LIMIT),
     sizeTrend: sizeTrendOf(input.backups),
     proof,
+    jobs: input.jobs ?? [],
     flags: flagsFor(input, proof),
     stale: input.stale,
   };
