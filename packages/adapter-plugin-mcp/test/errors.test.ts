@@ -59,7 +59,11 @@ describe("error mapping", () => {
         return ok({ checks: [] });
       },
     });
-    const e = await failure(checks(s, { deadlineMs: 150 }).listChecks(soon()));
+    // Warm the connection, describe and tools/list on a generous deadline, so only the tool call is
+    // timed: the per-call deadline below is the one that bounds checks.list.
+    const source = checks(s);
+    await source.ready(soon(10_000));
+    const e = await failure(source.listChecks(soon(150)));
     expect(e.code).toBe("Unreachable");
     expect(e.message).toContain("plugin scripted");
     expect(e.message).toContain("checks.list");
