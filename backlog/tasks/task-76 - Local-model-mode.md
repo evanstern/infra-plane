@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T07:19:45Z'
+updated_date: '2026-12-13T08:09:16Z'
 labels:
   - placeholder
   - roadmap
@@ -23,11 +23,11 @@ ordinal: 75000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A deployment can run every model role on local providers, with localOnly refusing any provider that is not on a private address
-- [ ] #2 Each role (answer, judge, tools, draft) can use its own provider and model, set in the app and by config
-- [ ] #3 A model without tool calling is detected and the assistant falls back to retrieve-then-answer with the panel saying tools are not available
-- [ ] #4 The judge's agreement on the calibration cases is measured and shown, with a warning below the configured bar
-- [ ] #5 Settings lists which configured integrations send data off the LAN
+- [x] #1 A deployment can run every model role on local providers, with localOnly refusing any provider that is not on a private address
+- [x] #2 Each role (answer, judge, tools, draft) can use its own provider and model, set in the app and by config
+- [x] #3 A model without tool calling is detected and the assistant falls back to retrieve-then-answer with the panel saying tools are not available
+- [x] #4 The judge's agreement on the calibration cases is measured and shown, with a warning below the configured bar
+- [x] #5 Settings lists which configured integrations send data off the LAN
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -40,4 +40,7 @@ Spec 122 tasks T001-T008; one sonnet dispatch.
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives in Settings under models, and as two assistant panel states: model unavailable, and a model without tool calling (docs/design/product/SPEC.md sections 11.14, 14.5). No design-system additions.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Deviations (implementer): fourth write op model_local_only_set; judge check lives in the model service (/api/models/judge-check); provider Undo removes the app record; no model configured = no service (can't add providers in-app from empty); new SPEC 11.14 'Tools not available' context bar; demo compose uses IP_LLM_FILE with local-fake and cloud-fake. ADR-0110 Proposed until Evan answers the three cards.
 <!-- SECTION:NOTES:END -->
