@@ -14,11 +14,22 @@ const keep = async <T>(
   keysOf: (item: T) => readonly (string | null)[],
 ): Promise<T[]> => {
   const out: T[] = [];
+  // One answer per entity key for the whole list: a long list names few distinct entities, and
+  // each answer reads the person's record and bindings.
+  const memo = new Map<string | null, Promise<boolean>>();
+  const ask = (k: string | null): Promise<boolean> => {
+    let hit = memo.get(k);
+    if (hit === undefined) {
+      hit = allow(k);
+      memo.set(k, hit);
+    }
+    return hit;
+  };
   for (const item of items) {
     const keys = keysOf(item);
     let ok = true;
     for (const k of keys.length === 0 ? [null] : keys) {
-      if (!(await allow(k))) {
+      if (!(await ask(k))) {
         ok = false;
         break;
       }

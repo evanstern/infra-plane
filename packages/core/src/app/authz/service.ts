@@ -413,10 +413,19 @@ export const createAuthorizationService = (
     ) {
       if (!enforcing && actor.kind !== "anonymous") return [...items];
       const memo = new Map<string, boolean>();
+      // A person, a system caller or an anonymous one resolves once for the whole list, not once
+      // per entity: a long Timeline would otherwise read the person record for every row.
+      const principal =
+        actor.kind === "operator" || actor.kind === "agent" ? await principalOf(actor) : null;
+      const forced = principal === null ? undefined : relevant(principal, await loadBindings());
       const may = async (key: string): Promise<boolean> => {
         const hit = memo.get(key);
         if (hit !== undefined) return hit;
-        const ok = (await check(actor, "read", key, { effect: "read" })).decision === "allow";
+        const ok =
+          (principal !== null && forced !== undefined
+            ? await decide(principal, "read", key, { effect: "read" }, forced)
+            : await check(actor, "read", key, { effect: "read" })
+          ).decision === "allow";
         memo.set(key, ok);
         return ok;
       };
