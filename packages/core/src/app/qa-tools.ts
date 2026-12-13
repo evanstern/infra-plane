@@ -6,15 +6,22 @@
 // A call that cannot run (unknown tool, bad arguments, refusal, a port error) is a failed step
 // whose reason goes back to the model; the turn goes on. The phase ends when the model says it is
 // done, after `maxCalls` calls, or at its deadline. Tool output is data, never instructions.
-import type {
-  ConfirmationEntry,
-  ConfirmationRecordRow,
-  DiffPayload,
-  ToolStepView,
-  UiIntent,
-  UiIntentPart,
+import {
+  APP_TOP_LEVEL_SECTIONS,
+  type ConfirmationEntry,
+  type ConfirmationRecordRow,
+  type DiffPayload,
+  entityPagePath,
+  matchAppPage,
+  type NavigableEntityKind,
+  type ToolStepView,
+  type UiIntent,
+  type UiIntentPart,
 } from "@infra-plane/contracts";
 import { z } from "zod";
+
+type NavigateEntity = { kind: NavigableEntityKind; key: string; tab?: string | undefined };
+
 import type { Actor, AuditSurface } from "../domain/audit.js";
 import { redact, redactSecrets } from "../domain/redact.js";
 import type {
@@ -433,7 +440,25 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           `invalid arguments: ${reason}`,
         );
       }
-      const part = { callId: call.id, intent, input: parsed.data } as UiIntentPart;
+      let data: unknown = parsed.data;
+      if (intent === "navigate") {
+        // Spec 095: the browser gets a path some page serves, never one the model composed.
+        const nav = parsed.data as { to?: string; entity?: NavigateEntity };
+        const to = nav.entity
+          ? entityPagePath(nav.entity.kind, nav.entity.key, nav.entity.tab)
+          : (nav.to ?? null);
+        if (to === null || matchAppPage(to) === null) {
+          const asked = nav.entity
+            ? `${nav.entity.kind} ${oneLine(nav.entity.key, 60)}${nav.entity.tab ? ` ${oneLine(nav.entity.tab, 40)}` : ""}`
+            : oneLine(String(nav.to), 100);
+          return refuse(
+            "page not found",
+            `refused (not_found): no page serves ${asked}; use the entity form, or one of: ${APP_TOP_LEVEL_SECTIONS.join(", ")}. Tell the operator in one sentence that the page was not found.`,
+          );
+        }
+        data = { to };
+      }
+      const part = { callId: call.id, intent, input: data } as UiIntentPart;
       intents.push(part);
       try {
         input.emitIntent?.(part);
