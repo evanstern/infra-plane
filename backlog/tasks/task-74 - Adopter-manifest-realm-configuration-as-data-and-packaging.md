@@ -1,10 +1,11 @@
 ---
 id: TASK-74
 title: 'Adopter manifest: realm configuration as data, and packaging'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:00Z'
+updated_date: '2026-12-13T05:52:12Z'
 labels:
   - placeholder
   - roadmap
@@ -32,6 +33,12 @@ ordinal: 73000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/125-adopter-manifest (ADR-0115): IP_REALM_FILE manifest as a baseline layer under env (settings + one section per non-secret config file), secrets never in it, YAML with published JSON Schema, realm init/check/show CLI, Settings > Realm read-only view, adopter Compose + docs/adopting.md. Three decision cards posted; built on recommendations.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
