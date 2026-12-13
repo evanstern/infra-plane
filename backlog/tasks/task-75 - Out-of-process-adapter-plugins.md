@@ -1,11 +1,11 @@
 ---
 id: TASK-75
 title: Out-of-process adapter plugins
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T07:45:03Z'
+updated_date: '2026-12-13T17:43:38Z'
 labels:
   - placeholder
   - roadmap
@@ -47,4 +47,12 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Implementer calls: expiry uses adapter: plugin (its discriminator); health sources use kind: plugin + port: checks|metrics; new Settings 'Adapter plugins' section; demo starts the example plugin in-process (IP_PLUGIN_EXAMPLE_PORT, refused in production); Dockerfile copies examples/*; oversized reply = Invalid.
 
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Operator answered all three cards 2026-12-13 17:42Z as recommended (MCP per-port contract; read ports first; by address). ADR-0117 Accepted.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Out-of-process adapter plugins (spec 126, ADR-0117): MCP plugin protocol with a contract per port (JSON Schemas in docs/plugin-protocol), plugin-kit and an example plugin, adapter-plugin-mcp filling the checks, logs, metrics and expiry read ports with validation, caps and error mapping, realm plugins section, realm plugin-check, Settings Adapter plugins with Check, docs/plugins.md.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -1,8 +1,8 @@
 # Feature Specification: Out-of-process adapter plugins
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-75 · **Spec:** 126 · **ADR:** 0117
-**Status:** Draft. Written on the recommended answers to three decision cards posted 2026-12-13
-(protocol, which ports first, how a plugin is reached); updated when the operator answers.
+**Status:** Operator answered the three decision cards 2026-12-13 as recommended: "MCP, with a
+contract per port", "Read ports first", "By address, you run it".
 
 ## Context
 

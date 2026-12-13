@@ -82,7 +82,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0111](0111-audit-spans.md)                            | Audit spans are a projection of the audit log, exported as OpenTelemetry GenAI spans                  | Proposed           |
 | [0115](0115-adopter-manifest.md)                       | An adopter manifest replaces the non-secret variables and files; secrets never in it                  | Accepted           |
 | [0116](0116-starting-an-agent-run-is-a-record.md)      | Starting an agent run is a record with its own mark (settles 0022 item 9)                             | Accepted           |
-| [0117](0117-out-of-process-adapter-plugins.md)         | Adapter plugins are out-of-process MCP servers reached by address, for four read ports                | Proposed           |
+| [0117](0117-out-of-process-adapter-plugins.md)         | Adapter plugins are out-of-process MCP servers reached by address, for four read ports                | Accepted           |
 | [0120](0120-network-discovery-and-source-of-truth.md)  | Network discovery and source-of-truth sync are ports; scans and adoption are gated plans              | Accepted           |
 | [0121](0121-learned-baselines-and-metrics-history.md)  | Learned activity baselines read history in place; own hourly rollups only as a fallback (amends 0030) | Accepted           |
 | [0125](0125-knowledge-graph-view.md)                   | The knowledge graph view is the dependency map with documents added, behind its own port              | Accepted           |

@@ -3,7 +3,7 @@
 number: 0117
 title: Adapter plugins are out-of-process MCP servers reached by address, for four read ports
 date: 2026-12-13
-status: Proposed
+status: Accepted
 tags: [architecture, plugins, adapters, mcp, security]
 ---
 
@@ -20,10 +20,9 @@ configuration, so plugins are configured there. The project rules are to assume 
 vendor, to keep secrets out of configuration (ADR-0002), and to document well enough for an AI
 assistant to follow.
 
-This ADR is **Proposed**. It records the design as built on the recommended answer to each of three
-decision cards posted on 2026-12-13 (protocol, which ports first, how a plugin is reached). It
-becomes Accepted when the operator answers those cards; a different answer is a new ADR that
-supersedes this one. Running a real third-party plugin needs the operator's go-ahead (wave-5
+This ADR is **Accepted**. The operator answered the three decision cards on 2026-12-13: "MCP,
+with a contract per port" (protocol), "Read ports first" (which ports first) and "By address,
+you run it" (how a plugin is reached). Running a real third-party plugin needs the operator's go-ahead (wave-5
 runbook W5-OC-2); everything built here is tested against an example plugin in this repository.
 
 ## Decision
@@ -114,8 +113,7 @@ plugin as much as the source it reads.
   change (`protocol` in `plugin.describe`), not an edit.
 - Opening a write port to plugins needs its own ADR: the gate, approval and credential model
   (ADR-0009, ADR-0101) must hold for an adapter that runs outside the process.
-- Until the operator answers the decision cards this ADR stays Proposed; the code is reversible by
-  removing `kind: plugin` and the `plugins` section.
+- The code is reversible by removing `kind: plugin` and the `plugins` section.
 
 ## References
 
