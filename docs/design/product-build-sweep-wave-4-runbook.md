@@ -126,7 +126,7 @@ The context-engines thread picks its own number outside these blocks.
 | A    | TASK-114 | 091  | merged      | 1 sonnet   | 114 | 5775c34b | entity-aware retrieval; no "no further notes" claims; mustNotContain                   |
 | A    | TASK-115 | 092  | merged      | 1 sonnet   | 117 | 7acb659c | refusal names the page; unique step ids for reused provider call ids                   |
 | A    | TASK-116 | 093  | merged      | 1 sonnet   | 120 | 2a26a6b6 | ADR-0080: approve in chat without opening the raw change; labelled raw params          |
-| A    | TASK-118 | 094  | PR open     | 1 sonnet   |     |          | live:capabilities chunk; rule 11: a note that denies an offered action is out of date  |
+| A    | TASK-118 | 094  | merged      | 1 sonnet   | 121 | fd443d83 | live:capabilities chunk; rule 11: a note that denies an offered action is out of date  |
 | A    | TASK-119 | 095  | PR open     | 1 sonnet   |     |          | APP_PAGE_PATTERNS; navigate refuses unknown pages, takes entity keys; jump to VM by id |
 | A    | TASK-123 |      | not started |            |     |          |                                                                                        |
 | B    | TASK-117 |      | not started |            |     |          |                                                                                        |
