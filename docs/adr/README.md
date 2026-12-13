@@ -34,7 +34,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0019](0019-chat-components-ai-elements.md)            | Chat components from AI Elements patterns in a shared UI package                       | Accepted           |
 | [0020](0020-turborepo-apps-and-packages.md)            | Turborepo workspace with separate apps and shared packages                             | Accepted           |
 | [0021](0021-contracts-zod-and-error-codes.md)          | One contract package: zod schemas and shared error codes                               | Accepted           |
-| [0022](0022-capability-registry-and-effect-classes.md) | One capability registry with four effect classes                                       | Accepted           |
+| [0022](0022-capability-registry-and-effect-classes.md) | One capability registry with four effect classes                                       | Amended by 0080    |
 | [0023](0023-core-owned-chat-tool-loop.md)              | The core owns the chat tool loop                                                       | Accepted           |
 | [0024](0024-display-blocks-by-reference.md)            | Display blocks are filled by reference to a tool result                                | Accepted           |
 | [0025](0025-assist-profiles-per-view.md)               | Assist profiles per view                                                               | Accepted           |
@@ -67,4 +67,5 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                    | Accepted           |
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                   | Accepted           |
 | [0075](0075-runbook-host-commands.md)                  | Runbook host commands, an operator-only exception to the no-arbitrary-command rule     | Accepted           |
+| [0080](0080-chat-approval-without-raw-change.md)       | Chat approval of a non-destructive plan without opening the raw change                 | Accepted           |
 | [0101](0101-credential-broker.md)                      | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden | Accepted           |
