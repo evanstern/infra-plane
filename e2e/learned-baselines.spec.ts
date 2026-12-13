@@ -1,0 +1,78 @@
+// End-to-end walk of specs/130-learned-baselines against the demo stack (IP_ALERTS=fake and
+// IP_HISTORY=fake):
+//   docker compose -f deploy/compose.demo.yaml up -d --build --wait
+// The demo has one learned detector, `demo-learned-quiet`, on VM 9002, read from the fake metrics
+// history (three weeks of a weekly shape, generated from the clock). The control port 9512 makes
+// that subject drop; the alerts control port 9503 reports what the fake notifier was sent. The
+// detector is Inbox only (no `push`), so the drop must reach the Inbox and never the phone. The
+// walk leaves the stack as it found it (the subject restored).
+import { expect, type Page, test } from "@playwright/test";
+
+const HISTORY_CONTROL = "http://localhost:9512";
+const ALERTS_CONTROL = "http://localhost:9503";
+const DETECTOR = "demo-learned-quiet";
+const SUBJECT = encodeURIComponent("vm:9002");
+
+async function signIn(page: Page, returnTo: string): Promise<void> {
+  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  await expect(page.getByRole("main")).toBeVisible();
+}
+
+async function pushesSent(page: Page): Promise<number> {
+  const res = await page.request.get(`${ALERTS_CONTROL}/notifiers/demo-push`);
+  expect(res.status()).toBe(200);
+  return ((await res.json()) as { sent: number }).sent;
+}
+
+const item = (page: Page) =>
+  page.locator('a[href^="/inbox/alert.group%3A"]', { hasText: DETECTOR });
+
+test.describe("learned baselines walk", () => {
+  test("Settings shows the learned detector with its history source and the chart", async ({
+    page,
+  }) => {
+    await signIn(page, "/settings");
+    const section = page.getByTestId("notifications");
+    await expect(section.getByRole("cell", { name: DETECTOR, exact: true })).toBeVisible();
+    await expect(section.getByText("History from demo-history", { exact: true })).toBeVisible();
+    const baseline = section.getByRole("region", { name: `Baseline of ${DETECTOR}` });
+    await expect(baseline).toBeVisible();
+    await expect(baseline.locator('[data-slot="chart-block"]')).toBeVisible();
+    await expect(baseline.getByText("Last 24 hours", { exact: true }).first()).toBeVisible();
+    await expect(baseline.getByText("Usual for the hour", { exact: true }).first()).toBeVisible();
+    await expect(baseline.getByText(/History from demo-history\./)).toBeVisible();
+  });
+
+  test("a dropped subject is a down detector and an Inbox item, and nothing is pushed", async ({
+    page,
+  }) => {
+    const before = await pushesSent(page);
+    const drop = await page.request.post(`${HISTORY_CONTROL}/history/${SUBJECT}/drop`);
+    expect(drop.status()).toBe(204);
+    try {
+      await signIn(page, "/estate/reports/health");
+      const checks = page.getByRole("region", { name: "Checks", exact: true });
+      const row = checks.getByRole("row", { name: new RegExp(`${DETECTOR} detectors`) });
+      await expect(row).toBeVisible();
+      await expect(row.locator('[data-slot="status-badge"][data-family="Check"]')).toHaveAttribute(
+        "data-state",
+        "down",
+      );
+      await expect(checks.getByRole("region", { name: `Baseline of ${DETECTOR}` })).toBeVisible();
+
+      await signIn(page, "/inbox");
+      await expect(item(page)).toBeVisible();
+      await item(page).click();
+      await expect(page.getByText(/of usual for/).first()).toBeVisible();
+
+      // The page is up, so any push the drop caused would have been delivered by now.
+      expect(await pushesSent(page)).toBe(before);
+    } finally {
+      const restore = await page.request.post(`${HISTORY_CONTROL}/history/${SUBJECT}/restore`);
+      expect(restore.status()).toBe(204);
+    }
+    await signIn(page, "/inbox");
+    await expect(item(page)).toHaveCount(0);
+    expect(await pushesSent(page)).toBe(before);
+  });
+});

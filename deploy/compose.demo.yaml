@@ -81,6 +81,9 @@ services:
       - "127.0.0.1:9502:9502"
       # Out-of-band control of the demo alerts (lapse or ping the demo heartbeat; spec 059).
       - "127.0.0.1:9503:9503"
+      # Out-of-band control of the fake metrics history (spec 130: make the demo's learned
+      # detector subject drop or recover). 9511 is another control port; this one is 9512.
+      - "127.0.0.1:9512:9512"
       # Out-of-band control of the fake log store (add a line, go unreachable; see
       # apps/server/src/index.ts and packages/logs-fake). 9504 and 9505 are the storage and mount
       # controls.
@@ -138,6 +141,12 @@ services:
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
       IP_ALERTS_CONTROL_PORT: "9503"
+      # Metrics history for learned detectors (spec 130): a fake instance with three weeks of a
+      # weekly-shaped series for the demo VM 9002, behind the demo's learned detector
+      # `demo-learned-quiet`. The control port makes that subject drop, so the detector goes down
+      # and the Inbox shows it (Inbox only: no push).
+      IP_HISTORY: fake
+      IP_HISTORY_CONTROL_PORT: "9512"
       # Incidents (spec 066): a critical alert group offers "Declare incident" after one minute
       # (the shortest the setting allows, so the walk does not wait the default fifteen), and
       # postmortems are filed in a fake knowledge store that lives with the process.

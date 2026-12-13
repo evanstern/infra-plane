@@ -111,9 +111,66 @@ report as `detectors:<name>`, becomes an Inbox item and is pushed like any alert
 | `heartbeat` | `every`, optional `grace`, `token` (the sender whose token pings it)     | No ping within `every` plus `grace` (default 10% of `every`, at least a minute).             |
 | `activity`  | `container` (`<host>/<name>`), `host`, or `entity`; `floorPct`, `window` | The window is full, every CPU sample in it is below `floorPct`, and the workload is running. |
 | `freshness` | `entity`, `event` (a Timeline kind such as `backup.run`), `within`       | The newest event of that kind for the entity is older than `within`, or there is none.       |
+| `learned`   | `container`, `host` or `entity`; `signal`; optional tuning (see below)   | Each of the last `sustain` hours is under `dropPct` of its usual level for that hour.        |
 
 A detector that cannot tell (the window is still filling, the metrics source is unreachable, the
 Timeline could not be read) is shown as silent with the reason, never as up.
+
+### Learned detectors
+
+A `learned` detector needs no hand-set floor. It compares each of the last hours with what that
+subject usually does at that hour of the week, so a nightly backup or an evening of media does not
+read as a drop. The decision is
+[ADR-0121](adr/0121-learned-baselines-and-metrics-history.md); where the history comes from is on
+`docs/metrics-history.md`.
+
+```yaml
+detectors:
+  - { name: media-vm-quiet, kind: learned, entity: "vm:105" }
+  - { name: sync-quiet, kind: learned, container: example/sync, weeks: 6, dropPct: 20, push: true }
+  - { name: backups-quiet, kind: learned, entity: "vm:105", signal: events, event: backup.run }
+```
+
+| Field                         | Meaning                                                                                                                                                                                                    | Default |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `container`, `host`, `entity` | The subject, as for `activity`: `<host>/<name>` of a container, a host name, or an entity key (`vm:<id>`, `node:<name>`, `host:<name>`, `workload:<host>/<id>`). `signal: events` takes a Timeline entity. | none    |
+| `signal`                      | `cpu` (mean CPU percent per hour) or `events` (Timeline events of kind `event` per hour; needs `entity` and `event`).                                                                                      | `cpu`   |
+| `weeks`                       | How many past weeks the baseline reads, 1 to 12.                                                                                                                                                           | `4`     |
+| `dropPct`                     | A drop is an hour under this percent of its baseline.                                                                                                                                                      | `25`    |
+| `sustain`                     | How long the drop must last: a whole number of hours, `1h` to `24h`.                                                                                                                                       | `2h`    |
+| `minHistory`                  | History needed before the detector judges. Not longer than `weeks`.                                                                                                                                        | `14d`   |
+| `floorPct`                    | A baseline hour at or below this (percent CPU, or events an hour) is too quiet to judge.                                                                                                                   | `0.5`   |
+| `push`                        | Push a drop to the notifiers of the matching route. `false`: the Inbox item only.                                                                                                                          | `false` |
+
+**How the baseline is computed.** The baseline for an hour is the median of that same hour of the
+week over up to `weeks` past weeks. The hour of the week is read on the wall clock of `IP_TIMEZONE`
+(Monday 00:00 is the start of the week), so Tuesday 21:00 stays Tuesday 21:00 across a clock
+change. The median ignores one odd week. The detector looks at completed hours only.
+
+**Collecting.** With less than `minHistory` of history the detector is silent and says
+`Collecting: 5 of 14 days of history`. It is never up before it can judge. A subject served by
+Proxmox or Beszel history usually has enough at once; one served by infra-plane's own hourly
+points collects for the first two weeks.
+
+**Down.** When each of the last `sustain` hours is under `dropPct` percent of its baseline, and
+each of those baselines is above `floorPct`, the detector is down:
+
+```
+Activity 3% of usual for Tue 21:00-23:00 (usual 40%, now 1.2%)
+```
+
+A quiet baseline hour (at or below `floorPct`) is too quiet to judge and reads as up. A container
+or workload that is not running is not a drop, as for `activity`. A history source that cannot be
+read, or an hour without a reading, leaves the detector silent with the reason.
+
+**Inbox only.** A failing `learned` detector becomes an Inbox item (When you can) like any
+detector, but it is **not pushed** unless it sets `push: true`. Routes do not apply to it until
+then: alert routing skips the notifiers for a detector check whose detector has `push: false` and
+still makes the Inbox item. Turn `push` on once you trust the detector.
+
+Settings, Notifications shows each learned detector with the history source that serves it and a
+small chart of the last 24 hours against the baseline; the Health report shows the same chart
+under its check. An agent reads the same with `get_detector_baseline`.
 
 ## Sending alerts to infra-plane
 
@@ -194,5 +251,9 @@ sends one test push through a notifier. The test is operator-only and is audited
 `generic` sender `demo` with the public demo token `demo-token`, a default route that also pushes
 resolved, and one detector of each kind on demo entities. `IP_ALERTS_CONTROL_PORT` opens a small
 control port: `POST /heartbeats/demo-heartbeat/lapse` makes the demo heartbeat late and
-`POST /heartbeats/demo-heartbeat/ping` restores it. The walk-through is
+`POST /heartbeats/demo-heartbeat/ping` restores it. The demo's learned detector
+`demo-learned-quiet` reads the fake history instance (`IP_HISTORY=fake`, three weeks of a weekly
+shape for `vm:9002`); `IP_HISTORY_CONTROL_PORT` opens a control port where
+`POST /history/vm:9002/drop` makes its last hours drop, so the detector goes down and the Inbox
+shows it (no push), and `POST /history/vm:9002/restore` undoes it. The walk-through is
 `specs/059-alerts-and-detectors/quickstart.md`.
