@@ -252,7 +252,7 @@ sends one test push through a notifier. The test is operator-only and is audited
 resolved, and one detector of each kind on demo entities. `IP_ALERTS_CONTROL_PORT` opens a small
 control port: `POST /heartbeats/demo-heartbeat/lapse` makes the demo heartbeat late and
 `POST /heartbeats/demo-heartbeat/ping` restores it. The demo's learned detector
-`demo-learned-quiet` reads the fake history instance (`IP_HISTORY=fake`, three weeks of a weekly
+`demo-learned-quiet` reads the fake history instance `demo-history` (the default with `IP_ALERTS=fake` and no `IP_HISTORY`; three weeks of a weekly
 shape for `vm:9002`); `IP_HISTORY_CONTROL_PORT` opens a control port where
 `POST /history/vm:9002/drop` makes its last hours drop, so the detector goes down and the Inbox
 shows it (no push), and `POST /history/vm:9002/restore` undoes it. The walk-through is

@@ -1,5 +1,5 @@
-// End-to-end walk of specs/130-learned-baselines against the demo stack (IP_ALERTS=fake and
-// IP_HISTORY=fake):
+// End-to-end walk of specs/130-learned-baselines against the demo stack (IP_ALERTS=fake, which
+// gives the fake history instance demo-history):
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // The demo has one learned detector, `demo-learned-quiet`, on VM 9002, read from the fake metrics
 // history (three weeks of a weekly shape, generated from the clock). The control port 9512 makes
