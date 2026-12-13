@@ -66,22 +66,39 @@ describe("proxmox backups", () => {
   it("sends vmid, storage and mode to vzdump and returns the UPID", async () => {
     const task = await hv.backup(
       { node: "pve-a", vmid: 101 },
-      { storage: "backups", mode: "snapshot" },
+      { storage: "backups", mode: "snapshot", compress: "zstd" },
     );
     expect(task.startsWith("UPID:pve-a:")).toBe(true);
     const body = fixture.bodies.get("POST /nodes/pve-a/vzdump") ?? "";
     expect(body).toContain("vmid=101");
     expect(body).toContain("storage=backups");
     expect(body).toContain("mode=snapshot");
+    expect(body).toContain("compress=zstd");
     expect((await waitForTask(hv, task)).status).toBe("ok");
     expect(
       (await hv.listBackups()).filter((b) => b.vmid === 101 && b.outcome === "ok"),
     ).toHaveLength(2);
   });
 
+  it("sends compress=0 for none and the named mode otherwise (SC1)", async () => {
+    const bodyFor = async (compress: "zstd" | "gzip" | "lzo" | "none"): Promise<string> => {
+      await hv.backup(
+        { node: "pve-a", vmid: 101 },
+        { storage: "backups", mode: "snapshot", compress },
+      );
+      return fixture.bodies.get("POST /nodes/pve-a/vzdump") ?? "";
+    };
+    expect(await bodyFor("none")).toContain("compress=0");
+    expect(await bodyFor("gzip")).toContain("compress=gzip");
+    expect(await bodyFor("lzo")).toContain("compress=lzo");
+  });
+
   it("prechecks: refuses a locked VM, an unknown storage and a disabled storage", async () => {
     const check = (vmid: number, storage: string) =>
-      hv.precheck({ node: "pve-a", vmid }, { kind: "vm.backup", storage, mode: "snapshot" });
+      hv.precheck(
+        { node: "pve-a", vmid },
+        { kind: "vm.backup", storage, mode: "snapshot", compress: "zstd" },
+      );
     expect((await check(101, "backups")).ok).toBe(true);
     expect(await check(106, "backups")).toMatchObject({ ok: false });
     expect(await check(101, "nope")).toMatchObject({ ok: false });
@@ -90,14 +107,20 @@ describe("proxmox backups", () => {
 
   it("maps a refused vzdump on an unknown storage to Invalid", async () => {
     await expect(
-      hv.backup({ node: "pve-a", vmid: 101 }, { storage: "nope", mode: "snapshot" }),
+      hv.backup(
+        { node: "pve-a", vmid: 101 },
+        { storage: "nope", mode: "snapshot", compress: "zstd" },
+      ),
     ).rejects.toSatisfy((e: unknown) => e instanceof PortError && e.code === "Invalid");
   });
 
   describe("plan checks (spec 079)", () => {
     const GIB = 1024 ** 3;
     const check = (vmid = 101, storage = "backups") =>
-      hv.precheck({ node: "pve-a", vmid }, { kind: "vm.backup", storage, mode: "snapshot" });
+      hv.precheck(
+        { node: "pve-a", vmid },
+        { kind: "vm.backup", storage, mode: "snapshot", compress: "zstd" },
+      );
     const row = () => {
       const r = fixture.storages["pve-a"]?.find((s) => s.name === "backups");
       if (!r) throw new Error("fixture storage missing");
@@ -255,7 +278,7 @@ describe("proxmox backups", () => {
     const check = (adapter: typeof hv) =>
       adapter.precheck(
         { node: "pve-a", vmid: 101 },
-        { kind: "vm.backup", storage: "backups", mode: "snapshot" },
+        { kind: "vm.backup", storage: "backups", mode: "snapshot", compress: "zstd" },
       );
     const reasonOf = (r: { ok: boolean; reason?: string }) => (r.ok ? "" : (r.reason ?? ""));
 
@@ -263,13 +286,16 @@ describe("proxmox backups", () => {
 
     it("SC6: sends the fleecing option only when a storage is configured, and never bwlimit", async () => {
       const key = "POST /nodes/pve-a/vzdump";
-      await hv.backup({ node: "pve-a", vmid: 101 }, { storage: "backups", mode: "snapshot" });
+      await hv.backup(
+        { node: "pve-a", vmid: 101 },
+        { storage: "backups", mode: "snapshot", compress: "zstd" },
+      );
       const plain = fixture.bodies.get(key) ?? "";
       expect(plain).not.toContain("fleecing");
       expect(plain).not.toContain("bwlimit");
       await withFleecing("local-lvm").backup(
         { node: "pve-a", vmid: 101 },
-        { storage: "backups", mode: "snapshot" },
+        { storage: "backups", mode: "snapshot", compress: "zstd" },
       );
       const fleeced = new URLSearchParams(fixture.bodies.get(key) ?? "");
       expect(fleeced.get("fleecing")).toBe("enabled=1,storage=local-lvm");
