@@ -51,7 +51,8 @@ export type RecordType =
   | "authz-binding"
   | "authz-person"
   | "discovered-device"
-  | "network-scan";
+  | "network-scan"
+  | "wiki";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

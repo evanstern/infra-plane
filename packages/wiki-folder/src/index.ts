@@ -2,7 +2,7 @@
 // folder of Markdown notes (front matter, `[[wikilinks]]`, an `INDEX.md`) once at start and serves
 // them from memory: no network, no clock, deterministic. `validate()` reports what is wrong with
 // the wiki; a note whose front matter is unusable is reported and not served, every other note is.
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   WIKI_NOTE_KINDS,
@@ -23,8 +23,12 @@ export interface WikiFolderOptions {
   readonly name: string;
   /** Name shown to the operator, for example "App docs". */
   readonly label: string;
-  /** The version every citation of this wiki carries (the app's release version). */
-  readonly version: string;
+  /**
+   * The version every citation of this wiki carries: a text (the app's release version), or
+   * `{ basis: "mtime" }`, the modification time of the newest `.md` file as an ISO timestamp,
+   * read when the wiki is loaded (spec 121).
+   */
+  readonly version: string | { readonly basis: "mtime" };
   /** The app paths a `page` may name. Absent: only the null-ness of `page` is checked. */
   readonly pages?: readonly string[];
 }
@@ -287,6 +291,19 @@ const parseIndex = (text: string): { start: string | null; lines: IndexEntryLine
   return { start, lines };
 };
 
+/** The newest modification time among the files, as an ISO timestamp; "unversioned" for none. */
+const newestMtime = (dir: string, files: readonly string[]): string => {
+  let newest = 0;
+  for (const f of files) {
+    try {
+      newest = Math.max(newest, statSync(join(dir, f)).mtimeMs);
+    } catch {
+      // A file that vanished between the listing and now does not set the version.
+    }
+  }
+  return newest > 0 ? new Date(newest).toISOString() : "unversioned";
+};
+
 export const createWikiFolder = (opts: WikiFolderOptions): WikiFolder => {
   let files: string[];
   try {
@@ -294,6 +311,13 @@ export const createWikiFolder = (opts: WikiFolderOptions): WikiFolder => {
   } catch (e) {
     throw new Error(`wiki ${opts.name}: cannot read the wiki folder: ${(e as Error).message}`);
   }
+  const version =
+    typeof opts.version === "string"
+      ? opts.version
+      : newestMtime(
+          opts.dir,
+          files.filter((f) => f.endsWith(".md")),
+        );
   const problems: WikiProblem[] = [];
   const problem = (rule: WikiRule, note: string | null, message: string) =>
     problems.push({ rule, note, message });
@@ -434,7 +458,7 @@ export const createWikiFolder = (opts: WikiFolderOptions): WikiFolder => {
     describe: (): WikiDescription => ({
       name: opts.name,
       label: opts.label,
-      version: opts.version,
+      version,
     }),
 
     index(): readonly WikiIndexSection[] {

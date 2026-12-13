@@ -37,6 +37,9 @@ import {
   type RealmView,
   type StorageConfigFile,
   storageConfigFileSchema,
+  WIKIS_DOCS_PAGE,
+  type WikiConfigEntry,
+  wikiConfigEntrySchema,
 } from "@infra-plane/contracts";
 import {
   archiveBaseProblem,
@@ -622,6 +625,11 @@ export interface Config {
    * unset in development; the wiring then reads the repository's docs/help and the package version.
    */
   readonly appDocs: { readonly dir: string | null; readonly version: string | null } | null;
+  /**
+   * Wikis of the same format beside the bundled one (spec 121), from IP_WIKIS_FILE: the baseline
+   * the app's own wiki records are layered over. Empty when the variable is unset.
+   */
+  readonly wikis: readonly WikiConfigEntry[];
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
   readonly qaJudgeMaxTokens: number;
@@ -915,6 +923,9 @@ const schema = z.object({
     .default("on"),
   IP_APP_DOCS_DIR: optional,
   IP_APP_VERSION: optional,
+  // Other wikis of the same format the docs tools read (spec 121): a YAML or JSON file. The app's
+  // own records are layered over it (Settings > Wikis). See docs/wikis.md.
+  IP_WIKIS_FILE: optional,
   // MCP search/fetch sources (spec 071): a JSON file of entries; each names the variable that holds
   // its bearer token (`tokenEnv`), never the token. See docs/mcp-sources.md.
   IP_MCP_SOURCES_FILE: optional,
@@ -1975,6 +1986,63 @@ const RESERVED_SOURCE_NAMES: readonly string[] = [
 ];
 /** The name `IP_FAKE_SOURCE=true` gives the fake personal notes source. */
 const FAKE_NOTES_SOURCE_NAME = "notes";
+
+/**
+ * Parses and checks the wikis file (spec 121 D1): YAML or JSON, `{ wikis: [...] }` or the list
+ * itself. Every problem names the file, the wiki and the key, and ends with the docs page, so a
+ * bad file fails at start-up with where to look. A folder that cannot be read is not a start-up
+ * error: that wiki is listed with its problem in Settings and the others are served.
+ */
+const readWikisFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): WikiConfigEntry[] => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_WIKIS_FILE: ${file}: ${where}${msg}; see ${WIKIS_DOCS_PAGE}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file));
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return [];
+  }
+  const list: unknown =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as { wikis?: unknown }).wikis
+      : raw;
+  if (!Array.isArray(list) || list.length === 0) {
+    add("", "must be a list of wikis, or an object with a non-empty `wikis` list");
+    return [];
+  }
+  const out: WikiConfigEntry[] = [];
+  const seen = new Set<string>();
+  list.forEach((item, i) => {
+    const nm =
+      item && typeof item === "object" && typeof (item as { name?: unknown }).name === "string"
+        ? ` "${(item as { name: string }).name}"`
+        : "";
+    const parsed = wikiConfigEntrySchema.safeParse(item);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = issue.path.join(".");
+        add(`[${i}]${nm}: ${key}${key ? ": " : ""}`, issue.message);
+      }
+      return;
+    }
+    if (seen.has(parsed.data.name)) {
+      add(`[${i}] "${parsed.data.name}": name: `, "must be unique");
+      return;
+    }
+    seen.add(parsed.data.name);
+    out.push(parsed.data);
+  });
+  return problems.length > start ? [] : out;
+};
 
 const mcpSourcesFileSchema = z
   .array(
@@ -3812,6 +3880,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     e.IP_MCP_SOURCES_FILE === undefined
       ? []
       : (readMcpSources(e.IP_MCP_SOURCES_FILE, read, values, fakeSource !== null, problems) ?? []);
+  const wikis = e.IP_WIKIS_FILE === undefined ? [] : readWikisFile(e.IP_WIKIS_FILE, read, problems);
   const evalSets =
     e.IP_EVAL_SETS === undefined
       ? []
@@ -4580,6 +4649,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       e.IP_APP_DOCS === "off"
         ? null
         : { dir: e.IP_APP_DOCS_DIR ?? null, version: e.IP_APP_VERSION ?? null },
+    wikis,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
     backup: {
