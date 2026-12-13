@@ -33,14 +33,11 @@ export const assistRoutes = (): Hono<ApiEnv> => {
       const profile = getAssistProfile(profileId);
       if (!profile) throw new Error("profile registry lacks a declared id");
       const features = portFeatures({ hypervisor: c.get("services").hypervisor });
-      return c.json(
-        assistProfileView(
-          operationRegistry,
-          profile,
-          features,
-          ext,
-        ) satisfies DeepReadonly<AssistProfileView>,
-      );
+      const models = c.get("services").models;
+      return c.json({
+        ...assistProfileView(operationRegistry, profile, features, ext),
+        ...(models ? { toolsAvailable: models.toolsAvailable() } : {}),
+      } satisfies DeepReadonly<AssistProfileView>);
     });
   });
 

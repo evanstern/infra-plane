@@ -147,3 +147,56 @@ describe("/api/models", () => {
     expect(text).not.toMatch(/LAN_BOX_KEY.*value|apiKey/);
   });
 });
+
+describe("the panel's view of tools (SPEC 11.14)", () => {
+  const profile = async (hh: Harness, ck: string) =>
+    (await (
+      await hh.app.request("/api/assist/profiles/base", {
+        headers: { cookie: `ip_session=${ck}`, origin: ORIGIN },
+      })
+    ).json()) as { toolsAvailable?: boolean };
+
+  it("says tools are not available when the tools role's provider has them off", async () => {
+    const off = join(dir, "off.yaml");
+    writeFileSync(
+      off,
+      `providers:
+  plain:
+    adapter: fake
+    url: http://127.0.0.1:11434/v1
+    toolCalling: off
+roles:
+  answer: { provider: plain, model: small }
+`,
+    );
+    const hh = await startHarness({ configEnv: { IP_LLM_FILE: off } });
+    try {
+      const ck = (await signIn(hh, "operator@example.internal")).cookie ?? "";
+      expect((await profile(hh, ck)).toolsAvailable).toBe(false);
+    } finally {
+      await hh.close();
+    }
+  });
+
+  it("says they are when the provider has them on", async () => {
+    const on = join(dir, "on.yaml");
+    writeFileSync(
+      on,
+      `providers:
+  tooled:
+    adapter: fake
+    url: http://127.0.0.1:11434/v1
+    toolCalling: on
+roles:
+  answer: { provider: tooled, model: small }
+`,
+    );
+    const hh = await startHarness({ configEnv: { IP_LLM_FILE: on } });
+    try {
+      const ck = (await signIn(hh, "operator@example.internal")).cookie ?? "";
+      expect((await profile(hh, ck)).toolsAvailable).toBe(true);
+    } finally {
+      await hh.close();
+    }
+  });
+});

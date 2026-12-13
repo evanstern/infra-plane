@@ -191,6 +191,11 @@ export const assistProfileViewSchema = z.object({
   limitSentence: z.string().optional(),
   suggestions: z.array(z.object({ prompt: z.string(), effect: assistEffectSchema })),
   intents: z.array(uiIntentSchema),
+  /**
+   * False when the model behind the tools role cannot call tools (spec 122, SPEC 11.14): the panel
+   * answers by retrieve-then-answer and the context bar says tools are not available. Absent: yes.
+   */
+  toolsAvailable: z.boolean().optional(),
 });
 export type AssistProfileView = z.infer<typeof assistProfileViewSchema>;
 
