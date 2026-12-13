@@ -2,10 +2,11 @@
 // server-level proxy host access test (spec 105). It accepts one test client key and holds its
 // files in memory. No other host is contacted.
 import { Server, utils } from "ssh2";
+import { fixedEd25519Key } from "./fixed-keys.js";
 
-export const hostKey = utils.generateKeyPairSync("ed25519");
-export const otherHostKey = utils.generateKeyPairSync("ed25519");
-export const clientKey = utils.generateKeyPairSync("ed25519");
+export const hostKey = fixedEd25519Key(0x21);
+export const otherHostKey = fixedEd25519Key(0x22);
+export const clientKey = fixedEd25519Key(0x23);
 
 export const blobOf = (publicKey: string): Buffer => {
   const parsed = utils.parseKey(publicKey);
