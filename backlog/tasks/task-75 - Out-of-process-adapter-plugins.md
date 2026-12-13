@@ -1,10 +1,11 @@
 ---
 id: TASK-75
 title: Out-of-process adapter plugins
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:01Z'
+updated_date: '2026-12-13T07:00:04Z'
 labels:
   - placeholder
   - roadmap
@@ -38,4 +39,6 @@ ordinal: 74000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives in Settings as the adapters list, with out-of-process adapters marked (docs/design/product/SPEC.md sections 12, 14.6). No design-system additions.
+
+Spec 126 written on the recommended answers to three decision cards (2026-12-13): MCP with a per-port contract; read ports first (checks, logs, metrics, expiry); by address, operator runs the plugin. ADR-0117.
 <!-- SECTION:NOTES:END -->
