@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T07:36:47Z'
+updated_date: '2026-12-13T07:45:03Z'
 labels:
   - placeholder
   - roadmap
@@ -45,4 +45,6 @@ Spec 126 written on the recommended answers to three decision cards (2026-12-13)
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Implementer calls: expiry uses adapter: plugin (its discriminator); health sources use kind: plugin + port: checks|metrics; new Settings 'Adapter plugins' section; demo starts the example plugin in-process (IP_PLUGIN_EXAMPLE_PORT, refused in production); Dockerfile copies examples/*; oversized reply = Invalid.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
