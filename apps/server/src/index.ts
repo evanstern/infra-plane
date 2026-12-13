@@ -98,6 +98,8 @@ const createHypervisor = (config: Config): HypervisorPort => {
 
 const main = async (): Promise<void> => {
   const config = loadConfig();
+  // One line naming the non-secret variables the realm manifest replaces (spec 125 D1, D7).
+  for (const warning of config.realm.warnings) console.warn(warning);
   // The catalog is built after the gate; the network service resolves targets through this.
   const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
   const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };

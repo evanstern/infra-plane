@@ -268,6 +268,8 @@ export interface AppServices extends AppDeps {
   readonly forgeChange?: ForgeChangeConfig;
   /** The agent fix pull request side and its allowed repositories (spec 117). */
   readonly agentPr?: AgentPrConfig;
+  /** The effective configuration with each part's source (spec 125); no secret value. */
+  readonly realm?: import("@infra-plane/contracts").RealmView;
   /** The context engines (spec 082); absent when none is configured. */
   readonly engines?: ContextEngineService;
 }
