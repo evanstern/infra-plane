@@ -16,6 +16,8 @@ export interface DemoLlmOptions {
   readonly answerDelayMs?: number;
   /** Pause before each judge verdict, so chips show "checking" first. Default 250. */
   readonly judgeDelayMs?: number;
+  /** Clock the deadline is compared with. Default: wall time. */
+  readonly clock?: () => Date;
 }
 
 interface PromptSource {
@@ -351,9 +353,9 @@ export const demoPostmortemDraft = (user: string): string => {
   });
 };
 
-const pause = (ms: number, deadline: Date): Promise<void> =>
+const pause = (ms: number, deadline: Date, now: () => Date): Promise<void> =>
   new Promise((resolve, reject) => {
-    const remaining = deadline.getTime() - Date.now();
+    const remaining = deadline.getTime() - now().getTime();
     if (remaining <= 0 || ms >= remaining) {
       setTimeout(() => reject(new PortError("Unreachable", "deadline passed")), remaining);
       return;
@@ -468,6 +470,7 @@ export const demoToolStep = (req: ToolCompletionRequest): ToolCompletion => {
 };
 
 export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => {
+  const now = options.clock ?? (() => new Date());
   const answerDelay = options.answerDelayMs ?? 400;
   const judgeDelay = options.judgeDelayMs ?? 250;
   const capabilities: LlmCapabilities = {
@@ -485,7 +488,7 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
         /^(?:This claim cites \d+ excerpts together; you see one\.\n\n)?Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(
           user,
         );
-      await pause(judgeDelay, req.deadline);
+      await pause(judgeDelay, req.deadline, now);
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
       return { stopReason: "stop" };
     }
@@ -509,7 +512,7 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
     const { sources, question } = readPrompt(user);
     const sentences = demoAnswer(question, sources) ?? ["NO_SUPPORTED_ANSWER"];
     for (const s of sentences) {
-      await pause(answerDelay, req.deadline);
+      await pause(answerDelay, req.deadline, now);
       yield `${s} `;
     }
     return { stopReason: "stop" };

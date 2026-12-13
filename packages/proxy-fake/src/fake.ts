@@ -17,6 +17,8 @@ export const FAKE_PREFIX = "fake-";
 export const FAKE_HEADER = "# managed by infra-plane (fake)";
 
 export interface FakeProxyOptions {
+  /** Clock for deadline checks; defaults to wall time at the composition root. */
+  readonly clock?: () => Date;
   readonly id: string;
   /** Items live at the start, by route name and content. */
   readonly live?: readonly { readonly name: string; readonly content: string }[];
@@ -53,6 +55,7 @@ export const renderFakeRoute = (r: ResolvedRoute): RouteFile => {
 };
 
 export const createFakeProxy = (opts: FakeProxyOptions): FakeProxy => {
+  const clock = opts.clock ?? (() => new Date());
   const files = new Map<string, string>();
   const foreign = new Map<string, string>();
   for (const l of opts.live ?? []) files.set(l.name, l.content);
@@ -61,7 +64,7 @@ export const createFakeProxy = (opts: FakeProxyOptions): FakeProxy => {
   let calls = 0;
 
   const guard = (deadline: Date): void => {
-    if (deadline.getTime() <= Date.now()) {
+    if (deadline.getTime() <= clock().getTime()) {
       throw new NetworkError("timeout", "the deadline had already passed");
     }
   };

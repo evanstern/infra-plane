@@ -51,6 +51,8 @@ export interface FakeLlmOptions {
   readonly fallbackJudge?: string;
   readonly delayMs?: number;
   readonly nativeCitations?: boolean;
+  /** Clock the deadline is compared with. Default: wall time. Pass the clock the callers use. */
+  readonly clock?: () => Date;
 }
 
 export interface FakeLlm extends LlmProviderPort {
@@ -67,9 +69,9 @@ const matches = (m: string | RegExp, prompt: string): boolean =>
   typeof m === "string" ? prompt.includes(m) : m.test(prompt);
 
 /** Sleeps `ms`, or throws Unreachable the moment the deadline passes. */
-const sleepUntil = (ms: number, deadline: Date): Promise<void> =>
+const sleepUntil = (ms: number, deadline: Date, now: () => Date): Promise<void> =>
   new Promise((resolve, reject) => {
-    const remaining = deadline.getTime() - Date.now();
+    const remaining = deadline.getTime() - now().getTime();
     if (remaining <= 0) {
       reject(new PortError("Unreachable", "deadline passed"));
       return;
@@ -82,6 +84,7 @@ const sleepUntil = (ms: number, deadline: Date): Promise<void> =>
   });
 
 export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
+  const now = options.clock ?? (() => new Date());
   const answers = [...(options.answers ?? [])];
   const judge = [...(options.judge ?? [])];
   const calls: CompletionRequest[] = [];
@@ -108,11 +111,11 @@ export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
     const reply = pick(req);
     if (reply.fail) throw new PortError(reply.fail, "scripted failure");
     if (reply.stall) {
-      await sleepUntil(Number.MAX_SAFE_INTEGER, req.deadline);
+      await sleepUntil(Number.MAX_SAFE_INTEGER, req.deadline, now);
     }
     const delay = reply.delayMs ?? options.delayMs ?? 0;
     for (const delta of reply.deltas ?? []) {
-      await sleepUntil(delay, req.deadline);
+      await sleepUntil(delay, req.deadline, now);
       yield delta;
     }
     if (reply.truncate) throw new PortError("Invalid", "stream ended without end-of-stream");
@@ -123,7 +126,8 @@ export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
   const completeWithTools = async (req: ToolCompletionRequest): Promise<ToolCompletion> => {
     const step = toolRequests.length;
     toolRequests.push(req);
-    if (req.deadline.getTime() <= Date.now()) throw new PortError("Unreachable", "deadline passed");
+    if (req.deadline.getTime() <= now().getTime())
+      throw new PortError("Unreachable", "deadline passed");
     const batch = options.toolScript?.[step];
     if (!batch || batch.length === 0) return { kind: "done" };
     const calls: ToolCall[] = batch.map((c, i) => ({

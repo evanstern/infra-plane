@@ -102,6 +102,8 @@ export interface FakeDrillTargetOptions {
   readonly exec?: readonly FakeExecScript[];
   /** Pause between attempts of a check, on a virtual clock (nothing really waits). */
   readonly pauseMs?: number;
+  /** Clock the deadline is compared with. Default: wall time. */
+  readonly clock?: () => Date;
 }
 
 interface Live {
@@ -114,6 +116,7 @@ interface Live {
 const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 
 export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillTargetPort => {
+  const clock = opts.clock ?? (() => new Date());
   const pool = opts.pool ?? FAKE_DRILL_POOL;
   const foreign = new Set(opts.foreign ?? []);
   const live = new Map<string, Live>();
@@ -157,7 +160,7 @@ export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillT
       if (!t) throw new PortError("NotFound", "the drill target does not exist");
       const results: DrillCheckResult[] = [];
       let agentUp = true;
-      let virtual = Date.now();
+      let virtual = clock().getTime();
       const exec: DrillExecFn = async (req) =>
         t.scenario.agent ? answer(t, scripts, req) : { kind: "no-agent" };
       for (const check of checks) {
@@ -177,7 +180,7 @@ export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillT
           );
           continue;
         }
-        results.push(run(check, t, deadline, agentUp));
+        results.push(run(check, t, deadline, agentUp, clock));
         const last = results[results.length - 1];
         if (check.kind === "boot" && last?.status !== "passed") agentUp = false;
         if (check.kind === "agent" && last?.status !== "passed") agentUp = false;
@@ -223,13 +226,19 @@ const answer = (
   return typeof step === "function" ? step(req) : step;
 };
 
-const run = (check: DrillCheck, t: Live, deadline: Date, agentUp: boolean): DrillCheckResult => {
+const run = (
+  check: DrillCheck,
+  t: Live,
+  deadline: Date,
+  agentUp: boolean,
+  now: () => Date,
+): DrillCheckResult => {
   const done = (status: DrillCheckResult["status"], detail: string): DrillCheckResult => ({
     check,
     status,
     detail,
   });
-  if (deadline.getTime() <= Date.now()) return done("failed", "the deadline passed");
+  if (deadline.getTime() <= now().getTime()) return done("failed", "the deadline passed");
   switch (check.kind) {
     case "boot":
       return t.started

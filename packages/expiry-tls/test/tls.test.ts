@@ -21,6 +21,9 @@ const hasOpenssl = (() => {
 
 const DAY = 86_400_000;
 const soon = () => new Date(Date.now() + 5_000);
+// openssl stamps certificates with the true wall clock, so a certificate's remaining life is
+// measured against true time too, never against a shifted or pinned Date (docs/testing.md).
+const trueNow = () => performance.timeOrigin + performance.now();
 
 const ossl = (dir: string, ...args: string[]) =>
   execFileSync("openssl", args, { cwd: dir, stdio: "ignore" });
@@ -185,7 +188,7 @@ describe.skipIf(!hasOpenssl)("tls adapter", () => {
     expect(item?.subject).toBe(`self.example.internal:${selfPort}`);
     expect(item?.entity).toBe("vm:9001");
     expect(item?.detail).toContain("CN=self.example.internal");
-    const days = ((item?.notAfter.getTime() ?? 0) - Date.now()) / DAY;
+    const days = ((item?.notAfter.getTime() ?? 0) - trueNow()) / DAY;
     expect(days).toBeGreaterThan(19);
     expect(days).toBeLessThanOrEqual(20);
   });
@@ -193,7 +196,7 @@ describe.skipIf(!hasOpenssl)("tls adapter", () => {
   it("uses the soonest notAfter in the presented chain and says which certificate", async () => {
     const read = await adapter([{ host: "chain.example.internal", port: chainPort }]).read(soon());
     const item = read.items[0];
-    const days = ((item?.notAfter.getTime() ?? 0) - Date.now()) / DAY;
+    const days = ((item?.notAfter.getTime() ?? 0) - trueNow()) / DAY;
     // The leaf is valid 60 days; the intermediate expires in 5.
     expect(days).toBeGreaterThan(4);
     expect(days).toBeLessThanOrEqual(5);
