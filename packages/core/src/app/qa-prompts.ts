@@ -52,6 +52,8 @@ export const buildAnswerMessages = (input: {
   readonly viewPlanKinds?: readonly string[];
   /** Spec 092: steps of this turn the view refused, one line each; not sources. */
   readonly refused?: readonly string[];
+  /** Spec 094: the turn carries the capabilities source; adds the capabilities rule. */
+  readonly capabilities?: boolean;
 }): ChatMessage[] => {
   const messages: ChatMessage[] = [
     {
@@ -62,6 +64,7 @@ export const buildAnswerMessages = (input: {
         ...(input.planOutput ? [PLAN_RULE] : []),
         ...(input.viewNote ? [`The operator's view: ${input.viewNote}`] : []),
         ...(input.viewPlanKinds ? [viewRefusalRule(input.viewPlanKinds)] : []),
+        ...(input.capabilities ? [CAPABILITIES_RULE] : []),
       ].join("\n"),
     },
   ];
@@ -104,6 +107,13 @@ export const PLAN_RULE =
  */
 export const viewRefusalRule = (planKinds: readonly string[]): string =>
   `10. When a call was refused as not allowed on this view, say so in one sentence and name the page from the refusal; never offer to draft, propose or apply a plan kind this view does not allow. The plan kinds this view allows: ${planKinds.join(", ") || "none"}.`;
+
+/**
+ * Spec 094: on a turn that carries the `live:capabilities` source. A claim about what the app can
+ * or cannot do rests on that source, not on a note.
+ */
+export const CAPABILITIES_RULE =
+  "11. A claim about what the app can or cannot do (an action, a plan kind, a page) must cite the source named live:capabilities. When a note says the app cannot do something that source lists, follow live:capabilities, say the note is out of date, and cite both with the disagreement form of rule 3, [Sa differs Sb]. Never advise doing by hand, outside the app, something live:capabilities lists.";
 
 /** Messages for the tool phase: the question and the titles of what retrieval already found. */
 export const buildToolMessages = (input: {
