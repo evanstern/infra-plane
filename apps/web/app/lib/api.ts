@@ -203,6 +203,8 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  type PluginCheck,
+  type PluginsView,
   type PostmortemEditRequest,
   type PostmortemView,
   type ProvisioningProfilesResponse,
@@ -211,6 +213,8 @@ import {
   planDetailSchema,
   planPageSchema,
   planSchema,
+  pluginCheckSchema,
+  pluginsViewSchema,
   postmortemViewSchema,
   provisioningProfilesResponseSchema,
   type QueryDraft,
@@ -1830,6 +1834,22 @@ export type { CredentialsView };
 /** GET /api/credentials: names, ids and times only; a credential's value is never sent. */
 export function getCredentials(): Promise<CredentialsView> {
   return request("/api/credentials", null, credentialsViewSchema);
+}
+
+// ---- Adapter plugins (spec 126): the configured out-of-process plugins and Check ----
+
+export type { PluginCheck, PluginsView };
+
+/** GET /api/plugins: each plugin's name, URL host and the ports it fills; no token. */
+export function getPlugins(): Promise<PluginsView> {
+  return request("/api/plugins", null, pluginsViewSchema);
+}
+
+/** POST /api/plugins/:name/check: runs plugin.describe; nothing is written to the plugin. */
+export function checkPlugin(name: string, csrf: string | null): Promise<PluginCheck> {
+  return request(`/api/plugins/${encodeURIComponent(name)}/check`, csrf, pluginCheckSchema, {
+    method: "POST",
+  });
 }
 
 /** GET /api/realm: the effective configuration with each part's source; no secret value (spec 125). */

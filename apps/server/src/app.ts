@@ -98,6 +98,7 @@ import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
+import { createPluginsService } from "./plugins-wiring.js";
 import { buildProvisioningWiring, type ProvisioningWiring } from "./provisioning-wiring.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
@@ -918,6 +919,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
+    ...(deps.config.plugins.length > 0
+      ? { plugins: createPluginsService(deps.config, { clock: deps.clock }) }
+      : {}),
     authz,
     sessions: createSessionManager({
       store: deps.store,

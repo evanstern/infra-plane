@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@hono/node-server": "2.1.11",
+    "@infra-plane/adapter-plugin-mcp": "workspace:*",
     "@infra-plane/agent-runtime-fake": "workspace:*",
     "@infra-plane/agent-runtime-hermes": "workspace:*",
     "@infra-plane/agent-runtime-openclaw": "workspace:*",
@@ -50,6 +51,7 @@
     "@infra-plane/knowledge-akashic": "workspace:*",
     "@infra-plane/knowledge-fake": "workspace:*",
     "@infra-plane/llm-fake": "workspace:*",
+    "@infra-plane/plugin-example": "workspace:*",
     "@infra-plane/llm-openai": "workspace:*",
     "@infra-plane/logs-fake": "workspace:*",
     "@infra-plane/logs-loki": "workspace:*",

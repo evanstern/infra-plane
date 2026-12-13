@@ -22,7 +22,7 @@ export const FINDING_KINDS = [
 ] as const;
 export const FINDING_SEVERITIES = ["warning", "critical"] as const;
 export const HOST_STATUSES = ["up", "down", "paused", "unknown"] as const;
-export const HEALTH_SOURCE_KINDS = ["gatus", "beszel", "hypervisor", "fake"] as const;
+export const HEALTH_SOURCE_KINDS = ["gatus", "beszel", "hypervisor", "plugin", "fake"] as const;
 
 export const checkStateSchema = z.enum(CHECK_STATES);
 export const checkKindSchema = z.enum(CHECK_KINDS);
@@ -133,6 +133,10 @@ export const healthSourceConfigSchema = z.object({
     })
     .optional(),
   overrides: z.record(z.string(), z.string()).optional(),
+  /** Kind `plugin` (spec 126): the configured plugin (`IP_PLUGINS_FILE`) that serves this source... */
+  plugin: z.string().optional(),
+  /** ...and which port it fills: its checks or its host and container metrics. */
+  port: z.enum(["checks", "metrics"]).optional(),
   thresholds: z
     .object({
       downAfter: z.number().int().positive(),

@@ -283,6 +283,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
+      '@infra-plane/adapter-plugin-mcp':
+        specifier: workspace:*
+        version: link:../../packages/adapter-plugin-mcp
       '@infra-plane/agent-runtime-fake':
         specifier: workspace:*
         version: link:../../packages/agent-runtime-fake
@@ -484,6 +487,9 @@ importers:
       '@infra-plane/notifier-gotify':
         specifier: workspace:*
         version: link:../../packages/notifier-gotify
+      '@infra-plane/plugin-example':
+        specifier: workspace:*
+        version: link:../../examples/plugin-example
       '@infra-plane/proxy-fake':
         specifier: workspace:*
         version: link:../../packages/proxy-fake
@@ -645,6 +651,44 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
+
+  examples/plugin-example:
+    dependencies:
+      '@infra-plane/plugin-kit':
+        specifier: workspace:*
+        version: link:../../packages/plugin-kit
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+
+  packages/adapter-plugin-mcp:
+    dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/plugin-example':
+        specifier: workspace:*
+        version: link:../../examples/plugin-example
+      '@infra-plane/plugin-kit':
+        specifier: workspace:*
+        version: link:../plugin-kit
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
 
   packages/agent-runtime-fake:
     dependencies:
@@ -1405,6 +1449,25 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+
+  packages/plugin-kit:
+    dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
 
   packages/proxy-fake:
     dependencies:

@@ -16,12 +16,14 @@ RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false
 RUN pnpm exec turbo run build
 # Drop development dependencies, then copy the runtime files into /out at their repository paths.
 # apps/*/dist is api, mcp and server: one process, three packages (spec 027). apps/web ships build/.
-RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules \
+# examples/plugin-example ships because the demo runs it in-process (spec 126 D8).
+RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules examples/*/node_modules \
  && pnpm install --frozen-lockfile --prod --config.strict-dep-builds=false
 RUN mkdir /out \
  && cp -a --parents package.json pnpm-workspace.yaml node_modules \
       apps/*/package.json apps/*/node_modules apps/*/dist apps/web/build \
       packages/*/package.json packages/*/node_modules packages/*/dist \
+      examples/*/package.json examples/*/node_modules examples/*/dist \
       packages/store-postgres/migrations packages/authz-cedar/policies evals/golden docs/help /out/
 
 FROM ${NODE_IMAGE} AS runtime

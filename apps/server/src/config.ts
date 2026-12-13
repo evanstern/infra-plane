@@ -38,7 +38,9 @@ import {
   modelsFileSchema,
   type NetworkFile,
   networkFileSchema,
+  type PluginEntry,
   type ProvisioningProfile,
+  pluginsFileSchema,
   provisioningProfileSchema,
   RESERVED_ENGINE_NAMES,
   type RealmView,
@@ -686,6 +688,13 @@ export interface Config {
   readonly agentPollSeconds: number;
   /** Text that marks a document as a runbook when in its title or path (spec 053 D5). */
   readonly runbookMatch: string;
+  /**
+   * Out-of-process adapter plugins (spec 126), from IP_PLUGINS_FILE; empty when unset. With
+   * IP_PLUGIN_EXAMPLE_PORT (demo only) it also lists the example plugin the server starts.
+   */
+  readonly plugins: readonly PluginEntry[];
+  /** Demo only (spec 126 D8): the server runs the example plugin in-process on this loopback port. */
+  readonly pluginExample: { readonly name: string; readonly port: number } | null;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
   /** Metrics history for learned detectors (spec 130). */
@@ -1104,6 +1113,8 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(30),
+  IP_PLUGINS_FILE: optional,
+  IP_PLUGIN_EXAMPLE_PORT: optional,
   IP_HEALTH: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_HEALTH_SOURCES_FILE: optional,
   IP_HEALTH_POLL_SECONDS: z.coerce
@@ -2618,6 +2629,74 @@ const readHygieneTargets = (
   }));
 };
 
+/** The name the demo's in-process example plugin goes by (IP_PLUGIN_EXAMPLE_PORT). */
+export const DEMO_PLUGIN_NAME = "example";
+
+/**
+ * Parses and checks the plugins file (spec 126 D3); problems name the file, the plugin and the
+ * rule, and point at docs/plugins.md, never at a token. A token is named by an environment variable
+ * that must be set; the plugin itself is not contacted.
+ */
+const readPluginsFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): PluginEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_PLUGINS_FILE: ${file}: ${where}${msg} (see docs/plugins.md)`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = pluginsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
+          ? ` "${(entry as { name: string }).name}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : issue.path.length > 0
+            ? `${issue.path.join(".")}: `
+            : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  parsed.data.forEach((p, i) => {
+    const at = `[${i}] "${p.name}": `;
+    if (seen.has(p.name)) add(at, "duplicate plugin name");
+    seen.add(p.name);
+    if (!httpUrl.safeParse(p.url).success) add(at, "url must be an http(s) URL");
+    if (p.tokenEnv !== undefined && (env[p.tokenEnv] ?? "") === "") {
+      add(at, `tokenEnv ${p.tokenEnv} is not set`);
+    }
+  });
+  return problems.length > start ? null : parsed.data;
+};
+
+/** A `plugin:` reference problem, or null when the plugin is configured. */
+const pluginRefProblem = (
+  plugin: string | undefined,
+  plugins: ReadonlySet<string>,
+): string | null => {
+  if (plugin === undefined || plugin === "") return "plugin is required for kind plugin";
+  if (!plugins.has(plugin)) {
+    return `plugin "${plugin}" is not listed in IP_PLUGINS_FILE (the plugins section); see docs/plugins.md`;
+  }
+  return null;
+};
+
 const HEALTH_HYPERVISOR_DOCS = 'see docs/health-sources.md, "Hypervisor"';
 
 /**
@@ -2629,6 +2708,7 @@ const readHealthSources = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
+  plugins: ReadonlySet<string>,
 ): HealthSourceConfig[] | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
@@ -2687,6 +2767,19 @@ const readHealthSources = (
     if (s.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_HEALTH=fake)");
       return;
+    }
+    if (s.kind === "plugin") {
+      // Spec 126: an out-of-process plugin fills the checks or the metrics port.
+      const bad = pluginRefProblem(s.plugin, plugins);
+      if (bad) add(at, bad);
+      if (s.port === undefined) add(at, 'port is required for kind plugin ("checks" or "metrics")');
+      for (const k of ["url", "tokenEnv", "usernameEnv", "identityEnv", "passwordEnv"] as const) {
+        if (s[k] !== undefined) add(at, `${k} is not used by kind plugin; see docs/plugins.md`);
+      }
+      return;
+    }
+    if (s.plugin !== undefined || s.port !== undefined) {
+      add(at, `plugin and port are only used by kind plugin; see docs/plugins.md`);
     }
     if (s.kind === "hypervisor") {
       // Spec 106 (ADR-0090): reads through the hypervisor already configured (IP_HYPERVISOR).
@@ -2810,6 +2903,7 @@ const readLogsFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
+  plugins: ReadonlySet<string>,
 ): LogsConfig | null => {
   const start = problems.length;
   const add = (msg: string) => problems.push(`IP_LOGS_FILE: ${file}: ${msg}`);
@@ -2828,6 +2922,16 @@ const readLogsFile = (
     return null;
   }
   const st = parsed.data.store;
+  if (st.kind === "plugin") {
+    const bad = pluginRefProblem(st.plugin, plugins);
+    if (bad) add(`store: ${bad}`);
+    for (const k of ["url", "tokenEnv", "usernameEnv", "passwordEnv"] as const) {
+      if (st[k] !== undefined) add(`store: ${k} is not used by kind plugin; see docs/plugins.md`);
+    }
+    return problems.length > start ? null : parsed.data;
+  }
+  if (st.plugin !== undefined)
+    add("store: plugin is only used by kind plugin; see docs/plugins.md");
   if (st.kind === "fake") add("store: kind fake is only for the demo (IP_LOGS=fake)");
   else if (st.url === undefined) add("store: url is required");
   else if (!httpUrl.safeParse(st.url).success) add("store: url must be an http(s) URL");
@@ -3787,6 +3891,7 @@ const readExpiryFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
+  plugins: ReadonlySet<string>,
 ): ExpiryConfigFile | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
@@ -3812,7 +3917,10 @@ const readExpiryFile = (
     const at = `sources[${n}] "${src.name}": `;
     if (names.has(src.name)) add(at, "duplicate source name");
     names.add(src.name);
-    if (src.adapter === "tls") {
+    if (src.adapter === "plugin") {
+      const bad = pluginRefProblem(src.plugin, plugins);
+      if (bad) add(at, bad);
+    } else if (src.adapter === "tls") {
       if (src.discover.length > 0) add(at, "discover is not available yet; list the targets");
       if (src.targets.length === 0) add(at, "must list at least one target");
     } else if (src.adapter === "rdap") {
@@ -4291,6 +4399,31 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     const servers = readMediaServers(mediaFile, read, values, problems);
     if (servers) media = { source: "file", file: mediaFile, servers };
   }
+  const plugins = new Set<string>();
+  const pluginEntries: PluginEntry[] = [];
+  if (e.IP_PLUGINS_FILE !== undefined) {
+    for (const p of readPluginsFile(e.IP_PLUGINS_FILE, read, values, problems) ?? []) {
+      plugins.add(p.name);
+      pluginEntries.push(p);
+    }
+  }
+  let pluginExample: Config["pluginExample"] = null;
+  if (e.IP_PLUGIN_EXAMPLE_PORT !== undefined) {
+    const port = Number(e.IP_PLUGIN_EXAMPLE_PORT);
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_PLUGIN_EXAMPLE_PORT: not allowed when NODE_ENV=production");
+    } else if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      problems.push("IP_PLUGIN_EXAMPLE_PORT: must be a port number");
+    } else if (plugins.has(DEMO_PLUGIN_NAME)) {
+      problems.push(
+        `IP_PLUGIN_EXAMPLE_PORT: the demo plugin is named "${DEMO_PLUGIN_NAME}"; IP_PLUGINS_FILE must not use that name`,
+      );
+    } else {
+      pluginExample = { name: DEMO_PLUGIN_NAME, port };
+      plugins.add(DEMO_PLUGIN_NAME);
+      pluginEntries.push({ name: DEMO_PLUGIN_NAME, url: `http://127.0.0.1:${port}/mcp` });
+    }
+  }
   let health: HealthConfig | null = null;
   const healthFile = e.IP_HEALTH_SOURCES_FILE;
   if (e.IP_HEALTH !== undefined && healthFile !== undefined) {
@@ -4301,7 +4434,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
     health = { source: "fake", pollSeconds: e.IP_HEALTH_POLL_SECONDS };
   } else if (healthFile !== undefined) {
-    const sources = readHealthSources(healthFile, read, values, problems);
+    const sources = readHealthSources(healthFile, read, values, problems, plugins);
     if (sources) {
       health = {
         source: "file",
@@ -4325,7 +4458,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
     logs = { source: "fake" };
   } else if (logsFile !== undefined) {
-    const cfg = readLogsFile(logsFile, read, values, problems);
+    const cfg = readLogsFile(logsFile, read, values, problems, plugins);
     if (cfg) logs = { source: "file", file: logsFile, config: cfg };
   }
   let mcpUpstreams: McpUpstreamsConfig | null = null;
@@ -4370,7 +4503,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
     expiry = { source: "fake" };
   } else if (expiryFile !== undefined) {
-    const settings = readExpiryFile(expiryFile, read, values, problems);
+    const settings = readExpiryFile(expiryFile, read, values, problems, plugins);
     if (settings) expiry = { source: "file", file: expiryFile, settings };
   }
   let alerts: AlertsSettings | null = null;
@@ -4888,6 +5021,8 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     agentRuntime,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
     runbookMatch: e.IP_RUNBOOK_MATCH,
+    plugins: pluginEntries,
+    pluginExample,
     health,
     logs,
     mcpUpstreams,

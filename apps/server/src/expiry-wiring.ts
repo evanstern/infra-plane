@@ -4,6 +4,8 @@
 // `configured: false`, the operations are left out, no job kind is offered). A Tailscale API key is
 // read from the environment variable its entry names, once, here; it is never logged or put in an
 // error, and an unset variable refuses by its name only.
+
+import { createPluginExpirySource } from "@infra-plane/adapter-plugin-mcp";
 import {
   createExpiryCollectJob,
   createExpiryService,
@@ -18,6 +20,7 @@ import { createRdapExpiry } from "@infra-plane/expiry-rdap";
 import { createTailscaleExpiry } from "@infra-plane/expiry-tailscale";
 import { createTlsExpiry } from "@infra-plane/expiry-tls";
 import type { Config, Env } from "./config.js";
+import { describedOnFirstUse, pluginsFor } from "./plugins-wiring.js";
 
 export interface BuiltExpiry {
   readonly service: ExpiryService;
@@ -66,6 +69,15 @@ export const buildExpiry = (config: Config, options: ExpiryWiringOptions): Built
     return vm ? `vm:${vm.ref.vmid}` : null;
   };
   const sources: ExpirySourcePort[] = s.sources.map((src) => {
+    if (src.adapter === "plugin") {
+      // Spec 126: an out-of-process plugin; the client is shared with the other ports.
+      return describedOnFirstUse(
+        createPluginExpirySource({
+          name: src.name,
+          client: pluginsFor(config, env).client(src.plugin),
+        }),
+      );
+    }
     if (src.adapter === "tls") {
       return createTlsExpiry({
         name: src.name,

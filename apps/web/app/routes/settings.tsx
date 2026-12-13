@@ -17,6 +17,7 @@ import { McpServersSection } from "~/components/settings/mcp-servers-section";
 import { ModelsSection } from "~/components/settings/models-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
+import { PluginsSection } from "~/components/settings/plugins-section";
 import { RealmSection } from "~/components/settings/realm-section";
 import { WikisSection } from "~/components/settings/wikis-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
@@ -155,6 +156,7 @@ function SettingsForOwners({ csrf }: { csrf: string | null }) {
       <AgentRuntimesSettings />
       <LogsSettings />
       <StorageSettings />
+      <PluginsSection csrf={csrf} />
       <EnginesLinkSection />
       <ModelsSection csrf={csrf} />
       <WikisSection csrf={csrf} />

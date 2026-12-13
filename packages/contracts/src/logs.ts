@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const LOG_LEVELS = ["error", "warn", "info", "debug"] as const;
 export const LOG_WINDOWS = ["15m", "1h", "24h", "7d"] as const;
-export const LOG_STORE_KINDS = ["loki", "victorialogs", "fake"] as const;
+export const LOG_STORE_KINDS = ["loki", "victorialogs", "plugin", "fake"] as const;
 export const PATTERN_CHANGES = ["new", "rising"] as const;
 export const DRAFT_KINDS = ["logs", "metric"] as const;
 export const DRAFT_METRICS = ["cpu", "memory", "disk"] as const;
@@ -152,6 +152,8 @@ export const logStoreConfigSchema = z.object({
   kind: z.enum(LOG_STORE_KINDS),
   name: z.string().min(1),
   url: z.string().optional(),
+  /** Kind `plugin` (spec 126): the configured plugin (`IP_PLUGINS_FILE`) that serves the store. */
+  plugin: z.string().optional(),
   tokenEnv: z.string().optional(),
   usernameEnv: z.string().optional(),
   passwordEnv: z.string().optional(),

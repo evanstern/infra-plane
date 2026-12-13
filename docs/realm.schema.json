@@ -191,6 +191,38 @@
     "expiry": {
       "description": "Expiry watch sources (certificates, domains, VPN keys) and windows. Same content as the file named by IP_EXPIRY_FILE (docs/expiry.md)."
     },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "description": "The plugin's name; ports refer to it with `plugin`."
+          },
+          "url": {
+            "type": "string",
+            "description": "The plugin's MCP endpoint (http or https)."
+          },
+          "tokenEnv": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "The variable that holds the bearer token. Never the token itself."
+          },
+          "deadlineMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 120000,
+            "description": "Bound on one call to the plugin, in milliseconds (default 10000)."
+          }
+        },
+        "required": ["name", "url"],
+        "additionalProperties": false,
+        "description": "One plugin."
+      },
+      "description": "Out-of-process adapter plugins, reached by address. Same content as the file named by IP_PLUGINS_FILE (docs/plugins.md)."
+    },
     "alerts": {
       "description": "Alert senders, notifiers, routes and detectors. Same content as the file named by IP_ALERTS_FILE (docs/alerts.md)."
     },

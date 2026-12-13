@@ -267,10 +267,21 @@ export const tailscaleSourceConfigSchema = z
   })
   .strict();
 
+/** Spec 126: a source an out-of-process plugin serves (`IP_PLUGINS_FILE`). */
+export const pluginSourceConfigSchema = z
+  .object({
+    adapter: z.literal("plugin"),
+    name: sourceName,
+    /** The configured plugin's name. */
+    plugin: z.string().min(1),
+  })
+  .strict();
+
 export const expirySourceConfigSchema = z.discriminatedUnion("adapter", [
   tlsSourceConfigSchema,
   rdapSourceConfigSchema,
   tailscaleSourceConfigSchema,
+  pluginSourceConfigSchema,
 ]);
 export type ExpirySourceConfig = z.infer<typeof expirySourceConfigSchema>;
 

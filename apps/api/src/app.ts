@@ -40,6 +40,7 @@ import { modelRoutes } from "./api/models.js";
 import { networkRoutes } from "./api/network.js";
 import { nodeResourceRoutes } from "./api/node-resources.js";
 import { planRoutes } from "./api/plans.js";
+import { pluginRoutes } from "./api/plugins.js";
 import { hypervisorRoutes, provisioningRoutes, vmProposalRoutes } from "./api/provisioning.js";
 import { qaRoutes } from "./api/qa.js";
 import { realmRoutes } from "./api/realm.js";
@@ -132,6 +133,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/logs", logsRoutes());
   app.route("/mcp-upstreams", mcpUpstreamRoutes());
   app.route("/plans", planRoutes());
+  app.route("/plugins", pluginRoutes());
   app.route("/qa", qaRoutes());
   app.route("/realm", realmRoutes());
   app.route("/runbooks", runbookRoutes());

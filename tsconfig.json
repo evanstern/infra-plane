@@ -258,6 +258,15 @@
     },
     {
       "path": "packages/dns-pihole"
+    },
+    {
+      "path": "packages/plugin-kit"
+    },
+    {
+      "path": "examples/plugin-example"
+    },
+    {
+      "path": "packages/adapter-plugin-mcp"
     }
   ]
 }

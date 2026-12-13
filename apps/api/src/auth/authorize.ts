@@ -28,6 +28,7 @@ const SETTINGS_ALL = [
   /^\/wikis(\/|$)/,
   /^\/audit-export(\/|$)/,
   /^\/realm(\/|$)/,
+  /^\/plugins(\/|$)/,
 ];
 /** Settings that other pages read: only a write needs `settings.manage`. */
 const SETTINGS_WRITES = [
