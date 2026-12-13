@@ -87,7 +87,7 @@ test.describe("household status page", () => {
     const note = `Back by tonight (${Date.now()})`;
     const control = page.getByRole("region", { name: "Status note" });
     await expect(control).toBeVisible();
-    await control.getByLabel("Note").fill(note);
+    await control.getByLabel("Note", { exact: true }).fill(note);
     await control.getByRole("button", { name: /Set note|Replace note/ }).click();
     await expect(control.getByText(/Shown to the household until you clear it/)).toBeVisible();
 

@@ -30,8 +30,9 @@ answer differs, a new ADR supersedes the decision it changes.
    nothing else (no estate, Inbox, Timeline, chat, plans or Settings). The role is a binding
    like any other (Settings, People and access, or the bindings file) and its scope is `all`,
    because it covers one fixed resource, `household-status`. A person admitted only by a
-   `household` binding is admitted at sign-in. An agent key can never hold the role. The operator
-   shell sends a household-only person to `/status`. Under `IP_AUTHZ=legacy` there are no
+   `household` binding is admitted at sign-in. An agent key can never hold the role. The root loader
+   redirects a household-only person to `/status` on the server, before any route loader runs;
+   sign-in and sign-out paths are exempt. Under `IP_AUTHZ=legacy` there are no
    household members, since legacy knows only operators; the page still exists for operators.
 2. **What it says: Working, Slow, Not working or Unknown, plus the operator's own words.** Each
    listed service shows one of four states derived from the Check family's rollup (TASK-66):

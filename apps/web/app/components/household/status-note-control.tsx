@@ -93,7 +93,7 @@ export function StatusNoteControl({ service }: { service: string }) {
           {note.expiresAt ? `; expires ${formatTime(note.expiresAt)}` : ""}.
         </p>
       ) : null}
-      <form aria-label="Status note form" onSubmit={save} className="space-y-3" noValidate>
+      <form aria-label="Edit status" onSubmit={save} className="space-y-3" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor={`${uid}-text`}>Note</Label>
           <Input

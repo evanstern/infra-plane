@@ -19,5 +19,5 @@
 
 Interpretations: the role is outside the owner, operator, viewer ladder; the view is parsed
 through its strict schema as the last step; an incident whose title is unreadable is dropped, not
-the page; the web redirect runs in the browser (the operator shell never renders for a household
-person's data, because every API read is refused).
+the page; the redirect runs on the server, in the root loader, before any route loader reads data the
+person may not see (no client-side flash of an error page).

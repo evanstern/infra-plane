@@ -7,9 +7,6 @@ import {
 } from "@infra-plane/contracts";
 import type { IconKey } from "@infra-plane/ui/lib/states";
 import { findState } from "@infra-plane/ui/lib/states";
-import { useEffect } from "react";
-import { useNavigate } from "react-router";
-import { getAuthzMe } from "~/lib/api";
 
 export const STATUS_ADDRESS = "/status";
 
@@ -86,24 +83,6 @@ export const noteSummary = (note: StatusNoteView | null): string =>
         ? "Shown to the household until you clear it."
         : "Shown to the household until it expires.";
 
-/**
- * Sends a household-only person to /status (ADR-0126). The operator shell calls it once; it asks
- * the server who the person is. When the question cannot be answered nothing happens: the server
- * refuses what the person may not read anyway.
- */
-export function useHouseholdRedirect(enabled: boolean): void {
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    getAuthzMe().then(
-      (me) => {
-        if (live && me.householdOnly === true) navigate(STATUS_ADDRESS, { replace: true });
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [enabled, navigate]);
-}
+/** Addresses a household-only person may request: the status page and the auth endpoints. */
+export const isHouseholdAddress = (pathname: string): boolean =>
+  pathname === STATUS_ADDRESS || pathname === "/auth" || pathname.startsWith("/auth/");

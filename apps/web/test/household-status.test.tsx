@@ -3,12 +3,18 @@
 import type { HouseholdStatusView, StatusNoteView } from "@infra-plane/contracts";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  RouterContextProvider,
+  RouterProvider,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HouseholdShell } from "../app/components/household/household-shell";
 import { HouseholdStatus } from "../app/components/household/household-status";
 import { StatusNoteControl } from "../app/components/household/status-note-control";
 import { ServiceForm } from "../app/components/service-form";
+import { webContext } from "../app/context";
 import { SIGNED_OUT } from "../app/lib/api";
 import {
   householdBadge,
@@ -16,9 +22,9 @@ import {
   localInputValue,
   noteSummary,
   sinceText,
-  useHouseholdRedirect,
 } from "../app/lib/household";
 import { entryFromForm, formFromEntry } from "../app/lib/services";
+import { loader as rootLoader } from "../app/root";
 import StatusPage from "../app/routes/status";
 import { shopEntry } from "./coverage-fixtures";
 
@@ -198,63 +204,44 @@ describe("the status route", () => {
   });
 });
 
-const where = vi.fn<(p: string) => void>();
-
-function Probe({ enabled = true }: { enabled?: boolean }) {
-  useHouseholdRedirect(enabled);
-  where(useLocation().pathname);
-  return null;
-}
-
 describe("the redirect", () => {
-  beforeEach(() => {
-    where.mockReset();
-  });
-
-  const me = (householdOnly: boolean) =>
-    vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            engine: "cedar",
-            enforcing: true,
-            settings: false,
-            canChange: false,
-            householdOnly,
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-    );
+  const run = async (path: string, householdOnly: boolean, signedIn = true) => {
+    const context = new RouterContextProvider();
+    context.set(webContext, {
+      identity: async () =>
+        signedIn ? { subject: "s", issuer: "i", displayName: "Household Person" } : null,
+      csrfToken: async () => "tok",
+      householdOnly: async () => householdOnly,
+    });
+    const args = {
+      request: new Request(`http://localhost${path}`),
+      context,
+      params: {},
+    } as unknown as Parameters<typeof rootLoader>[0];
+    try {
+      return await rootLoader(args);
+    } catch (thrown) {
+      return thrown;
+    }
+  };
 
   it("sends a household-only person from an operator page to /status", async () => {
-    vi.stubGlobal("fetch", me(true));
-    render(
-      <MemoryRouter initialEntries={["/estate"]}>
-        <Probe />
-      </MemoryRouter>,
-    );
-    await waitFor(() => expect(where).toHaveBeenLastCalledWith("/status"));
+    const out = await run("/estate", true);
+    expect(out).toBeInstanceOf(Response);
+    expect((out as Response).status).toBe(302);
+    expect((out as Response).headers.get("location")).toBe("/status");
   });
 
-  it("leaves anyone else where they are, and asks nothing when disabled", async () => {
-    const fetchMock = me(false);
-    vi.stubGlobal("fetch", fetchMock);
-    render(
-      <MemoryRouter initialEntries={["/estate"]}>
-        <Probe />
-      </MemoryRouter>,
-    );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(where).toHaveBeenLastCalledWith("/estate");
-    cleanup();
-    const idle = me(true);
-    vi.stubGlobal("fetch", idle);
-    render(
-      <MemoryRouter initialEntries={["/status"]}>
-        <Probe enabled={false} />
-      </MemoryRouter>,
-    );
-    expect(idle).not.toHaveBeenCalled();
+  it("leaves the status page, the auth paths, anyone else and signed-out visits alone", async () => {
+    for (const [path, only, signedIn] of [
+      ["/status", true, true],
+      ["/auth/sign-out", true, true],
+      ["/estate", false, true],
+      ["/estate", true, false],
+    ] as const) {
+      const out = await run(path, only, signedIn);
+      expect(out).not.toBeInstanceOf(Response);
+    }
   });
 });
 
