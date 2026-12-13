@@ -1,13 +1,13 @@
 ---
 
 number: 0081
-title: A bundled app-docs context source
-date: 2026-12-12
-status: Proposed
-tags: [architecture, assistant, context-source, docs]
+title: Bundled app docs as a wiki the assistant reads through tools
+date: 2026-12-13
+status: Accepted
+tags: [architecture, assistant, wiki, docs, tools]
 ---
 
-# ADR-0081: A bundled app-docs context source
+# ADR-0081: Bundled app docs as a wiki the assistant reads through tools
 
 ## Context
 
@@ -16,38 +16,54 @@ assistant gave no answer and made no tool call. It reads the operator's knowledg
 live state of the estate. Neither holds documentation of the app itself, so a how-to question about
 a page or feature has nothing to cite.
 
-The operator's idea: the app's page docs, tools and how-to guides should be context for the
-assistant.
+The first design of this decision (this ADR, before 2026-12-13) shipped flat guides as a passive
+context source. The operator answered on the docs-source card on 2026-12-13: "The bundled docs as a
+KB source make sense but only if we can structure them as easy to navigate obsidian-style wiki
+articles with frontmatter and easily navigable indexes similar to how the pdlc grounding wiki works.
+Then, a tool to read from that style of wiki KB would be used." This ADR records that decision. It
+was unmerged, so it is rewritten in place.
 
 ## Decision
 
-1. **The app ships its operator guides in the image** and serves them through a context-source
-   adapter (ADR-0015, `ContextSourcePort`) named `app-docs`.
-2. **The guides are `docs/help/*.md`.** One page per app page or feature the operator uses, written
-   for the operator, with front matter (`title`, `page`) and one `##` section per task. The deployer
-   docs in `docs/*.md` are not part of it: they describe settings the operator cannot change from the
-   UI. `docs/adr`, `docs/design` and `docs/wiki` are excluded.
-3. **The source is on by default.** `IP_APP_DOCS=off` turns it off.
-4. **It holds documents, not live state:** `kind: "document"`, `versionBasis: "exact"`. Its version is
-   the app's release version (the image's version string, or the package version in development).
-5. **An item is a `##` section.** Its id is `<page-file>#<section-slug>`. Fetch returns the section
-   text with a first line `Page: <page path>`, so an answer can name the page where the task is done.
-6. **Why a source and not a tool:** a source works with tool calling off, cites as a document (ADR-0050
-   provenance `documented`), and matches the running version because the files ship with it.
-7. **Operation descriptions are not duplicated** into the guides. The capabilities source already
-   covers them on tool turns.
+1. **The app ships its operator docs as a wiki.** Markdown notes with front matter, `[[wikilinks]]`
+   between notes, and an `INDEX.md` that groups every note under headings. This is the format of the
+   pdlc grounding wiki. The notes are `docs/help/*.md`; the deployer docs in `docs/*.md`, `docs/adr`,
+   `docs/design` and `docs/wiki` are not part of it.
+2. **A note has a fixed front matter:** `name` (the file name), `title`, `description` (one line:
+   when to read it), `kind` (`page`, `task`, `concept` or `overview`), `page` (the app path where it
+   is done, a pattern the web app serves; null for concepts and the overview) and `related`. A
+   `page` note describes one app page and links to its tasks. A check over the real folder keeps the
+   wiki valid: every note is in the index, every link resolves, no orphans.
+3. **The assistant reads the wiki through read tools, not as a passive source.** `docs_index`,
+   `docs_search` and `docs_read` are `read` operations in every page's base tool set, offered when a
+   wiki is configured. The model looks a how-to question up, reads the note, follows its links, cites
+   the note and names the page where the task is done. The passive `app-docs` context source of the
+   first design is removed.
+4. **A wiki port and a folder adapter.** `WikiPort` in the core (`describe`, `index`, `search`,
+   `read`), and `packages/wiki-folder` reading a folder of this format. Other wikis of the same
+   format (a grounding wiki, a homelab wiki) can be added by configuration later; the tools take a
+   `wiki` name that defaults to `app-docs`. Only the bundled wiki is wired now.
+5. **A tool result can cite as a document.** An operation may declare an `evidence.document`, and
+   the tool loop then builds a `document` chunk (ADR-0050 provenance `documented`) with the app's
+   release version, instead of a `live` one. `docs_read` is citable; `docs_index` and `docs_search`
+   are navigation only. The citation shows "App docs" and the version.
+6. **On by default.** `IP_APP_DOCS=off` turns the tools off. The version is the image's release
+   version, or the package version in development.
 
 ## Consequences
 
-- A how-to question gets a cited answer that matches the running release.
-- The guides are product text kept next to the code. A change to a page's controls is not done until
-  its guide is updated.
-- One more source in the default set. It is pure and in memory, so it adds no network call and no
-  failure mode, and the operator can turn it off.
-- An alternative the operator may prefer: a tool the model calls, or a source that is off by default.
-  Either would supersede decisions 3 and 6 here.
+- A how-to question gets a cited answer that matches the running release, and the wiki is easy to
+  navigate for the assistant and for a person reading `docs/help` in a file viewer.
+- It needs tool calling on (production has it on since 2026-12-12). With tool calling off, how-to
+  questions are not answered from the docs. The passive source worked without tools; that was the
+  price of the operator's choice.
+- The docs are product text kept next to the code. A change to a page's controls is not done until
+  its note is updated, and the wiki check fails a broken link or an unlisted note.
+- A model that does not call the tools gets no docs. The answer prompt tells it to look how-to
+  questions up and not to answer them from memory.
+- Documented-provenance tool chunks are now a general mechanism; other operations can use it.
 
 ## References
 
-- ADR-0005 (ports and adapters), ADR-0015 (context-source port), ADR-0050 (provenance); spec 096
-  (TASK-123).
+- ADR-0005 (ports and adapters), ADR-0015 (context-source port), ADR-0022 (operations), ADR-0050
+  (provenance); spec 096 (TASK-123).
