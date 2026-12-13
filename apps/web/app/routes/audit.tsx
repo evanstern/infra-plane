@@ -31,7 +31,7 @@ export function meta(_: Route.MetaArgs) {
 }
 
 export async function clientLoader() {
-  return loadSignedIn(() => listAudit({}));
+  return loadSignedIn(() => listAudit({ kind: "change" }));
 }
 clientLoader.hydrate = true as const;
 
@@ -51,10 +51,20 @@ interface Filters {
   vmid: string;
   outcome: string;
   surface: string;
+  /** "change" shows changes and decisions; "" shows everything (spec 101 D3). */
+  kind: string;
 }
 const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
 const AUDIT_SURFACES = ["ui", "mcp", "gateway", "system"] as const;
-const EMPTY: Filters = { from: "", to: "", actor: "", vmid: "", outcome: "", surface: "" };
+const EMPTY: Filters = {
+  from: "",
+  to: "",
+  actor: "",
+  vmid: "",
+  outcome: "",
+  surface: "",
+  kind: "change",
+};
 
 const toIso = (local: string): string => (local ? new Date(local).toISOString() : "");
 
@@ -198,10 +208,26 @@ function AuditView({
             ))}
           </select>
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="audit-kind">Show</Label>
+          <select
+            id="audit-kind"
+            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            value={form.kind}
+            onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}
+          >
+            <option value="change">Changes and decisions</option>
+            <option value="">Everything</option>
+          </select>
+        </div>
         <Button type="submit" disabled={busy}>
           Filter
         </Button>
       </form>
+      <p className="text-xs text-muted-foreground">
+        Repeated reads are written once per window. Entries written before this release have no kind
+        and appear under Everything only.
+      </p>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">

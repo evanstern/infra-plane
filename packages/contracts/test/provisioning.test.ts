@@ -154,7 +154,9 @@ describe("iac.apply on the wire", () => {
 
 describe("registries", () => {
   it("appends the error codes and the Timeline kinds", () => {
-    expect(Object.keys(ERROR_CODES).slice(-7)).toEqual([
+    const codes = Object.keys(ERROR_CODES);
+    const first = codes.indexOf("vm.name_taken");
+    expect(codes.slice(first, first + 7)).toEqual([
       "vm.name_taken",
       "vm.field_invalid",
       "vm.template_missing",

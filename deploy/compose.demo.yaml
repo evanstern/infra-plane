@@ -149,6 +149,11 @@ services:
       # Certificate renewal (spec 111): the demo's expiring wiki certificate has one renewal entry;
       # applying its plan moves the date 90 days out in the fake expiry source. No host is touched.
       IP_CERT_RENEWAL: fake
+      # Short-lived credentials (spec 115): fake brokers mint an opaque, expiring credential for
+      # each apply on the demo VMs and for each pull request, and revoke it afterwards. No
+      # hypervisor or forge is called.
+      IP_BROKER_PROXMOX: fake
+      IP_BROKER_GITHUB: fake
       # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
       # into it, and no hypervisor is touched.
       IP_DRILL: fake

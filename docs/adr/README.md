@@ -21,7 +21,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0006](0006-llm-provider-port.md)                      | LLM access through a provider port, with no vendor lock-in                               | Accepted           |
 | [0007](0007-query-sources-in-place.md)                 | The knowledge layer queries sources in place                                             | Superseded by 0015 |
 | [0008](0008-agent-runtime-port.md)                     | Agent-runtime port in A2A vocabulary                                                     | Accepted           |
-| [0009](0009-gate-writes-at-the-tool.md)                | Gate every write action at infra-plane's tools                                           | Accepted           |
+| [0009](0009-gate-writes-at-the-tool.md)                | Gate every write action at infra-plane's tools (amended by 0085)                         | Accepted           |
 | [0010](0010-citation-strategy.md)                      | App-owned citations with three-level validation                                          | Accepted           |
 | [0011](0011-record-ownership.md)                       | One owning store per record type, transferable by handover                               | Accepted           |
 | [0012](0012-typescript-stack.md)                       | TypeScript end to end, one process, one database                                         | Accepted           |
@@ -34,7 +34,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0019](0019-chat-components-ai-elements.md)            | Chat components from AI Elements patterns in a shared UI package                         | Accepted           |
 | [0020](0020-turborepo-apps-and-packages.md)            | Turborepo workspace with separate apps and shared packages                               | Accepted           |
 | [0021](0021-contracts-zod-and-error-codes.md)          | One contract package: zod schemas and shared error codes                                 | Accepted           |
-| [0022](0022-capability-registry-and-effect-classes.md) | One capability registry with four effect classes                                         | Accepted           |
+| [0022](0022-capability-registry-and-effect-classes.md) | One capability registry with four effect classes                                         | Amended by 0080    |
 | [0023](0023-core-owned-chat-tool-loop.md)              | The core owns the chat tool loop                                                         | Accepted           |
 | [0024](0024-display-blocks-by-reference.md)            | Display blocks are filled by reference to a tool result                                  | Accepted           |
 | [0025](0025-assist-profiles-per-view.md)               | Assist profiles per view                                                                 | Accepted           |
@@ -67,8 +67,11 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                      | Accepted           |
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                     | Accepted           |
 | [0075](0075-runbook-host-commands.md)                  | Runbook host commands, an operator-only exception to the no-arbitrary-command rule       | Accepted           |
+| [0080](0080-chat-approval-without-raw-change.md)       | Chat approval of a non-destructive plan without opening the raw change                   | Accepted           |
+| [0085](0085-audit-repeated-reads-once-per-window.md)   | Audit repeated reads once per window                                                     | Accepted           |
 | [0090](0090-hypervisor-as-metrics-source.md)           | The hypervisor is a health metrics source; history stays on the hypervisor port          | Accepted           |
 | [0091](0091-hypervisor-storage-pools-as-volumes.md)    | A hypervisor's storage pools are storage-port volumes; history is an optional capability | Accepted           |
 | [0092](0092-backup-jobs-on-the-backup-source-port.md)  | Scheduled backup jobs are an optional capability of the backup-source port               | Accepted           |
 | [0093](0093-host-housekeeping-port.md)                 | Hypervisor host housekeeping is its own port; the update-list refresh is a gated plan    | Accepted           |
 | [0094](0094-certificate-renewal-port.md)               | Certificate renewal is a port; the first adapter runs declared commands over host access | Accepted           |
+| [0101](0101-credential-broker.md)                      | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden   | Accepted           |

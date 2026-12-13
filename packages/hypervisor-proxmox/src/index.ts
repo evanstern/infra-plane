@@ -4,6 +4,7 @@ import type {
   HvNode,
   HypervisorCapabilities,
   HypervisorPort,
+  IssuedCredential,
   NodeStatus,
   Vm,
   VmRef,
@@ -13,7 +14,12 @@ import { isPortError, PortError } from "@infra-plane/core";
 import * as actions from "./actions.js";
 import * as backupJobs from "./backup-jobs.js";
 import * as backups from "./backups.js";
-import { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
+import {
+  createPveClient,
+  createRawPveClient,
+  type PveClient,
+  type PveClientOptions,
+} from "./client.js";
 import { type ConsoleCredential, openConsole } from "./console.js";
 import * as load from "./load.js";
 import * as pickers from "./pickers.js";
@@ -23,6 +29,7 @@ import * as tasks from "./tasks.js";
 
 export {
   createPveClient,
+  createRawPveClient,
   type PveClient,
   type PveClientOptions,
   type PveFormValue,
@@ -98,6 +105,15 @@ const vmStatus = (s: string | undefined): VmStatus =>
 export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): HypervisorPort => {
   const client = opts.client ?? createPveClient(opts);
   const clock = opts.clock ?? (() => new Date());
+  /**
+   * The client of one write call (spec 115): with a credential it is that short-lived token's
+   * client, otherwise the configured one. The value is read once, here, and scrubbed from errors.
+   */
+  const writeClient = (credential: IssuedCredential | undefined): PveClient => {
+    if (credential === undefined) return client;
+    const value = credential.reveal();
+    return createRawPveClient(opts, { Authorization: `PVEAPIToken=${value}` }, [value]);
+  };
   if (opts.fleecingStorage !== undefined && !STORAGE_ID.test(opts.fleecingStorage)) {
     throw new Error("fleecingStorage must be a storage id: letters, digits, . - _");
   }
@@ -172,14 +188,14 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
       return actions.precheck(client, ref, action, current, opts.fleecingStorage);
     },
 
-    start: (ref) => actions.start(client, ref),
-    shutdown: (ref, o) => actions.shutdown(client, ref, o),
-    reboot: (ref, o) => actions.reboot(client, ref, o),
-    createSnapshot: (ref, o) => snapshots.createSnapshot(client, ref, o),
-    rollback: (ref, o) => snapshots.rollback(client, ref, o),
-    deleteSnapshot: (ref, o) => snapshots.deleteSnapshot(client, ref, o),
+    start: (ref, o) => actions.start(writeClient(o?.credential), ref),
+    shutdown: (ref, o) => actions.shutdown(writeClient(o.credential), ref, o),
+    reboot: (ref, o) => actions.reboot(writeClient(o.credential), ref, o),
+    createSnapshot: (ref, o) => snapshots.createSnapshot(writeClient(o.credential), ref, o),
+    rollback: (ref, o) => snapshots.rollback(writeClient(o.credential), ref, o),
+    deleteSnapshot: (ref, o) => snapshots.deleteSnapshot(writeClient(o.credential), ref, o),
     listBackups: () => backups.listBackups(client),
-    backup: (ref, o) => backups.backup(client, ref, o, opts.fleecingStorage),
+    backup: (ref, o) => backups.backup(writeClient(o.credential), ref, o, opts.fleecingStorage),
     taskStatus: (task) => tasks.taskStatus(client, task),
     taskLog: (task, o) => tasks.taskLog(client, task, o),
 
@@ -187,7 +203,8 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     listBackupJobs: () => backupJobs.listBackupJobs(client),
     vmResources: (ref) => resources.vmResources(client, ref, clock()),
     vmMetrics: (ref, timeframe) => resources.vmMetrics(client, ref, timeframe, clock()),
-    resizeDisk: (ref, disk, newSizeGiB) => resources.resizeDisk(client, ref, disk, newSizeGiB),
+    resizeDisk: (ref, disk, newSizeGiB, o) =>
+      resources.resizeDisk(writeClient(o?.credential), ref, disk, newSizeGiB),
 
     currentLoad: (deadline) => load.currentLoad(client, deadline, clock()),
     nodeResources: (node) => load.nodeResources(client, node, clock()),
