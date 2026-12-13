@@ -3,7 +3,7 @@
 **Input**: [spec.md](spec.md), [plan.md](plan.md). Task TASK-86, spec 123, ADR-0111.
 Commit each task as `TASK-86 T0xx: <summary>`. Tests first.
 
-- [ ] T001 ADR-0111 (Proposed) and README row
+- [x] T001 ADR-0111 (Proposed) and README row
 - [ ] T002 Tests, then build: span projection (semconv map, deterministic ids, content switch)
 - [ ] T003 Tests, then build: exporter port, otlp-http and fake adapters
 - [ ] T004 Tests, then build: config + realm section, settings records and operations, export job
