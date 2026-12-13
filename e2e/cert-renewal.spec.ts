@@ -91,7 +91,11 @@ test.describe("renew a certificate through an approved plan", () => {
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
-    await expect(page.getByText(/renewed: wiki\.example\.internal:443 now expires/)).toBeVisible();
+    await expect(
+      page
+        .getByRole("list", { name: "Steps" })
+        .getByText(/renewed: wiki\.example\.internal:443 now expires/),
+    ).toBeVisible();
 
     // The item left the Inbox, and the Expiry report shows a date about 90 days out.
     await page.goto("/inbox");
