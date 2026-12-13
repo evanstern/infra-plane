@@ -99,6 +99,16 @@ describe("knowledge-akashic", () => {
     expect(await k.get("not-a-urn", soon())).toBeNull();
   });
 
+  it("treats entries: null from the tag lookup as no ids: get is null, first put succeeds, delete is false", async () => {
+    const k = make();
+    fake.nullWhenEmpty = true;
+    const r = lesson();
+    expect(await k.get(r.id, soon())).toBeNull();
+    expect(await k.delete(r.id, soon())).toBe(false);
+    await k.put(r, soon());
+    expect(await k.get(r.id, soon())).toEqual(r);
+  });
+
   it("refuses a second put of the same URN with Exists, writing nothing more", async () => {
     const k = make();
     const r = lesson();

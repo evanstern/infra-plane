@@ -33,6 +33,8 @@ export interface FakeAkashic {
   readonly entries: Map<string, FakeEntry>;
   readonly calls: { tool: string; args: Record<string, unknown> }[];
   resources: FakeResource[];
+  /** Answers get_knowledge_by_tag with `{ entries: null }` when nothing matches, as the real Akashic does. */
+  nullWhenEmpty: boolean;
   /** Adds an entry as an operator would in Akashic itself; returns its id. */
   seed(e: { title: string; body: string; tags: string[]; category?: string }): string;
   /** Makes the next call of `tool` answer with an error result. */
@@ -59,6 +61,7 @@ export const startFakeAkashic = (): FakeAkashic => {
     entries,
     calls,
     resources: [],
+    nullWhenEmpty: false,
     seed(e) {
       const id = `22222222-0000-4000-8000-${String(++n).padStart(12, "0")}`;
       const at = stamp();
@@ -103,7 +106,7 @@ export const startFakeAkashic = (): FakeAkashic => {
               scope: e.scope,
               tags: e.tags,
             }));
-          return text({ entries: hs });
+          return text({ entries: hs.length === 0 && fake.nullWhenEmpty ? null : hs });
         },
       );
       server.registerTool(
