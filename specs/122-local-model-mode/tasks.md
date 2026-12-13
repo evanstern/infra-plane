@@ -12,5 +12,5 @@ Commit each task as `TASK-76 T0xx: <summary>`. Tests first.
 - [x] T005 Tests, then build: judge calibration cases and judge check, IP_JUDGE_MIN_AGREEMENT
 - [x] T006 Tests, then build: Settings > Models section, off-LAN report, judge check in Answer
       quality; demo providers; e2e walk
-- [ ] T007 Docs: docs/models.md, deploy.md, adopting.md row, help notes
+- [x] T007 Docs: docs/models.md, deploy.md, adopting.md row, help notes
 - [ ] T008 `pnpm check` and record totals here
