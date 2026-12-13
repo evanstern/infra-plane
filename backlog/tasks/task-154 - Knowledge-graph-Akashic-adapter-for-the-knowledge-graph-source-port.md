@@ -1,9 +1,9 @@
 ---
-id: TASK-153
+id: TASK-154
 title: 'Knowledge graph: Akashic adapter for the knowledge-graph source port'
 status: To Do
 assignee: []
-created_date: '2026-12-13T06:23:42Z'
+created_date: '2026-12-13T06:59:30Z'
 labels:
   - roadmap
 dependencies: []

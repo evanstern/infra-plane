@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:23:59Z'
+updated_date: '2026-12-13T06:59:35Z'
 labels:
   - roadmap
   - slice
@@ -48,4 +48,6 @@ Built on spec 132 / ADR-0125. Open: operator card W5-OC-1 (recommendation built)
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 2026-12-13: Evan picked all three W5-OC-1 recommendations (our map + optional engine graphs; declared links + search hints; one entity, expand by click). The follow-up card is TASK-153, not TASK-152 (152 belongs to lane A).
+
+2026-12-13 07:05Z: follow-up card renumbered to TASK-154 (153 is lane B's). Local e2e: knowledge-graph spec passes; full suite reached 158 of about 245 with no failure before the container recycled.
 <!-- SECTION:NOTES:END -->
