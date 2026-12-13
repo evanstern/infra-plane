@@ -283,14 +283,17 @@ describe("the form", () => {
     await show(list());
     await user.click(screen.getByRole("button", { name: /Add host/ }));
     const form = await screen.findByRole("form", { name: "Host access" });
-    await user.type(within(form).getByLabelText("Entity"), "vm:9006");
-    await user.type(within(form).getByLabelText("Address"), "vm-6.example.internal");
-    await user.type(within(form).getByLabelText("Hygiene user"), "ip-hygiene");
-    await user.type(
-      within(form).getAllByLabelText("Key variable name")[0] as HTMLElement,
-      "not a name",
-    );
-    await user.type(within(form).getByLabelText("Known hosts"), "garbage");
+    // Paste rather than type: typing re-renders the four-account form per character, and this
+    // test ran past its 5 s limit on a loaded CI runner (PR 141).
+    const fill = async (field: HTMLElement, text: string) => {
+      await user.click(field);
+      await user.paste(text);
+    };
+    await fill(within(form).getByLabelText("Entity"), "vm:9006");
+    await fill(within(form).getByLabelText("Address"), "vm-6.example.internal");
+    await fill(within(form).getByLabelText("Hygiene user"), "ip-hygiene");
+    await fill(within(form).getAllByLabelText("Key variable name")[0] as HTMLElement, "not a name");
+    await fill(within(form).getByLabelText("Known hosts"), "garbage");
     await user.click(within(form).getByRole("button", { name: "Save host" }));
     expect(putHostAccess).not.toHaveBeenCalled();
     expect(within(form).getAllByText(/environment variable name/).length).toBeGreaterThan(0);

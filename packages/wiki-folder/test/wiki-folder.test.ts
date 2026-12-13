@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -284,5 +284,47 @@ describe("validate(): each rule over a bad fixture", () => {
         .flatMap((s) => s.notes)
         .map((n) => n.name),
     ).toEqual(["a"]);
+  });
+});
+
+describe("version basis (spec 121)", () => {
+  const dirOf = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "wiki-"));
+    tmp.push(dir);
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, file), text);
+    return dir;
+  };
+
+  it("a text version is used as given", () => {
+    const dir = dirOf({ "INDEX.md": index("a"), "a.md": note("a") });
+    const w = createWikiFolder({ dir, name: "t", label: "T", version: "fixed-1" });
+    expect(w.describe().version).toBe("fixed-1");
+  });
+
+  it("basis mtime is the newest note's modification time as an ISO timestamp", () => {
+    const dir = dirOf({ "INDEX.md": index("a", "b"), "a.md": note("a"), "b.md": note("b") });
+    utimesSync(
+      join(dir, "INDEX.md"),
+      new Date("2026-01-01T00:00:00Z"),
+      new Date("2026-01-01T00:00:00Z"),
+    );
+    utimesSync(
+      join(dir, "a.md"),
+      new Date("2026-03-04T05:06:07Z"),
+      new Date("2026-03-04T05:06:07Z"),
+    );
+    utimesSync(
+      join(dir, "b.md"),
+      new Date("2026-02-01T00:00:00Z"),
+      new Date("2026-02-01T00:00:00Z"),
+    );
+    const w = createWikiFolder({ dir, name: "t", label: "T", version: { basis: "mtime" } });
+    expect(w.describe().version).toBe("2026-03-04T05:06:07.000Z");
+  });
+
+  it("an unreadable folder throws and names the wiki", () => {
+    expect(() =>
+      createWikiFolder({ dir: "/nonexistent/wiki-dir", name: "gone", label: "G", version: "1" }),
+    ).toThrow(/wiki gone: cannot read the wiki folder/);
   });
 });

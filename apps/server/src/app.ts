@@ -103,6 +103,7 @@ import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
 import { mountWeb } from "./web.js";
+import { withWikis } from "./wikis-wiring.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
 
@@ -783,20 +784,26 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
       });
   const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
-  const qaPorts = withEngines(
-    deps.qa
-      ? qaBase
-      : withLogsSource(qaBase, builtLogs, {
-          clock: deps.clock,
-          uiBaseUrl: deps.config.publicUrl,
-        }),
-    {
-      store: deps.store,
-      clock: deps.clock,
-      timeZone: deps.config.timeZone,
-      limits: deps.config.engineLimits,
-    },
+  const qaPorts = withWikis(
+    withEngines(
+      deps.qa
+        ? qaBase
+        : withLogsSource(qaBase, builtLogs, {
+            clock: deps.clock,
+            uiBaseUrl: deps.config.publicUrl,
+          }),
+      {
+        store: deps.store,
+        clock: deps.clock,
+        timeZone: deps.config.timeZone,
+        limits: deps.config.engineLimits,
+      },
+    ),
+    { store: deps.store, clock: deps.clock, config: deps.config },
   );
+  // Start-up awaits this itself; here the records are layered over the file's wikis as soon as
+  // the store answers, and the settings routes read them again on every call.
+  void qaPorts.wikiConfig?.refresh().catch(() => undefined);
   enginesHolder.current = qaPorts.engineService;
   const timeline = buildTimeline(
     deps.store,
@@ -997,6 +1004,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qaService,
     ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+    ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
     // The knowledge tools search the same sources the answer path does (spec 120).
     knowledge: createKnowledgeService({
       sources: qaPorts.sources,

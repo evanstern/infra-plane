@@ -1,8 +1,8 @@
-// TASK-68 T003: the store accepts the four alert record types as plain versioned records.
+// TASK-68 T003 and spec 121: the store accepts the alert record types and the wiki record as plain versioned records.
 import { describe, expect, it } from "vitest";
 import { createMemoryStore } from "../src/index.js";
 
-describe.each(["alert", "alert-group", "heartbeat", "notification"] as const)(
+describe.each(["alert", "alert-group", "heartbeat", "notification", "wiki"] as const)(
   "%s records",
   (type) => {
     it("are not append-only, and update by compare-and-set", async () => {
