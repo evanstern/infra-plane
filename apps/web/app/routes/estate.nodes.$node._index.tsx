@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useOutletContext } from "react-router";
+import { NodeHousekeeping } from "~/components/node-housekeeping";
 import { NodeVmTable } from "~/components/node-vms";
 import { TemplatesSection } from "~/components/provisioning/templates-section";
 import { useLiveInventory, useNowMs } from "~/lib/live-inventory";
@@ -12,7 +13,13 @@ export function meta() {
 }
 
 export default function NodeOverview() {
-  const { node, inventory: initial, canBackUp, templates } = useOutletContext<NodeLayoutData>();
+  const {
+    node,
+    inventory: initial,
+    canBackUp,
+    templates,
+    housekeeping,
+  } = useOutletContext<NodeLayoutData>();
   const inventory = useLiveInventory(initial);
   const nowMs = useNowMs();
   const { vms, stale, confirmedAt } = inventory;
@@ -43,6 +50,7 @@ export default function NodeOverview() {
           />
         </CardContent>
       </Card>
+      {housekeeping ? <NodeHousekeeping view={housekeeping} /> : null}
       {templates?.supported ? (
         <TemplatesSection
           node={node.name}

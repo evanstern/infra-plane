@@ -175,7 +175,9 @@ import {
   mountProbeStatusSchema,
   type NetworkSource,
   type NewSinceQuery,
+  type NodeHousekeepingView,
   type NotificationSettingsView,
+  nodeHousekeepingSchema,
   notificationSettingsViewSchema,
   type PatternReport,
   type PlanAction,
@@ -2054,4 +2056,31 @@ export async function setAgentKeyTier(
     { ...jsonPost({ tier }), method: "PUT" },
   );
   return body.key;
+
+// ---- Host housekeeping (spec 110) ----
+
+export type { NodeHousekeepingView };
+
+/** GET /api/nodes/:node/housekeeping; null when housekeeping is not configured or does not know the node. */
+export async function getNodeHousekeeping(node: string): Promise<NodeHousekeepingView | null> {
+  try {
+    return await request(
+      `/api/nodes/${encodeURIComponent(node)}/housekeeping`,
+      null,
+      nodeHousekeepingSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** "Refresh update list": a `node.updates.refresh` plan; nothing runs until an operator approves it. */
+export function createNodeRefreshPlan(node: string, csrf: string | null): Promise<Plan> {
+  return request(
+    "/api/plans",
+    csrf,
+    planSchema,
+    jsonPost({ action: "node.updates.refresh", params: { node } }),
+  );
 }

@@ -189,6 +189,7 @@ const main = async (): Promise<void> => {
     monitoring,
     storage,
     builtStorage,
+    housekeeping,
     expiry,
     builtExpiry,
     hostPorts,
@@ -576,6 +577,7 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(housekeeping ? { housekeeping } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
@@ -635,6 +637,7 @@ const main = async (): Promise<void> => {
   follower.start();
   health?.start();
   storage?.start();
+  housekeeping?.start();
   alerts?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
@@ -662,6 +665,7 @@ const main = async (): Promise<void> => {
     follower.stop();
     health?.stop();
     storage?.stop();
+    housekeeping?.stop();
     void storageControl?.close();
     void expiryControl?.close();
     void mountControl?.close();

@@ -43,6 +43,7 @@ import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
 import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
+import type { HousekeepingService } from "../housekeeping/service.js";
 import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { ImageUpdatesService } from "../image-updates/service.js";
@@ -106,6 +107,8 @@ export interface OperationServices {
   readonly coverage?: CoverageService;
   /** The storage service; present when storage is configured (spec 060). */
   readonly storage?: StorageService;
+  /** The host housekeeping service; present when `IP_HOUSEKEEPING` is set (spec 110). */
+  readonly housekeeping?: HousekeepingService;
   /** The drift service; present when a desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
   /** The scheduled drift checks; present when a desired-state source or an IaC workspace is configured (spec 073). */

@@ -50,6 +50,7 @@ export * from "./app/health.js";
 export * from "./app/health-placement.js";
 export * from "./app/health-rules.js";
 export * from "./app/history-source.js";
+export * from "./app/housekeeping/service.js";
 export * from "./app/hygiene/index.js";
 export * from "./app/image-updates/index.js";
 export * from "./app/inbox/kinds.js";

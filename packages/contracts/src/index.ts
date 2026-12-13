@@ -28,6 +28,7 @@ export * from "./expiry.js";
 export * from "./health.js";
 export * from "./host-access.js";
 export * from "./host-command.js";
+export * from "./host-housekeeping.js";
 export * from "./host-hygiene.js";
 export * from "./hygiene.js";
 export * from "./iac-findings.js";
