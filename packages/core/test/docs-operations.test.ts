@@ -160,10 +160,9 @@ describe("docs_index, docs_search, docs_read", () => {
 });
 
 describe("the base tool set", () => {
-  it("names the three docs tools", () => {
-    expect(ASSIST_BASE_TOOLS).toEqual(
-      expect.arrayContaining(["docs_index", "docs_search", "docs_read"]),
-    );
+  it("names the docs search and read tools (docs_index is left out for the 15-tool budget, spec 120)", () => {
+    expect(ASSIST_BASE_TOOLS).toEqual(expect.arrayContaining(["docs_search", "docs_read"]));
+    expect(ASSIST_BASE_TOOLS).not.toContain("docs_index");
   });
 
   it("offers them on every profile only when a wiki is configured", () => {
@@ -176,9 +175,7 @@ describe("the base tool set", () => {
       });
     const ids = (w?: Map<string, WikiPort>) =>
       assistProfileView(operationRegistry, base, features(w)).tools.map((t) => t.id);
-    expect(ids(wikis())).toEqual(
-      expect.arrayContaining(["docs_index", "docs_search", "docs_read"]),
-    );
+    expect(ids(wikis())).toEqual(expect.arrayContaining(["docs_search", "docs_read"]));
     expect(ids()).not.toContain("docs_read");
     expect(ids(new Map())).not.toContain("docs_read");
   });

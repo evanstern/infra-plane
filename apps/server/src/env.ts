@@ -45,6 +45,7 @@ import type {
   JobKind,
   KeepRule,
   KnowledgeGraphService,
+  KnowledgeService,
   KnowledgeStorePort,
   LogService,
   NetworkService,
@@ -271,6 +272,8 @@ export interface AppServices extends AppDeps {
   readonly realm?: import("@infra-plane/contracts").RealmView;
   /** The context engines (spec 082); absent when none is configured. */
   readonly engines?: ContextEngineService;
+  /** Search and fetch over the knowledge sources (spec 120). */
+  readonly knowledge?: KnowledgeService;
 }
 
 export interface AppEnv {

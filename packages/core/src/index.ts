@@ -59,6 +59,7 @@ export * from "./app/inbox/service.js";
 export * from "./app/inbox/views.js";
 export * from "./app/incidents/index.js";
 export * from "./app/inventory.js";
+export * from "./app/knowledge.js";
 export * from "./app/knowledge-draft.js";
 export * from "./app/knowledge-graph/index.js";
 export * from "./app/logs/index.js";

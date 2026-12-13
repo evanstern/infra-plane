@@ -53,6 +53,7 @@ import type { InboxService } from "../inbox/service.js";
 import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { KnowledgeGraphService } from "../knowledge-graph/service.js";
+import type { KnowledgeService } from "../knowledge.js";
 import type { LogService } from "../logs/service.js";
 import type { NetworkService } from "../network/service.js";
 import type { ProvisioningService } from "../provisioning/service.js";
@@ -153,6 +154,8 @@ export interface OperationServices {
   readonly forgeChange?: ForgeChangeConfig;
   /** Wikis the docs tools read, by name (spec 096, ADR-0081); absent or empty: the tools are off. */
   readonly wikis?: ReadonlyMap<string, WikiPort>;
+  /** Search and fetch over the knowledge sources (spec 120); absent or empty: the tools are off. */
+  readonly knowledge?: KnowledgeService;
   /** The forge write side for agent fix pull requests; absent: the operation refuses (spec 117 D2). */
   readonly agentPr?: AgentPrConfig;
 }
