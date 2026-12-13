@@ -944,6 +944,7 @@ export const createGate = (opts: GateOptions): Gate => {
     });
     await audit
       .record({
+        kind: "change",
         actor: caller.actor,
         surface: caller.surface,
         tool: "apply_change.outcome",
@@ -1634,6 +1635,7 @@ export const createGate = (opts: GateOptions): Gate => {
               actor: caller.actor,
               surface: caller.surface,
               tool: "apply_change.outcome",
+              kind: "change",
               target: { ...failed.target },
               planId: id,
               outcome: "failed",
@@ -1662,6 +1664,7 @@ export const createGate = (opts: GateOptions): Gate => {
       try {
         const held = planCredentials.get(id);
         await audit.record({
+          kind: "change",
           actor: caller.actor,
           surface: caller.surface,
           tool: "apply_change.intent",
@@ -1798,6 +1801,7 @@ export const createGate = (opts: GateOptions): Gate => {
             }
             await family.recovered?.(done);
             await audit.record({
+              kind: "change",
               actor: { kind: "system" },
               surface: "system",
               tool: "gate.recover",

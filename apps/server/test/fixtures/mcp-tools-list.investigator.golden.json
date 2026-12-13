@@ -469,7 +469,7 @@
   },
   {
     "name": "query_audit",
-    "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId, surface (ui, mcp, system, gateway; \"gateway\" is the MCP gateway). Pass nextCursor back as cursor.",
+    "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId, surface (ui, mcp, system, gateway; \"gateway\" is the MCP gateway), kind (read, change; entries written before kind existed carry neither). Pass nextCursor back as cursor.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -495,6 +495,9 @@
           "type": "string"
         },
         "surface": {
+          "type": "string"
+        },
+        "kind": {
           "type": "string"
         },
         "cursor": {

@@ -90,6 +90,7 @@ beforeAll(async () => {
       actor: ACTORS[i % ACTORS.length] ?? operator,
       surface: i % 2 === 0 ? "ui" : "mcp",
       tool: `tool-${i}`,
+      kind: i % 3 === 0 ? "read" : "change",
       target: vmid === null ? null : { vmid },
       args: { i },
       planId: i % 5 === 0 ? `plan-${i % 3}` : null,
@@ -170,6 +171,16 @@ describe("audit query over Postgres", () => {
     const got = await all({ outcome: "refused" });
     expect(got.length).toBeGreaterThan(0);
     expect(seqs(got)).toEqual(expectedSeqs((e) => e.outcome === "refused"));
+  });
+
+  it("filters by kind; the legacy entry has none and matches neither", async () => {
+    const changes = await all({ kind: "change" });
+    expect(changes.length).toBeGreaterThan(0);
+    expect(seqs(changes)).toEqual(expectedSeqs((e) => e.kind === "change"));
+    const reads = await all({ kind: "read" });
+    expect(reads.length).toBeGreaterThan(0);
+    expect(seqs(reads)).toEqual(expectedSeqs((e) => e.kind === "read"));
+    expect([...seqs(changes), ...seqs(reads)]).not.toContain(0);
   });
 
   it("filters by planId", async () => {

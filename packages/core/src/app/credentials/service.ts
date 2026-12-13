@@ -112,6 +112,7 @@ export const createCredentialService = (opts: CredentialServiceOptions): Credent
         actor: { kind: "system" },
         surface: "system",
         tool: "credentials.revoke_failed",
+        kind: "change",
         target: { kind, credentialId },
         planId,
         outcome: "failed",

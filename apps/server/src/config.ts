@@ -474,6 +474,8 @@ export interface Config {
     readonly allowInsecureHttp: boolean;
   };
   readonly planTtlMinutes: number;
+  /** Seconds a successful read is written to the audit log once per key; 0 writes all (IP_AUDIT_READ_WINDOW_SEC). */
+  readonly auditReadWindowSec: number;
   /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
   readonly timeZone: string;
   readonly hypervisor:
@@ -799,6 +801,20 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 120" })
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
+  IP_AUDIT_READ_WINDOW_SEC: z.coerce
+    .number({
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .int({
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .min(0, {
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .max(86400, {
+      error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
+    })
+    .default(600),
   IP_TIMEZONE: z.string().trim().min(1).default("UTC"),
   IP_HYPERVISOR: z.enum(["proxmox", "fake"], {
     error: 'must be "proxmox" or "fake"',
@@ -4220,6 +4236,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
+    auditReadWindowSec: e.IP_AUDIT_READ_WINDOW_SEC,
     timeZone: e.IP_TIMEZONE,
     hypervisor,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
