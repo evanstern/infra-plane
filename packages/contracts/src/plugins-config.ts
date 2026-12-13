@@ -36,3 +36,40 @@ export const pluginsFileSchema = z
   .array(pluginEntrySchema)
   .meta({ description: "Out-of-process adapter plugins (docs/plugins.md)." });
 export type PluginsFile = z.infer<typeof pluginsFileSchema>;
+
+// --- Settings view (spec 126 D8) -------------------------------------------------------------
+
+/** One port source that an out-of-process plugin fills, as the configuration names it. */
+export const pluginUseSchema = z.object({
+  port: z.enum(["checks", "logs", "metrics", "expiry"]),
+  /** The health source, log store or expiry source name in its own configuration. */
+  source: z.string(),
+});
+export type PluginUse = z.infer<typeof pluginUseSchema>;
+
+/** The outcome of one `plugin.describe`. Never carries a payload beyond the declared names. */
+export const pluginCheckSchema = z.object({
+  ok: z.boolean(),
+  at: z.string(),
+  /** The plugin's own name and version as it declared them; null when it could not be described. */
+  pluginName: z.string().nullable(),
+  version: z.string().nullable(),
+  protocol: z.number().int().nullable(),
+  ports: z.array(z.string()),
+  /** The reason, naming the plugin and never a payload or token; null on success. */
+  error: z.string().nullable(),
+});
+export type PluginCheck = z.infer<typeof pluginCheckSchema>;
+
+export const pluginViewSchema = z.object({
+  name: z.string(),
+  /** The host (and port) of the plugin's URL; the path and any credentials are left out. */
+  host: z.string(),
+  usedBy: z.array(pluginUseSchema),
+  /** The last Check made since start-up; null before the first. */
+  lastCheck: pluginCheckSchema.nullable(),
+});
+export type PluginView = z.infer<typeof pluginViewSchema>;
+
+export const pluginsViewSchema = z.object({ plugins: z.array(pluginViewSchema) });
+export type PluginsView = z.infer<typeof pluginsViewSchema>;

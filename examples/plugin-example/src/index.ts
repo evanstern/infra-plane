@@ -21,8 +21,13 @@ export const EXAMPLE_PLUGIN_VERSION = "1.0.0";
 
 // --- checks ----------------------------------------------------------------------------------
 
-const results = (n: number, failing: boolean): ChecksListOutput["checks"][number]["results"] => {
-  const newest = Date.UTC(2026, 0, 1, 12, 0, 0);
+const FIXED_NEWEST = Date.UTC(2026, 0, 1, 12, 0, 0);
+
+const results = (
+  n: number,
+  failing: boolean,
+  newest: number,
+): ChecksListOutput["checks"][number]["results"] => {
   return Array.from({ length: n }, (_, i) => {
     const bad = failing && i === 0;
     return {
@@ -35,7 +40,7 @@ const results = (n: number, failing: boolean): ChecksListOutput["checks"][number
   });
 };
 
-const checks: ChecksListOutput = {
+const checksAt = (newest: number): ChecksListOutput => ({
   checks: [
     {
       id: "docker-example-01_shop",
@@ -43,7 +48,7 @@ const checks: ChecksListOutput = {
       name: "shop",
       kind: "http",
       intervalSec: 60,
-      results: results(5, false),
+      results: results(5, false, newest),
     },
     {
       id: "docker-example-01_cache",
@@ -51,7 +56,7 @@ const checks: ChecksListOutput = {
       name: "cache",
       kind: "tcp",
       intervalSec: 60,
-      results: results(5, true),
+      results: results(5, true, newest),
     },
     {
       id: "docker-example-02_daily",
@@ -59,10 +64,10 @@ const checks: ChecksListOutput = {
       name: "daily",
       kind: "http",
       intervalSec: 86_400,
-      results: results(50, false),
+      results: results(50, false, newest),
     },
   ],
-};
+});
 
 // --- logs ------------------------------------------------------------------------------------
 
@@ -192,6 +197,11 @@ const expiry: ExpiryReadOutput = {
 export interface ExamplePluginOptions {
   /** Static bearer token the plugin demands; none means open. */
   readonly token?: string | undefined;
+  /**
+   * The demo's clock. With it, the checks' results end at the current minute, so a demo's health
+   * view shows them fresh; without it they end at a fixed instant, which the tests rely on.
+   */
+  readonly now?: (() => Date) | undefined;
 }
 
 export const createExamplePlugin = (options: ExamplePluginOptions = {}): PluginServer =>
@@ -201,7 +211,10 @@ export const createExamplePlugin = (options: ExamplePluginOptions = {}): PluginS
     token: options.token,
     checks: {
       capabilities: { conditions: true, interval: true, history: true },
-      list: async () => checks,
+      list: async () =>
+        checksAt(
+          options.now ? Math.floor(options.now().getTime() / 60_000) * 60_000 : FIXED_NEWEST,
+        ),
     },
     logs: {
       capabilities: { nativeQuery: true, language: "label=value", retentionDays: 30, labels: true },

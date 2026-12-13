@@ -3,8 +3,10 @@
 // that is unset refuses by its name only. Nothing contacts a plugin here: the client connects on
 // first use, so a plugin that is down costs nothing until a port reads through it.
 import { createPluginClient, type PluginClient } from "@infra-plane/adapter-plugin-mcp";
-import type { PluginEntry } from "@infra-plane/contracts";
+import type { PluginsService } from "@infra-plane/api";
+import type { PluginCheck, PluginEntry, PluginUse } from "@infra-plane/contracts";
 import type { Config, Env } from "./config.js";
+import { describePlugin } from "./plugin-check.js";
 
 export interface PluginRegistry {
   readonly entries: readonly PluginEntry[];
@@ -84,4 +86,80 @@ export const pluginsFor = (config: Config, env: Env = process.env): PluginRegist
     byConfig.set(config, r);
   }
   return r;
+};
+
+/** The ports each configured plugin fills, as the configuration names them. */
+export const pluginUses = (config: Config): ReadonlyMap<string, PluginUse[]> => {
+  const uses = new Map<string, PluginUse[]>();
+  const add = (plugin: string | undefined, use: PluginUse) => {
+    if (plugin === undefined) return;
+    uses.set(plugin, [...(uses.get(plugin) ?? []), use]);
+  };
+  if (config.health?.source === "fake" && config.pluginExample) {
+    add(config.pluginExample.name, {
+      port: "checks",
+      source: `${config.pluginExample.name}-plugin`,
+    });
+  }
+  if (config.health?.source === "file") {
+    for (const s of config.health.sources) {
+      if (s.kind === "plugin") add(s.plugin, { port: s.port ?? "checks", source: s.name });
+    }
+  }
+  if (config.logs?.source === "file" && config.logs.config.store.kind === "plugin") {
+    add(config.logs.config.store.plugin, { port: "logs", source: config.logs.config.store.name });
+  }
+  if (config.expiry?.source === "file") {
+    for (const s of config.expiry.settings.sources) {
+      if (s.adapter === "plugin") add(s.plugin, { port: "expiry", source: s.name });
+    }
+  }
+  return uses;
+};
+
+export interface PluginsServiceOptions {
+  readonly clock: () => Date;
+  readonly env?: Env;
+}
+
+/** What Settings lists and Check runs (spec 126 D8). Reads and describes only. */
+export const createPluginsService = (
+  config: Config,
+  options: PluginsServiceOptions,
+): PluginsService => {
+  const registry = pluginsFor(config, options.env ?? process.env);
+  const uses = pluginUses(config);
+  const last = new Map<string, PluginCheck>();
+  const hostOf = (url: string): string => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return "";
+    }
+  };
+  return {
+    view: () => ({
+      plugins: config.plugins.map((p) => ({
+        name: p.name,
+        host: hostOf(p.url),
+        usedBy: uses.get(p.name) ?? [],
+        lastCheck: last.get(p.name) ?? null,
+      })),
+    }),
+    async check(name) {
+      if (!registry.has(name)) return null;
+      const { describe, result } = await describePlugin(registry.client(name), options.clock);
+      const checked: PluginCheck = {
+        ok: result.ok,
+        at: options.clock().toISOString(),
+        pluginName: describe?.name ?? null,
+        version: describe?.version ?? null,
+        protocol: describe?.protocol ?? null,
+        ports: describe?.ports.map((p) => p.port) ?? [],
+        error: result.ok ? null : result.detail,
+      };
+      last.set(name, checked);
+      return checked;
+    },
+  };
 };

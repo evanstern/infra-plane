@@ -20,5 +20,5 @@ export {
   type SessionManager,
   type SessionRecord,
 } from "./auth/session.js";
-export type { ApiConfig, ApiEnv, ApiServices } from "./env.js";
+export type { ApiConfig, ApiEnv, ApiServices, PluginsService } from "./env.js";
 export { notFound, onError, portErrorCode, sendError } from "./errors.js";

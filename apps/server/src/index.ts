@@ -468,7 +468,7 @@ const main = async (): Promise<void> => {
   // the fake control ports do, so the demo has an out-of-process adapter to show.
   let examplePlugin: RunningPlugin | null = null;
   if (config.pluginExample) {
-    examplePlugin = await startExamplePlugin(config.pluginExample.port);
+    examplePlugin = await startExamplePlugin(config.pluginExample.port, { now: clock });
     console.log(`example plugin listening on ${examplePlugin.url}`);
   }
   const builtLogs = buildLogs(config, {

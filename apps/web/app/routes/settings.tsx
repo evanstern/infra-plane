@@ -14,6 +14,7 @@ import { HostAccessSection } from "~/components/settings/host-access-section";
 import { McpServersSection } from "~/components/settings/mcp-servers-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
+import { PluginsSection } from "~/components/settings/plugins-section";
 import { RealmSection } from "~/components/settings/realm-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
 import { getAuthzMe } from "~/lib/api";
@@ -150,6 +151,7 @@ function SettingsForOwners({ csrf }: { csrf: string | null }) {
       <AgentRuntimesSettings />
       <LogsSettings />
       <StorageSettings />
+      <PluginsSection csrf={csrf} />
       <EnginesLinkSection />
       <AnswerQualitySection />
       <RealmSection />
