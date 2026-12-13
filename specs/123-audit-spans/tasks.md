@@ -4,7 +4,7 @@
 Commit each task as `TASK-86 T0xx: <summary>`. Tests first.
 
 - [x] T001 ADR-0111 (Proposed) and README row
-- [ ] T002 Tests, then build: span projection (semconv map, deterministic ids, content switch)
+- [x] T002 Tests, then build: span projection (semconv map, deterministic ids, content switch)
 - [ ] T003 Tests, then build: exporter port, otlp-http and fake adapters
 - [ ] T004 Tests, then build: config + realm section, settings records and operations, export job
       with cursor and settle window, API routes and Cedar
