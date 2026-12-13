@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "Unreachable",
+        "Forbidden",
+        "Invalid",
+        "Unsupported",
+        "NotFound"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 1024
+    }
+  },
+  "required": [
+    "code",
+    "message"
+  ],
+  "additionalProperties": false
+}
