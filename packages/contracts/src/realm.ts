@@ -225,6 +225,13 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
       "Where the audit log is pushed as OpenTelemetry spans (headers by secret reference).",
     doc: "docs/audit-export.md",
   },
+  {
+    section: "discovery",
+    variable: "IP_DISCOVERY_FILE",
+    kind: "json",
+    description: "Network discovery instances, scan allow list and source of truth.",
+    doc: "docs/discovery.md",
+  },
 ];
 
 /** The manifest key for a section's variable, or null. */

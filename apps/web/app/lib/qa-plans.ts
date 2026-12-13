@@ -42,7 +42,8 @@ export function fullFromDetail(title: string, planPath: string, d: PlanDetail): 
                 d.target.kind === "iac" ||
                 d.target.kind === "ext" ||
                 d.target.kind === "host-command" ||
-                d.target.kind === "cert-renewal"
+                d.target.kind === "cert-renewal" ||
+                d.target.kind === "discovery"
               ? { vmid: null, name: d.target.name, node: null }
               : { vmid: d.target.vmid, name: d.target.name, node: d.target.node },
     destructive: d.destructive,

@@ -27,6 +27,9 @@ export const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "host.command": "Run a command on",
   "node.updates.refresh": "Refresh the update list of",
   "cert.renew": "Renew the certificate of",
+  "network.scan": "Scan the network",
+  "device.adopt": "Adopt the device",
+  "device.ignore": "Ignore the device",
 };
 
 /** The name a plan's target goes by: a VM's name, a workload's, a stack's or a mount's. */

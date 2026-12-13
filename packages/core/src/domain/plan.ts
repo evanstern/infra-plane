@@ -13,6 +13,7 @@ import {
   type BlastRadiusView,
   type CertRenewalPlanTarget,
   type DeployPreview,
+  type DiscoveryPlanTarget,
   type DrillPlanTarget,
   type ErrorCode,
   type ExtPlanTarget,
@@ -34,6 +35,7 @@ import type { PlanFingerprint } from "./fingerprint.js";
 
 export {
   type CertRenewalPlanTarget,
+  type DiscoveryPlanTarget,
   type DrillPlanTarget,
   type ExtPlanTarget,
   type HostCommandPlanTarget,
@@ -103,7 +105,8 @@ export type PlanTarget =
   | ExtPlanTarget
   | HostCommandPlanTarget
   | NodePlanTarget
-  | CertRenewalPlanTarget;
+  | CertRenewalPlanTarget
+  | DiscoveryPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
@@ -115,6 +118,8 @@ export const isNodeTarget = (t: PlanTarget): t is NodePlanTarget => t.kind === "
 export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
 export const isCertRenewalTarget = (t: PlanTarget): t is CertRenewalPlanTarget =>
   t.kind === "cert-renewal";
+export const isDiscoveryTarget = (t: PlanTarget): t is DiscoveryPlanTarget =>
+  t.kind === "discovery";
 export const isHostCommandTarget = (t: PlanTarget): t is HostCommandPlanTarget =>
   t.kind === "host-command";
 
@@ -194,6 +199,7 @@ export type GateErrorCode = Extract<
   | "catalog.not_found"
   | "catalog.read_only"
   | "catalog.invalid"
+  | "household.note_invalid"
   | "host_access.conflict"
   | "host_access.not_found"
   | "host_access.read_only"

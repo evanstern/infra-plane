@@ -72,6 +72,13 @@ export interface RuntimeLogLine {
   readonly text: string;
 }
 
+/** One workload's network identity (spec 129). */
+export interface RuntimeAddress {
+  readonly id: string;
+  readonly mac: string | null;
+  readonly ip: string | null;
+}
+
 export interface WorkloadRuntimePort {
   /** The host name from configuration. */
   readonly name: string;
@@ -94,6 +101,11 @@ export interface WorkloadRuntimePort {
     id: string,
     opts: { since?: Date; signal: AbortSignal },
   ): AsyncIterable<RuntimeLogLine>;
+  /**
+   * Optional (spec 129): the address and MAC of each workload where the runtime reports them. A
+   * runtime that cannot says nothing by leaving the method out.
+   */
+  addresses?(): Promise<readonly RuntimeAddress[]>;
   restart(id: string, opts?: { timeoutSec?: number }): Promise<void>;
   stop(id: string, opts?: { timeoutSec?: number }): Promise<void>;
 }

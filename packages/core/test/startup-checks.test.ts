@@ -61,9 +61,12 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     credential: s,
     "authz-binding": s,
     "authz-person": s,
+    "status-note": s,
     wiki: s,
     "audit-export": s,
     "audit-export-state": s,
+    "discovered-device": s,
+    "network-scan": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };

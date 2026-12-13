@@ -81,6 +81,11 @@ Fields:
   40 characters, such as `reads`, `routes to` or `calls`; a service cannot name itself. Optional:
   an older entry reads as no links. The rows are the Declared edges of the dependency map
   ([`dependencies.md`](dependencies.md)); edit them with "Add a dependency" on the edit form.
+- `household`: optional, `{ "show": true, "name": "...", "description": "..." }`. A service with
+  `show: true` is listed on the household status page ([`household-status.md`](household-status.md))
+  under `name` (up to 80 characters; empty uses `displayName`) with an optional one-line
+  `description` (up to 200). Edit it under "Household status page" on the edit form. Absent: not
+  listed.
 - `version`: a whole number from 1. The adapter writes it; every save adds 1.
 
 An entry that does not parse is listed on Estate as an unreadable entry, with its Akashic id and

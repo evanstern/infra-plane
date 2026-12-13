@@ -143,7 +143,7 @@
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "operator", "viewer"]
+            "enum": ["owner", "operator", "viewer", "household"]
           },
           "scope": {
             "anyOf": [
@@ -171,8 +171,8 @@
     "wikis": {
       "description": "Wikis the docs tools read besides the bundled help wiki. Same content as the file named by IP_WIKIS_FILE (docs/wikis.md)."
     },
-    "auditExport": {
-      "description": "Where the audit log is pushed as OpenTelemetry spans (headers by secret reference). Same content as the file named by IP_AUDIT_EXPORT_FILE (docs/audit-export.md)."
+    "discovery": {
+      "description": "Network discovery instances, scan allow list and source of truth. Same content as the file named by IP_DISCOVERY_FILE (docs/discovery.md)."
     }
   },
   "required": ["version"],

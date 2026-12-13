@@ -37,6 +37,7 @@ import type { CoverageService } from "../coverage.js";
 import type { DependencyService } from "../dependencies/service.js";
 import type { DeployService } from "../deploys.js";
 import type { DetectorService } from "../detectors/service.js";
+import type { DiscoveryService } from "../discovery/service.js";
 import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
 import type { DriftCheckService } from "../drift-checks/service.js";
@@ -46,6 +47,7 @@ import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
 import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
+import type { StatusNoteService } from "../household/notes.js";
 import type { HousekeepingService } from "../housekeeping/service.js";
 import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -93,12 +95,16 @@ export interface OperationServices {
   readonly expiry?: ExpiryService;
   /** The certificate renewal port; present when IP_CERT_RENEWAL is configured (spec 111). */
   readonly certRenewal?: CertRenewalPort;
+  /** The discovery service; present when IP_DISCOVERY_FILE is set (spec 129). */
+  readonly discovery?: DiscoveryService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
   readonly hostAccess?: HostAccessService;
   /** The backup skip list (spec 081); always present on the server. */
   readonly backupSkip?: BackupSkipService;
+  /** Status notes shown on the household status page (spec 133); always present on the server. */
+  readonly statusNotes?: StatusNoteService;
   /** The MCP auth gateway (spec 077); always present on the server, with or without upstreams. */
   readonly gateway?: GatewayService;
   /** The restore-drill service; present when drills are configured (spec 049). */

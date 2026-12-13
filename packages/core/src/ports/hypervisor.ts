@@ -146,6 +146,17 @@ export interface HypervisorCapabilities {
    */
   readonly load?: boolean;
   readonly nodeMetrics?: boolean;
+  /** Spec 129 (ADR-0120). Absent reads as false; gates `guestNics`. */
+  readonly guestNics?: boolean;
+}
+
+/** One network interface of a guest: its MAC, and the addresses the guest agent reports (may be empty). */
+export interface GuestNic {
+  readonly node: string;
+  readonly vmid: number;
+  /** Lower-case, colon separated. */
+  readonly mac: string;
+  readonly ips: readonly string[];
 }
 
 /** A VM template (spec 076 C7): a VM the hypervisor marks as a template, with its clones if known. */
@@ -379,6 +390,11 @@ export interface HypervisorPort {
   nodeResources?(node: string): Promise<NodeResources>;
   /** Present when capabilities().nodeMetrics. Throws NotFound for an unknown node. */
   nodeMetrics?(node: string, timeframe: MetricTimeframe): Promise<NodeMetrics>;
+  /**
+   * Present when capabilities().guestNics (spec 129). Every NIC of every guest (QEMU VMs, templates
+   * excluded), read only. Addresses come from the guest agent where it answers, else are empty.
+   */
+  guestNics?(): Promise<GuestNic[]>;
   /** Present when capabilities().templates. VM templates only; read only. */
   listTemplates?(): Promise<HvTemplate[]>;
   /** Present when capabilities().storages. Read only. */

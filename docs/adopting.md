@@ -85,6 +85,7 @@ storage:
 | `authzBindings`  | `IP_AUTHZ_BINDINGS_FILE`  | Role bindings to seed (needs IP_AUTHZ=cedar).                                                                       | `docs/authorization.md`  |
 | `wikis`          | `IP_WIKIS_FILE`           | Wikis the docs tools read besides the bundled help wiki.                                                            | `docs/wikis.md`          |
 | `auditExport`    | `IP_AUDIT_EXPORT_FILE`    | Where the audit log is pushed as OpenTelemetry spans (headers by secret reference).                                 | `docs/audit-export.md`   |
+| `discovery`      | `IP_DISCOVERY_FILE`       | Network discovery instances, scan allow list and source of truth.                                                   | `docs/discovery.md`      |
 
 `IP_CATALOG_FILE` has no section: the catalog file is a store the app writes (`docs/service-catalog.md`),
 so it stays a variable (set it under `settings`, or in the environment) with a path on a writable

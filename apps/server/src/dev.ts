@@ -38,6 +38,7 @@ import {
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
+import { startConfiguredDiscoveryControl } from "./discovery-wiring.js";
 import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
@@ -137,6 +138,7 @@ const main = async (): Promise<void> => {
     housekeeping,
     builtStorage,
     expiry,
+    discovery: discoveryWiring,
   } = buildDomainServices({
     catalogHolder,
     gatewayHolder,
@@ -204,10 +206,12 @@ const main = async (): Promise<void> => {
     catalogHolder,
     gatewayHolder,
     ...(deployRunners ? { deployRunners } : {}),
+    ...(discoveryWiring ? { discoveryWiring } : {}),
     web: { loadHandler: async () => web },
   });
   // Demo only: a port that merges a fake pull request (IP_IAC=fake; spec 076 quickstart step 3).
   const provisioningControl = await startConfiguredProvisioningControl(provisioningWiring?.demo);
+  const discoveryControl = await startConfiguredDiscoveryControl(discoveryWiring?.demo);
   backups.start();
   runtime?.start();
   follower.start();
@@ -215,6 +219,7 @@ const main = async (): Promise<void> => {
   storage?.start();
   housekeeping?.start();
   alerts?.start();
+  discoveryWiring?.service.start();
   const hono = getRequestListener(app.fetch);
 
   const server = createServer((req, res) => {
@@ -255,6 +260,8 @@ const main = async (): Promise<void> => {
     storage?.stop();
     housekeeping?.stop();
     alerts?.stop();
+    discoveryWiring?.service.stop();
+    void discoveryControl?.close();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));
     });

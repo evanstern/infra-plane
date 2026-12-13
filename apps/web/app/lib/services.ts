@@ -13,6 +13,8 @@ import {
   type CoverageCell,
   type CoverageColumn,
   type CoverageRow,
+  HOUSEHOLD_DESCRIPTION_MAX,
+  HOUSEHOLD_NAME_MAX,
   type Placement,
 } from "@infra-plane/contracts";
 import { parseStackKey } from "~/lib/runtime";
@@ -139,6 +141,11 @@ export interface ServiceFormState {
   notes: string;
   /** Declared service links (spec 055); carried through a save until the form edits them. */
   dependsOn: { service: string; label: string }[];
+  /** Whether the service is listed on the household status page (spec 133). */
+  householdShow: boolean;
+  /** The friendly name shown there; empty uses the display name. */
+  householdName: string;
+  householdDescription: string;
 }
 
 /** The form's starting state: an entry's values, or empty for a new service. */
@@ -155,6 +162,9 @@ export function formFromEntry(entry: CatalogEntryView | null): ServiceFormState 
       backupValue: "",
       notes: "",
       dependsOn: [],
+      householdShow: false,
+      householdName: "",
+      householdDescription: "",
     };
   }
   const p = entry.placement;
@@ -180,6 +190,9 @@ export function formFromEntry(entry: CatalogEntryView | null): ServiceFormState 
     ...backup,
     notes: entry.notes,
     dependsOn: entry.dependsOn.map((d) => ({ service: d.service, label: d.label })),
+    householdShow: entry.household?.show === true,
+    householdName: entry.household?.name ?? "",
+    householdDescription: entry.household?.description ?? "",
   };
 }
 
@@ -195,7 +208,18 @@ export type FormResult =
   | {
       ok: false;
       errors: Partial<
-        Record<"name" | "purpose" | "placement" | "docs" | "backup" | "notes" | "dependsOn", string>
+        Record<
+          | "name"
+          | "purpose"
+          | "placement"
+          | "docs"
+          | "backup"
+          | "notes"
+          | "dependsOn"
+          | "householdName"
+          | "householdDescription",
+          string
+        >
       >;
     };
 
@@ -276,6 +300,24 @@ export function entryFromForm(form: ServiceFormState, expectedVersion: number | 
     errors.dependsOn = `At most ${CATALOG_DEPENDS_ON_MAX} dependencies.`;
   }
 
+  const householdName = form.householdName.trim();
+  const householdDescription = form.householdDescription.trim();
+  if (householdName.length > HOUSEHOLD_NAME_MAX) {
+    errors.householdName = `At most ${HOUSEHOLD_NAME_MAX} characters.`;
+  }
+  if (householdDescription.length > HOUSEHOLD_DESCRIPTION_MAX) {
+    errors.householdDescription = `At most ${HOUSEHOLD_DESCRIPTION_MAX} characters.`;
+  }
+  // Not listed and nothing written for it: no block at all, so the entry stays as it was.
+  const household =
+    form.householdShow || householdName || householdDescription
+      ? {
+          show: form.householdShow,
+          ...(householdName ? { name: householdName } : {}),
+          ...(householdDescription ? { description: householdDescription } : {}),
+        }
+      : null;
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -288,6 +330,7 @@ export function entryFromForm(form: ServiceFormState, expectedVersion: number | 
       backup,
       notes,
       dependsOn,
+      household,
       expectedVersion,
     },
   };

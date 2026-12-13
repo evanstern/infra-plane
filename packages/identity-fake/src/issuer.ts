@@ -36,6 +36,13 @@ export const FAKE_USERS: Readonly<Record<string, FakeUser>> = {
     name: "Fake Media Operator",
     groups: [],
   },
+  // The demo's household member (spec 133): admitted by a `household` binding, sees /status only.
+  "household@example.internal": {
+    sub: "fake-household",
+    email: "household@example.internal",
+    name: "Fake Household Member",
+    groups: [],
+  },
   "outsider@example.internal": {
     sub: "fake-outsider",
     email: "outsider@example.internal",

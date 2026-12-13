@@ -42,4 +42,8 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "node.updates.refresh": false,
   // A renewal runs the operator's declared commands; nothing to snapshot or undo (ADR-0094).
   "cert.renew": false,
+  // A scan sends probes and an adopt or ignore writes a record; nothing to snapshot (ADR-0120).
+  "network.scan": false,
+  "device.adopt": false,
+  "device.ignore": false,
 };

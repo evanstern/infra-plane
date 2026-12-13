@@ -59,11 +59,13 @@ import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
+import { startConfiguredDiscoveryControl } from "./discovery-wiring.js";
 import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
+import { seedDemoStatusNote } from "./household-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -200,6 +202,7 @@ const main = async (): Promise<void> => {
     hostPorts,
     hostCommand,
     certRenewal,
+    discovery: discoveryWiring,
     credentials,
   } = buildDomainServices({
     catalogHolder,
@@ -212,6 +215,8 @@ const main = async (): Promise<void> => {
     clock,
     ...(runtime ? { runtime } : {}),
   });
+
+  const discovery = discoveryWiring?.service;
 
   // Demo only: the fake storage instances and the fake mount probe have control ports, and the
   // demo history is seeded as capacity samples (quickstart step 1).
@@ -339,6 +344,8 @@ const main = async (): Promise<void> => {
     }) ?? undefined;
   // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
   if (deploys) await seedDemoDeploys(config, deploys, clock);
+  // The demo's one household status note (spec 133), so the status page shows a reason.
+  if (await seedDemoStatusNote(config, store, clock)) console.log("seeded the demo status note");
   // Scheduled drift checks (spec 073): stack, config and IaC evidence, and the opt-in reconcile.
   const driftChecksBuilt =
     buildDriftChecks(config, {
@@ -406,6 +413,7 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(expiry ? { expiry } : {}),
     ...(drills ? { drills: drills.service } : {}),
+    ...(discovery ? { discovery } : {}),
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
@@ -558,6 +566,7 @@ const main = async (): Promise<void> => {
         provisioningWiring?.service,
         imageUpdates,
         qaPorts.engineService,
+        discovery !== undefined,
       ),
       ...(alerts ? { alerts } : {}),
       ...(detectors ? { detectors } : {}),
@@ -652,6 +661,8 @@ const main = async (): Promise<void> => {
     // The runbook run service reads the host-command port from createApp's deps (spec 119).
     ...(hostCommand ? { hostCommand } : {}),
     ...(certRenewal ? { certRenewalPort: certRenewal } : {}),
+    // createApp does not build the discovery service when the gate is handed in (spec 129).
+    ...(discoveryWiring ? { discoveryWiring } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
@@ -667,6 +678,8 @@ const main = async (): Promise<void> => {
   });
   // Demo only: a port that merges a fake pull request (IP_IAC=fake; spec 076 quickstart step 3).
   const provisioningControl = await startConfiguredProvisioningControl(provisioningWiring?.demo);
+  // Demo only: a port that changes the fake devices' ports and makes sources fail (spec 129).
+  const discoveryControl = await startConfiguredDiscoveryControl(discoveryWiring?.demo);
   backups.start();
   const stopTicker = startTicker({
     service: scheduler,
@@ -689,6 +702,7 @@ const main = async (): Promise<void> => {
   storage?.start();
   housekeeping?.start();
   alerts?.start();
+  discovery?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -721,6 +735,8 @@ const main = async (): Promise<void> => {
     void expiryControl?.close();
     void mountControl?.close();
     alerts?.stop();
+    discovery?.stop();
+    void discoveryControl?.close();
     void alertsControl?.close();
     void runtimeControl?.close();
     void fakeControl?.close();
