@@ -105,6 +105,8 @@ describe("POST /api/qa/turns with a profile", () => {
       "get_vm",
       "show",
       "ui_navigate",
+      "knowledge_search",
+      "knowledge_fetch",
     ]);
   });
 });
