@@ -3,7 +3,7 @@
 number: 0120
 title: Network discovery and source-of-truth sync are ports; scans and adoption are gated plans
 date: 2026-12-13
-status: Proposed
+status: Accepted
 tags: [architecture, discovery, network, ports, gate]
 ---
 
@@ -15,8 +15,8 @@ Devices on the LAN that no known entity accounts for stay invisible (TASK-79). T
 gives them an Unadopted group, an Inbox kind "Unknown device found" and a Settings section for a
 source of truth. Scanning a network sends traffic and can trip other people's security tools, so
 consent and scope matter. Evan's rule: every integration is a port with pluggable adapters chosen
-in config, nothing on by assumption. Three decision cards were posted on 2026-12-13; this ADR is
-built on their recommended options and stays Proposed until Evan answers.
+in config, nothing on by assumption. Evan picked the recommended option on all three decision cards on 2026-12-13 (06:09-06:10Z):
+passive first with scans opt-in by plan, adopt into the catalog with ignore sticking, and a source-of-truth port with NetBox read-only first.
 
 ## Decision
 

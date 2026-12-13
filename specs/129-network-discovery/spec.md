@@ -1,10 +1,9 @@
 # Spec 129: Network discovery and source-of-truth sync (TASK-79)
 
-**Status:** ready · **Task:** TASK-79 · **ADR:** ADR-0120 (Proposed until Evan answers)
-**Operator picks:** three W5-OC-1 cards posted 2026-12-13; built on the recommended options
-(passive first with opt-in scans by plan; adopt into the catalog, ignore sticks until the device
-changes; source-of-truth port with NetBox read-only first). A different answer is a follow-up
-before this PR merges if it changes an accepted ADR (W5-OC-1).
+**Status:** ready · **Task:** TASK-79 · **ADR:** ADR-0120 (Accepted)
+**Operator picks (2026-12-13 06:09-06:10Z, all = recommended):** passive first with opt-in scans
+by plan; adopt into the catalog, ignore sticks until the device changes; source-of-truth port with
+NetBox read-only first.
 
 ## Why
 
