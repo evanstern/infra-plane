@@ -1,11 +1,11 @@
 ---
 id: TASK-79
 title: Network discovery and external source-of-truth sync
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:53:23Z'
+updated_date: '2026-12-13T09:24:55Z'
 labels:
   - placeholder
   - roadmap
@@ -43,7 +43,7 @@ ordinal: 78000
 - [x] #2 Adopt (plan) writes a catalog entry and makes a device entity; Ignore (plan) hides it until its fingerprint changes
 - [x] #3 Active scans run only on allow-listed subnets, each run an operator-approved network.scan plan
 - [x] #4 A read-only source-of-truth port with NetBox and fake adapters makes imported devices known
-- [ ] #5 Settings, the Unadopted tree group, list_discovered_devices and docs/discovery.md + docs/source-of-truth.md ship; e2e walks adopt and ignore on the demo
+- [x] #5 Settings, the Unadopted tree group, list_discovered_devices and docs/discovery.md + docs/source-of-truth.md ship; e2e walks adopt and ignore on the demo
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -62,4 +62,12 @@ Lane C wave 5. Spec 129 (specs/129-network-discovery), ADR-0120. Built on the re
 Implementer (sonnet tier, claude-sonnet-5-5): spec 129 built on task-79-local. AC 5 left unticked: the e2e walk (e2e/network-discovery.spec.ts) is written but needs the demo stack and was not run here. Deviations: specs/129-network-discovery/deviations.md.
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+e2e network-discovery.spec.ts green in CI on 43f35d7e (PR 136).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Discovery port (Pi-hole DHCP leases, hypervisor guest NICs, runtime, nmap scans by plan on allow-listed subnets, fake) finds unknown devices as Inbox items; adopt (catalog entry, device entity) and ignore (until fingerprint changes) are plans; read-only source-of-truth port with NetBox and fake. Settings, Unadopted tree group, device pages, list_discovered_devices, docs/discovery.md and docs/source-of-truth.md. Spec 129, ADR-0120. No live scan run (needs Evan's go-ahead).
+<!-- SECTION:FINAL_SUMMARY:END -->
