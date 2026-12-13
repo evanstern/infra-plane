@@ -82,6 +82,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_timeline",
     "get_dependencies",
     "get_blast_radius",
+    // The map around an entity with the documents about it (spec 132).
+    "get_knowledge_graph",
     "inbox_list",
     "inbox_item",
     "list_alert_groups",

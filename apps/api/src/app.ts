@@ -30,6 +30,7 @@ import { imageUpdateCheckRoutes, imageUpdateRoutes } from "./api/image-updates.j
 import { inboxRoutes } from "./api/inbox.js";
 import { incidentRoutes } from "./api/incidents.js";
 import { inventoryRoutes } from "./api/inventory.js";
+import { knowledgeGraphRoutes } from "./api/knowledge-graph.js";
 import { logsRoutes } from "./api/logs.js";
 import { mcpUpstreamRoutes } from "./api/mcp-upstreams.js";
 import { networkRoutes } from "./api/network.js";
@@ -102,6 +103,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/secrets", secretsRoutes());
   app.route("/credentials", credentialsRoutes());
   app.route("/", dependencyRoutes());
+  app.route("/", knowledgeGraphRoutes());
   app.route("/drills", drillRoutes());
   app.route("/evals", evalRoutes());
   app.route("/health", healthRoutes());

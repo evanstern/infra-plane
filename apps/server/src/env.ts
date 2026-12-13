@@ -44,6 +44,7 @@ import type {
   InventoryService,
   JobKind,
   KeepRule,
+  KnowledgeGraphService,
   KnowledgeService,
   KnowledgeStorePort,
   LogService,
@@ -255,6 +256,8 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
+  /** The dependency map with documents added (spec 132). */
+  readonly knowledgeGraph: KnowledgeGraphService;
   /** Executable runbooks and their runs (spec 118). */
   readonly runbooks: RunbookService;
   /** Capture from a conversation: draft, submit, open a research item (spec 072). */
