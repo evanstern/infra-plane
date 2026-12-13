@@ -7,6 +7,8 @@ import { actorSchema } from "./actor.js";
 /** The fence info-string word of a runnable cell, and of the params block (D1, D3). */
 export const RUNBOOK_CELL_LANG = "infra-plane";
 export const RUNBOOK_PARAMS_LANG = "infra-plane-params";
+/** The fence word of a host command cell (spec 119 D1, ADR-0075). */
+export const RUNBOOK_COMMAND_LANG = "infra-plane-sh";
 
 /** Characters of a step's raw result a run keeps; the rest is cut and the step says so (D5). */
 export const RUNBOOK_RAW_MAX = 50_000;
@@ -48,8 +50,13 @@ export type RunbookParamView = z.infer<typeof runbookParamSchema>;
 export const runbookCellSchema = z.object({
   /** 0-based position among the document's cells. */
   index: z.number().int().nonnegative(),
+  /** A tool cell runs an infra-plane tool; a command cell runs a shell command on a host (spec 119). */
+  kind: z.enum(["tool", "command"]).default("tool"),
   title: z.string().nullable(),
   tool: z.string().nullable(),
+  /** A command cell's host, as written (an entity key or `{{name}}`); null for a tool cell. */
+  host: z.string().nullable().default(null),
+  timeoutSec: z.number().int().nullable().default(null),
   /** The cell's input as written, `{{name}}` placeholders intact; null when invalid. */
   input: z.record(z.string(), z.unknown()).nullable(),
   valid: z.boolean(),
@@ -107,6 +114,8 @@ export const runbookViewSchema = z.object({
   runnableSteps: z.number().int().nonnegative(),
   invalidSteps: z.number().int().nonnegative(),
   truncated: z.boolean(),
+  /** Whether host commands are switched on (IP_RUNBOOK_COMMANDS); command cells cannot run when off. */
+  hostCommands: z.enum(["on", "off"]).default("off"),
 });
 export type RunbookView = z.infer<typeof runbookViewSchema>;
 
@@ -117,11 +126,22 @@ export const runbookStepPreviewSchema = z.object({
   effect: z.enum(["record", "change"]),
   records: z.array(z.object({ kind: z.string(), id: z.string(), label: z.string() })),
   reasonRequired: z.boolean(),
+  /** A command step's preview: where it would run, as whom, and the exact text (spec 119 D6). */
+  command: z
+    .object({
+      host: z.string(),
+      account: z.string().nullable(),
+      timeoutSec: z.number().int(),
+      text: z.string(),
+    })
+    .nullable()
+    .default(null),
 });
 export type RunbookStepPreview = z.infer<typeof runbookStepPreviewSchema>;
 
 export const runbookStepSchema = z.object({
   index: z.number().int().nonnegative(),
+  kind: z.enum(["tool", "command"]).default("tool"),
   title: z.string().nullable(),
   tool: z.string().nullable(),
   effect: z.enum(["read", "ui", "record", "change"]).nullable(),
@@ -143,6 +163,17 @@ export const runbookStepSchema = z.object({
   skipReason: z.string().nullable(),
   /** True when the cell could not run from the start. */
   invalid: z.boolean(),
+  /** A command step (spec 119 D7): the host, the account it ran as, the exit code and the output. */
+  host: z.string().nullable().default(null),
+  account: z.string().nullable().default(null),
+  exitCode: z.number().int().nullable().default(null),
+  durationMs: z.number().int().nullable().default(null),
+  stdout: z.string().nullable().default(null),
+  stderr: z.string().nullable().default(null),
+  /** True when either output stream was cut at 50,000 characters. */
+  outputTruncated: z.boolean().default(false),
+  /** Why a command step cannot run now (host commands off, no runbook account); null when it can. */
+  blocked: z.string().nullable().default(null),
 });
 export type RunbookStepView = z.infer<typeof runbookStepSchema>;
 

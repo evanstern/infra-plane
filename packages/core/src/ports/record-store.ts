@@ -45,7 +45,9 @@ export type RecordType =
   | "vm-proposal"
   | "iac-apply"
   | "engine-call"
-  | "runbook-run";
+  | "runbook-run"
+  | "host-command-run"
+  | "credential";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

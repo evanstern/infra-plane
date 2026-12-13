@@ -17,6 +17,7 @@ import {
   type Qa,
   type RecordRouting,
   recoverQa,
+  seedCredentialsRetrySchedule,
   seedExpirySchedule,
   startTicker,
 } from "@infra-plane/core";
@@ -178,6 +179,8 @@ const main = async (): Promise<void> => {
     expiry,
     builtExpiry,
     hostPorts,
+    hostCommand,
+    credentials,
   } = buildDomainServices({
     catalogHolder,
     gatewayHolder,
@@ -389,7 +392,10 @@ const main = async (): Promise<void> => {
     ...(imageUpdates ? { imageUpdates } : {}),
     incidentSuggestAfterMs: config.incident.suggestAfterMinutes * 60_000,
   });
-  const capture = buildCaptureServices(config);
+  // Pull requests open with a short-lived credential when a broker mints one (spec 115).
+  const capture = buildCaptureServices(config, {
+    ...(credentials ? { credentials: credentials.service } : {}),
+  });
   // Incidents (spec 066): built here so the scheduler can offer the `incident.draft` job.
   const incidentsBuilt = buildIncidents(config, {
     store,
@@ -468,6 +474,7 @@ const main = async (): Promise<void> => {
     jobServices: reportBinding.services,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
     ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
+    ...(credentials?.job ? { credentialsJob: credentials.job } : {}),
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
@@ -478,6 +485,10 @@ const main = async (): Promise<void> => {
   // Expiry watch (spec 065): the collect schedule exists from the first start (never re-created).
   if (builtExpiry && (await seedExpirySchedule(scheduler, store, builtExpiry.collectEvery))) {
     console.log("seeded the expiry.collect schedule");
+  }
+  // Credential broker (spec 115): the revoke-retry schedule exists while a broker mints.
+  if (credentials?.job && (await seedCredentialsRetrySchedule(scheduler, store))) {
+    console.log("seeded the credentials.revoke-retry schedule");
   }
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -573,7 +584,17 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(expiry ? { expiry } : {}),
     ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
+    // The credential broker the gate, the forge ports and Settings share (spec 115): createApp does
+    // not build it when the gate is handed in, so production must pass it here.
+    ...(credentials
+      ? {
+          credentials: credentials.service,
+          ...(credentials.job ? { credentialsJob: credentials.job } : {}),
+        }
+      : {}),
     ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
+    // The runbook run service reads the host-command port from createApp's deps (spec 119).
+    ...(hostCommand ? { hostCommand } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),

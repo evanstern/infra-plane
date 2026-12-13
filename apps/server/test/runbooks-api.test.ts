@@ -1,5 +1,6 @@
-// Spec 118 over HTTP: the runbook routes against the demo document source. The walk is the
-// demo runbook on the stopped VM 9004 (a snapshot, which leaves the VM as it was).
+// Spec 118 and 119 over HTTP: the runbook routes against the demo document source. The walk is the
+// demo runbook on the stopped VM 9004 (a snapshot, which leaves the VM as it was, then one host
+// command through the fake adapter, each through a plan).
 import {
   runbookListSchema,
   runbookRunSchema,
@@ -11,11 +12,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
 let h: Harness;
+/** The same demo with IP_RUNBOOK_COMMANDS unset: host commands are off. */
+let off: Harness;
 beforeAll(async () => {
-  h = await startHarness({ configEnv: { IP_FAKE_SOURCE: "true" } });
+  h = await startHarness({
+    configEnv: { IP_FAKE_SOURCE: "true", IP_RUNBOOK_COMMANDS: "fake" },
+  });
+  off = await startHarness({ configEnv: { IP_FAKE_SOURCE: "true" } });
 });
 afterAll(async () => {
   await h.close();
+  await off.close();
 });
 
 interface Operator {
@@ -23,25 +30,27 @@ interface Operator {
   readonly csrf: string;
 }
 
-const signInOperator = async (): Promise<Operator> => {
-  const r = await signIn(h, "operator@example.internal");
+const signInOperator = async (harness: Harness = h): Promise<Operator> => {
+  const r = await signIn(harness, "operator@example.internal");
   if (!r.cookie) throw new Error("no session cookie");
-  const ctx = await h.app.request("/__test/web-context", {
+  const ctx = await harness.app.request("/__test/web-context", {
     headers: { cookie: `ip_session=${r.cookie}` },
   });
   return { cookie: r.cookie, csrf: ((await ctx.json()) as { csrfToken: string }).csrfToken };
 };
 
-const call = (op: Operator, method: string, path: string, json?: unknown) => {
+const callOn = (harness: Harness, op: Operator, method: string, path: string, json?: unknown) => {
   const headers = new Headers({ cookie: `ip_session=${op.cookie}`, origin: ORIGIN });
   if (method !== "GET") headers.set("x-csrf-token", op.csrf);
   if (json !== undefined) headers.set("content-type", "application/json");
-  return h.app.request(path, {
+  return harness.app.request(path, {
     method,
     headers,
     body: json === undefined ? null : JSON.stringify(json),
   });
 };
+const call = (op: Operator, method: string, path: string, json?: unknown) =>
+  callOn(h, op, method, path, json);
 
 const enc = encodeURIComponent;
 const RUNBOOK = "docs:runbook-snapshot-vm";
@@ -57,13 +66,13 @@ describe("runbook routes", () => {
     expect(res.status).toBe(401);
   });
 
-  it("lists the demo runbook with three runnable steps and one invalid", async () => {
+  it("lists the demo runbook with four runnable steps and one invalid", async () => {
     const op = await signInOperator();
     const res = await call(op, "GET", "/api/runbooks");
     expect(res.status).toBe(200);
     const list = runbookListSchema.parse(await res.json());
     const rb = list.runbooks.find((r) => r.id === RUNBOOK);
-    expect(rb).toMatchObject({ runnableSteps: 3, invalidSteps: 1, lastRun: null });
+    expect(rb).toMatchObject({ runnableSteps: 4, invalidSteps: 1, lastRun: null });
   });
 
   it("reads the parsed runbook", async () => {
@@ -72,7 +81,14 @@ describe("runbook routes", () => {
     const v = runbookViewSchema.parse(await res.json());
     expect(v.params.map((p) => p.name)).toEqual(["entity", "snapshot"]);
     const cells = v.segments.flatMap((s) => (s.kind === "cell" ? [s.cell] : []));
-    expect(cells.map((c) => c.valid)).toEqual([true, true, true, false]);
+    expect(cells.map((c) => c.valid)).toEqual([true, true, true, true, false]);
+    expect(cells[3]).toMatchObject({
+      kind: "command",
+      host: "{{entity}}",
+      timeoutSec: 30,
+      effect: "change",
+    });
+    expect(v.hostCommands).toBe("on");
     expect((await call(op, "GET", `/api/runbooks/get?id=${enc("docs:nope")}`)).status).toBe(404);
   });
 
@@ -85,7 +101,14 @@ describe("runbook routes", () => {
     });
     expect(start.status).toBe(201);
     const run = runbookRunSchema.parse(await start.json());
-    expect(run.steps.map((s) => s.state)).toEqual(["pending", "pending", "pending", "skipped"]);
+    expect(run.steps.map((s) => s.state)).toEqual([
+      "pending",
+      "pending",
+      "pending",
+      "pending",
+      "skipped",
+    ]);
+    expect(run.steps[3]).toMatchObject({ kind: "command", host: "vm:9004", blocked: null });
     const base = `/api/runbooks/runs/${enc(run.id)}`;
 
     // Consecutive reads run on and stop before the write.
@@ -125,12 +148,102 @@ describe("runbook routes", () => {
     expect(applied.status).toBe(200);
     const done = runbookRunSchema.parse(await (await call(op, "GET", base)).json());
     expect(done.steps[2]).toMatchObject({ state: "succeeded", planState: "applied" });
-    expect(done.state).toBe("finished");
+    expect(done.state).toBe("open");
+
+    // The command step previews host, account and exact text; nothing is planned until confirmed.
+    const cmdPreview = runbookStepResultSchema.parse(
+      await (await call(op, "POST", `${base}/step`, {})).json(),
+    );
+    expect(cmdPreview.preview).toMatchObject({
+      operation: "host.command",
+      command: { host: "vm:9004", account: "ip-runbook", timeoutSec: 30, text: "uptime" },
+    });
+    expect(cmdPreview.run.steps[3]?.state).toBe("pending");
+    const cmdMade = runbookStepResultSchema.parse(
+      await (await call(op, "POST", `${base}/step`, { confirm: true })).json(),
+    );
+    const cmdPlanId = cmdMade.run.steps[3]?.planId as string;
+    expect(cmdMade.run.steps[3]).toMatchObject({ state: "waiting-plan", planState: "pending" });
+    const cmdPlan = (await (await call(op, "GET", `/api/plans/${enc(cmdPlanId)}`)).json()) as {
+      version: number;
+      action: string;
+      status: string;
+      target: Record<string, unknown>;
+      previews: { kind: string; text: string }[];
+    };
+    expect(cmdPlan).toMatchObject({
+      action: "host.command",
+      status: "pending",
+      target: { kind: "host-command", entity: "vm:9004", account: "ip-runbook", runId: run.id },
+    });
+    expect(cmdPlan.previews[0]?.text).toContain("uptime");
+    expect(
+      (
+        await call(op, "POST", `/api/plans/${enc(cmdPlanId)}/approve`, {
+          planVersion: cmdPlan.version,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await call(op, "POST", `/api/plans/${enc(cmdPlanId)}/apply`, { waitSec: 30 })).status,
+    ).toBe(200);
+    const finished = runbookRunSchema.parse(await (await call(op, "GET", base)).json());
+    expect(finished.steps[3]).toMatchObject({
+      state: "succeeded",
+      exitCode: 0,
+      account: "ip-runbook",
+      planState: "applied",
+    });
+    expect(finished.steps[3]?.stdout).toContain("load average");
+    expect(finished.state).toBe("finished");
+    // The audit entry of the apply names the host and carries no output.
+    const applyEntries = (await h.audits()).filter((e) => e.planId === cmdPlanId);
+    expect(applyEntries.map((e) => e.tool)).toContain("apply_change.intent");
+    expect(JSON.stringify(applyEntries)).not.toContain("load average");
 
     const tools = (await h.audits()).slice(before).map((e) => e.tool);
     expect(tools).toContain("runbook.run.started");
     expect(tools).toContain("runbook.run.finished");
     expect(tools.filter((t) => t === "runbook.run.start")).toHaveLength(1);
+  });
+
+  it("refuses to plan a host command outside a runbook run, and offers no way for an agent", async () => {
+    const op = await signInOperator();
+    const res = await call(op, "POST", "/api/plans", {
+      action: "host.command",
+      host: "vm:9004",
+      params: { command: "id", timeoutSec: 5, runId: "x", stepIndex: 0 },
+    });
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error?: { code?: string } }).error?.code).toBe("unsupported");
+  });
+
+  it("with host commands off, the command step says so and nothing is planned", async () => {
+    const op = await signInOperator(off);
+    const start = await callOn(off, op, "POST", "/api/runbooks/runs", {
+      runbookId: RUNBOOK,
+      params: { entity: "vm:9004" },
+    });
+    const run = runbookRunSchema.parse(await start.json());
+    expect(run.steps[3]?.blocked).toMatch(/host commands are off/);
+    const base = `/api/runbooks/runs/${enc(run.id)}`;
+    // Skip the three steps before the command step, so it is the next one.
+    for (const step of [0, 1, 2]) {
+      const skipped = await callOn(off, op, "POST", `${base}/skip`, { step, reason: "not needed" });
+      expect(skipped.status).toBe(200);
+    }
+    const view = runbookViewSchema.parse(
+      await (await callOn(off, op, "GET", `/api/runbooks/get?id=${enc(RUNBOOK)}`)).json(),
+    );
+    expect(view.hostCommands).toBe("off");
+    const res = await callOn(off, op, "POST", `${base}/step`, { step: 3, confirm: true });
+    expect(res.status).toBe(422);
+    expect(JSON.stringify(await res.json())).toMatch(/host commands are off/);
+    const plans = await off.app.request("/api/plans", {
+      headers: { cookie: `ip_session=${op.cookie}` },
+    });
+    const body = (await plans.json()) as { plans: { action: string }[] };
+    expect(body.plans.filter((p) => p.action === "host.command")).toEqual([]);
   });
 
   it("lists runs and shows the finished run on the Timeline", async () => {

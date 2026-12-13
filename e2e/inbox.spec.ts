@@ -19,12 +19,11 @@ async function signIn(page: Page): Promise<void> {
 const failedRow = (page: Page) =>
   page.locator('a[href="/inbox/backup.verification-failed%3Avm%3A9002"]');
 
-/** A `datetime-local` value for tomorrow at 09:00 local time. */
-function tomorrowAtNine(): string {
-  const d = new Date(Date.now() + 86_400_000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T09:00`;
-}
+const DAY_MS = 86_400_000;
+
+/** The newest audit row of a snooze. */
+const snoozeAuditRow = (page: Page) =>
+  page.getByRole("row").filter({ hasText: "inbox.snooze" }).first();
 
 test.describe("inbox", () => {
   test("/ lands on the Inbox: count in the top bar, ranked groups, Quiet panel", async ({
@@ -70,7 +69,11 @@ test.describe("inbox", () => {
     await expect(form.getByText("Choose when the snooze ends.")).toBeVisible();
 
     await form.getByLabel("Reason").fill("Waiting for the maintenance window");
-    await form.getByLabel("Snooze until").fill(tomorrowAtNine());
+    await form.getByRole("button", { name: "24 hours" }).click();
+    await expect(form.getByTestId("snooze-until")).toContainText(
+      /^Until \w{3} \d{1,2} \w{3}, \d{2}:\d{2}$/,
+    );
+    const before = Date.now();
     await form.getByRole("button", { name: "Confirm" }).click();
 
     // The item leaves its group and the list returns to the Quiet panel.
@@ -84,8 +87,64 @@ test.describe("inbox", () => {
     const hidden = page.getByRole("region", { name: "Snoozed and dismissed" });
     await expect(hidden.getByText(/newest backup failed verification/)).toBeVisible();
     await expect(hidden.getByText(/Snoozed until/)).toBeVisible();
+
+    // The item and the audit log carry the same end time: 24 hours from the click.
+    const after = Date.now();
+    const itemId = "backup.verification-failed:vm:9002";
+    const item = await (await page.request.get(`/api/inbox/${encodeURIComponent(itemId)}`)).json();
+    const until = new Date(item.disposition.until).getTime();
+    expect(until).toBeGreaterThanOrEqual(before + DAY_MS - 60_000);
+    expect(until).toBeLessThanOrEqual(after + DAY_MS + 60_000);
+    await page.goto("/audit");
+    await expect(snoozeAuditRow(page)).toBeVisible();
+    const audit = await (await page.request.get("/api/audit?limit=200")).json();
+    const entry = audit.entries.find((e: { tool: string }) => e.tool === "inbox.snooze");
+    expect(entry.args).toMatchObject({
+      itemId,
+      reason: "Waiting for the maintenance window",
+      until: item.disposition.until,
+    });
+    await page.goto("/inbox");
+    await page.getByRole("button", { name: "Show" }).click();
     await hidden.getByRole("button", { name: /^Undo .*newest backup failed verification/ }).click();
 
+    await expect(failedRow(page)).toBeVisible();
+  });
+
+  test("snooze with the picker: a calendar day and a time set the end time", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page);
+    await failedRow(page).click();
+    await page.getByRole("button", { name: "Snooze" }).click();
+    const form = page.getByRole("form", { name: "Snooze" });
+    await form.getByLabel("Reason").fill("Picked a day");
+    await expect(form.locator('input[type="datetime-local"]')).toHaveCount(0);
+
+    // Two days ahead, in the month the calendar opens on or the next one.
+    const target = new Date(Date.now() + 2 * DAY_MS);
+    await form.getByRole("button", { name: "Pick a time" }).click();
+    const picker = page.getByRole("dialog", { name: "Pick a time" });
+    await picker.getByLabel("Time").fill("14:30");
+    if (target.getDate() < 3) {
+      await picker.getByRole("button", { name: /next month/i }).click();
+    }
+    await picker
+      .getByRole("button", {
+        name: new RegExp(
+          `${target.toLocaleString("en-US", { month: "long" })} ${target.getDate()}(st|nd|rd|th)?,`,
+        ),
+      })
+      .click();
+    await picker.getByRole("button", { name: "Set" }).click();
+    await expect(picker).toBeHidden();
+    await expect(form.getByTestId("snooze-until")).toContainText(/, 14:30$/);
+    await form.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(failedRow(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Show" }).click();
+    const hidden = page.getByRole("region", { name: "Snoozed and dismissed" });
+    await expect(hidden.getByText(/Snoozed until/)).toBeVisible();
+    await hidden.getByRole("button", { name: /^Undo .*newest backup failed verification/ }).click();
     await expect(failedRow(page)).toBeVisible();
   });
 

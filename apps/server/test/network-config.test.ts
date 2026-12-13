@@ -20,6 +20,7 @@ const base: Env = {
   IP_OIDC_OPERATOR_GROUP: "ops",
   IP_HYPERVISOR: "fake",
 };
+const clock = () => new Date("2026-12-12T00:00:00Z");
 const FILE = "/etc/infra-plane/network.json";
 const withFile = (body: unknown, env: Env = {}) =>
   loadConfig({ ...base, IP_NETWORK_FILE: FILE, ...env }, () => JSON.stringify(body));
@@ -104,14 +105,25 @@ describe("network configuration", () => {
     expect(problemsOf({ declarations: "x" })).toMatch(/at least one proxy or one dns/);
   });
 
-  it("needs a host-access entity for the ssh transport", () => {
+  it("needs a host for the ssh transport, and leaves the host-access lookup to each call", () => {
     const ssh = { ...traefik, transport: "ssh" };
     expect(problemsOf({ declarations: "x", proxies: [ssh] })).toMatch(
       /host is required for transport ssh/,
     );
-    expect(problemsOf({ declarations: "x", proxies: [{ ...ssh, host: "node:pve1" }] })).toMatch(
-      /host node:pve1 is not a target of the host hygiene file/,
-    );
+    // Spec 105 R5: a host that is not in the hosts file is no longer refused at start-up.
+    expect(
+      withFile({ declarations: "x", proxies: [{ ...ssh, host: "node:pve1" }] }).network,
+    ).not.toBeNull();
+  });
+
+  it("refuses an ssh proxy at start-up when there is no host access service (spec 105 R6)", () => {
+    const config = withFile({
+      declarations: "x",
+      proxies: [{ ...traefik, transport: "ssh", host: "node:pve1" }],
+    });
+    expect(() =>
+      buildNetworkWiring(config, { store: createMemoryStore(), clock, catalog: () => undefined }),
+    ).toThrow(/docs\/proxy-routes\.md/);
   });
 
   it("refuses a fake adapter in production", () => {
@@ -131,7 +143,6 @@ describe("network configuration", () => {
 });
 
 describe("network wiring", () => {
-  const clock = () => new Date("2026-12-12T00:00:00Z");
   it("builds nothing without configuration", () => {
     expect(
       buildNetworkWiring(loadConfig(base), {

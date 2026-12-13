@@ -98,7 +98,7 @@ export function BackupSkipCard({
           </p>
         ) : null}
         {list.entries.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

@@ -79,7 +79,17 @@ params:
   name: "{{snapshot}}"
 \`\`\`
 
-## 4. A step that cannot run
+## 4. Check the host
+
+This runs a shell command on the VM as its runbook account. Even a read like this is a plan: the
+page shows the host, the account and the exact text, and nothing runs until the plan is approved.
+(The demo's fake host has a runbook account on this VM and answers with a fixed line.)
+
+\`\`\`infra-plane-sh host={{entity}} title="Check uptime" timeout=30
+uptime
+\`\`\`
+
+## 5. A step that cannot run
 
 \`\`\`infra-plane tool=not_a_tool title="Unknown tool"
 a: 1

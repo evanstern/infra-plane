@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ReportsSection } from "~/components/reports/reports-section";
 import { RunbooksSection } from "~/components/runbooks/runbooks-section";
 import { SchedulesSection } from "~/components/schedules/schedules-section";
@@ -99,6 +99,31 @@ export function HydrateFallback() {
   );
 }
 
+/** The page's in-page sections, with the anchors the section nav and the command bar link to. */
+const AGENT_SECTIONS = [
+  { id: "runs", label: "Runs" },
+  { id: "schedules", label: "Schedules" },
+  { id: "reports", label: "Reports" },
+] as const;
+
+/**
+ * Deep links (spec 100 D3): `#runs`, `#schedules` and `#reports` scroll to the section and move
+ * focus to its heading, after the load and on every later hash change. `?new=schedule` lands on
+ * the Schedules section, whose form it opens.
+ */
+function useSectionFocus() {
+  const { hash, search, key } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` re-runs this for a repeated link.
+  useEffect(() => {
+    const fromHash = AGENT_SECTIONS.find((s) => `#${s.id}` === hash)?.id;
+    const id =
+      fromHash ?? (new URLSearchParams(search).get("new") === "schedule" ? "schedules" : null);
+    if (!id) return;
+    document.getElementById(id)?.scrollIntoView?.({ block: "start" });
+    document.getElementById(`${id}-heading`)?.focus({ preventScroll: true });
+  }, [hash, search, key]);
+}
+
 export default function AgentsPage({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
   return <AgentsView loaderData={loaderData} />;
@@ -109,46 +134,67 @@ function AgentsView({
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
+  useSectionFocus();
   return (
     <section className="space-y-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Agents</h1>
-        <Link
-          to="/agent-keys"
-          className="text-sm text-fg-accent underline-offset-2 hover:underline"
-        >
-          Agent keys
-        </Link>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-2xl font-semibold">Agents</h1>
+          <Link
+            to="/agent-keys"
+            className="text-sm text-fg-accent underline-offset-2 hover:underline"
+          >
+            Agent keys
+          </Link>
+        </div>
+        <p data-slot="agents-subtitle" className="text-sm text-fg-muted">
+          Agent runs, schedules and reports
+        </p>
+        <nav aria-label="Agents sections" data-slot="agents-section-nav" className="flex gap-4">
+          {AGENT_SECTIONS.map((s) => (
+            <Link
+              key={s.id}
+              to={{ hash: `#${s.id}` }}
+              className="text-sm font-medium text-fg-accent underline-offset-2 hover:underline"
+            >
+              {s.label}
+            </Link>
+          ))}
+        </nav>
       </div>
-      {loaderData.runs ? (
-        <RunsSection initial={loaderData.runs} />
-      ) : (
-        <section aria-labelledby="runs-heading" className="space-y-2">
-          <h2 id="runs-heading" className="text-lg font-semibold">
-            Runs
-          </h2>
-          <p data-slot="runs-unavailable" className="text-sm text-fg-muted">
-            Runs could not be loaded. Reload the page to try again.
-          </p>
-        </section>
-      )}
-      {loaderData.schedules ? (
-        <SchedulesSection initial={loaderData.schedules} />
-      ) : (
-        <section aria-labelledby="schedules-heading" className="space-y-2">
-          <h2 id="schedules-heading" className="text-lg font-semibold">
-            Schedules
-          </h2>
-          <p data-slot="schedules-unavailable" className="text-sm text-fg-muted">
-            Schedules could not be loaded. Reload the page to try again.
-          </p>
-        </section>
-      )}
+      <div id="runs" className="scroll-mt-4">
+        {loaderData.runs ? (
+          <RunsSection initial={loaderData.runs} />
+        ) : (
+          <section aria-labelledby="runs-heading" className="space-y-2">
+            <h2 id="runs-heading" tabIndex={-1} className="text-lg font-semibold">
+              Runs
+            </h2>
+            <p data-slot="runs-unavailable" className="text-sm text-fg-muted">
+              Runs could not be loaded. Reload the page to try again.
+            </p>
+          </section>
+        )}
+      </div>
+      <div id="schedules" className="scroll-mt-4">
+        {loaderData.schedules ? (
+          <SchedulesSection initial={loaderData.schedules} />
+        ) : (
+          <section aria-labelledby="schedules-heading" className="space-y-2">
+            <h2 id="schedules-heading" tabIndex={-1} className="text-lg font-semibold">
+              Schedules
+            </h2>
+            <p data-slot="schedules-unavailable" className="text-sm text-fg-muted">
+              Schedules could not be loaded. Reload the page to try again.
+            </p>
+          </section>
+        )}
+      </div>
       {loaderData.runbooks ? (
         <RunbooksSection initial={loaderData.runbooks} />
       ) : (
         <section aria-labelledby="runbooks-heading" className="space-y-2">
-          <h2 id="runbooks-heading" className="text-lg font-semibold">
+          <h2 id="runbooks-heading" tabIndex={-1} className="text-lg font-semibold">
             Runbooks
           </h2>
           <p data-slot="runbooks-unavailable" className="text-sm text-fg-muted">
@@ -156,18 +202,20 @@ function AgentsView({
           </p>
         </section>
       )}
-      {loaderData.reports ? (
-        <ReportsSection initial={loaderData.reports} />
-      ) : (
-        <section aria-labelledby="reports-heading" className="space-y-2">
-          <h2 id="reports-heading" className="text-lg font-semibold">
-            Reports
-          </h2>
-          <p data-slot="reports-unavailable" className="text-sm text-fg-muted">
-            Reports could not be loaded. Reload the page to try again.
-          </p>
-        </section>
-      )}
+      <div id="reports" className="scroll-mt-4">
+        {loaderData.reports ? (
+          <ReportsSection initial={loaderData.reports} />
+        ) : (
+          <section aria-labelledby="reports-heading" className="space-y-2">
+            <h2 id="reports-heading" tabIndex={-1} className="text-lg font-semibold">
+              Reports
+            </h2>
+            <p data-slot="reports-unavailable" className="text-sm text-fg-muted">
+              Reports could not be loaded. Reload the page to try again.
+            </p>
+          </section>
+        )}
+      </div>
     </section>
   );
 }
@@ -218,7 +266,7 @@ function RunsSection({ initial }: { initial: RunsData }) {
 
   return (
     <section aria-labelledby="runs-heading" className="space-y-4">
-      <h2 id="runs-heading" className="text-lg font-semibold">
+      <h2 id="runs-heading" tabIndex={-1} className="text-lg font-semibold">
         Runs
       </h2>
 

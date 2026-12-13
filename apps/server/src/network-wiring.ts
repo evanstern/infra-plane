@@ -14,9 +14,12 @@ import {
   createNetworkReadJob,
   createNetworkService,
   type DeclarationsText,
+  type HostAccessService,
+  isHostKeyNotAvailable,
   type JobKind,
   type ManagedDirTransport,
   type NetworkDnsInstance,
+  NetworkError,
   type NetworkGateOptions,
   type NetworkProxyInstance,
   type NetworkService,
@@ -25,7 +28,11 @@ import {
 } from "@infra-plane/core";
 import { createDemoDns, DEMO_RECORDS } from "@infra-plane/dns-fake";
 import { createPiholeDns } from "@infra-plane/dns-pihole";
-import { createSshManagedDir, resolveIdentity } from "@infra-plane/host-ssh";
+import {
+  createSshManagedDir,
+  resolveIdentity,
+  type SshFileTargetConfig,
+} from "@infra-plane/host-ssh";
 import { createDemoProxy, DEMO_ROUTES } from "@infra-plane/proxy-fake";
 import { createLocalTransport, createTraefikFileProxy } from "@infra-plane/proxy-traefik-file";
 import type {
@@ -35,6 +42,7 @@ import type {
   NetworkDnsEntry,
   NetworkProxyEntry,
 } from "./config.js";
+import { knownOf } from "./host-wiring.js";
 
 export interface NetworkWiringOptions {
   readonly store: RecordStorePort;
@@ -45,6 +53,8 @@ export interface NetworkWiringOptions {
   readonly env?: Env;
   /** Test seam: how a file is read. Default: node:fs. */
   readonly readFile?: (path: string) => string;
+  /** The host access service (spec 105): an ssh transport resolves its host through it per call. */
+  readonly hostAccess?: HostAccessService;
 }
 
 export interface NetworkWiring {
@@ -213,30 +223,50 @@ export const buildTargetResolver = (
 
 const sshTransport = (
   entry: NetworkProxyEntry,
-  config: Config,
   options: NetworkWiringOptions,
 ): ManagedDirTransport => {
-  const hygiene = config.hygiene;
-  const target =
-    hygiene?.source === "file" ? hygiene.targets.find((t) => t.entity === entry.host) : undefined;
-  if (!target) {
+  const hostAccess = options.hostAccess;
+  if (!hostAccess) {
     throw new Error(
-      `proxy ${entry.id}: host ${entry.host ?? ""} is not a host-access entity (see docs/proxy-routes.md)`,
+      `proxy ${entry.id}: transport ssh needs host access (IP_HYGIENE=ssh); see docs/proxy-routes.md`,
     );
   }
-  const env = options.env ?? process.env;
-  const key = env[target.identityEnv];
-  if (key === undefined || key === "") {
-    throw new Error(`proxy ${entry.id}: credential variable ${target.identityEnv} is not set`);
-  }
+  const host = entry.host ?? "";
+  // Resolved on every session: a changed address, account or key applies to the next call, and a
+  // host or key that is missing fails this proxy's call only. Messages carry names, never keys.
+  const target = async (): Promise<SshFileTargetConfig> => {
+    const t = (await hostAccess.targets()).find((x) => x.entity === host);
+    if (!t) {
+      throw new NetworkError(
+        "refused",
+        `proxy ${entry.id}: host ${host} is not a host-access entity (see docs/proxy-routes.md)`,
+      );
+    }
+    return {
+      address: t.address,
+      port: t.port,
+      user: t.hygiene.user,
+      privateKey: () => {
+        try {
+          return resolveIdentity(hostAccess.readKey(t.hygiene.keyRef));
+        } catch (e) {
+          if (isHostKeyNotAvailable(e)) {
+            throw new NetworkError(
+              "refused",
+              `proxy ${entry.id}: the key of host ${host} is not available (variable ${e.keyName})`,
+            );
+          }
+          throw new NetworkError(
+            "refused",
+            `proxy ${entry.id}: the key of host ${host} is unusable`,
+          );
+        }
+      },
+      ...knownOf(t),
+    };
+  };
   return createSshManagedDir({
-    target: {
-      address: target.address,
-      port: target.port,
-      user: target.user,
-      privateKey: resolveIdentity(key),
-      knownHostsPath: target.knownHostsPath,
-    },
+    target,
     dir: entry.dir ?? "",
     prefix: entry.prefix,
     ...(options.readFile ? { readFile: options.readFile } : {}),
@@ -244,17 +274,13 @@ const sshTransport = (
   });
 };
 
-const proxyOf = (
-  entry: NetworkProxyEntry,
-  config: Config,
-  options: NetworkWiringOptions,
-): NetworkProxyInstance => {
+const proxyOf = (entry: NetworkProxyEntry, options: NetworkWiringOptions): NetworkProxyInstance => {
   if (entry.adapter === "fake") {
     return { port: createDemoProxy(entry.id), service: entry.service ?? null };
   }
   const transport =
     entry.transport === "ssh"
-      ? sshTransport(entry, config, options)
+      ? sshTransport(entry, options)
       : createLocalTransport({ dir: entry.dir ?? "", prefix: entry.prefix });
   return {
     port: createTraefikFileProxy({ id: entry.id, transport, prefix: entry.prefix }),
@@ -289,7 +315,15 @@ export const buildNetworkWiring = (
       revision: "demo",
     });
   } else {
-    proxies = nc.proxies.map((e) => proxyOf(e, config, options));
+    if (
+      nc.proxies.some((e) => e.transport === "ssh") &&
+      (!options.hostAccess || config.hygiene?.source === "fake")
+    ) {
+      throw new Error(
+        "a proxy with transport ssh needs host access (IP_HYGIENE=ssh); see docs/proxy-routes.md",
+      );
+    }
+    proxies = nc.proxies.map((e) => proxyOf(e, options));
     dns = nc.dns.map((e) => dnsOf(e, managedOf(e.id), env, readFile));
     declarations = fileDeclarations(nc.declarations, readFile);
   }
