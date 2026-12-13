@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T09:19:25Z'
+updated_date: '2026-12-13T18:01:47Z'
 labels:
   - placeholder
   - roadmap
@@ -44,6 +44,8 @@ Product design (TASK-96): Lives on the plan page (the raw change always in view)
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Semconv pinned v1.37.0 (not verified live: opentelemetry.io blocked from the container). T006 findings in spec 123 notes: approve already bound to planVersion (stale-version 409); added stored-plan labels, inbox raw-change evidence, 'Written by the agent' on agent runs. Extra: audit_export_reset, backfill setting (default false).
+
+2026-12-13 17:45Z Evan picked OTLP push plus a file download, and turns and plans with no text by default; both match PR 144. ADR-0111 Accepted in the wave-5 close-out.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

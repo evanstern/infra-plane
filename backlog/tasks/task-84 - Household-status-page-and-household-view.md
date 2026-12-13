@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T08:23:11Z'
+updated_date: '2026-12-13T18:01:47Z'
 labels:
   - roadmap
   - slice
@@ -61,4 +61,6 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5 (e2e fix
 Local e2e: e2e/household-status.spec.ts 3/3 pass against the native demo stack; pnpm check 352/352.
 
 CI e2e fix (inline, one line, by the orchestrator): e2e/shell.spec.ts user-menu list now includes 'Household status'. shell + household specs 47/47 locally.
+
+2026-12-13 17:43Z Evan answered the three W5-OC-1 cards: Same sign-in, household role; Up, slow or down, plus your notes; Ones you mark for household. All match ADR-0126 and spec 133 as merged (PR 140). W5-OC-2 (real household members in prod) awaits his go-ahead.
 <!-- SECTION:NOTES:END -->

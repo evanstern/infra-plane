@@ -3,7 +3,7 @@
 number: 0111
 title: Audit spans are a projection of the audit log, exported as OpenTelemetry GenAI spans
 date: 2026-12-13
-status: Proposed
+status: Accepted
 tags: [audit, observability, opentelemetry, approvals]
 ---
 
@@ -94,3 +94,7 @@ summary of it.
 - ADR-0005, ADR-0009, ADR-0043, ADR-0080, ADR-0085, ADR-0115
 - `specs/123-audit-spans/`, `docs/audit-export.md`
 - OpenTelemetry semantic conventions for generative AI: gen-ai-agent-spans and gen-ai-spans
+
+## Operator decision
+
+Accepted 2026-12-13 17:45Z. Evan picked "OTLP push, plus a file download" for the destination and "Turns and plans, no text by default" for span content, which is what this ADR describes.
