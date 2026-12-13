@@ -48,3 +48,13 @@ missing.
    that right allows.
 2. Without that right the panel shows updates as unknown and names the missing right.
 3. Disks and firewall still show when the updates read is refused.
+
+## Deviations
+
+- **D6. Only Forbidden carries a reason.** The core keeps a part's reason only for a `Forbidden`
+  `PortError` with a message, so transport detail from `Unreachable` errors stays out of check
+  details; other codes keep `(<code>)`.
+- **D7. Bad token is not a missing right.** A 401 also maps to `Forbidden` in the client; the
+  adapter names `Sys.Modify` only for a 403 permission check, so a bad token is not misreported.
+- **D8. ADR-0093 left as accepted.** Its line on read-token rights says `Sys.Audit` only. That is a
+  measured-fact error, not a changed decision; this spec and the guide carry the correction.

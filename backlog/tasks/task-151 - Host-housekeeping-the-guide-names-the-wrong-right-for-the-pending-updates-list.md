@@ -3,11 +3,11 @@ id: TASK-151
 title: >-
   Host housekeeping: the guide names the wrong right for the pending updates
   list
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-13T03:55:00Z'
-updated_date: '2026-12-13T06:00:49Z'
+updated_date: '2026-12-13T06:01:13Z'
 labels:
   - docs
 dependencies: []
@@ -32,4 +32,12 @@ docs/host-housekeeping.md says Sys.Audit on /nodes lists pending updates. A real
 
 <!-- SECTION:NOTES:BEGIN -->
 Lane C wave 5. Spec 128 (specs/128-housekeeping-updates-right). Branch claude/project-thread-ke5s57.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The Proxmox adapter names Sys.Modify on /nodes/<node> when the pending-updates read is refused; the core shows that reason on the updates check and the node panel shows updates as unknown with it, beside disks and firewall. docs/host-housekeeping.md corrected. Spec 128.
+<!-- SECTION:FINAL_SUMMARY:END -->
