@@ -16,7 +16,7 @@ export const listBackups = defineOperation({
   id: "list_backups",
   description:
     "Lists backup state per subject (VMs and declared services): flags such as no-backup, " +
-    "overdue, verification-failed, size-drop, unproven and proof-stale, the newest backups, " +
+    "overdue, unscheduled (no enabled backup job covers a VM), verification-failed, size-drop, unproven and proof-stale, the newest backups, " +
     "restore-proof age, and each backup source's reachability. Flagged subjects come first. " +
     "Set flaggedOnly to list only subjects that carry a flag.",
   input: z.object({
