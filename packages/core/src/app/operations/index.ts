@@ -117,6 +117,10 @@ export {
   OPEN_RUNBOOK_CHANGE_OPERATION_ID,
   UNDO_CAPTURE_OPERATION_ID,
 } from "./knowledge.js";
+export * from "./wikis.js";
+
+import { wikiOperations } from "./wikis.js";
+
 export * from "./knowledge-search.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
@@ -248,5 +252,6 @@ export const operationRegistry = createRegistry([
   ...uiOperations,
   ...runbookOperations,
   ...docsOperations,
+  ...wikiOperations,
   ...knowledgeOperations,
 ]);

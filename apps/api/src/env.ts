@@ -57,6 +57,7 @@ import type {
   VmProposer,
   VmResourcesService,
   VmTranscodesService,
+  WikiConfigService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -106,6 +107,8 @@ export interface ApiServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** Wiki settings (spec 121); the server always builds it. */
+  readonly wikiConfig?: WikiConfigService;
   /** The backup skip list (spec 081); the server always builds it. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
