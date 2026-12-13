@@ -1,5 +1,6 @@
 // Hypervisor port — see specs/001-vm-lifecycle/contracts/hypervisor-port.md.
 // Adapters throw only PortError with codes Unreachable | NotFound | Forbidden | Conflict | Invalid.
+import type { IssuedCredential } from "./credential-broker.js";
 
 export interface VmRef {
   readonly node: string;
@@ -289,6 +290,15 @@ export type PrecheckResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: string };
 
+/**
+ * Options every write call takes (spec 115): a short-lived credential for this one call. When
+ * present the adapter authenticates the call with it instead of its configured token; when absent
+ * it behaves exactly as before.
+ */
+export interface HypervisorWriteOptions {
+  readonly credential?: IssuedCredential;
+}
+
 export interface HypervisorPort {
   capabilities(): HypervisorCapabilities;
   listNodes(): Promise<HvNode[]>;
@@ -300,27 +310,30 @@ export interface HypervisorPort {
   listSnapshots(ref: VmRef): Promise<Snapshot[]>;
   /** Per-target support check at plan time: lock, storage support, memory-state blockers, name rules. */
   precheck(ref: VmRef, action: HypervisorAction): Promise<PrecheckResult>;
-  start(ref: VmRef): Promise<TaskRef>;
+  start(ref: VmRef, opts?: HypervisorWriteOptions): Promise<TaskRef>;
   /** Graceful only. MUST NOT force-stop (FR-015). */
-  shutdown(ref: VmRef, opts: { timeoutSec?: number }): Promise<TaskRef>;
-  reboot(ref: VmRef, opts: { timeoutSec?: number }): Promise<TaskRef>;
+  shutdown(ref: VmRef, opts: { timeoutSec?: number } & HypervisorWriteOptions): Promise<TaskRef>;
+  reboot(ref: VmRef, opts: { timeoutSec?: number } & HypervisorWriteOptions): Promise<TaskRef>;
   createSnapshot(
     ref: VmRef,
-    opts: { name: string; description: string; includeMemory: boolean },
+    opts: { name: string; description: string; includeMemory: boolean } & HypervisorWriteOptions,
   ): Promise<TaskRef>;
   /** MUST NOT start the VM afterwards; a snapshot with memory state resumes running by design. */
-  rollback(ref: VmRef, opts: { name: string }): Promise<TaskRef>;
+  rollback(ref: VmRef, opts: { name: string } & HypervisorWriteOptions): Promise<TaskRef>;
   /**
    * Deletes one snapshot of the VM (spec 050). The precheck refuses an unknown name, a locked VM
    * and the hypervisor's "current" pseudo-entry; a snapshot the hypervisor will not delete (for
    * example one with children, where it refuses) ends the task failed. Throws Invalid when
    * capabilities().snapshots.delete is false.
    */
-  deleteSnapshot(ref: VmRef, opts: { name: string }): Promise<TaskRef>;
+  deleteSnapshot(ref: VmRef, opts: { name: string } & HypervisorWriteOptions): Promise<TaskRef>;
   /** Empty when capabilities().backups.list is false. */
   listBackups(): Promise<HypervisorBackup[]>;
   /** Throws Invalid when capabilities().backups.create is false. */
-  backup(ref: VmRef, opts: { storage: string; mode: "snapshot" }): Promise<TaskRef>;
+  backup(
+    ref: VmRef,
+    opts: { storage: string; mode: "snapshot" } & HypervisorWriteOptions,
+  ): Promise<TaskRef>;
   taskStatus(task: TaskRef): Promise<TaskState>;
   taskLog(task: TaskRef, opts: { fromLine: number }): Promise<TaskLogPage>;
   /**
@@ -338,7 +351,12 @@ export interface HypervisorPort {
    * Present when capabilities().resizeDisk. Grow only, to an absolute size: Invalid when the size
    * is not larger than the current one, NotFound for an unknown disk.
    */
-  resizeDisk?(ref: VmRef, disk: string, newSizeGiB: number): Promise<TaskRef>;
+  resizeDisk?(
+    ref: VmRef,
+    disk: string,
+    newSizeGiB: number,
+    opts?: HypervisorWriteOptions,
+  ): Promise<TaskRef>;
   /**
    * Present when capabilities().console. Signs in and prepares a session (Forbidden when the
    * console credential is refused, Conflict when the VM is not running); the handle holds every

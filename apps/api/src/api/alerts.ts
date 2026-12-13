@@ -91,7 +91,12 @@ export const alertsMachineRoutes = (): Hono<ApiEnv> => {
       throw err;
     }
     if (!ok) {
-      await audit.record({ ...base, outcome: "refused", reason: "bad sender token" });
+      await audit.record({
+        kind: "change",
+        ...base,
+        outcome: "refused",
+        reason: "bad sender token",
+      });
       return sendError(c, "alerts.bad_token");
     }
     if (overLimit(sender, clock().getTime())) return sendError(c, "alerts.rate_limited");
@@ -106,6 +111,7 @@ export const alertsMachineRoutes = (): Hono<ApiEnv> => {
     try {
       const accepted = await alerts.ingest(sender, body);
       await audit.record({
+        kind: "change",
         ...base,
         args: { accepted: accepted.accepted.length },
         outcome: "succeeded",
@@ -113,7 +119,7 @@ export const alertsMachineRoutes = (): Hono<ApiEnv> => {
       return c.json(accepted, 202);
     } catch (err) {
       if (isAlertsError(err)) {
-        await audit.record({ ...base, outcome: "refused", reason: err.message });
+        await audit.record({ kind: "change", ...base, outcome: "refused", reason: err.message });
         return sendError(c, err.code, err.message);
       }
       throw err;
@@ -137,14 +143,19 @@ export const alertsMachineRoutes = (): Hono<ApiEnv> => {
       target.sender !== null &&
       alerts.authenticate(target.sender, bearerOf(c.req.header("authorization")));
     if (!ok) {
-      await audit.record({ ...base, outcome: "refused", reason: "bad heartbeat token" });
+      await audit.record({
+        kind: "change",
+        ...base,
+        outcome: "refused",
+        reason: "bad heartbeat token",
+      });
       return sendError(c, "alerts.bad_token");
     }
     if (overLimit(target.sender as string, clock().getTime())) {
       return sendError(c, "alerts.rate_limited");
     }
     await detectors.ping(name);
-    await audit.record({ ...base, outcome: "succeeded" });
+    await audit.record({ kind: "change", ...base, outcome: "succeeded" });
     return c.body(null, 204);
   });
 

@@ -12,6 +12,7 @@ export * from "./backups.js";
 export * from "./capture.js";
 export * from "./catalog.js";
 export * from "./coverage.js";
+export * from "./credentials.js";
 export * from "./dependencies.js";
 export * from "./deploys.js";
 export * from "./display.js";

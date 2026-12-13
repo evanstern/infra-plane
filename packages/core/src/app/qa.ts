@@ -66,6 +66,7 @@ import {
 } from "./operations/index.js";
 import type { AnyOperation, DisplayRequest, DisplaySource } from "./operations/types.js";
 import { buildPlanDisplays, type CreatedPlan } from "./plan-display.js";
+import { buildCapabilitiesChunk } from "./qa-capabilities.js";
 import { answerFreshness, type FreshnessEntry, storeFreshness } from "./qa-freshness.js";
 import {
   JUDGE_CONCURRENCY,
@@ -79,9 +80,21 @@ import {
   type PriorTurn,
   type PromptChunk,
 } from "./qa-prompts.js";
-import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
+import {
+  createFetchCache,
+  type FetchCache,
+  type QueryChunk,
+  runQuery,
+  withDeadline,
+} from "./qa-query.js";
+
+/** How long a resolved entity-name list is kept (spec 091). */
+export const ENTITY_NAMES_TTL_MS = 60_000;
+
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 import {
+  NOT_ALLOWED_ON_VIEW,
+  proposedFromSentence,
   rereadPlanChunks,
   runToolPhase,
   type StoredToolResult,
@@ -199,6 +212,12 @@ export interface QaOptions {
   readonly judgeMaxTokens?: number;
   readonly cache?: FetchCache;
   /**
+   * Names of the things the estate knows (VM, node, host, service and stack names), for entity-aware
+   * retrieval (spec 091). A throw, or no answer within `sourceDeadlineMs`, counts as no names. The
+   * list is cached for `ENTITY_NAMES_TTL_MS`.
+   */
+  readonly entityNames?: () => Promise<readonly string[]>;
+  /**
    * Called once when the background level-3 judge stops on an error. Carries the answer id and a
    * port error code (or "unknown"), never question, sentence or chunk text. A throwing hook is
    * ignored.
@@ -290,12 +309,41 @@ export const citationView = (h: HandleEntry, c: CitationEntry): CitationView => 
   level3Reason: c.level3Reason ?? null,
 });
 
+/** Steps the view refused, as short uncited lines for the answer prompt (spec 092). */
+const refusedLines = (steps: readonly ToolStepView[]): string[] =>
+  steps
+    .filter((s) => s.state === "refused" && s.summary === NOT_ALLOWED_ON_VIEW)
+    .map((s) => {
+      const action = (s.arguments as { action?: unknown } | null)?.action;
+      if (s.operation === "plan_change" && typeof action === "string") {
+        const kind = action.slice(0, 40);
+        return `plan_change ${kind}: ${NOT_ALLOWED_ON_VIEW}. ${proposedFromSentence(kind)}`;
+      }
+      return `${s.operation}: ${NOT_ALLOWED_ON_VIEW}`;
+    });
+
 const viewNoteOf = (p: AssistProfile): string =>
   p.limit ? `${p.preamble} ${p.limit}` : p.preamble;
 
 export const createQa = (opts: QaOptions): Qa => {
   const { store, clock } = opts;
   const cache = opts.cache ?? createFetchCache(clock);
+  let namesCache: { names: readonly string[]; at: number } | null = null;
+  // Entity names for retrieval (spec 091): cached, and never a reason to fail the turn.
+  const entityNames = async (): Promise<readonly string[]> => {
+    const read = opts.entityNames;
+    if (!read) return [];
+    const now = clock().getTime();
+    if (namesCache && now - namesCache.at < ENTITY_NAMES_TTL_MS) return namesCache.names;
+    let names: readonly string[] = [];
+    try {
+      names = await withDeadline(read, opts.sourceDeadlineMs);
+    } catch {
+      names = [];
+    }
+    namesCache = { names, at: now };
+    return names;
+  };
   const answerDeadlineMs = opts.answerDeadlineMs ?? ANSWER_DEADLINE_MS;
   const judgeDeadlineMs = opts.judgeDeadlineMs ?? JUDGE_DEADLINE_MS;
   const inflight = new Set<Promise<unknown>>();
@@ -589,6 +637,7 @@ export const createQa = (opts: QaOptions): Qa => {
           deadlineMs: opts.sourceDeadlineMs,
           clock,
           cache,
+          entityNames: await entityNames(),
         },
         rec.question,
       );
@@ -609,6 +658,8 @@ export const createQa = (opts: QaOptions): Qa => {
       // The view's ids, read again now through the services (spec 042 decision 5). They become
       // live chunks after the tool results, so the tool phase's handle numbering holds.
       let contextChunks: readonly ToolChunk[] = [];
+      // Spec 094: what this turn's tools can do, as a live source after the context chunks.
+      let capabilitiesChunks: readonly ToolChunk[] = [];
       if (c.profile && c.context && opts.tools) {
         contextChunks = await readContextChunks(
           c.profile,
@@ -644,6 +695,8 @@ export const createQa = (opts: QaOptions): Qa => {
               ),
               ...ext,
             ];
+        const capabilities = buildCapabilitiesChunk({ profile: c.profile, operations, clock });
+        if (capabilities) capabilitiesChunks = [capabilities];
         if (operations.length > 0) {
           toolPhaseStart = clock();
           priorSources = displaySourcesOf(
@@ -730,7 +783,13 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         // Tool results first: they take the live reserve before retrieved live chunks.
-        newChunks: [...toolChunks, ...contextChunks, ...planChunks, ...q.chunks],
+        newChunks: [
+          ...toolChunks,
+          ...contextChunks,
+          ...capabilitiesChunks,
+          ...planChunks,
+          ...q.chunks,
+        ],
         isLive: (n) => n.kind === "live",
         // A live chunk is never a duplicate: a re-read carries a new as-of time.
         sameAs: (h, n) =>
@@ -818,8 +877,15 @@ export const createQa = (opts: QaOptions): Qa => {
         chunks: promptChunks,
         history,
         ...(toolChunks.length > 0 || contextChunks.length > 0 ? { toolOutput: true } : {}),
-        ...(c.profile ? { viewNote: viewNoteOf(c.profile) } : {}),
+        ...(c.profile
+          ? {
+              viewNote: viewNoteOf(c.profile),
+              viewPlanKinds: c.profile.writes.planKinds,
+              refused: refusedLines(toolSteps),
+            }
+          : {}),
         ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
+        ...(capabilitiesChunks.length > 0 ? { capabilities: true } : {}),
       });
 
       const splitter = createSentenceSplitter();

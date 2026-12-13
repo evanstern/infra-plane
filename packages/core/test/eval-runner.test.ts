@@ -14,6 +14,7 @@ const backups = {
   expect: "answer" as const,
   mustCite: ["runbook"],
   mustContain: ["02:00"],
+  mustNotContain: [],
   tags: [],
 };
 const coffee = {
@@ -22,6 +23,7 @@ const coffee = {
   expect: "abstain" as const,
   mustCite: [],
   mustContain: [],
+  mustNotContain: [],
   tags: [],
 };
 const answers = (): readonly string[] => ["Backups run nightly at 02:00 [S1]."];

@@ -42,6 +42,7 @@ import {
   type Coverage,
   type CreatedAgentKey,
   type CreatedAgentRuntime,
+  type CredentialsView,
   captureDraftSchema,
   captureOptionsSchema,
   captureSubmitResponseSchema,
@@ -51,6 +52,7 @@ import {
   coverageSchema,
   createdAgentKeySchema,
   createdAgentRuntimeSchema,
+  credentialsViewSchema,
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
@@ -705,6 +707,8 @@ export interface AuditFilter {
   outcome?: string;
   /** `gateway` shows the MCP gateway's entries only (spec 077). */
   surface?: string;
+  /** `change` or `read` (spec 101); entries written before it existed match neither. */
+  kind?: string;
   cursor?: string | null;
 }
 
@@ -1575,6 +1579,15 @@ export type { SecretInventory };
 export function getSecrets(entity?: string): Promise<SecretInventory> {
   const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
   return request(`/api/secrets${q}`, null, secretInventorySchema);
+}
+
+// ---- Credential broker (spec 115): adapters, root sources by name, and recent credential ids ----
+
+export type { CredentialsView };
+
+/** GET /api/credentials: names, ids and times only; a credential's value is never sent. */
+export function getCredentials(): Promise<CredentialsView> {
+  return request("/api/credentials", null, credentialsViewSchema);
 }
 
 // ---- Deploys (spec 058): history, and the plans a deploy and a rollback make ----

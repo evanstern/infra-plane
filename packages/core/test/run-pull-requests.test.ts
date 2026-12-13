@@ -17,6 +17,7 @@ describe("listRunPullRequests", () => {
       audit.record({
         actor,
         surface: "mcp",
+        kind: "change",
         tool: "forge_open_fix_pr",
         outcome: "succeeded",
         args: { title, kind: "docs" },
@@ -33,6 +34,7 @@ describe("listRunPullRequests", () => {
     await audit.record({
       actor,
       surface: "mcp",
+      kind: "change",
       tool: "forge_open_fix_pr",
       outcome: "allowed",
       args: { title: "Intent", kind: "docs" },

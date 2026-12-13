@@ -3,7 +3,13 @@
 // A capture kind whose port is absent is unavailable: its operation refuses and the web hides it.
 // `IP_FAKE_SOURCE=true` (the demo) wires the fake store and the fake forge change side, with the
 // demo repository `example/infra` holding a demo runbook file.
-import type { AgentPrConfig, ForgeChangeConfig, KnowledgeStorePort } from "@infra-plane/core";
+import {
+  type AgentPrConfig,
+  type CredentialService,
+  type ForgeChangeConfig,
+  type KnowledgeStorePort,
+  withCredentialBroker,
+} from "@infra-plane/core";
 import { DEMO_DECLARED_FILES } from "@infra-plane/desired-fake";
 import { createDemoForgeChange, DEMO_FORGE_REPO } from "@infra-plane/forge-fake";
 import { createGithubChange } from "@infra-plane/forge-github";
@@ -33,10 +39,17 @@ export const buildKnowledgeStore = (config: Config): KnowledgeStorePort | undefi
 };
 
 /** The runbook-change side: the GitHub adapter over IP_CHANGE_REPOS, or the demo forge. */
-export const buildForgeChange = (config: Config): ForgeChangeConfig | undefined => {
+export const buildForgeChange = (
+  config: Config,
+  credentials?: Pick<CredentialService, "issue" | "revoke" | "mints">,
+): ForgeChangeConfig | undefined => {
   if (config.change) {
     return {
-      port: createGithubChange({ baseUrl: config.change.apiUrl, token: config.change.token }),
+      // Spec 115: each pull request opens with a short-lived credential when the broker mints one.
+      port: withCredentialBroker(
+        createGithubChange({ baseUrl: config.change.apiUrl, token: config.change.token }),
+        credentials,
+      ),
       repos: config.change.repos,
     };
   }
@@ -45,7 +58,7 @@ export const buildForgeChange = (config: Config): ForgeChangeConfig | undefined 
     // The demo's declared compose files are also on the demo repository's base branch, so an
     // image bump pull request (spec 075) has files to change and a diff to show.
     for (const f of DEMO_DECLARED_FILES) forge.putFile(DEMO_FORGE_REPO, "main", f.path, f.content);
-    return { port: forge, repos: [DEMO_FORGE_REPO] };
+    return { port: withCredentialBroker(forge, credentials), repos: [DEMO_FORGE_REPO] };
   }
   return undefined;
 };
@@ -57,10 +70,14 @@ export const buildForgeChange = (config: Config): ForgeChangeConfig | undefined 
 export const buildAgentPr = (
   config: Config,
   demoForge: ForgeChangeConfig | undefined,
+  credentials?: Pick<CredentialService, "issue" | "revoke" | "mints">,
 ): AgentPrConfig | undefined => {
   if (config.agentPr) {
     return {
-      port: createGithubChange({ baseUrl: config.agentPr.apiUrl, token: config.agentPr.token }),
+      port: withCredentialBroker(
+        createGithubChange({ baseUrl: config.agentPr.apiUrl, token: config.agentPr.token }),
+        credentials,
+      ),
       repos: config.agentPr.repos,
       dailyMax: config.agentPrDailyMax,
     };
@@ -71,10 +88,17 @@ export const buildAgentPr = (
   return undefined;
 };
 
-export const buildCaptureServices = (config: Config): CaptureServices => {
+export const buildCaptureServices = (
+  config: Config,
+  options: { readonly credentials?: Pick<CredentialService, "issue" | "revoke" | "mints"> } = {},
+): CaptureServices => {
   const knowledgeStore = buildKnowledgeStore(config);
-  const forgeChange = buildForgeChange(config);
-  const agentPr = buildAgentPr(config, config.change ? undefined : forgeChange);
+  const forgeChange = buildForgeChange(config, options.credentials);
+  const agentPr = buildAgentPr(
+    config,
+    config.change ? undefined : forgeChange,
+    options.credentials,
+  );
   return {
     ...(knowledgeStore ? { knowledgeStore } : {}),
     ...(forgeChange ? { forgeChange } : {}),

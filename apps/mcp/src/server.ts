@@ -167,6 +167,7 @@ export const createMcpHandler =
     const { audit, agentKeys } = services;
     const refuse = (reason: string) =>
       audit.record({
+        kind: "change",
         actor: { kind: "anonymous" },
         surface: "mcp",
         tool: `${c.req.method} /mcp`,

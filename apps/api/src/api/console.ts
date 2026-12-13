@@ -71,7 +71,14 @@ export const createConsoleUpgrade = (deps: ConsoleUpgradeDeps): ConsoleUpgrade =
     path: string,
   ): Promise<void> => {
     await deps.audit
-      .record({ actor, surface: "ui", tool: `GET ${path}`, outcome: "refused", reason })
+      .record({
+        kind: "change",
+        actor,
+        surface: "ui",
+        tool: `GET ${path}`,
+        outcome: "refused",
+        reason,
+      })
       .catch(() => undefined);
     const body = JSON.stringify(errorEnvelope(code));
     const status = statusOf(code);
