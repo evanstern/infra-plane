@@ -210,6 +210,13 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     description: "Role bindings to seed (needs IP_AUTHZ=cedar).",
     doc: "docs/authorization.md",
   },
+  {
+    section: "wikis",
+    variable: "IP_WIKIS_FILE",
+    kind: "json",
+    description: "Wikis the docs tools read besides the bundled help wiki.",
+    doc: "docs/wikis.md",
+  },
 ];
 
 /** The manifest key for a section's variable, or null. */

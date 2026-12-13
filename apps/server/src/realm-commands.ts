@@ -3,7 +3,7 @@
 // source, `migrate` writes the manifest equal to today's variables and files. None of them contacts
 // a target; secrets appear as set or missing, never as a value, and never enter a manifest.
 import { REALM_MANIFEST_VERSION, REALM_SECTIONS, type RealmView } from "@infra-plane/contracts";
-import { stringify as stringifyYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { CONFIG_VARIABLES, ConfigError, type Env, loadConfig } from "./config.js";
 import { applyRealm, isDeprecatedVariable } from "./realm-layer.js";
 
@@ -119,9 +119,10 @@ export const migrateManifest = (env: Env, read: (path: string) => string): Migra
     if (info.kind === "text") sections[info.section] = text;
     else {
       try {
-        sections[info.section] = JSON.parse(text);
+        // Several files may be YAML or JSON (the wikis file, for one); YAML reads both.
+        sections[info.section] = parseYaml(text);
       } catch {
-        problems.push(`${name}: ${value}: the file is not valid JSON`);
+        problems.push(`${name}: ${value}: the file is not valid JSON or YAML`);
         continue;
       }
     }

@@ -118,6 +118,7 @@ export * from "./app/tool-results.js";
 export * from "./app/vm-resources.js";
 export * from "./app/vm-transcodes.js";
 export * from "./app/web-context.js";
+export * from "./app/wikis/index.js";
 export * from "./domain/answer.js";
 export * from "./domain/audit.js";
 export * from "./domain/backups.js";

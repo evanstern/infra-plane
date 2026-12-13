@@ -78,6 +78,7 @@ import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
+import { withWikis } from "./wikis-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;
@@ -476,10 +477,21 @@ const main = async (): Promise<void> => {
     ...(logsFakeStore ? { fakeStore: logsFakeStore } : {}),
   });
   const logs = builtLogs?.service;
-  const qaPorts = withEngines(
-    withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }),
-    { store, clock, timeZone: config.timeZone, limits: config.engineLimits },
+  const qaPorts = withWikis(
+    withEngines(withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }), {
+      store,
+      clock,
+      timeZone: config.timeZone,
+      limits: config.engineLimits,
+    }),
+    { store, clock, config },
   );
+  // The records are layered over the file's wikis before the first turn; a wiki that cannot be
+  // read is logged once and listed in Settings, and never stops the others (spec 121 D1).
+  await qaPorts.wikiConfig?.refresh();
+  for (const problem of qaPorts.wikiConfig?.problemLines() ?? []) {
+    if (!problem.startsWith("app-docs:")) console.warn(`wiki ${problem}`);
+  }
   enginesHolder.current = qaPorts.engineService;
   catalogRef = builtCatalog?.catalog;
   catalogHolder.current = catalogRef;
@@ -552,6 +564,7 @@ const main = async (): Promise<void> => {
       qaService,
       ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
       ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+      ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
       // The knowledge tools search the same sources the answer path does (spec 120).
       knowledge: createKnowledgeService({
         sources: qaPorts.sources,

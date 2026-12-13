@@ -167,6 +167,9 @@
         "required": ["principal", "role", "scope"]
       },
       "description": "Role bindings to seed (needs IP_AUTHZ=cedar). Same content as the file named by IP_AUTHZ_BINDINGS_FILE (docs/authorization.md)."
+    },
+    "wikis": {
+      "description": "Wikis the docs tools read besides the bundled help wiki. Same content as the file named by IP_WIKIS_FILE (docs/wikis.md)."
     }
   },
   "required": ["version"],

@@ -282,6 +282,13 @@ import {
   vmPreviewSchema,
   vmProposalSchema,
   vmProposalsResponseSchema,
+  type WikiFields,
+  type WikiList,
+  type WikiRemoveResult,
+  type WikiView,
+  wikiListSchema,
+  wikiRemoveResultSchema,
+  wikiViewSchema,
 } from "@infra-plane/contracts";
 
 // The wire shapes are declared once, in `@infra-plane/contracts` (ADR-0021). The names the screens
@@ -1583,6 +1590,54 @@ export function hostAccessConflictCurrent(error: unknown): HostAccessView | null
   const details = error.details;
   if (typeof details !== "object" || details === null) return null;
   const parsed = hostAccessViewSchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
+}
+
+// ---- Wikis (spec 121) ----
+
+export type { WikiFields, WikiList, WikiRemoveResult, WikiView };
+
+const wikiPath = (name: string) => `/api/wikis/${encodeURIComponent(name)}`;
+
+/** GET /api/wikis: the bundled wiki and the configured ones, with origin, notes, version, problems. */
+export function getWikis(): Promise<WikiList> {
+  return request("/api/wikis", null, wikiListSchema);
+}
+
+/**
+ * PUT /api/wikis/:name. `expectedVersion` is the record version the editor saw (null creates). A
+ * stale version answers 409 `wiki.conflict` with the stored wiki in `details.current`.
+ */
+export function putWiki(
+  name: string,
+  fields: WikiFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<WikiView> {
+  return request(wikiPath(name), csrf, wikiViewSchema, {
+    ...jsonPost({ ...fields, expectedVersion }),
+    method: "PUT",
+  });
+}
+
+/** DELETE /api/wikis/:name: drops the app record. `wiki` is null when the wiki is gone. */
+export function removeWiki(
+  name: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<WikiRemoveResult> {
+  return request(wikiPath(name), csrf, wikiRemoveResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+/** The stored wiki a 409 `wiki.conflict` carries, or null. */
+export function wikiConflictCurrent(error: unknown): WikiView | null {
+  if (!(error instanceof ApiError) || error.code !== "wiki.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = wikiViewSchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
 }
 

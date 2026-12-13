@@ -162,6 +162,8 @@ describe("the request", () => {
       "start_investigation",
       "update_service",
       "vm_propose",
+      "wiki_remove",
+      "wiki_set",
     ]);
     for (const op of records) {
       // start_investigation is a record write marked "starts a run" (spec 053 D3).

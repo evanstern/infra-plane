@@ -54,6 +54,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "authz-person": ["conditionalWrite"],
   // One note per service, edited in place; a clear is a tombstone (spec 133).
   "status-note": ["conditionalWrite"],
+  // One record per configured wiki, edited in place; a remove is a tombstone (spec 121).
+  wiki: ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { APP_PAGE_PATTERNS } from "@infra-plane/contracts";
+import { APP_PAGE_PATTERNS, type WikiProblemView } from "@infra-plane/contracts";
 import type {
   AlertService,
   BackupService,
@@ -22,6 +22,7 @@ import type {
   LlmProviderPort,
   RuntimeInventoryService,
   StorageService,
+  WikiConfigService,
   WikiPort,
 } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
@@ -175,6 +176,14 @@ export interface QaPorts {
   readonly wikis?: ReadonlyMap<string, WikiPort>;
   /** What is wrong with the wikis at start, one line each; the server logs them (spec 096 D3). */
   readonly wikiProblems?: readonly string[];
+  /** The bundled wiki as `withWikis` layers the configured ones over it (spec 121). */
+  readonly wikiBundled?: {
+    readonly port?: WikiPort;
+    readonly problems: readonly WikiProblemView[];
+    readonly error?: string;
+  };
+  /** Set by `withWikis`: the wiki settings service, whose live map is `wikis` (spec 121). */
+  readonly wikiConfig?: WikiConfigService;
   /** Probes behind `/readyz`. */
   readonly probes: QaProbes;
 }
@@ -279,6 +288,7 @@ export const buildQaPorts = (
   // tools off and says why.
   const wikis = new Map<string, WikiPort>();
   const wikiProblems: string[] = [];
+  let wikiBundled: QaPorts["wikiBundled"];
   if (config.appDocs) {
     try {
       const wiki = factories.wikiAppDocs({
@@ -286,9 +296,16 @@ export const buildQaPorts = (
         version: config.appDocs.version ?? packageVersion(),
       });
       wikis.set(wiki.describe().name, wiki);
-      for (const p of wiki.validate()) wikiProblems.push(`${p.note ?? "INDEX.md"}: ${p.message}`);
+      const found = wiki.validate();
+      for (const p of found) wikiProblems.push(`${p.note ?? "INDEX.md"}: ${p.message}`);
+      wikiBundled = {
+        port: wiki,
+        problems: found.map((p) => ({ note: p.note, message: p.message })),
+      };
     } catch (e) {
-      wikiProblems.push(e instanceof Error ? e.message : "the app docs wiki could not be read");
+      const message = e instanceof Error ? e.message : "the app docs wiki could not be read";
+      wikiProblems.push(message);
+      wikiBundled = { problems: [], error: message };
     }
   }
 
@@ -298,6 +315,7 @@ export const buildQaPorts = (
     engines,
     ...(wikis.size > 0 ? { wikis } : {}),
     ...(wikiProblems.length > 0 ? { wikiProblems } : {}),
+    ...(wikiBundled ? { wikiBundled } : {}),
     sourceDeadlineMs: config.sourceDeadlineMs,
     maxTurns: config.qaMaxTurns,
     judgeMaxTokens: config.qaJudgeMaxTokens,

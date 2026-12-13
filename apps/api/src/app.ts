@@ -48,6 +48,7 @@ import { vmRoutes } from "./api/snapshots.js";
 import { storageRoutes } from "./api/storage.js";
 import { timelineRoutes } from "./api/timeline.js";
 import { vmResourceRoutes } from "./api/vm-resources.js";
+import { wikiRoutes } from "./api/wikis.js";
 import { requireAuthorization } from "./auth/authorize.js";
 import { authRoutes } from "./auth/routes.js";
 import { requireCsrf, requireSession } from "./auth/session.js";
@@ -113,6 +114,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/engines", enginesRoutes());
   app.route("/expiry", expiryRoutes());
   app.route("/host-access", hostAccessRoutes());
+  app.route("/wikis", wikiRoutes());
   app.route("/hypervisor", hypervisorRoutes());
   app.route("/provisioning", provisioningRoutes());
   app.route("/vm-proposals", vmProposalRoutes());
