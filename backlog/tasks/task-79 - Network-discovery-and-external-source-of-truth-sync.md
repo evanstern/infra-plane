@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:10:53Z'
+updated_date: '2026-12-13T06:45:49Z'
 labels:
   - placeholder
   - roadmap
@@ -39,10 +39,10 @@ ordinal: 78000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Passive discovery (Pi-hole DHCP leases, hypervisor guest NICs, runtime) finds devices no known entity accounts for; each is an Inbox item Unknown device found
-- [ ] #2 Adopt (plan) writes a catalog entry and makes a device entity; Ignore (plan) hides it until its fingerprint changes
-- [ ] #3 Active scans run only on allow-listed subnets, each run an operator-approved network.scan plan
-- [ ] #4 A read-only source-of-truth port with NetBox and fake adapters makes imported devices known
+- [x] #1 Passive discovery (Pi-hole DHCP leases, hypervisor guest NICs, runtime) finds devices no known entity accounts for; each is an Inbox item Unknown device found
+- [x] #2 Adopt (plan) writes a catalog entry and makes a device entity; Ignore (plan) hides it until its fingerprint changes
+- [x] #3 Active scans run only on allow-listed subnets, each run an operator-approved network.scan plan
+- [x] #4 A read-only source-of-truth port with NetBox and fake adapters makes imported devices known
 - [ ] #5 Settings, the Unadopted tree group, list_discovered_devices and docs/discovery.md + docs/source-of-truth.md ship; e2e walks adopt and ignore on the demo
 <!-- AC:END -->
 
@@ -58,4 +58,6 @@ Lane C wave 5. Spec 129 (specs/129-network-discovery), ADR-0120. Built on the re
 2026-12-13 06:09Z Evan picked 'Adopt into catalog, ignore sticks' (card 2, = rec).
 
 2026-12-13 06:10Z Evan picked 'Port, NetBox read-only first' (card 3, = rec). ADR-0120 Accepted.
+
+Implementer (sonnet tier, claude-sonnet-5-5): spec 129 built on task-79-local. AC 5 left unticked: the e2e walk (e2e/network-discovery.spec.ts) is written but needs the demo stack and was not run here. Deviations: specs/129-network-discovery/deviations.md.
 <!-- SECTION:NOTES:END -->
