@@ -65,6 +65,7 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
+import { startHistoryControl } from "./history-control.js";
 import { seedDemoStatusNote } from "./household-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
@@ -294,6 +295,28 @@ const main = async (): Promise<void> => {
       port,
     );
     console.log(`fake alerts control listening on :${alertsControl.port}`);
+  }
+  // Demo only (spec 130): an HTTP port that makes the fake metrics history drop one subject, so
+  // the demo's learned detector goes down "out of band". Needs IP_ALERTS=fake.
+  let historyControl: Awaited<ReturnType<typeof startHistoryControl>> | null = null;
+  const historyControlPort = process.env.IP_HISTORY_CONTROL_PORT;
+  if (historyControlPort) {
+    const drop = monitoring?.dropHistory;
+    const fake = monitoring?.history?.fakes[0];
+    if (!drop || !fake) {
+      throw new Error(
+        "IP_HISTORY_CONTROL_PORT is only allowed with IP_ALERTS=fake and a fake metrics history",
+      );
+    }
+    const port = Number(historyControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_HISTORY_CONTROL_PORT must be a port number");
+    }
+    historyControl = await startHistoryControl(
+      { setDropped: drop, dropped: () => fake.dropped() },
+      port,
+    );
+    console.log(`fake history control listening on :${historyControl.port}`);
   }
   // Restore drills (spec 049): the pool must hold no VM that is not a drill target.
   await assertNoPoolConflicts(drills);
@@ -751,6 +774,7 @@ const main = async (): Promise<void> => {
     discovery?.stop();
     void discoveryControl?.close();
     void alertsControl?.close();
+    void historyControl?.close();
     void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();

@@ -116,6 +116,21 @@ export type HealthConfig =
       readonly pollSeconds: number;
     };
 
+/** One metrics-history instance for learned detectors (spec 130, ADR-0121). */
+export interface HistoryInstanceConfig {
+  readonly name: string;
+  readonly kind: "hypervisor" | "beszel" | "rollup" | "fake";
+  /** For `beszel`: the health source whose credentials it reuses; unset: the first beszel one. */
+  readonly source?: string | undefined;
+}
+
+/** Metrics history (spec 130): the instances, or none (then the wiring chooses a default). */
+export interface HistoryConfig {
+  readonly instances: readonly HistoryInstanceConfig[];
+  /** Days the rollup keeps its hourly points (`IP_HISTORY_ROLLUP_DAYS`). */
+  readonly rollupDays: number;
+}
+
 /** The central log store (spec 061): none, the demo's fake store, or a deployment file. */
 export type LogsStoreConfig =
   | { readonly source: "fake" }
@@ -673,6 +688,8 @@ export interface Config {
   readonly runbookMatch: string;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
+  /** Metrics history for learned detectors (spec 130). */
+  readonly metricsHistory: HistoryConfig;
   /** The central log store (spec 061). Null when neither IP_LOGS nor IP_LOGS_FILE is set. */
   readonly logs: LogsStoreConfig | null;
   /** The MCP gateway's baseline upstreams (spec 077). Null when neither variable is set. */
@@ -1095,6 +1112,15 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(60),
+  // Metrics history for learned detectors (spec 130): a JSON list of instances or a short form
+  // such as `hypervisor,beszel,rollup`; and the days the rollup keeps its hourly points.
+  IP_HISTORY: optional,
+  IP_HISTORY_ROLLUP_DAYS: z.coerce
+    .number({ error: "must be a whole number from 1 to 400" })
+    .int({ error: "must be a whole number from 1 to 400" })
+    .min(1, { error: "must be a whole number from 1 to 400" })
+    .max(400, { error: "must be a whole number from 1 to 400" })
+    .default(42),
   IP_LOGS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_LOGS_FILE: optional,
   IP_MCP_UPSTREAMS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
@@ -2708,6 +2734,73 @@ const readHealthSources = (
   return problems.length > start ? null : sources;
 };
 
+const HISTORY_KINDS = ["hypervisor", "beszel", "rollup", "fake"] as const;
+const historyInstanceSchema = z.strictObject({
+  name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, { error: "a short name" }),
+  kind: z.enum(HISTORY_KINDS, { error: `kind must be one of ${HISTORY_KINDS.join(", ")}` }),
+  source: z.string().min(1).optional(),
+});
+
+/**
+ * Parses IP_HISTORY (spec 130): a JSON list of `{ name, kind, source? }` or the short form
+ * `hypervisor,beszel,rollup` (each word is a kind and its name). Problems name the variable and the
+ * rule, never a credential.
+ */
+const readHistory = (
+  raw: string | undefined,
+  health: HealthConfig | null,
+  production: boolean,
+  problems: string[],
+): readonly HistoryInstanceConfig[] => {
+  if (raw === undefined) return [];
+  const start = problems.length;
+  const add = (msg: string) => problems.push(`IP_HISTORY: ${msg}`);
+  let list: unknown;
+  if (raw.trimStart().startsWith("[")) {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      add("is not valid JSON");
+      return [];
+    }
+  } else {
+    list = raw
+      .split(",")
+      .map((w) => w.trim())
+      .filter((w) => w !== "")
+      .map((w) => ({ name: w, kind: w }));
+  }
+  const parsed = z.array(historyInstanceSchema).min(1).safeParse(list);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(`${issue.path.join(".") || "list"}: ${issue.message}`);
+    }
+    return [];
+  }
+  const beszel =
+    health?.source === "file"
+      ? health.sources.filter((s) => s.kind === "beszel").map((s) => s.name)
+      : [];
+  const seen = new Set<string>();
+  for (const i of parsed.data) {
+    if (seen.has(i.name)) add(`duplicate instance name "${i.name}"`);
+    seen.add(i.name);
+    if (i.kind === "fake" && production) add("kind fake is not allowed when NODE_ENV=production");
+    if (i.source !== undefined && i.kind !== "beszel")
+      add(`${i.name}: source is only for kind beszel`);
+    if (i.kind === "beszel") {
+      if (beszel.length === 0) {
+        add(
+          `${i.name}: kind beszel needs a beszel source in IP_HEALTH_SOURCES_FILE (it reuses its credentials)`,
+        );
+      } else if (i.source !== undefined && !beszel.includes(i.source)) {
+        add(`${i.name}: source "${i.source}" is not a beszel source in IP_HEALTH_SOURCES_FILE`);
+      }
+    }
+  }
+  return problems.length > start ? [] : parsed.data;
+};
+
 /**
  * Parses and checks the log store file (spec 061); problems name the file and the rule, never a
  * credential. Each credential is named by an environment variable that must be set.
@@ -4218,6 +4311,10 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       };
     }
   }
+  const metricsHistory: HistoryConfig = {
+    instances: readHistory(e.IP_HISTORY, health, e.NODE_ENV === "production", problems),
+    rollupDays: e.IP_HISTORY_ROLLUP_DAYS,
+  };
   let logs: LogsStoreConfig | null = null;
   const logsFile = e.IP_LOGS_FILE;
   if (e.IP_LOGS !== undefined && logsFile !== undefined) {
@@ -4771,6 +4868,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     auditExport: { file: auditExportFile, content: e.IP_AUDIT_EXPORT_CONTENT },
     timeZone: e.IP_TIMEZONE,
     hypervisor,
+    metricsHistory,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
     housekeeping,
     media,

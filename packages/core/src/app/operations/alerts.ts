@@ -6,12 +6,13 @@
 import {
   alertGroupsQuerySchema,
   alertGroupViewSchema,
+  detectorBaselineViewSchema,
   detectorStateSchema,
   detectorViewSchema,
 } from "@infra-plane/contracts";
 import { z } from "zod";
 import { GateError, isGateError } from "../../domain/plan.js";
-import { isAlertsError } from "../alerts/errors.js";
+import { AlertsError, isAlertsError } from "../alerts/errors.js";
 import { defineOperation } from "./registry.js";
 import { type OperationServices, refusalOf } from "./types.js";
 
@@ -83,7 +84,7 @@ export const getAlertGroup = defineOperation({
 export const listDetectors = defineOperation({
   id: "list_detectors",
   description:
-    "Lists the declared silent-failure detectors (heartbeat, activity, freshness) with their " +
+    "Lists the declared silent-failure detectors (heartbeat, activity, freshness, expiry, learned) with their " +
     "parameters, state (up, down, silent), since when, and the reason in plain words. `entity` " +
     "keeps detectors on one entity key; `state` keeps detectors in that state.",
   input: z.object({
@@ -107,4 +108,30 @@ export const listDetectors = defineOperation({
             (state === undefined || d.state === state),
         ),
     })),
+});
+
+export const getDetectorBaseline = defineOperation({
+  id: "get_detector_baseline",
+  description:
+    "Reads the learned baseline of one `learned` detector (spec 130): the median activity for " +
+    "each hour of the week (0 is Monday 00:00 in the stated time zone), the last 24 completed " +
+    "hours against their baseline, the metrics-history source that serves it, the detector's " +
+    "state and reason, and how many days of history it has while it is still collecting. Names " +
+    "come from list_detectors.",
+  input: z.object({
+    detector: z.string().min(1).describe("The name of a learned detector, from list_detectors."),
+  }),
+  output: detectorBaselineViewSchema,
+  effect: "read",
+  requires: { port: "detectors", feature: "list" },
+  hints: READ_ONLY,
+  audit: { target: (a) => ({ detector: a.detector }) },
+  evidence: { target: (a) => `baseline of detector ${a.detector}` },
+  run: async ({ services }, { detector }) =>
+    gated(async () => {
+      const view = await detectorsOf(services).baseline(detector);
+      if (!view)
+        throw new AlertsError("alerts.unknown_detector", `No learned detector named ${detector}.`);
+      return view;
+    }),
 });

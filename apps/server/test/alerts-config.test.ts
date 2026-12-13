@@ -4,7 +4,7 @@ import { createInventoryService } from "@infra-plane/core";
 import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
-import { buildMonitoring, DEMO_HEARTBEAT } from "../src/alerts-wiring.js";
+import { buildMonitoring, DEMO_HEARTBEAT, DEMO_LEARNED } from "../src/alerts-wiring.js";
 import { buildBackupService } from "../src/backups-wiring.js";
 import { ConfigError, type Env, loadConfig } from "../src/config.js";
 
@@ -129,7 +129,12 @@ describe("alerts wiring", () => {
   it("builds the demo: one detector of each kind, a fake notifier, and joins health", async () => {
     const m = await monitoringFor({ IP_ALERTS: "fake" });
     expect(m.alerts).not.toBeNull();
-    expect(m.detectors?.views().map((d) => d.kind)).toEqual(["heartbeat", "activity", "freshness"]);
+    expect(m.detectors?.views().map((d) => d.kind)).toEqual([
+      "heartbeat",
+      "activity",
+      "learned",
+      "freshness",
+    ]);
     expect(m.fakeNotifiers.map((n) => n.name)).toEqual(["demo-push", "demo-expiry-push"]);
     expect(m.health?.service.report().checks).toBeDefined();
     const settings = await m.alerts?.settings();
@@ -147,6 +152,25 @@ describe("alerts wiring", () => {
       .checks.find((c) => c.id === `detectors:${DEMO_HEARTBEAT}`);
     expect(check?.state).toBe("down");
     expect(m.fakeNotifiers[0]?.sent.length).toBe(1);
+  });
+
+  it("serves the demo's learned detector from the fake history, and a control call drops it (spec 130)", async () => {
+    const m = await monitoringFor({ IP_ALERTS: "fake" });
+    await m.health?.service.refreshNow();
+    const learned = () => m.detectors?.views().find((d) => d.name === DEMO_LEARNED);
+    expect(learned()).toMatchObject({ state: "up", historySource: "demo-history" });
+    expect(m.dropHistory).not.toBeNull();
+    await m.dropHistory?.("vm:9002", true);
+    expect(learned()).toMatchObject({ state: "down" });
+    expect(learned()?.reason).toMatch(/^Activity \d+% of usual for \w{3} \d\d:00-\d\d:00/);
+    const check = m.health?.service
+      .report()
+      .checks.find((c) => c.id === `detectors:${DEMO_LEARNED}`);
+    expect(check?.state).toBe("down");
+    // Inbox only: the demo's route matches vm: entities, and still no push is made.
+    expect(m.fakeNotifiers.every((n) => n.sent.length === 0)).toBe(true);
+    await m.dropHistory?.("vm:9002", false);
+    expect(learned()?.state).toBe("up");
   });
 
   it("builds the file's senders and detectors", async () => {

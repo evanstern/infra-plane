@@ -5,8 +5,10 @@ import { createAlertService } from "../src/app/alerts/service.js";
 import { createDetectorService } from "../src/app/detectors/service.js";
 import {
   type AuditInput,
+  createHistoryRouter,
   DEFAULT_AGENT_TOOL_SET,
   invokeOperation,
+  type MetricsHistoryPort,
   OPERATOR_ONLY_OPERATIONS,
   type OperationServices,
   operationRegistry,
@@ -17,7 +19,26 @@ import { createMiniStore } from "./support/mini-store.js";
 import { createStubNotifier, stubFormat } from "./support/stub-alerts.js";
 
 const NOW = new Date("2026-12-11T12:00:00.000Z");
-const IDS = ["list_alert_groups", "get_alert_group", "list_detectors"];
+const IDS = ["list_alert_groups", "get_alert_group", "list_detectors", "get_detector_baseline"];
+
+/** Three weeks of an hourly series, 10 percent at night and 40 by day, for one VM. */
+const stubHistory: MetricsHistoryPort = {
+  name: "stub-history",
+  kind: "fake",
+  covers: (key) => key === "vm:105",
+  series: async (_key, _signal, from, to) => {
+    const out = [];
+    for (
+      let t = Math.max(from.getTime(), NOW.getTime() - 21 * 86_400_000);
+      t < to.getTime();
+      t += 3_600_000
+    ) {
+      const h = new Date(t).getUTCHours();
+      out.push({ hour: new Date(t), value: h >= 8 && h < 22 ? 40 : 10 });
+    }
+    return out;
+  },
+};
 
 const setup = async (configured = true) => {
   const entries: AuditInput[] = [];
@@ -34,6 +55,9 @@ const setup = async (configured = true) => {
     store,
     clock: () => NOW,
     timeline: { list: async () => ({ events: [], nextCursor: null, unreachable: [] }) },
+    history: {
+      router: createHistoryRouter({ instances: [stubHistory], clock: () => NOW }),
+    },
     detectors: [
       { name: "cron", kind: "heartbeat", entity: "vm:101", every: "1h" },
       {
@@ -42,6 +66,18 @@ const setup = async (configured = true) => {
         entity: "vm:105",
         event: "backup.run",
         within: "26h",
+      },
+      {
+        name: "quiet-vm",
+        kind: "learned",
+        entity: "vm:105",
+        signal: "cpu",
+        weeks: 4,
+        dropPct: 25,
+        sustain: "2h",
+        minHistory: "14d",
+        floorPct: 0.5,
+        push: false,
       },
     ],
   });
@@ -79,6 +115,7 @@ describe("alert operations", () => {
       list_alert_groups: { port: "alerts", feature: "groups" },
       get_alert_group: { port: "alerts", feature: "groups" },
       list_detectors: { port: "detectors", feature: "list" },
+      get_detector_baseline: { port: "detectors", feature: "list" },
     } as const;
     for (const id of IDS) {
       const op = operationRegistry.get(id);
@@ -112,6 +149,23 @@ describe("alert operations", () => {
     expect(ids({ detectors: {} as never })).toContain("list_detectors");
   });
 
+  it("get_detector_baseline serves a learned detector's baseline and refuses another name", async () => {
+    const { call, entries } = await setup();
+    const view = (await call("get_detector_baseline", { detector: "quiet-vm" })) as {
+      detector: string;
+      source: string | null;
+      byHourOfWeek: { weekHour: number; value: number | null }[];
+      recent: unknown[];
+    };
+    expect(view).toMatchObject({ detector: "quiet-vm", source: "stub-history", signal: "cpu" });
+    expect(view.byHourOfWeek).toHaveLength(168);
+    expect(view.recent).toHaveLength(24);
+    expect(entries.at(-1)?.target).toEqual({ detector: "quiet-vm" });
+    await expect(call("get_detector_baseline", { detector: "cron" })).rejects.toMatchObject({
+      code: "alerts.unknown_detector",
+    });
+  });
+
   it("list_alert_groups serves the groups and filters by state and entity", async () => {
     const { call } = await setup();
     const all = (await call("list_alert_groups", {})) as { groups: { key: string }[] };
@@ -142,11 +196,12 @@ describe("alert operations", () => {
     expect(all.detectors.map((d) => [d.name, d.state])).toEqual([
       ["cron", "up"],
       ["nightly", "down"],
+      ["quiet-vm", "up"],
     ]);
     const one = (await call("list_detectors", { entity: "vm:105" })) as {
       detectors: { name: string }[];
     };
-    expect(one.detectors.map((d) => d.name)).toEqual(["nightly"]);
+    expect(one.detectors.map((d) => d.name)).toEqual(["nightly", "quiet-vm"]);
     const down = (await call("list_detectors", { state: "down" })) as {
       detectors: { name: string }[];
     };
@@ -156,7 +211,13 @@ describe("alert operations", () => {
   it("refuse as unsupported when the service is missing", async () => {
     const { run } = await setup(false);
     for (const id of IDS) {
-      const r = await run(id, id === "get_alert_group" ? { id: "g1" } : {});
+      const input =
+        id === "get_alert_group"
+          ? { id: "g1" }
+          : id === "get_detector_baseline"
+            ? { detector: "quiet-vm" }
+            : {};
+      const r = await run(id, input);
       expect(r.kind).toBe("refused");
     }
   });

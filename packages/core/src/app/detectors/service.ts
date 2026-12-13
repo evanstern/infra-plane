@@ -6,11 +6,12 @@
 //
 // Detector state is not stored (ADR-0007): the last 50 evaluations live in memory. The only record
 // is the `heartbeat` (last ping) of a heartbeat detector.
-import type { DetectorConfig, DetectorView } from "@infra-plane/contracts";
+import type { DetectorBaselineView, DetectorConfig, DetectorView } from "@infra-plane/contracts";
 import { parseDurationSec } from "@infra-plane/contracts";
 import { redactSecrets } from "../../domain/redact.js";
 import type { CheckResult, CheckSourcePort, SourceCheck } from "../../ports/check-source.js";
 import { PortError } from "../../ports/errors.js";
+import type { HistorySignal } from "../../ports/metrics-history.js";
 import type { MetricsSourcePort } from "../../ports/metrics-source.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import { AlertsError } from "../alerts/errors.js";
@@ -18,9 +19,12 @@ import type { HeartbeatRecord } from "../alerts/types.js";
 import type { ExpiryService } from "../expiry/service.js";
 import type { CheckSourceConfig } from "../health.js";
 import type { PlacementRules } from "../health-placement.js";
+import type { RollupHistory } from "../history/rollup.js";
+import type { HistoryRouter } from "../history/router.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
 import type { TimelineService } from "../timeline.js";
 import { type ActivitySubject, activitySubjectOf } from "./kinds/activity.js";
+import { analyseLearned, learnedSignalOf, learnedSubjectOf } from "./kinds/learned.js";
 import { type CpuSample, type DetectorDeps, type DetectorResult, detectorKindOf } from "./kinds.js";
 
 /** The health source name and kind of the detector service. */
@@ -52,6 +56,13 @@ export interface DetectorServiceOptions {
   readonly intervalSec?: number;
   /** Time one metrics read may take. Default 10 000 ms. */
   readonly readTimeoutMs?: number;
+  /**
+   * Spec 130: where `learned` detectors read their hourly history, and the rollup that records the
+   * subjects no other instance covers. Without a router a learned detector is silent.
+   */
+  readonly history?: { readonly router: HistoryRouter; readonly rollup?: RollupHistory };
+  /** IANA zone the hour of the week is read in (`IP_TIMEZONE`). Default UTC. */
+  readonly timeZone?: string;
 }
 
 export interface DetectorService extends CheckSourcePort {
@@ -69,12 +80,21 @@ export interface DetectorService extends CheckSourcePort {
    * when none), or null altogether when no heartbeat detector has this name.
    */
   heartbeatTarget(detector: string): { readonly sender: string | null } | null;
+  /**
+   * Whether a failing detector may be pushed to notifiers (spec 130 R5): false for a `learned`
+   * detector that does not set `push`. It still opens an Inbox item.
+   */
+  pushes(detector: string): boolean;
+  /** The baseline of a `learned` detector (spec 130), or null for any other name. */
+  baseline(detector: string): Promise<DetectorBaselineView | null>;
 }
 
 interface Evaluated {
   readonly result: DetectorResult;
   readonly at: Date;
 }
+
+const learnedConfig = (c: DetectorConfig | undefined) => (c?.kind === "learned" ? c : undefined);
 
 const errText = (e: unknown): string =>
   redactSecrets(e instanceof Error ? e.message : String(e)).slice(0, 200);
@@ -118,6 +138,34 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
     generated = out;
   };
 
+  const timeZone = opts.timeZone ?? "UTC";
+  const learned = declared.filter(
+    (c): c is Extract<DetectorConfig, { kind: "learned" }> => c.kind === "learned",
+  );
+  /** The metrics-history instance each learned detector reads (spec 130 R3), by detector name. */
+  const serving = new Map<string, string | null>();
+  /** Learned cpu subjects the rollup records, from the metrics sources' samples. */
+  const rollupTargets = new Map<
+    string,
+    { readonly key: string; readonly type: string; readonly activity: ActivitySubject | null }
+  >();
+  for (const c of learned) {
+    const subject = learnedSubjectOf(c);
+    const signal = learnedSignalOf(c);
+    const chosen = subject ? (opts.history?.router.choose(subject.key, signal) ?? null) : null;
+    serving.set(c.name, chosen?.name ?? null);
+    if (subject && chosen?.kind === "rollup") {
+      opts.history?.rollup?.watch(subject.key, signal);
+      if (signal === "cpu") {
+        rollupTargets.set(subject.key, {
+          key: subject.key,
+          type: subject.type,
+          activity: activitySubjectOf(c),
+        });
+      }
+    }
+  }
+
   const evaluated = new Map<string, Evaluated>();
   const history = new Map<string, CheckResult[]>(declared.map((c) => [c.name, []]));
   const rings = new Map<string, CpuSample[]>();
@@ -154,12 +202,16 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
 
   const sample = async (now: Date): Promise<void> => {
     const wanted = subjects();
-    if (wanted.length === 0) return;
+    const targets = [...rollupTargets.values()];
+    if (wanted.length === 0 && targets.length === 0) return;
     const deadline = (): Date => new Date(clock().getTime() + readTimeoutMs);
     const containers: { host: string; name: string; cpuPct: number | null }[] = [];
-    const hosts: { name: string; cpuPct: number | null }[] = [];
-    const needContainers = wanted.some((w) => w.subject.type !== "host");
-    const needHosts = wanted.some((w) => w.subject.type === "host");
+    const hosts: { name: string; entity?: string | undefined; cpuPct: number | null }[] = [];
+    const isContainerish = (t: string): boolean => t === "container" || t === "workload";
+    const needContainers =
+      wanted.some((w) => w.subject.type !== "host") || targets.some((t) => isContainerish(t.type));
+    const needHosts =
+      wanted.some((w) => w.subject.type === "host") || targets.some((t) => !isContainerish(t.type));
     for (const source of opts.metrics ?? []) {
       try {
         if (needContainers && source.capabilities().containers) {
@@ -170,18 +222,22 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
         // An unreachable source adds nothing; the subject gets an unreported sample below.
       }
     }
-    for (const { subject, windowMs } of wanted) {
-      let pct: number | null = null;
+    const pctOf = (subject: ActivitySubject): number | null => {
       if (subject.type === "host") {
-        pct = hosts.find((h) => h.name === subject.name)?.cpuPct ?? null;
-      } else {
-        const name =
-          subject.type === "workload" ? (workloadOf(subject)?.name ?? null) : subject.name;
-        pct =
-          name === null
-            ? null
-            : (containers.find((c) => c.host === subject.host && c.name === name)?.cpuPct ?? null);
+        return hosts.find((h) => h.name === subject.name)?.cpuPct ?? null;
       }
+      const name = subject.type === "workload" ? (workloadOf(subject)?.name ?? null) : subject.name;
+      return name === null
+        ? null
+        : (containers.find((c) => c.host === subject.host && c.name === name)?.cpuPct ?? null);
+    };
+    for (const t of targets) {
+      const a = t.activity;
+      const pct = a !== null ? pctOf(a) : (hosts.find((h) => h.entity === t.key)?.cpuPct ?? null);
+      await opts.history?.rollup?.observe(t.key, "cpu", now, pct).catch(() => undefined);
+    }
+    for (const { subject, windowMs } of wanted) {
+      const pct = pctOf(subject);
       const ring = (rings.get(subject.key) ?? []).filter(
         (s) => now.getTime() - s.at.getTime() <= windowMs + SAMPLE_SLACK_MS,
       );
@@ -195,6 +251,13 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
   const depsAt = (now: Date): DetectorDeps => ({
     now,
     startedAt,
+    timeZone,
+    async history(subjectKey, signal: HistorySignal, from, to) {
+      if (!opts.history) {
+        return { ok: false, source: null, reason: "No metrics history is configured" };
+      }
+      return opts.history.router.read(subjectKey, signal, from, to);
+    },
     async lastPing(name) {
       const rec = await store.get<HeartbeatRecord>("heartbeat", name);
       return rec ? new Date(rec.lastPingAt) : null;
@@ -202,7 +265,7 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
     samples: (key) => rings.get(key) ?? [],
     workloadState(key) {
       const subject = [...declared]
-        .map((c) => (c.kind === "activity" ? activitySubjectOf(c) : null))
+        .map((c) => (c.kind === "activity" || c.kind === "learned" ? activitySubjectOf(c) : null))
         .find((s) => s?.key === key);
       if (!subject) return "unknown";
       const w = workloadOf(subject);
@@ -311,6 +374,9 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
           state: e?.result.state ?? "silent",
           since: e?.result.since?.toISOString() ?? null,
           reason: e?.result.reason ?? "Not evaluated yet",
+          ...(c.kind === "learned"
+            ? { historySource: e?.result.source ?? serving.get(c.name) ?? null }
+            : {}),
         };
       });
     },
@@ -339,6 +405,26 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
     heartbeatTarget(name) {
       const c = heartbeatConfig(name);
       return c ? { sender: c.token ?? null } : null;
+    },
+
+    pushes(name) {
+      const c = learnedConfig(declared.find((d) => d.name === name));
+      return c === undefined || c.push;
+    },
+
+    async baseline(name) {
+      const c = learnedConfig(declared.find((d) => d.name === name));
+      if (!c) return null;
+      const now = clock();
+      const a = await analyseLearned(c, depsAt(now));
+      return {
+        detector: c.name,
+        state: a.result.state,
+        reason: a.result.reason,
+        params: detectorKindOf(c).params(c as never),
+        ...a.baseline,
+        source: a.baseline.source ?? serving.get(c.name) ?? null,
+      };
     },
   };
 };

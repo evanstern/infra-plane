@@ -61,6 +61,8 @@ const GROUP_LIST_MAX = 200;
 /** What the settings view needs of the detector service. */
 export interface DetectorViewsSource {
   views(): readonly DetectorView[];
+  /** False for a detector that opens an Inbox item but is not pushed (spec 130 R5). Default true. */
+  pushes?(detector: string): boolean;
 }
 
 export interface AlertServiceOptions {
@@ -364,6 +366,15 @@ export const createAlertService = (opts: AlertServiceOptions): AlertService => {
       senders: senderNames,
     });
     if (!route) return;
+    // Spec 130 R5: a group made only of detector checks whose detectors are Inbox-only (a learned
+    // detector without `push`) keeps its Inbox item and is never pushed.
+    if (firing.length === 0 && g.memberChecks.length > 0 && opts.detectors?.pushes) {
+      const prefix = `${DETECTORS_SOURCE}:`;
+      const quiet = g.memberChecks.every(
+        (id) => id.startsWith(prefix) && !opts.detectors?.pushes?.(id.slice(prefix.length)),
+      );
+      if (quiet) return;
+    }
     const suppressed = isSuppressed(g, await dispositionOf(g), now);
     const reason = decideNotification({ group: g, route, now, defaults, suppressed });
     if (reason === null) return;

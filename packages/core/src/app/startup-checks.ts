@@ -64,6 +64,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   // One record per discovered device, updated in place; one per applied scan, written once (spec 129).
   "discovered-device": ["conditionalWrite"],
   "network-scan": [],
+  // One slot per subject, signal and hour of the retention ring, overwritten by compare-and-set (spec 130).
+  "history-point": ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

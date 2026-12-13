@@ -9,13 +9,16 @@
 //   GET  /api/alerts/groups?state&entity    alerts.groups
 //   GET  /api/alerts/groups/:id             alerts.group
 //   GET  /api/alerts/detectors              alerts.detectors
+//   GET  /api/alerts/detectors/:name/baseline?entity=<the detector's entity>
+//                                           alerts.detector_baseline (spec 130; a learned detector's
+//                                           baseline; `entity` scopes the read to that entity)
 //   GET  /api/alerts/settings               alerts.settings
 //   POST /api/alerts/notifiers/:name/test   alerts.test_notifier (a write; operators only, and no
 //                                           operation exposes it to an agent)
 //
 // With no alert service every route answers 404 and the feature is absent from the pages.
 import { alertGroupsQuerySchema, INTAKE_MAX_BYTES } from "@infra-plane/contracts";
-import { isAlertsError } from "@infra-plane/core";
+import { AlertsError, isAlertsError } from "@infra-plane/core";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";
 import { sendError } from "../errors.js";
@@ -190,6 +193,21 @@ export const alertsRoutes = (): Hono<ApiEnv> => {
       c.json(c.get("services").detectors?.views() ?? []),
     ),
   );
+
+  r.get("/detectors/:name/baseline", (c) => {
+    const name = c.req.param("name");
+    return audited(c, "alerts.detector_baseline", { target: { detector: name } }, async () => {
+      const detectors = c.get("services").detectors;
+      const view = await detectors?.baseline(name);
+      const declared = detectors?.views().find((d) => d.name === name);
+      // The path cannot name the detector's entity, so the caller passes it and it must match: a
+      // person scoped to one entity reads only that entity's detectors (ADR-0100).
+      if (!view || !declared || (c.req.query("entity") ?? null) !== declared.entity) {
+        throw new AlertsError("alerts.unknown_detector", "That learned detector was not found.");
+      }
+      return c.json(view);
+    });
+  });
 
   r.get("/settings", (c) =>
     audited(c, "alerts.settings", { args: {} }, async () =>

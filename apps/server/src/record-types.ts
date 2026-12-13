@@ -56,4 +56,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "audit-export-state",
   "discovered-device",
   "network-scan",
+  "history-point",
 ];

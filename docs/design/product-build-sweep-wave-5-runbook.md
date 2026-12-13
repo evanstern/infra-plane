@@ -94,16 +94,16 @@ blocks:
 
 ## Execution log
 
-| Lane | Task     | Spec | Status  | Dispatches | PR  | Merged   | Notes                                                                                       |
-| ---- | -------- | ---- | ------- | ---------- | --- | -------- | ------------------------------------------------------------------------------------------- |
-| A    | TASK-149 | 120  | merged  | 1 sonnet   | 134 | d0deb507 | knowledge_search + knowledge_fetch (document citations)                                     |
-| A    | TASK-152 | 121  | merged  | 1 sonnet   | 141 | 90203b66 | IP_WIKIS_FILE + app records, Settings Wikis section                                         |
-| A    | TASK-76  | 122  | merged  | 1 sonnet   | 142 | c6304480 | ADR-0110 Proposed (3 cards open); providers + roles, localOnly, off-LAN report, judge check |
-| A    | TASK-86  | 123  | PR open | 1 sonnet   |     |          | ADR-0111 Proposed (2 cards open); audit spans + approval guard                              |
-| B    | TASK-74  |      | merged  |            | 135 | 7e624f17 | adopter manifest (realm), ADR-0115                                                          |
-| B    | TASK-75  |      | lane B  |            |     |          | out-of-process adapter plugins                                                              |
-| C    | TASK-151 | 128  | merged  |            | 133 | f26d438b | housekeeping guide fix                                                                      |
-| C    | TASK-79  | 129  | merged  |            | 136 | 5a4c50ec | network discovery, ADR-0120                                                                 |
-| C    | TASK-103 | 130  | PR 143  |            | 143 |          | learned activity baselines                                                                  |
-| D    | TASK-80  | 132  | merged  |            | 138 | d28b279e | knowledge graph view                                                                        |
-| D    | TASK-84  | 133  | merged  |            | 140 | 18f59029 | household status page, ADR-0126                                                             |
+| Lane | Task     | Spec | Status | Dispatches | PR  | Merged   | Notes                                                                                       |
+| ---- | -------- | ---- | ------ | ---------- | --- | -------- | ------------------------------------------------------------------------------------------- |
+| A    | TASK-149 | 120  | merged | 1 sonnet   | 134 | d0deb507 | knowledge_search + knowledge_fetch (document citations)                                     |
+| A    | TASK-152 | 121  | merged | 1 sonnet   | 141 | 90203b66 | IP_WIKIS_FILE + app records, Settings Wikis section                                         |
+| A    | TASK-76  | 122  | merged | 1 sonnet   | 142 | c6304480 | ADR-0110 Proposed (3 cards open); providers + roles, localOnly, off-LAN report, judge check |
+| A    | TASK-86  | 123  | PR 144 | 1 sonnet   | 144 |          | ADR-0111 Proposed (2 cards open); audit spans + approval guard                              |
+| B    | TASK-74  |      | merged |            | 135 | 7e624f17 | adopter manifest (realm), ADR-0115                                                          |
+| B    | TASK-75  |      | lane B |            |     |          | out-of-process adapter plugins                                                              |
+| C    | TASK-151 | 128  | merged |            | 133 | f26d438b | housekeeping guide fix                                                                      |
+| C    | TASK-79  | 129  | merged |            | 136 | 5a4c50ec | network discovery, ADR-0120                                                                 |
+| C    | TASK-103 | 130  | merged |            | 143 | 738f6bc5 | learned baselines, ADR-0121                                                                 |
+| D    | TASK-80  | 132  | merged |            | 138 | d28b279e | knowledge graph view                                                                        |
+| D    | TASK-84  | 133  | merged |            | 140 | 18f59029 | household status page, ADR-0126                                                             |

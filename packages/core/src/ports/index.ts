@@ -31,6 +31,7 @@ export * from "./llm-provider.js";
 export * from "./log-query.js";
 export * from "./mcp-upstream.js";
 export * from "./media-server.js";
+export * from "./metrics-history.js";
 export * from "./metrics-source.js";
 export * from "./mount-probe.js";
 export * from "./network.js";

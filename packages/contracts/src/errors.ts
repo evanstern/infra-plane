@@ -114,6 +114,11 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That notifier is not configured.",
   },
+  "alerts.unknown_detector": {
+    status: 404,
+    retryable: false,
+    message: "That learned detector is not configured.",
+  },
   // Service catalog (spec 046).
   "catalog.conflict": {
     status: 409,
