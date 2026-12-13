@@ -152,6 +152,14 @@
       "mustCite": ["create-a-schedule"],
       "mustContain": ["/agents"],
       "tags": ["document", "app-docs"]
+    },
+    {
+      "id": "knowledge-search-miss",
+      "question": "How is the rack cabled?",
+      "expect": "answer",
+      "mustCite": ["network"],
+      "mustContain": ["management network"],
+      "tags": ["document", "knowledge-search"]
     }
   ]
 }
