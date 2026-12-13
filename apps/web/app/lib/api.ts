@@ -152,6 +152,8 @@ import {
   incidentViewSchema,
   instanceSharesSchema,
   inventorySchema,
+  type KnowledgeGraphView,
+  knowledgeGraphViewSchema,
   type LogCountInput,
   type LogCounts,
   type LogDraftInput,
@@ -1334,6 +1336,20 @@ export function getDependencies(key: string): Promise<DependenciesResponse> {
 /** GET /api/map: the whole graph, entities and edges, with the sources that were missing. */
 export function getDependencyMap(): Promise<DependencyGraphView> {
   return request("/api/map", null, dependencyGraphSchema);
+}
+
+/** GET /api/knowledge-graph: the dependency map around one entity with the documents about it (spec 132). */
+export function getKnowledgeGraph(opts: {
+  focus?: string;
+  depth?: 1 | 2;
+  hints?: boolean;
+}): Promise<KnowledgeGraphView> {
+  const q = new URLSearchParams();
+  if (opts.focus) q.set("focus", opts.focus);
+  if (opts.depth) q.set("depth", String(opts.depth));
+  if (opts.hints !== undefined) q.set("hints", String(opts.hints));
+  const qs = q.toString();
+  return request(`/api/knowledge-graph${qs ? `?${qs}` : ""}`, null, knowledgeGraphViewSchema);
 }
 
 /** GET /api/blast-radius: what an action on the entity takes with it (default: it goes away). */

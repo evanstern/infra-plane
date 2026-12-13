@@ -44,10 +44,13 @@ export interface MapLayout {
 const SOLID = new Set<DependencyEdge["relation"]>(["runs-on", "placed-on"]);
 const SYMMETRIC = new Set<DependencyEdge["relation"]>(["mounts-volume", "joins-network"]);
 
-/** Every entity with an edge, once, in its column; rows sorted by parent, then name. */
-export function layoutMap(graph: DependencyGraphView): MapLayout {
+/**
+ * Every entity with an edge, once, in its column; rows sorted by parent, then name. `include` adds
+ * entities that must show even with no edge (the knowledge graph's focus, spec 132).
+ */
+export function layoutMap(graph: DependencyGraphView, include?: ReadonlySet<string>): MapLayout {
   const { colWidth, gap, rowHeight, rowPitch } = MAP_GEOMETRY;
-  const touched = new Set<string>();
+  const touched = new Set<string>(include);
   const parentOf = new Map<string, string>();
   for (const e of graph.edges) {
     touched.add(e.from);
@@ -111,3 +114,6 @@ export function layoutMap(graph: DependencyGraphView): MapLayout {
     height: Math.max(0, rows * rowPitch - (rowPitch - rowHeight)),
   };
 }
+
+/** `/estate/map?focus=<key>`: the map in Documents mode on one entity (spec 132). */
+export const mapAddress = (key: string): string => `/estate/map?focus=${encodeURIComponent(key)}`;

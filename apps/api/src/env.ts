@@ -40,6 +40,7 @@ import type {
   IncidentService,
   InventoryService,
   KeepRule,
+  KnowledgeGraphService,
   LogService,
   NetworkService,
   ProvisioningService,
@@ -151,6 +152,8 @@ export interface ApiServices {
   readonly imageBumps: ImageBumpProposer;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
+  /** The knowledge graph: the dependency map with documents added (spec 132). */
+  readonly knowledgeGraph?: KnowledgeGraphService;
   readonly inbox: InboxService;
   /** Incidents and postmortem drafts (spec 066). */
   readonly incidents: IncidentService;

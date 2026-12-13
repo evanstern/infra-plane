@@ -175,6 +175,9 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   `get_blast_radius`. Setup, one section per source: [`docs/dependencies.md`](docs/dependencies.md).
   The walk-through is
   [`specs/055-dependency-map/quickstart.md`](specs/055-dependency-map/quickstart.md).
+- **Documents on the map.** The map's Documents mode puts one entity in focus with the documents
+  about it and its neighbours; a document says what it is about in its front matter. See
+  [`docs/knowledge-graph.md`](docs/knowledge-graph.md).
 ## Desired vs actual
 
 - **Where the estate has walked away from its repository.** The Drift report
