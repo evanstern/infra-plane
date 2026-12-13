@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:09:49Z'
+updated_date: '2026-12-13T06:10:02Z'
 labels:
   - placeholder
   - roadmap
@@ -54,4 +54,6 @@ Product design (TASK-96): Lives in the estate tree as an 'unadopted' group, as t
 Lane C wave 5. Spec 129 (specs/129-network-discovery), ADR-0120. Built on the recommended answers of the three W5-OC-1 cards posted 2026-12-13 ~06:05Z; ADR stays Proposed until Evan answers.
 
 2026-12-13 06:09Z Evan picked 'Passive first, scans opt-in by plan' (card 1, = rec).
+
+2026-12-13 06:09Z Evan picked 'Adopt into catalog, ignore sticks' (card 2, = rec).
 <!-- SECTION:NOTES:END -->
