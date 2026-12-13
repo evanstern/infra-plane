@@ -16,6 +16,7 @@ import {
   type StorageService,
   sampleId,
 } from "@infra-plane/core";
+import { createProxmoxStorage, createPveClient } from "@infra-plane/hypervisor-proxmox";
 import { createDemoMounts, type FakeMountProbe } from "@infra-plane/mount-fake";
 import { createSshMountProbe } from "@infra-plane/mount-ssh";
 import {
@@ -68,9 +69,30 @@ const durationMs = (text: string): number => {
 
 const fileSettings = (
   settings: StorageConfigFile,
-  opts: Required<Pick<StorageWiringOptions, "readFile">> & { env: Env },
+  opts: Required<Pick<StorageWiringOptions, "readFile" | "clock">> & {
+    env: Env;
+    hypervisor: Config["hypervisor"];
+  },
 ): { instances: StoragePort[]; probes: StorageProbeConfig[]; intervalMs: number } => {
   const instances: StoragePort[] = settings.instances.map((i) => {
+    if (i.kind === "proxmox") {
+      // Spec 108: the pools are read through the hypervisor's own connection and token.
+      const pve = opts.hypervisor;
+      if (pve.kind !== "proxmox") {
+        throw new Error(`storage instance ${i.name}: kind proxmox needs IP_HYPERVISOR=proxmox`);
+      }
+      return createProxmoxStorage({
+        instance: i.name,
+        clock: opts.clock,
+        client: createPveClient({
+          baseUrl: pve.url,
+          tokenId: pve.tokenId,
+          tokenSecret: pve.tokenSecret,
+          insecureTls: pve.insecureTls,
+          ...(pve.caFile !== undefined ? { ca: opts.readFile(pve.caFile) } : {}),
+        }),
+      });
+    }
     const ca = i.caFile !== undefined ? opts.readFile(i.caFile) : undefined;
     return createSynologyStorage({
       instance: i.name,
@@ -125,7 +147,12 @@ export const buildStorage = (
     return { service, fakes: { storage: demo.instances, probes: [mounts.probe] } };
   }
   const s = sc.settings;
-  const built = fileSettings(s, { env, readFile });
+  const built = fileSettings(s, {
+    env,
+    readFile,
+    clock: options.clock,
+    hypervisor: config.hypervisor,
+  });
   const service = createStorageService({
     ...common,
     instances: built.instances,

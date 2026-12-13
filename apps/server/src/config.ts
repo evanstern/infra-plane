@@ -3173,6 +3173,7 @@ const readStorageFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
+  proxmoxHypervisor: boolean,
 ): StorageConfigFile | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
@@ -3205,6 +3206,20 @@ const readStorageFile = (
     });
     if (i.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_STORAGE=fake)");
+      return;
+    }
+    if (i.kind === "proxmox") {
+      // Spec 108 R4: it reads through the configured Proxmox connection and names nothing else.
+      if (!proxmoxHypervisor) {
+        add(at, "kind proxmox needs IP_HYPERVISOR=proxmox (see docs/storage.md)");
+      }
+      for (const k of ["url", "userEnv", "passwordEnv", "caFile"] as const) {
+        if (i[k] !== undefined)
+          add(at, `${k} is not allowed for kind proxmox (see docs/storage.md)`);
+      }
+      if (i.shares.length > 0) {
+        add(at, "shares is not allowed for kind proxmox (see docs/storage.md)");
+      }
       return;
     }
     if (i.url === undefined) add(at, "url is required");
@@ -3747,7 +3762,13 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
     storage = { source: "fake" };
   } else if (storageFile !== undefined) {
-    const settings = readStorageFile(storageFile, read, values, problems);
+    const settings = readStorageFile(
+      storageFile,
+      read,
+      values,
+      problems,
+      hypervisor.kind === "proxmox",
+    );
     if (settings) storage = { source: "file", file: storageFile, settings };
   }
   let expiry: ExpiryConfig | null = null;

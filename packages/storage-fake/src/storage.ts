@@ -5,6 +5,7 @@ import {
   type ShareProtocol,
   type StorageAccessMode,
   type StorageCapabilities,
+  type StorageHistoryPoint,
   type StoragePort,
   type StorageShare,
   type StorageVolume,
@@ -40,6 +41,8 @@ export interface FakeStorageSeed {
   readonly accessMode?: StorageAccessMode;
   /** The read account's name the fake reports. Default `infra-plane-ro`. */
   readonly account?: string;
+  /** Serve a deterministic capacity history (spec 108). Default on. */
+  readonly history?: boolean;
 }
 
 export interface FakeStorage extends StoragePort {
@@ -60,13 +63,40 @@ export interface FakeStorage extends StoragePort {
   readonly refreshes: number;
 }
 
+/** Six-hourly points ending at `now`; use grew a steady 0.2% of the total a day (spec 108 R6). */
+const historySeries = (
+  usedBytes: number,
+  totalBytes: number,
+  days: number,
+  now: Date,
+): StorageHistoryPoint[] => {
+  const STEP_MS = 6 * 3_600_000;
+  const perDay = totalBytes * 0.002;
+  const count = Math.floor((days * 86_400_000) / STEP_MS);
+  const out: StorageHistoryPoint[] = [];
+  for (let i = count; i >= 0; i--) {
+    const ageDays = (i * STEP_MS) / 86_400_000;
+    out.push({
+      at: new Date(now.getTime() - i * STEP_MS),
+      usedBytes: Math.max(0, Math.round(usedBytes - perDay * ageDays)),
+      totalBytes,
+    });
+  }
+  return out;
+};
+
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export const createFakeStorage = (seed: FakeStorageSeed): FakeStorage => {
   if (seed.instance === "" || seed.instance.includes("/"))
     throw new PortError("Invalid", "a storage instance name is not empty and has no slash");
   const clock = seed.clock ?? (() => new Date());
-  const caps: Mutable<StorageCapabilities> = { volumes: true, shares: true, quotas: true };
+  const caps: Mutable<StorageCapabilities> = {
+    volumes: true,
+    shares: true,
+    quotas: true,
+    history: seed.history ?? true,
+  };
   let unreachable = false;
   let forbidden = false;
   let mode: StorageAccessMode = seed.accessMode ?? "admin";
@@ -123,6 +153,14 @@ export const createFakeStorage = (seed: FakeStorageSeed): FakeStorage => {
           at,
         }),
       );
+    },
+    async volumeHistory(id, days, deadline) {
+      gate(deadline);
+      if (!caps.history)
+        throw new PortError("Unsupported", `${seed.instance} does not report history`);
+      const v = volume(id);
+      if (v.usedBytes === null || v.totalBytes === null) return [];
+      return historySeries(v.usedBytes, v.totalBytes, days, clock());
     },
     async listShares(deadline) {
       gate(deadline);
