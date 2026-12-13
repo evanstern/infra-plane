@@ -16,11 +16,18 @@ The engine sits behind a port, so another one can replace Cedar without touching
 
 ## Roles
 
-| Role     | May do                                                                       |
-| -------- | ---------------------------------------------------------------------------- |
-| owner    | Everything, including Settings, agent keys and role bindings                 |
-| operator | Read, record, change and every plan action (propose, approve, apply, reject) |
-| viewer   | Read                                                                         |
+| Role      | May do                                                                        |
+| --------- | ----------------------------------------------------------------------------- |
+| owner     | Everything, including Settings, agent keys and role bindings                  |
+| operator  | Read, record, change and every plan action (propose, approve, apply, reject)  |
+| viewer    | Read                                                                          |
+| household | The household status page only (ADR-0126); no estate, Inbox, chat or Settings |
+
+The `household` role is not a rung of that ladder. It covers one fixed resource, the household
+status page ([`household-status.md`](household-status.md)), so its binding scope is always `all`.
+A household person is admitted at sign-in by the binding alone, is sent to `/status` by the
+web app, and is refused every other read, lists included. An agent key cannot hold it, and
+`IP_AUTHZ=legacy` has no household members.
 
 Only owners manage Settings, agent keys and bindings. Settings, Credentials is owner-only too. Operators
 and viewers see a Settings page that says so.
@@ -158,5 +165,6 @@ A plan on another VM is refused with `authz.denied`, and the refusal is in the a
 ## The demo
 
 The demo runs `cedar`. `operator@example.internal` is the owner, `viewer@example.internal` is a
-viewer on all, and `media@example.internal` is an operator on the shop stack. The bindings are in
+viewer on all, and `media@example.internal` is an operator on the shop stack, and `household@example.internal` is a
+household member. The bindings are in
 `deploy/demo/authz-bindings.json`. Production keeps `legacy` unless it sets `IP_AUTHZ`.
