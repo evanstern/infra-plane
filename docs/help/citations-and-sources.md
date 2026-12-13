@@ -1,11 +1,11 @@
 ---
+
 name: citations-and-sources
 title: Citations and sources
 description: What the assistant's citations are, what kinds of source it cites (documents, live state, this wiki) and how each citation shows whether it was checked.
 kind: concept
 page: null
-related:
-  - assistant
+related: [assistant]
 ---
 
 # Citations and sources

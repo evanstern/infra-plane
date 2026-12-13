@@ -1,13 +1,11 @@
 ---
+
 name: take-a-snapshot
 title: Take, roll back or delete a snapshot
 description: How to take a snapshot of a VM from its Snapshots tab, and how a rollback or delete is planned and acknowledged.
 kind: task
 page: /estate/vms/:vmid/:tab
-related:
-  - vm-page
-  - approve-a-destructive-plan
-  - approve-a-plan
+related: [vm-page, approve-a-destructive-plan, approve-a-plan]
 ---
 
 # Take, roll back or delete a snapshot

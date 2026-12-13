@@ -1,11 +1,11 @@
 ---
+
 name: add-a-service
 title: Add a service to the catalogue
 description: How to catalogue a service from the Estate page so it gets its own page and a row in the coverage matrix.
 kind: task
 page: /estate/services/new
-related:
-  - estate
+related: [estate]
 ---
 
 # Add a service to the catalogue

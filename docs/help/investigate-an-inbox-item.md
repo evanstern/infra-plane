@@ -1,13 +1,11 @@
 ---
+
 name: investigate-an-inbox-item
 title: Investigate an Inbox item
 description: How to have an agent look into an Inbox item, record what it thinks and propose a plan; you still approve any plan.
 kind: task
 page: /inbox/:item
-related:
-  - inbox
-  - agents
-  - approve-a-plan
+related: [inbox, agents, approve-a-plan]
 ---
 
 # Investigate an Inbox item

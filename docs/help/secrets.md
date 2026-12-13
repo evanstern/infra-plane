@@ -1,11 +1,11 @@
 ---
+
 name: secrets
 title: Secrets
 description: The Secrets page: which secrets your stacks use, their state and age. Values are never shown.
 kind: page
 page: /secrets
-related:
-  - estate
+related: [estate]
 ---
 
 # Secrets

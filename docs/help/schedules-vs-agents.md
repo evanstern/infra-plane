@@ -1,12 +1,11 @@
 ---
+
 name: schedules-vs-agents
 title: Schedules, agent runs and runbooks
 description: How a schedule, an agent run, a runbook and a report differ on the Agents page.
 kind: concept
 page: null
-related:
-  - agents
-  - create-a-schedule
+related: [agents, create-a-schedule]
 ---
 
 # Schedules, agent runs and runbooks

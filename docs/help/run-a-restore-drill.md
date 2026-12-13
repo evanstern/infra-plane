@@ -1,13 +1,11 @@
 ---
+
 name: run-a-restore-drill
 title: Run a restore drill
 description: How to prove a backup can be restored: plan a drill from the Backups tab of a VM or service, approve it and read the outcome.
 kind: task
 page: /estate/vms/:vmid/:tab
-related:
-  - backups-report
-  - approve-a-plan
-  - vm-page
+related: [backups-report, approve-a-plan, vm-page]
 ---
 
 # Run a restore drill

@@ -490,9 +490,6 @@ importers:
       '@infra-plane/source-alerts':
         specifier: workspace:*
         version: link:../../packages/source-alerts
-      '@infra-plane/source-app-docs':
-        specifier: workspace:*
-        version: link:../../packages/source-app-docs
       '@infra-plane/source-backups':
         specifier: workspace:*
         version: link:../../packages/source-backups
@@ -529,6 +526,9 @@ importers:
       '@infra-plane/store-postgres':
         specifier: workspace:*
         version: link:../../packages/store-postgres
+      '@infra-plane/wiki-folder':
+        specifier: workspace:*
+        version: link:../../packages/wiki-folder
       hono:
         specifier: 5.0.0
         version: 5.0.0
@@ -1420,16 +1420,6 @@ importers:
         specifier: workspace:*
         version: link:../store-memory
 
-  packages/source-app-docs:
-    dependencies:
-      '@infra-plane/core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
-      '@infra-plane/config':
-        specifier: workspace:*
-        version: link:../config
-
   packages/source-backups:
     dependencies:
       '@infra-plane/core':
@@ -1667,6 +1657,16 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/wiki-folder:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
 packages:
 

@@ -1,12 +1,11 @@
 ---
+
 name: effect-classes
 title: Effect classes
 description: The marks beside the assistant's tools, as the operator sees them: read, this view, asks first, makes a plan, starts a run.
 kind: concept
 page: null
-related:
-  - assistant
-  - plans-and-approval
+related: [assistant, plans-and-approval]
 ---
 
 # Effect classes

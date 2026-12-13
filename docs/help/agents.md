@@ -1,13 +1,11 @@
 ---
+
 name: agents
 title: Agents page
 description: The Agents page: Runs, Schedules, Runbooks and Reports, and how to follow a run, read a report or run a runbook.
 kind: page
 page: /agents
-related:
-  - create-a-schedule
-  - schedules-vs-agents
-  - investigate-an-inbox-item
+related: [create-a-schedule, schedules-vs-agents, investigate-an-inbox-item]
 ---
 
 # Agents page

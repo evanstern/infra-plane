@@ -1,13 +1,11 @@
 ---
+
 name: plans
 title: Plans
 description: The Plans page: finding a plan by status or VMID, and opening it. Every change infra-plane makes is a plan.
 kind: page
 page: /plans
-related:
-  - plan-page
-  - plans-and-approval
-  - approve-a-plan
+related: [plan-page, plans-and-approval, approve-a-plan]
 ---
 
 # Plans

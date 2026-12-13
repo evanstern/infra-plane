@@ -1,14 +1,11 @@
 ---
+
 name: plans-and-approval
 title: Plans and approval
 description: The idea behind every change in infra-plane: a plan states what will happen, you approve it, then it is applied. Read it to learn why nothing runs on its own.
 kind: concept
 page: null
-related:
-  - approve-a-plan
-  - approve-a-destructive-plan
-  - plan-page
-  - assistant
+related: [approve-a-plan, approve-a-destructive-plan, plan-page, assistant]
 ---
 
 # Plans and approval

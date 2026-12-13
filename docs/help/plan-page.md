@@ -1,13 +1,11 @@
 ---
+
 name: plan-page
 title: Plan page
 description: One plan's page: its target, steps, warnings, outcome and trail, and the Approve, Reject and Apply buttons.
 kind: page
 page: /plans/:id
-related:
-  - approve-a-plan
-  - approve-a-destructive-plan
-  - plans-and-approval
+related: [approve-a-plan, approve-a-destructive-plan, plans-and-approval]
 ---
 
 # Plan page

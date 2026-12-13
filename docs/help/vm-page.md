@@ -1,14 +1,11 @@
 ---
+
 name: vm-page
 title: VM page
 description: One VM's page and its tabs: Overview, Backups, Snapshots, Resources, Health, Changes, Logs, Console and Docs, and what each action does.
 kind: page
 page: /estate/vms/:vmid
-related:
-  - start-shut-down-or-reboot-a-vm
-  - take-a-snapshot
-  - run-a-restore-drill
-  - plans-and-approval
+related: [start-shut-down-or-reboot-a-vm, take-a-snapshot, run-a-restore-drill, plans-and-approval]
 ---
 
 # VM page

@@ -1,13 +1,11 @@
 ---
+
 name: approve-a-destructive-plan
 title: Approve a destructive plan
 description: How to approve a plan that destroys something, such as a snapshot rollback or deleting snapshots: acknowledge the loss first, on the plan page only.
 kind: task
 page: /plans/:id
-related:
-  - approve-a-plan
-  - take-a-snapshot
-  - plans-and-approval
+related: [approve-a-plan, take-a-snapshot, plans-and-approval]
 ---
 
 # Approve a destructive plan

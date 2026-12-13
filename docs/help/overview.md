@@ -1,15 +1,11 @@
 ---
+
 name: overview
 title: Overview
 description: Read this first: what infra-plane is, how its pages fit together and which note to read for a task.
 kind: overview
 page: null
-related:
-  - inbox
-  - estate
-  - plans-and-approval
-  - assistant
-  - command-bar
+related: [inbox, estate, plans-and-approval, assistant, command-bar]
 ---
 
 # Overview

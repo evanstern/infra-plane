@@ -1,13 +1,11 @@
 ---
+
 name: approve-a-plan
 title: Approve a plan
 description: How to read a plan, approve or reject it and apply it, on the plan page. Approving and applying are separate steps.
 kind: task
 page: /plans/:id
-related:
-  - plan-page
-  - plans-and-approval
-  - approve-a-destructive-plan
+related: [plan-page, plans-and-approval, approve-a-destructive-plan]
 ---
 
 # Approve a plan

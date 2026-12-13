@@ -1,12 +1,11 @@
 ---
+
 name: command-bar
 title: The command bar
 description: The Ctrl or Cmd+K bar: go to a page, start a run or ask the assistant from anywhere.
 kind: concept
 page: null
-related:
-  - assistant
-  - estate
+related: [assistant, estate]
 ---
 
 # The command bar

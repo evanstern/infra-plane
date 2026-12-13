@@ -1,12 +1,11 @@
 ---
+
 name: timeline
 title: Timeline
 description: The Timeline page: what changed, failed and was done, newest first, and how to narrow it by time, entity, actor and kind.
 kind: page
 page: /timeline
-related:
-  - incident-page
-  - vm-page
+related: [incident-page, vm-page]
 ---
 
 # Timeline

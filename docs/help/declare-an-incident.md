@@ -1,13 +1,11 @@
 ---
+
 name: declare-an-incident
 title: Declare an incident
 description: How to open an incident from an Inbox item, with a title and severity. infra-plane may suggest one but never declares or closes one itself.
 kind: task
 page: /inbox/:item
-related:
-  - incident-page
-  - resolve-an-incident
-  - inbox
+related: [incident-page, resolve-an-incident, inbox]
 ---
 
 # Declare an incident

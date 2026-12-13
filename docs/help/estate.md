@@ -1,14 +1,11 @@
 ---
+
 name: estate
 title: Estate
 description: The Estate page and tree: finding a VM, node, stack or service, adding a service, the reports and the context engines.
 kind: page
 page: /estate
-related:
-  - vm-page
-  - add-a-service
-  - backups-report
-  - timeline
+related: [vm-page, add-a-service, backups-report, timeline]
 ---
 
 # Estate

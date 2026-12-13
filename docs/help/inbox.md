@@ -1,14 +1,11 @@
 ---
+
 name: inbox
 title: Inbox
 description: The Inbox page: the ranked list of what needs you, how to open an item and the actions an item offers.
 kind: page
 page: /inbox
-related:
-  - snooze-or-dismiss-an-inbox-item
-  - investigate-an-inbox-item
-  - declare-an-incident
-  - assistant
+related: [snooze-or-dismiss-an-inbox-item, investigate-an-inbox-item, declare-an-incident, assistant]
 ---
 
 # Inbox

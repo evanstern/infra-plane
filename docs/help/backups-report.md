@@ -1,13 +1,11 @@
 ---
+
 name: backups-report
 title: Backups report
 description: The Backups report under Estate: which subjects should have a backup, how fresh and verified each one is, and where restore proof lives.
 kind: page
 page: /estate/reports/backups
-related:
-  - run-a-restore-drill
-  - vm-page
-  - settings
+related: [run-a-restore-drill, vm-page, settings]
 ---
 
 # Backups report

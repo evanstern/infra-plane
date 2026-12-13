@@ -1,13 +1,11 @@
 ---
+
 name: incident-page
 title: Incident page
 description: One incident's page: acknowledging it, adding notes, linking plans, resolving it and the postmortem draft.
 kind: page
 page: /incidents/:id
-related:
-  - declare-an-incident
-  - resolve-an-incident
-  - timeline
+related: [declare-an-incident, resolve-an-incident, timeline]
 ---
 
 # Incident page

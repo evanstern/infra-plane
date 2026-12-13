@@ -1,11 +1,11 @@
 ---
+
 name: snooze-or-dismiss-an-inbox-item
 title: Snooze or dismiss an Inbox item
 description: How to take an Inbox item off the list until a time you choose (snooze) or until its facts change (dismiss), and how to undo either.
 kind: task
 page: /inbox/:item
-related:
-  - inbox
+related: [inbox]
 ---
 
 # Snooze or dismiss an Inbox item

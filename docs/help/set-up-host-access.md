@@ -1,12 +1,11 @@
 ---
+
 name: set-up-host-access
 title: Set up host access
 description: How to tell infra-plane how to reach a host (address, port, users, key variable names) for hygiene checks, patching and restore drills.
 kind: task
 page: /settings
-related:
-  - settings
-  - run-a-restore-drill
+related: [settings, run-a-restore-drill]
 ---
 
 # Set up host access

@@ -1,14 +1,11 @@
 ---
+
 name: assistant
 title: The assistant
 description: The assistant panel and the Ask page: asking a question, what the assistant can do on a page, asking for a change, going to a page and finding old conversations.
 kind: page
 page: /ask
-related:
-  - citations-and-sources
-  - effect-classes
-  - plans-and-approval
-  - command-bar
+related: [citations-and-sources, effect-classes, plans-and-approval, command-bar]
 ---
 
 # The assistant

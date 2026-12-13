@@ -1,12 +1,11 @@
 ---
+
 name: create-a-schedule
 title: Create a schedule
 description: How to make a job run again and again on a schedule, from the Agents page: title, job, how often it repeats.
 kind: task
 page: /agents
-related:
-  - agents
-  - schedules-vs-agents
+related: [agents, schedules-vs-agents]
 ---
 
 # Create a schedule

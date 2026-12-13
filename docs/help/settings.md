@@ -1,13 +1,11 @@
 ---
+
 name: settings
 title: Settings
 description: The Settings page: theme and assistant panel layout, host access, skipped disks, answer quality, expiry windows, notifications and MCP servers.
 kind: page
 page: /settings
-related:
-  - set-up-host-access
-  - assistant
-  - estate
+related: [set-up-host-access, assistant, estate]
 ---
 
 # Settings

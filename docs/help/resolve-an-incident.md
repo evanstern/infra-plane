@@ -1,12 +1,11 @@
 ---
+
 name: resolve-an-incident
 title: Resolve an incident and file the postmortem
 description: How to resolve an incident, edit the postmortem draft it starts, and file it as knowledge the assistant can cite.
 kind: task
 page: /incidents/:id
-related:
-  - incident-page
-  - declare-an-incident
+related: [incident-page, declare-an-incident]
 ---
 
 # Resolve an incident and file the postmortem
