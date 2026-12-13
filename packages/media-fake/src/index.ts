@@ -27,7 +27,7 @@ export const createFakeMediaServer = (opts: FakeMediaServerOptions): FakeMediaSe
     name: opts.name,
     kind: "fake",
     listTranscodes: async (deadline) => {
-      if (deadline.getTime() <= Date.now()) {
+      if (deadline.getTime() <= clock().getTime()) {
         throw new PortError("Unreachable", "deadline already passed");
       }
       if (unreachable) throw new PortError("Unreachable", "media server is unreachable");

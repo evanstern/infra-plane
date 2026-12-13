@@ -476,14 +476,23 @@ export const createAuthorizationService = (
       const chain = new Set([ESTATE_RESOURCE, resource, ...ancestors]);
       const self = actor.kind === "operator" ? actor.subject : null;
       const people = new Set<string>();
-      let group = false;
+      const groups = new Set<string>();
       for (const b of await loadBindings()) {
         if (b.role !== "owner" && b.role !== "operator") continue;
         if (b.scope !== "all" && !b.scope.some((k) => chain.has(k))) continue;
         if (b.principal.kind === "user" && b.principal.id !== self) people.add(b.principal.id);
-        else if (b.principal.kind === "group") group = true;
+        else if (b.principal.kind === "group") groups.add(b.principal.id);
       }
-      return people.size + (group ? 1 : 0);
+      // A group approves through its members, and only a person who has signed in is known to be
+      // one. A group whose only known member is the actor adds no other approver (spec 113, the
+      // sole-approver rule): otherwise a deployment that signs in by group would never let its one
+      // operator approve their own destructive plan.
+      if (groups.size > 0) {
+        for (const p of await this.listPeople()) {
+          if (p.subject !== self && p.groups.some((g) => groups.has(g))) people.add(p.subject);
+        }
+      }
+      return people.size;
     },
 
     async mayList(actor) {

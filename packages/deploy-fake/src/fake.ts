@@ -92,7 +92,7 @@ export const createFakeDeployRunner = (seed: FakeDeployRunnerSeed): FakeDeployRu
   const previewCalls: { req: DeployRequest; kind: DeployPreviewKind }[] = [];
 
   const guard = (deadline: Date): void => {
-    if (deadline.getTime() <= Date.now()) {
+    if (deadline.getTime() <= now().getTime()) {
       throw new PortError("Unreachable", `${seed.id} was called past its deadline`);
     }
     if (unreachable) throw new PortError("Unreachable", `${seed.id} cannot be reached`);
@@ -178,7 +178,7 @@ export const createFakeDeployRunner = (seed: FakeDeployRunnerSeed): FakeDeployRu
         };
       }
       for (const e of script) {
-        if (deadline.getTime() <= Date.now()) return timedOut();
+        if (deadline.getTime() <= now().getTime()) return timedOut();
         await emit(e.kind, e.text);
       }
       return {
