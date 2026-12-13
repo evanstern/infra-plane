@@ -120,7 +120,9 @@ test.describe("network discovery", () => {
     const tree = page.getByRole("tree", { name: "Estate" });
     await expect(tree.getByRole("treeitem", { name: /^Unadopted/ })).toBeVisible();
     await expect(tree.getByRole("treeitem", { name: new RegExp(`^${SENSOR}`) })).toBeVisible();
-    await expect(tree.getByRole("treeitem", { name: new RegExp(`^${PRINTER}`) })).toHaveCount(0);
+    // The adopted printer may show elsewhere in the tree (as a catalog service), never as an
+    // unknown device row.
+    await expect(tree.locator('a[href^="/estate/devices/"]', { hasText: PRINTER })).toHaveCount(0);
   });
 
   test("Settings shows the source of truth's last import and the scan subnet", async ({ page }) => {
