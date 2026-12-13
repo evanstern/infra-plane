@@ -98,6 +98,14 @@ describe("plan.pending", () => {
     expect(item.evidence.length).toBeGreaterThan(0);
   });
 
+  it("shows the raw change, read from the stored plan, as evidence (spec 123, I7)", async () => {
+    const items = await collect(ctxOf({ pendingPlans: [pendingPlan("p1")] }));
+    const row = items[0]?.evidence.find((e) =>
+      e.fact.startsWith("Raw change, from the stored plan"),
+    );
+    expect(row).toBeDefined();
+  });
+
   it("changes its fingerprint when the plan's status changes", async () => {
     const a = (await collect(ctxOf({ pendingPlans: [pendingPlan("p1")] })))[0];
     const b = (

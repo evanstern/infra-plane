@@ -153,7 +153,11 @@ export function PlanBlock({
         {plan.previews && plan.previews.length > 0 ? (
           <PlanPreviews previews={plan.previews} />
         ) : null}
-        <RawChangeSection raw={raw} mode="collapsed" />
+        <RawChangeSection
+          raw={raw}
+          mode="collapsed"
+          source="Read from the stored plan, not from the assistant's words."
+        />
         {status === "pending" ? (
           <>
             <ApproveGuard

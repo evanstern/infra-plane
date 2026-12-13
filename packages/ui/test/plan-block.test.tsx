@@ -322,6 +322,13 @@ describe("raw change formatting (spec 093 D3)", () => {
     expect(rawChangeLines({ ...raw, command: "qm reboot 9001" })).toEqual(["$ qm reboot 9001"]);
   });
 
+  it("names where the raw change was read from (spec 123, I7)", () => {
+    render(
+      <RawChangeSection raw={raw} source="Read from the stored plan, not from any summary." />,
+    );
+    expect(screen.getByText("Read from the stored plan, not from any summary.")).toBeTruthy();
+  });
+
   it("shows the first lines as key: value while collapsed", () => {
     render(<RawChangeSection raw={raw} mode="collapsed" />);
     const peek = document.querySelector('[data-slot="raw-peek"]') as HTMLElement;

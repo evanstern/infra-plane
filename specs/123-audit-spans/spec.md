@@ -101,3 +101,23 @@ spec checks every approval surface and closes the gaps that remain.
    on.
 4. Every approval surface shows the raw change from the stored plan beside any agent-written
    summary. An approval is refused when the plan changed after it was shown.
+
+## Notes (T006)
+
+Each approval surface was read for where its raw change comes from. Approve is only ever called
+from the plan page (`plans.$id.tsx`) and the chat plan block (`qa-conversation.tsx`); every other
+surface links to the plan page.
+
+| Surface | Before | After |
+|---|---|---|
+| Plan page | Raw change section, open, from the stored plan (`GET /api/plans/:id`); free-text parameters supplied by a proposer were unmarked. | The section says it is read from the stored plan at its version, and notes when an agent supplied the parameter values. |
+| Chat plan block | Target, expected result, steps and a collapsed raw change, all built from the stored plan; "Approving sends version N, the one shown". Nothing said the assistant's prose is not the plan. | The raw change names its source: the stored plan, not the assistant's words. |
+| Inbox `plan.pending` item | Title, target, expected result and expiry only; no raw change. It never approves, it links to the plan page. | Adds an evidence row with the raw change line, from the stored plan. |
+| Agent run page | Agent-written result and messages unlabelled; links to the plan only. | The result is labelled "Written by the agent" and points to the plan for the raw change. |
+
+Staleness: the approve call requires `planVersion`. A plan's content never changes after it is
+created, only its status, which bumps the version, so the version acts as the digest of what was
+shown. A stale or old version is refused with the existing `stale-version` (409), also on a
+compare-and-set conflict. No new `plan.changed` code was added. Tests:
+`apps/server/test/approval-guard.test.ts`.
+
