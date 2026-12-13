@@ -13,4 +13,8 @@ Commit each task as `TASK-76 T0xx: <summary>`. Tests first.
 - [x] T006 Tests, then build: Settings > Models section, off-LAN report, judge check in Answer
       quality; demo providers; e2e walk
 - [x] T007 Docs: docs/models.md, deploy.md, adopting.md row, help notes
-- [ ] T008 `pnpm check` and record totals here
+- [x] T008 `pnpm check` and record totals here
+
+## T008 totals
+
+`pnpm check --continue` exit 0 (352 tasks). core 3170 passed / 7 skipped, contracts 584, server 1188, web 1248, api 13, llm-openai 52 / 1 skipped, llm-fake 47. e2e (local, demo env, models/evals/image-updates/qa/logs/assistant/capture/incidents specs) passed. `pnpm eval:demo` passed.
