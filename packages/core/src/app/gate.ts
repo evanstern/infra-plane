@@ -60,6 +60,7 @@ import {
   type TaskLogRecord,
   taskLogId,
 } from "../domain/task-log.js";
+import { credentialAudit, type IssuedCredential } from "../ports/credential-broker.js";
 import { isPortError } from "../ports/errors.js";
 import type {
   BackupCompress,
@@ -74,6 +75,7 @@ import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
 import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js";
 import type { BackupSkipService } from "./backups/skip-list.js";
+import { type CredentialService, CredentialsUnavailableError } from "./credentials/service.js";
 import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import { createExtFamily, type ExtGateOptions } from "./gate-ext.js";
@@ -225,6 +227,12 @@ export interface GateOptions {
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
    */
   readonly risk?: Readonly<Record<PlanAction, boolean>>;
+  /**
+   * The credential broker (spec 115, ADR-0101). When a kind's broker mints, an apply of a VM plan
+   * asks it for a short-lived credential, passes it to every hypervisor write of that apply and
+   * revokes it when the apply ends. Absent, or a broker that does not mint: nothing changes.
+   */
+  readonly credentials?: Pick<CredentialService, "issue" | "revoke">;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -681,6 +689,69 @@ export const createGate = (opts: GateOptions): Gate => {
     }
   };
 
+  // ---- credentials (spec 115) -------------------------------------------------------------
+
+  /** What an apply holds from the broker: the first credential (audited) and every one issued. */
+  interface PlanCredentials {
+    readonly first: IssuedCredential;
+    current: IssuedCredential;
+    readonly all: IssuedCredential[];
+    readonly input: Parameters<CredentialService["issue"]>[0];
+    revoked: boolean;
+  }
+  const planCredentials = new Map<string, PlanCredentials>();
+  /** A credential this close to its end is replaced before the next write. */
+  const REFRESH_MARGIN_MS = 30_000;
+  const CREDENTIAL_TTL_CAP_SEC = 900;
+
+  /**
+   * The credential an apply asks for (D4): a VM plan's writes go to the hypervisor, so the broker
+   * is asked for the plan's VM (and, for a backup, its target storage). Other plans write through
+   * other adapters and ask for none. The lifetime is a step's deadline plus a minute, at most 15.
+   */
+  const credentialInputFor = (
+    plan: PlanRecord,
+  ): Parameters<CredentialService["issue"]>[0] | null => {
+    const t = plan.target;
+    if ((t.kind !== undefined && t.kind !== "vm") || plan.vmid === null) return null;
+    const storages = plan.steps
+      .filter((s) => s.kind === "vm.backup")
+      .map((s) => (s.params as { storage?: unknown }).storage)
+      .filter((x): x is string => typeof x === "string" && x !== "");
+    const paths = [`/vms/${plan.vmid}`, ...[...new Set(storages)].map((x) => `/storage/${x}`)];
+    return {
+      kind: "proxmox",
+      request: {
+        target: { kind: "proxmox", paths },
+        purpose: `${plan.action} on VM ${plan.vmid}`,
+        planId: plan.id,
+        ttlSeconds: Math.min(CREDENTIAL_TTL_CAP_SEC, Math.ceil(stepDeadlineMs / 1000) + 60),
+      },
+    };
+  };
+
+  /** The credential for the next write of an apply, replaced when it is about to end; none without one. */
+  const credentialFor = async (planId: string): Promise<IssuedCredential | undefined> => {
+    const held = planCredentials.get(planId);
+    if (!held || held.revoked || !opts.credentials) return undefined;
+    if (held.current.expiresAt.getTime() - clock().getTime() < REFRESH_MARGIN_MS) {
+      const next = await opts.credentials.issue(held.input);
+      if (next) {
+        held.current = next;
+        held.all.push(next);
+      }
+    }
+    return held.current;
+  };
+
+  /** Ends every credential of an apply, once. The service never throws and audits a failure. */
+  const revokeCredentials = async (planId: string): Promise<void> => {
+    const held = planCredentials.get(planId);
+    if (!held || held.revoked || !opts.credentials) return;
+    held.revoked = true;
+    for (const c of held.all) await opts.credentials.revoke(c, planId);
+  };
+
   // ---- step runner ------------------------------------------------------------------------
 
   /** A VM plan's target, fingerprint and VM id; the VM family never holds a workload plan. */
@@ -702,8 +773,13 @@ export const createGate = (opts: GateOptions): Gate => {
     return { target: plan.target, fingerprint: plan.fingerprint as Fingerprint, vmid: plan.vmid };
   };
 
-  const callStep = (ref: VmRef, step: PlanStep): Promise<TaskRef> => {
+  const callStep = (
+    ref: VmRef,
+    step: PlanStep,
+    credential?: IssuedCredential,
+  ): Promise<TaskRef> => {
     const p = step.params as Record<string, unknown>;
+    const w = credential ? { credential } : {};
     switch (step.kind) {
       case "workload.restart":
       case "workload.stop":
@@ -728,32 +804,34 @@ export const createGate = (opts: GateOptions): Gate => {
       case "drill.teardown":
         throw workloadNotYet(step.kind as PlanAction);
       case "vm.start":
-        return hypervisor.start(ref);
+        return credential ? hypervisor.start(ref, w) : hypervisor.start(ref);
       case "vm.shutdown":
         return hypervisor.shutdown(
           ref,
-          p.timeoutSec === undefined ? {} : { timeoutSec: p.timeoutSec as number },
+          p.timeoutSec === undefined ? w : { ...w, timeoutSec: p.timeoutSec as number },
         );
       case "vm.reboot":
         return hypervisor.reboot(
           ref,
-          p.timeoutSec === undefined ? {} : { timeoutSec: p.timeoutSec as number },
+          p.timeoutSec === undefined ? w : { ...w, timeoutSec: p.timeoutSec as number },
         );
       case "snapshot.create":
         return hypervisor.createSnapshot(ref, {
           name: p.name as string,
           description: p.description as string,
           includeMemory: p.includeMemory as boolean,
+          ...w,
         });
       case "snapshot.rollback":
-        return hypervisor.rollback(ref, { name: p.name as string });
+        return hypervisor.rollback(ref, { name: p.name as string, ...w });
       case "snapshot.delete":
-        return hypervisor.deleteSnapshot(ref, { name: p.name as string });
+        return hypervisor.deleteSnapshot(ref, { name: p.name as string, ...w });
       case "vm.backup":
         return hypervisor.backup(ref, {
           storage: p.storage as string,
           mode: "snapshot",
           compress: p.compress as BackupCompress,
+          ...w,
         });
     }
   };
@@ -834,23 +912,28 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** Runs one step to a final status. Never retries the action call itself. */
   const runVmStep = (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> =>
-    followTask(plan, step, (ref) => callStep(ref, step));
+    followTask(plan, step, (ref, credential) => callStep(ref, step, credential));
 
   /** Starts one hypervisor task for a VM step and follows it to a final status. */
   const followTask = async (
     plan: PlanRecord,
     step: PlanStep,
-    start: (ref: VmRef) => Promise<TaskRef>,
+    start: (ref: VmRef, credential?: IssuedCredential) => Promise<TaskRef>,
   ): Promise<PlanStep["status"]> => {
     const { target } = vmOf(plan);
     const ref: VmRef = { node: target.node, vmid: target.vmid };
     await setStep(plan.id, step.index, { status: "running", startedAt: iso() });
     let task: TaskRef;
     try {
-      task = await start(ref);
+      task = await start(ref, await credentialFor(plan.id));
     } catch (e) {
-      // A refusal means it did not run; a timeout or lost connection means it may have.
-      const status = isPortError(e) && DEFINITE_FAILURES.has(e.code) ? "failed" : "unknown";
+      // A refusal means it did not run; a timeout or lost connection means it may have. No
+      // credential means no call was made.
+      const status =
+        e instanceof CredentialsUnavailableError ||
+        (isPortError(e) && DEFINITE_FAILURES.has(e.code))
+          ? "failed"
+          : "unknown";
       await setStep(plan.id, step.index, { status, endedAt: iso(), message: errText(e) });
       return status;
     }
@@ -886,6 +969,8 @@ export const createGate = (opts: GateOptions): Gate => {
   };
 
   const finish = async (caller: GateCaller, planId: string, fallbackMessage: string | null) => {
+    const held = planCredentials.get(planId);
+    planCredentials.delete(planId);
     const done = await update(planId, (p) => {
       const steps = p.steps.map((s) =>
         s.status === "pending" ? { ...s, status: "skipped" as const } : s,
@@ -901,6 +986,7 @@ export const createGate = (opts: GateOptions): Gate => {
     });
     await audit
       .record({
+        kind: "change",
         actor: caller.actor,
         surface: caller.surface,
         tool: "apply_change.outcome",
@@ -908,6 +994,7 @@ export const createGate = (opts: GateOptions): Gate => {
         planId,
         outcome: done.outcome ?? "unknown",
         reason: done.outcomeMessage,
+        ...(held ? { args: { credential: credentialAudit(held.first) } } : {}),
       })
       .catch(() => undefined); // the plan record already holds the outcome
     try {
@@ -929,8 +1016,12 @@ export const createGate = (opts: GateOptions): Gate => {
         const status = await family.runStep(plan, step);
         if (status !== "succeeded") halted = true;
       }
+      // Revoked before the plan reads applied: a finished apply holds no live credential.
+      await revokeCredentials(plan.id);
       await finish(caller, plan.id, null);
     } catch (e) {
+      await revokeCredentials(plan.id);
+      planCredentials.delete(plan.id);
       // Never leave a plan applying because of an internal error: record unknown.
       await update(plan.id, (p) => ({
         steps: p.steps.map((s) =>
@@ -1573,18 +1664,78 @@ export const createGate = (opts: GateOptions): Gate => {
         );
       }
 
+      // Spec 115: a short-lived credential for this apply, before any write. Fail closed: when the
+      // broker cannot issue, nothing runs and the plan ends failed with `credentials.unavailable`.
+      const wanted = opts.credentials ? credentialInputFor(claimed) : null;
+      if (opts.credentials && wanted) {
+        let issued: IssuedCredential | null = null;
+        let unavailable: string | null = null;
+        try {
+          issued = await opts.credentials.issue(wanted);
+        } catch (e) {
+          unavailable =
+            e instanceof CredentialsUnavailableError
+              ? e.message
+              : "the credential broker could not issue a credential";
+        }
+        if (unavailable !== null) {
+          const message = `credentials.unavailable: ${unavailable}; no change was made`;
+          const failed = await update(id, (p) => ({
+            steps: p.steps.map((s) => ({ ...s, status: "skipped" as const })),
+            status: "applied",
+            outcome: "failed",
+            outcomeMessage: message,
+          }));
+          await audit
+            .record({
+              actor: caller.actor,
+              surface: caller.surface,
+              tool: "apply_change.outcome",
+              kind: "change",
+              target: { ...failed.target },
+              planId: id,
+              outcome: "failed",
+              reason: message,
+            })
+            .catch(() => undefined);
+          try {
+            opts.onApplied?.(failed);
+          } catch {
+            // a listener never affects the apply
+          }
+          return failed;
+        }
+        if (issued) {
+          planCredentials.set(id, {
+            first: issued,
+            current: issued,
+            all: [issued],
+            input: wanted,
+            revoked: false,
+          });
+        }
+      }
+
       // Intent entry before any hypervisor call; without it, no change is made.
       try {
+        const held = planCredentials.get(id);
         await audit.record({
+          kind: "change",
           actor: caller.actor,
           surface: caller.surface,
           tool: "apply_change.intent",
           target: { ...claimed.target },
-          args: { action: claimed.action, params: claimed.params },
+          args: {
+            action: claimed.action,
+            params: claimed.params,
+            ...(held ? { credential: credentialAudit(held.first) } : {}),
+          },
           planId: id,
           outcome: "allowed",
         });
       } catch {
+        await revokeCredentials(id);
+        planCredentials.delete(id);
         return update(id, (p) => ({
           steps: p.steps.map((s) => ({ ...s, status: "skipped" as const })),
           status: "applied",
@@ -1706,6 +1857,7 @@ export const createGate = (opts: GateOptions): Gate => {
             }
             await family.recovered?.(done);
             await audit.record({
+              kind: "change",
               actor: { kind: "system" },
               surface: "system",
               tool: "gate.recover",

@@ -267,6 +267,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
     const done = await save(r, (x) => ({ ...x, state: "finished", finishedAt }));
     const skipped = done.steps.filter((s) => s.state === "skipped").length;
     await opts.services().audit.record({
+      kind: "change",
       actor: ctx?.actor ?? done.startedBy,
       surface: ctx?.surface ?? "ui",
       tool: "runbook.run.finished",
@@ -575,6 +576,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       await opts
         .services()
         .audit.record({
+          kind: "change",
           actor: ctx.actor,
           surface: ctx.surface,
           tool: "runbook.command.plan",
@@ -854,6 +856,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       };
       await store.put("runbook-run", record);
       await opts.services().audit.record({
+        kind: "change",
         actor: ctx.actor,
         surface: ctx.surface,
         tool: "runbook.run.started",

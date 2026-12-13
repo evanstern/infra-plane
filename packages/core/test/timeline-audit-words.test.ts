@@ -22,7 +22,13 @@ const setup = () => {
   const audit = createAuditService(store, () => new Date(now));
   const add = (input: Partial<AuditInput> & Pick<AuditInput, "tool">, minute: number) => {
     now = t0 + minute * 60_000;
-    return audit.record({ actor: operator, surface: "ui", outcome: "succeeded", ...input });
+    return audit.record({
+      actor: operator,
+      surface: "ui",
+      outcome: "succeeded",
+      kind: "change",
+      ...input,
+    });
   };
   const seedPlan = (id: string, action: string, params: Record<string, unknown>, steps = []) =>
     store.seed("plan", {

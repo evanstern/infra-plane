@@ -94,7 +94,7 @@ const inRouter = (ui: React.ReactNode) => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a plan block in an answer", () => {
-  it("approves the version shown with via chat, once the raw change is opened, and settles", async () => {
+  it("approves the version shown with via chat, without opening the raw change, and settles", async () => {
     let approved = false;
     const calls = stubFetch({
       "GET /api/plans/plan-demo-0041": () =>
@@ -125,9 +125,8 @@ describe("a plan block in an answer", () => {
     t = applyEvent(t, { type: "display", data: part(chatPlanFull) });
     inRouter(<TurnView turn={t} />);
     const approve = (await screen.findByRole("button", { name: /^Approve/ })) as HTMLButtonElement;
-    expect(approve.disabled).toBe(true);
-    expect(screen.getByText("Open the raw change to enable Approve.")).toBeTruthy();
-    await userEvent.click(screen.getByText("The raw change"));
+    expect(approve.disabled).toBe(false);
+    expect(screen.queryByText(/Open the raw change to enable Approve/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
     await screen.findByText(/approved plan-demo-0041 version 1 in chat/);
     const post = calls.find((c) => c.method === "POST");
@@ -163,8 +162,7 @@ describe("a plan block in an answer", () => {
     let t = newTurn("k", "Q");
     t = applyEvent(t, { type: "display", data: part(chatPlanFull) });
     inRouter(<TurnView turn={t} />);
-    await userEvent.click(await screen.findByText("The raw change"));
-    await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Approve/ }));
     await screen.findByText(/This plan changed while you were reviewing it/);
   });
 

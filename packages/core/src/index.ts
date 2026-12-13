@@ -17,6 +17,7 @@ export * from "./app/catalog-record.js";
 export * from "./app/confirmation-view.js";
 export * from "./app/console-sessions.js";
 export * from "./app/coverage.js";
+export * from "./app/credentials/index.js";
 export * from "./app/dependencies/index.js";
 export * from "./app/deploy-runners.js";
 export * from "./app/deploys.js";

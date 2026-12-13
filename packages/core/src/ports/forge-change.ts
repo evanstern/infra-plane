@@ -4,6 +4,7 @@
 // a draft unless the caller says otherwise, and nothing here merges. Adapters throw only PortError
 // (a rate-limit reply is a `ForgeRateLimitedError`) and never put a credential in a message.
 import { z } from "zod";
+import type { IssuedCredential } from "./credential-broker.js";
 import { forgeRepoSchema } from "./forge-history.js";
 
 export const CHANGE_FILES_MAX = 20;
@@ -52,6 +53,14 @@ export interface ForgeFileRequest {
   readonly path: string;
 }
 
+/**
+ * Spec 115: a short-lived credential for this one write. When present the adapter authenticates
+ * the call with it instead of its configured token; when absent it behaves as before.
+ */
+export interface ForgeWriteOptions {
+  readonly credential?: IssuedCredential;
+}
+
 export interface ForgeChangePort {
   readonly name: string;
   /**
@@ -59,7 +68,11 @@ export interface ForgeChangePort {
    * unless `draft` is false). Throws Exists when the branch is taken, NotFound when the repository
    * or base is not there, Forbidden when the token cannot write.
    */
-  openPullRequest(req: OpenPullRequestRequest, deadline: Date): Promise<OpenedPullRequest>;
+  openPullRequest(
+    req: OpenPullRequestRequest,
+    deadline: Date,
+    opts?: ForgeWriteOptions,
+  ): Promise<OpenedPullRequest>;
   /** The file's text at `ref`, or null when the repository has no such file there. */
   readFile(req: ForgeFileRequest, deadline: Date): Promise<string | null>;
 }

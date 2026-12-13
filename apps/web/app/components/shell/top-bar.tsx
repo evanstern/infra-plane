@@ -50,6 +50,7 @@ export function TopBar({ current, counts }: { current: SectionId | null; counts:
           <Link
             key={s.id}
             to={s.to}
+            title={s.description}
             aria-current={s.id === current ? "page" : undefined}
             className={cn(linkClass, s.id === current && currentClass)}
           >
@@ -83,7 +84,11 @@ export function TopBar({ current, counts }: { current: SectionId | null; counts:
             <DropdownMenuContent align="start">
               {others.map((s) => (
                 <DropdownMenuItem key={s.id} asChild>
-                  <Link to={s.to} aria-current={s.id === current ? "page" : undefined}>
+                  <Link
+                    to={s.to}
+                    title={s.description}
+                    aria-current={s.id === current ? "page" : undefined}
+                  >
                     <SectionLabel section={s} counts={counts} />
                   </Link>
                 </DropdownMenuItem>
@@ -113,6 +118,7 @@ export function BottomTabs({
         <Link
           key={s.id}
           to={s.to}
+          title={s.description}
           aria-current={s.id === current ? "page" : undefined}
           className={cn(
             "flex h-12 flex-1 items-center justify-center text-sm font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",

@@ -88,6 +88,7 @@ export const createConsoleSessions = (opts: ConsoleSessionsOptions): ConsoleSess
   const refuse = async (actor: Actor, vmid: number, err: ConsoleError): Promise<never> => {
     await audit
       .record({
+        kind: "change",
         actor,
         surface: "ui",
         tool: "console.open",
@@ -205,6 +206,7 @@ export const createConsoleSessions = (opts: ConsoleSessionsOptions): ConsoleSess
               if (!opening) {
                 await audit
                   .record({
+                    kind: "change",
                     actor,
                     surface: "ui",
                     tool: "console.close",
@@ -260,6 +262,7 @@ export const createConsoleSessions = (opts: ConsoleSessionsOptions): ConsoleSess
         live.set(id, session);
         arm();
         await audit.record({
+          kind: "change",
           actor,
           surface: "ui",
           tool: "console.open",

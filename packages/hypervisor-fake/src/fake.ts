@@ -152,7 +152,12 @@ export interface FakeHypervisor extends HypervisorPort {
   currentLoad(deadline: Date): Promise<LoadSample[]>;
   nodeResources(node: string): Promise<NodeResources>;
   nodeMetrics(node: string, timeframe: MetricTimeframe): Promise<NodeMetrics>;
-  resizeDisk(ref: VmRef, disk: string, newSizeGiB: number): Promise<TaskRef>;
+  resizeDisk(
+    ref: VmRef,
+    disk: string,
+    newSizeGiB: number,
+    opts?: { credential?: { id: string } },
+  ): Promise<TaskRef>;
   openConsole(ref: VmRef): Promise<ConsoleHandle>;
   /** Frames the client side sent over consoles of this VM, oldest first. */
   consoleFrames(vmid: number): Uint8Array[];
@@ -167,6 +172,8 @@ export interface FakeHypervisor extends HypervisorPort {
   /** Replaces the disks a backup of this VM sees (spec 081); absent: one included disk, scsi0. */
   setBackupDisks(vmid: number, disks: readonly VmBackupDisk[]): void;
   snapshotState(): { nodes: HvNode[]; vms: FakeVmState[] };
+  /** The ids of the credentials its write calls were given (spec 115), oldest first. */
+  credentialIds(): readonly string[];
 }
 
 const GiB = 1024 ** 3;
@@ -335,6 +342,10 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
   const tasks = new Map<TaskRef, FakeTask>();
   const failures = new Map<FakeOp, string>();
   let taskSeq = 0;
+  const credentialsSeen: string[] = [];
+  const note = (o?: { credential?: { id: string } }): void => {
+    if (o?.credential) credentialsSeen.push(o.credential.id);
+  };
   let backupSeq = 0;
   let backupsUnreachable = false;
   const backupDisksOf = new Map<number, readonly VmBackupDisk[]>();
@@ -695,11 +706,14 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
       const refusal = check(find(ref), action);
       return refusal ? { ok: false, reason: refusal.reason } : { ok: true };
     },
-    start: async (ref) => {
+    credentialIds: () => [...credentialsSeen],
+    start: async (ref, o) => {
+      note(o);
       const vm = act(ref, { kind: "vm.start" });
       return startTask("start", () => setRunning(vm, true));
     },
-    shutdown: async (ref) => {
+    shutdown: async (ref, o) => {
+      note(o);
       const vm = act(ref, { kind: "vm.shutdown" });
       return startTask(
         "shutdown",
@@ -707,12 +721,19 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         vm.ignoresShutdown ? "VM quit/powerdown failed - got timeout" : undefined,
       );
     },
-    reboot: async (ref) => {
+    reboot: async (ref, o) => {
+      note(o);
       const vm = act(ref, { kind: "vm.reboot" });
       return startTask("reboot", () => setRunning(vm, true));
     },
     createSnapshot: async (ref, o) => {
-      const vm = act(ref, { kind: "snapshot.create", ...o });
+      note(o);
+      const vm = act(ref, {
+        kind: "snapshot.create",
+        name: o.name,
+        description: o.description,
+        includeMemory: o.includeMemory,
+      });
       return startTask("createSnapshot", () => {
         vm.snapshots.push({
           name: o.name,
@@ -725,6 +746,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
       });
     },
     rollback: async (ref, o) => {
+      note(o);
       const vm = act(ref, { kind: "snapshot.rollback", name: o.name });
       return startTask("rollback", () => {
         const snap = vm.snapshots.find((s) => s.name === o.name);
@@ -734,6 +756,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
       });
     },
     deleteSnapshot: async (ref, o) => {
+      note(o);
       const vm = act(ref, { kind: "snapshot.delete", name: o.name });
       return startTask("deleteSnapshot", () => {
         const at = vm.snapshots.findIndex((s) => s.name === o.name);
@@ -748,7 +771,8 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
       return backups.map((b): HypervisorBackup => ({ ...b, at: new Date(b.at) }));
     },
     backup: async (ref, o) => {
-      const vm = act(ref, { kind: "vm.backup", ...o });
+      note(o);
+      const vm = act(ref, { kind: "vm.backup", storage: o.storage, mode: o.mode });
       return startTask("backup", () => {
         const at = clock();
         const sizeBytes = vm.diskMax;
@@ -927,7 +951,8 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
       }
       return { node, timeframe, points, readAt: now };
     },
-    resizeDisk: async (ref, disk, newSizeGiB): Promise<TaskRef> => {
+    resizeDisk: async (ref, disk, newSizeGiB, o): Promise<TaskRef> => {
+      note(o);
       const vm = find(ref);
       const current = diskList(vm).find((d) => d.id === disk);
       if (!current) throw new PortError("NotFound", `disk '${disk}' does not exist`);

@@ -8,6 +8,10 @@ export const AUDIT_SURFACES = ["ui", "mcp", "system", "gateway"] as const;
 export const AUDIT_VIA = ["assistant"] as const;
 export const auditViaSchema = z.enum(AUDIT_VIA);
 export type AuditVia = z.infer<typeof auditViaSchema>;
+/** Whether a call only looked ("read") or changed, decided or was refused a change ("change"). */
+export const AUDIT_KINDS = ["read", "change"] as const;
+export const auditKindSchema = z.enum(AUDIT_KINDS);
+export type AuditKind = z.infer<typeof auditKindSchema>;
 export const auditOutcomeSchema = z.enum(AUDIT_OUTCOMES);
 export const auditSurfaceSchema = z.enum(AUDIT_SURFACES);
 export type AuditOutcome = z.infer<typeof auditOutcomeSchema>;
@@ -32,6 +36,8 @@ export const auditEntrySchema = z.object({
   actorKey: z.string().optional(),
   /** Null when the call names no VM; absent on old entries. */
   vmid: z.number().nullable().optional(),
+  /** "read" or "change" (spec 101); absent on entries written before it existed. */
+  kind: auditKindSchema.optional(),
   /** Set on calls the chat assistant made for the actor; absent on every other entry. */
   via: auditViaSchema.optional(),
   /** The conversation and turn (answer id) of an assistant call; absent otherwise. */
@@ -63,6 +69,8 @@ export const auditQuerySchema = z.object({
   planId: z.string().optional(),
   /** Exact match on the entry's surface (ui, mcp, system, gateway). */
   surface: z.string().optional(),
+  /** Exact match on the entry's kind (read, change); old entries carry none. */
+  kind: z.string().optional(),
   cursor: z.string().optional(),
 });
 export type AuditQueryRequest = z.infer<typeof auditQuerySchema>;

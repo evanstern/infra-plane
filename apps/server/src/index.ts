@@ -17,6 +17,7 @@ import {
   type Qa,
   type RecordRouting,
   recoverQa,
+  seedCredentialsRetrySchedule,
   seedExpirySchedule,
   startTicker,
 } from "@infra-plane/core";
@@ -59,6 +60,7 @@ import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
+import { buildEntityNames } from "./entity-names.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -138,7 +140,9 @@ const main = async (): Promise<void> => {
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),
   });
-  const audit = createAuditService(store, clock);
+  const audit = createAuditService(store, clock, {
+    readWindowSec: config.auditReadWindowSec,
+  });
 
   // Workload-runtime hosts (spec 044): built from the configuration, absent when none is set.
   // A host's token is read from the environment variable its entry names; nothing here logs it.
@@ -179,6 +183,7 @@ const main = async (): Promise<void> => {
     builtExpiry,
     hostPorts,
     hostCommand,
+    credentials,
   } = buildDomainServices({
     catalogHolder,
     gatewayHolder,
@@ -390,7 +395,10 @@ const main = async (): Promise<void> => {
     ...(imageUpdates ? { imageUpdates } : {}),
     incidentSuggestAfterMs: config.incident.suggestAfterMinutes * 60_000,
   });
-  const capture = buildCaptureServices(config);
+  // Pull requests open with a short-lived credential when a broker mints one (spec 115).
+  const capture = buildCaptureServices(config, {
+    ...(credentials ? { credentials: credentials.service } : {}),
+  });
   // Incidents (spec 066): built here so the scheduler can offer the `incident.draft` job.
   const incidentsBuilt = buildIncidents(config, {
     store,
@@ -469,6 +477,7 @@ const main = async (): Promise<void> => {
     jobServices: reportBinding.services,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
     ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
+    ...(credentials?.job ? { credentialsJob: credentials.job } : {}),
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
@@ -480,50 +489,59 @@ const main = async (): Promise<void> => {
   if (builtExpiry && (await seedExpirySchedule(scheduler, store, builtExpiry.collectEvery))) {
     console.log("seeded the expiry.collect schedule");
   }
+  // Credential broker (spec 115): the revoke-retry schedule exists while a broker mints.
+  if (credentials?.job && (await seedCredentialsRetrySchedule(scheduler, store))) {
+    console.log("seeded the credentials.revoke-retry schedule");
+  }
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
     console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
-  const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
-    store,
-    hypervisor,
-    audit,
-    clock,
-    agentKeys: createAgentKeyService(store, clock),
-    inventory,
-    gate,
-    backups,
-    timeline: buildTimeline(
+  const qaService: Qa = buildQaService(
+    { store, clock },
+    qaPorts,
+    () => ({
       store,
+      hypervisor,
+      audit,
+      clock,
+      agentKeys: createAgentKeyService(store, clock),
+      inventory,
+      gate,
       backups,
-      alerts !== undefined,
-      deploys ?? undefined,
-      network,
-      provisioningWiring?.service,
-      imageUpdates,
-      qaPorts.engineService,
-    ),
-    ...(alerts ? { alerts } : {}),
-    ...(detectors ? { detectors } : {}),
-    // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
-    ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
-    qaService,
-    ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
-    qaReview: createQaReview(store),
-    inbox,
-    incidents: incidentsBuilt.service,
-    ...(drift ? { drift } : {}),
-    ...(driftChecks ? { driftChecks } : {}),
-    ...(secrets ? { secrets } : {}),
-    ...(deploys ? { deploys } : {}),
-    ...(network ? { network } : {}),
-    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
-    ...(imageUpdates ? { imageUpdates } : {}),
-    scheduler,
-    ...(logs ? { logs } : {}),
-    ...(runtime ? { runtime } : {}),
-    ...(health ? { health } : {}),
-    ...(storage ? { storage } : {}),
-  }));
+      timeline: buildTimeline(
+        store,
+        backups,
+        alerts !== undefined,
+        deploys ?? undefined,
+        network,
+        provisioningWiring?.service,
+        imageUpdates,
+        qaPorts.engineService,
+      ),
+      ...(alerts ? { alerts } : {}),
+      ...(detectors ? { detectors } : {}),
+      // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
+      ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
+      qaService,
+      ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
+      qaReview: createQaReview(store),
+      inbox,
+      incidents: incidentsBuilt.service,
+      ...(drift ? { drift } : {}),
+      ...(driftChecks ? { driftChecks } : {}),
+      ...(secrets ? { secrets } : {}),
+      ...(deploys ? { deploys } : {}),
+      ...(network ? { network } : {}),
+      ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
+      ...(imageUpdates ? { imageUpdates } : {}),
+      scheduler,
+      ...(logs ? { logs } : {}),
+      ...(runtime ? { runtime } : {}),
+      ...(health ? { health } : {}),
+      ...(storage ? { storage } : {}),
+    }),
+    buildEntityNames({ inventory, ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}) }),
+  );
   // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
@@ -570,6 +588,14 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(expiry ? { expiry } : {}),
     ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
+    // The credential broker the gate, the forge ports and Settings share (spec 115): createApp does
+    // not build it when the gate is handed in, so production must pass it here.
+    ...(credentials
+      ? {
+          credentials: credentials.service,
+          ...(credentials.job ? { credentialsJob: credentials.job } : {}),
+        }
+      : {}),
     ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
     // The runbook run service reads the host-command port from createApp's deps (spec 119).
     ...(hostCommand ? { hostCommand } : {}),

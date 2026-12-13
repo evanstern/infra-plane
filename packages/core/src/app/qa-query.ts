@@ -73,7 +73,45 @@ export interface QueryOptions {
   readonly deadlineMs: number;
   readonly clock: () => Date;
   readonly cache: FetchCache;
+  /** Names the estate knows, already resolved (spec 091). Absent: one search per source. */
+  readonly entityNames?: readonly string[];
 }
+
+/** Most entity names searched for one question (spec 091 D1). */
+export const MAX_ENTITY_NAMES = 3;
+export const MIN_ENTITY_NAME_LENGTH = 3;
+
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The known names that appear in the question: case-insensitive, whole word (a name never matches
+ * inside a longer word), longest first so `web-1` does not also count `web`, at most
+ * MAX_ENTITY_NAMES, names under MIN_ENTITY_NAME_LENGTH ignored. Names match literally. A name
+ * listed twice (ignoring case) counts once. Returned as listed.
+ */
+export const matchEntityNames = (question: string, names: readonly string[]): string[] => {
+  const seen = new Set<string>();
+  const candidates: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim();
+    const key = name.toLowerCase();
+    if (name.length < MIN_ENTITY_NAME_LENGTH || seen.has(key)) continue;
+    seen.add(key);
+    candidates.push(name);
+  }
+  candidates.sort((a, b) => b.length - a.length);
+  const found: string[] = [];
+  // Text left after removing the names already matched, so `web` does not match inside `web-1`.
+  let rest = question;
+  for (const name of candidates) {
+    if (found.length >= MAX_ENTITY_NAMES) break;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}_-])${escapeRegExp(name)}(?![\\p{L}\\p{N}_-])`, "giu");
+    if (!re.test(rest)) continue;
+    found.push(name);
+    rest = rest.replace(re, " ");
+  }
+  return found;
+};
 
 export class DeadlineMissed extends Error {}
 
@@ -109,22 +147,43 @@ export const runQuery = async (opts: QueryOptions, question: string): Promise<Qu
     }
   };
 
-  const searched = await Promise.all(
-    sources.map(async (source): Promise<{ source: string; hits: readonly SourceHit[] }> => {
-      try {
-        const d = deadline();
-        return {
-          source: source.name,
-          hits: await withDeadline(() => source.search(question, d), deadlineMs),
-        };
-      } catch (err) {
-        miss(source.name, err);
-        return { source: source.name, hits: [] };
-      }
-    }),
-  );
+  // The question itself first, then each entity name it mentions (spec 091): one ranking each.
+  const matched = matchEntityNames(question, opts.entityNames ?? []);
+  const queries = [question, ...matched];
+  const searched = (
+    await Promise.all(
+      sources.flatMap((source) =>
+        queries.map(async (q): Promise<{ source: string; hits: readonly SourceHit[] }> => {
+          try {
+            const d = deadline();
+            return {
+              source: source.name,
+              hits: await withDeadline(() => source.search(q, d), deadlineMs),
+            };
+          } catch (err) {
+            miss(source.name, err);
+            return { source: source.name, hits: [] };
+          }
+        }),
+      ),
+    )
+  ).flat();
   const hitCount = searched.reduce((n, s) => n + s.hits.length, 0);
-  const top = fuseRankings(searched).slice(0, TOP_FETCH);
+  // An entity search whose top hits the question search already ranks in its own top hits adds no
+  // evidence: counting it again would double the score of hits already near the top (a source
+  // that ignores the query, or a name that is also the question's main word).
+  const asked = new Map<string, Set<string>>();
+  searched.forEach((s, i) => {
+    if (i % queries.length === 0) {
+      asked.set(s.source, new Set(s.hits.slice(0, TOP_FETCH).map((h) => h.id)));
+    }
+  });
+  const fresh = searched.filter(
+    (s, i) =>
+      i % queries.length === 0 ||
+      s.hits.slice(0, TOP_FETCH).some((h) => !asked.get(s.source)?.has(h.id)),
+  );
+  const top = fuseRankings(fresh).slice(0, TOP_FETCH);
   const byName = new Map(sources.map((s) => [s.name, s]));
 
   const items = await Promise.all(
