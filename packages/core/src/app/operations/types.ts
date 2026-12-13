@@ -65,6 +65,7 @@ import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import type { TimelineService } from "../timeline.js";
 import type { VmResourcesService } from "../vm-resources.js";
+import type { WikiConfigService } from "../wikis/service.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
 export interface OperationServices {
@@ -151,6 +152,8 @@ export interface OperationServices {
   readonly forgeChange?: ForgeChangeConfig;
   /** Wikis the docs tools read, by name (spec 096, ADR-0081); absent or empty: the tools are off. */
   readonly wikis?: ReadonlyMap<string, WikiPort>;
+  /** The configured wikis and their settings (spec 121); absent: wiki_list and the writes are off. */
+  readonly wikiConfig?: WikiConfigService;
   /** Search and fetch over the knowledge sources (spec 120); absent or empty: the tools are off. */
   readonly knowledge?: KnowledgeService;
   /** The forge write side for agent fix pull requests; absent: the operation refuses (spec 117 D2). */

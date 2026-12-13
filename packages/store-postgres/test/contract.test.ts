@@ -109,7 +109,7 @@ describe("postgres specifics", () => {
     }
   });
 
-  it.each(["alert", "alert-group", "heartbeat", "notification"] as const)(
+  it.each(["alert", "alert-group", "heartbeat", "notification", "wiki"] as const)(
     "stores %s records generically (no migration) and updates them",
     async (type) => {
       const store = createPostgresStore({ connectionString: url });
