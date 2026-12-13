@@ -1,11 +1,11 @@
 ---
 id: TASK-76
 title: Local-model mode
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T08:09:16Z'
+updated_date: '2026-12-13T08:42:58Z'
 labels:
   - placeholder
   - roadmap
@@ -44,3 +44,9 @@ Product design (TASK-96): Lives in Settings under models, and as two assistant p
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Deviations (implementer): fourth write op model_local_only_set; judge check lives in the model service (/api/models/judge-check); provider Undo removes the app record; no model configured = no service (can't add providers in-app from empty); new SPEC 11.14 'Tools not available' context bar; demo compose uses IP_LLM_FILE with local-fake and cloud-fake. ADR-0110 Proposed until Evan answers the three cards.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Model providers and roles (answer, judge, tools, draft) from IP_LLM_FILE (realm section) with app records layered over it; old IP_LLM_* variables = provider default. OpenAI-compatible adapter with presets and a tool-calling probe; localOnly locks providers to private addresses at start, save and call; off-LAN report; judge check with IP_JUDGE_MIN_AGREEMENT (default 0.9) warns below the bar; Settings > Models; 'Tools not available' panel state. Spec 122, ADR-0110 Proposed until Evan answers the three cards.
+<!-- SECTION:FINAL_SUMMARY:END -->
