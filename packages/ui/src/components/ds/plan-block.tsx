@@ -14,9 +14,6 @@ export type PlanFull = Extract<PlanPayload, { variant: "full" }>;
 export type PlanRowPayload = Extract<PlanPayload, { variant: "row" }>;
 export type PlanCompactPayload = Extract<PlanPayload, { variant: "compact" }>;
 
-/** The text the block shows in place of the guard's reason while the raw change is closed. */
-export const RAW_FIRST = "Open the raw change to enable Approve";
-
 const targetText = (t: { name: string; vmid: number | null; node: string | null }) =>
   `${t.name}${t.vmid !== null ? ` (VMID ${t.vmid})` : ""}${t.node !== null ? ` on node ${t.node}` : ""}`;
 
@@ -93,9 +90,8 @@ export interface PlanBlockProps {
 
 /**
  * The plan in chat (SPEC 8.2): the plan card's sections in one column, with the raw change
- * collapsed to its first lines. Approve is disabled, with the reason in text, until the raw change
- * has been opened in this block; the guard proves the section was opened, not read, and the gate
- * stays the enforcement point. A decided plan shows who decided which version, where and when.
+ * collapsed to its first lines. Approve is enabled without opening the raw change (ADR-0080); the
+ * gate stays the enforcement point. A decided plan shows who decided which version, where and when.
  * Apply stays on the plan page.
  */
 export function PlanBlock({
@@ -109,7 +105,6 @@ export function PlanBlock({
   className,
 }: PlanBlockProps) {
   const timeFormat = useTimeFormat();
-  const [opened, setOpened] = useState(false);
   const status = current?.status ?? plan.status;
   const version = current?.version ?? plan.version;
   const raw = current?.rawChange ?? plan.rawChange;
@@ -158,7 +153,7 @@ export function PlanBlock({
         {plan.previews && plan.previews.length > 0 ? (
           <PlanPreviews previews={plan.previews} />
         ) : null}
-        <RawChangeSection raw={raw} mode="collapsed" onOpened={() => setOpened(true)} />
+        <RawChangeSection raw={raw} mode="collapsed" />
         {status === "pending" ? (
           <>
             <ApproveGuard
@@ -175,18 +170,14 @@ export function PlanBlock({
                 ? {
                     blockedReason: `This plan has a warning (${plan.warnings.map((w) => w.code).join(", ")}). Open the plan page to approve it.`,
                   }
-                : opened
-                  ? {}
-                  : { blockedReason: `${RAW_FIRST}.` })}
+                : {})}
               onApprove={onApprove}
               onReject={onReject}
             />
-            {opened ? (
-              <p className="m-0 text-sm text-fg-muted">
-                Approving sends version {version}, the one shown. Apply is a second step, on the
-                plan page.
-              </p>
-            ) : null}
+            <p className="m-0 text-sm text-fg-muted">
+              Approving sends version {version}, the one shown. Apply is a second step, on the plan
+              page.
+            </p>
           </>
         ) : (
           <SettledLine

@@ -146,6 +146,10 @@ test.describe("pass-through MCP tools", () => {
     await expect(block).toBeVisible();
     await expect(block).toContainText("restart_thing");
     expect(await toolCalls("restart_thing")).toBe(0);
+    // Approve is enabled without opening the raw change (ADR-0080); opening it shows labelled params.
+    await expect(block.getByRole("button", { name: "Approve" })).toBeEnabled();
+    await block.getByText("The raw change", { exact: true }).click();
+    await expect(block.locator("[data-slot=raw-params] dt").first()).toBeVisible();
 
     const plans = await pendingExtPlans(page);
     expect(plans.length).toBe(before + 1);

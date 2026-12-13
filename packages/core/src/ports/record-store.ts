@@ -46,6 +46,8 @@ export type RecordType =
   | "iac-apply"
   | "engine-call"
   | "runbook-run"
+  | "host-command-run"
+  | "credential"
   | "authz-binding"
   | "authz-person";
 

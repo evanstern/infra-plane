@@ -15,6 +15,7 @@ import {
   type DrillPlanTarget,
   type ErrorCode,
   type ExtPlanTarget,
+  type HostCommandPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
@@ -32,6 +33,7 @@ import type { PlanFingerprint } from "./fingerprint.js";
 export {
   type DrillPlanTarget,
   type ExtPlanTarget,
+  type HostCommandPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
@@ -94,7 +96,8 @@ export type PlanTarget =
   | StackPlanTarget
   | NetworkPlanTarget
   | IacPlanTarget
-  | ExtPlanTarget;
+  | ExtPlanTarget
+  | HostCommandPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
@@ -103,6 +106,8 @@ export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind ===
 export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind === "network";
 export const isIacTarget = (t: PlanTarget): t is IacPlanTarget => t.kind === "iac";
 export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
+export const isHostCommandTarget = (t: PlanTarget): t is HostCommandPlanTarget =>
+  t.kind === "host-command";
 
 /** The name a plan's target goes by: a VM's name, a workload's, a drill target's or `<stack>`. */
 export const planTargetName = (t: PlanTarget): string =>

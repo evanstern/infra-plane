@@ -132,6 +132,7 @@ export const scoreCase = (
     citations: a ? countCitations(a) : emptyCounts(),
     mustCite: { required, cited: 0, missing: [...c.mustCite] },
     phrasesMissing: [...c.mustContain],
+    phrasesForbidden: [],
     provenance: scoreProvenance(c, null),
     passed: false,
     failures: [failure],
@@ -152,6 +153,7 @@ export const scoreCase = (
   const missing = c.mustCite.filter((m) => !cited.has(m));
   const text = answerText(answer);
   const phrasesMissing = c.mustContain.filter((p) => !text.includes(p.toLowerCase()));
+  const phrasesForbidden = c.mustNotContain.filter((p) => text.includes(p.toLowerCase()));
 
   const provenance = scoreProvenance(c, answer);
   const failures: EvalFailure[] = [];
@@ -159,6 +161,7 @@ export const scoreCase = (
   if (answered && c.expect === "answer") {
     if (missing.length > 0) failures.push("missing-citation");
     if (phrasesMissing.length > 0) failures.push("missing-phrase");
+    if (phrasesForbidden.length > 0) failures.push("forbidden-phrase");
     if (citations.unsupported > 0) failures.push("unsupported-citation");
     if (citations.checking > 0) failures.push("judge-unsettled");
     if (provenance && provenance.wrong.length > 0) failures.push("wrong-provenance");
@@ -175,6 +178,7 @@ export const scoreCase = (
     citations,
     mustCite: { required, cited: required - missing.length, missing },
     phrasesMissing,
+    phrasesForbidden,
     provenance,
     passed: failures.length === 0,
     failures,

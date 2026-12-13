@@ -17,6 +17,7 @@ import type {
   ConsoleSessions,
   ContextEngineService,
   CoverageService,
+  CredentialService,
   DependencyService,
   DeployRunners,
   DeployService,
@@ -117,6 +118,8 @@ export interface AppDeps {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
   readonly hostAccess?: HostAccessService;
+  /** The runbook host-command port (spec 119); createApp takes the domain's when omitted. */
+  readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
   /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
@@ -141,6 +144,13 @@ export interface AppDeps {
   readonly capture?: import("./capture-wiring.js").CaptureServices;
   /** Secret inventory (spec 057); createApp builds it from the configuration when omitted. */
   readonly secrets?: SecretsService;
+  /**
+   * The credential broker service (spec 115). Start-up builds it so the gate, the forge ports and
+   * the Settings page share one; createApp takes the domain's when omitted. Production must pass it.
+   */
+  readonly credentials?: CredentialService;
+  /** The `credentials.revoke-retry` job kind (spec 115); present only while a broker mints. */
+  readonly credentialsJob?: JobKind;
   /** Deploy records and runners (spec 058); createApp builds them from the configuration when omitted. */
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */

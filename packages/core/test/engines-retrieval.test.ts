@@ -393,6 +393,7 @@ describe("the evaluation card", () => {
         expect: "answer",
         mustCite: ["docs:runbook"],
         mustContain: [],
+        mustNotContain: [],
         tags: [],
       },
       {
@@ -401,6 +402,7 @@ describe("the evaluation card", () => {
         expect: "answer",
         mustCite: ["docs:network"],
         mustContain: [],
+        mustNotContain: [],
         tags: [],
       },
       {
@@ -409,6 +411,7 @@ describe("the evaluation card", () => {
         expect: "answer",
         mustCite: ["notes:n1"],
         mustContain: [],
+        mustNotContain: [],
         tags: [],
       },
     ],

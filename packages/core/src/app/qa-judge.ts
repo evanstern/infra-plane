@@ -17,6 +17,10 @@ export const JUDGE_DEADLINE_MS = 45_000;
 export const JUDGE_CONCURRENCY = 4;
 /** Token budget of one judge call. A reply of one word needs far less; a model that adds text needs room. */
 export const JUDGE_MAX_TOKENS = 256;
+/** Budget of the one retry after an empty reply: this, or 4 x the configured budget when larger. */
+export const JUDGE_RETRY_MAX_TOKENS = 1024;
+/** Longest reply prefix handed to `onUnparsed`. */
+const UNPARSED_REPLY_CHARS = 300;
 /** A timer can fire a hair before the clock reads the deadline. */
 const DEADLINE_SLACK_MS = 5;
 
@@ -28,6 +32,16 @@ export interface JudgeVerdictEvent {
   readonly reason: Level3Reason | null;
 }
 
+/** A judge reply that gave no verdict (spec 090 D3). `reply` is at most the first 300 characters. */
+export interface JudgeUnparsedEvent {
+  readonly answerId: string;
+  readonly sentenceIndex: number;
+  readonly handle: string;
+  readonly empty: boolean;
+  readonly retried: boolean;
+  readonly reply: string;
+}
+
 export interface JudgeDeps {
   readonly store: RecordStorePort;
   readonly llm: LlmProviderPort;
@@ -36,6 +50,8 @@ export interface JudgeDeps {
   readonly concurrency?: number;
   /** Token budget per judge call. Default `JUDGE_MAX_TOKENS`. */
   readonly maxTokens?: number;
+  /** Called for each reply that could not be parsed. A throwing hook is ignored. */
+  readonly onUnparsed?: (e: JudgeUnparsedEvent) => void;
 }
 
 /** The claim a citation supports: the sentence without its markers. */
@@ -100,7 +116,12 @@ export const judgeAnswer = async (
   const open = rec.sentences.flatMap((s) =>
     s.citations
       .filter((c) => c.level3 === "checking")
-      .map((c) => ({ sentenceIndex: s.index, handle: c.handle, claim: claimOf(s.text) })),
+      .map((c) => ({
+        sentenceIndex: s.index,
+        handle: c.handle,
+        claim: claimOf(s.text),
+        citations: new Set(s.citations.map((x) => x.handle)).size,
+      })),
   );
   const chunkOf = new Map(rec.handles.map((h) => [h.handle, h.chunkText]));
   const deadline = new Date(deps.clock().getTime() + deadlineMs);
@@ -133,13 +154,37 @@ export const judgeAnswer = async (
     const chunk = chunkOf.get(job.handle);
     if (!chunk) return { level3: "not-verified", reason: "missing-chunk" };
     try {
-      const reply = await deps.llm.complete({
-        purpose: "judge",
-        messages: buildJudgeMessages(job.claim, chunk),
-        maxTokens: deps.maxTokens ?? JUDGE_MAX_TOKENS,
-        deadline,
-      });
-      const level3 = parseJudgeVerdict(reply);
+      const budget = deps.maxTokens ?? JUDGE_MAX_TOKENS;
+      const shared = job.citations >= 2;
+      const ask = (maxTokens: number) =>
+        deps.llm.complete({
+          purpose: "judge",
+          messages: buildJudgeMessages(job.claim, chunk, { citations: job.citations }),
+          maxTokens,
+          deadline,
+        });
+      let reply = await ask(budget);
+      let retried = false;
+      // An empty reply is a reasoning model out of budget: ask once more with a larger one.
+      if (reply.trim() === "") {
+        retried = true;
+        reply = await ask(Math.max(JUDGE_RETRY_MAX_TOKENS, budget * 4));
+      }
+      const level3 = parseJudgeVerdict(reply, { shared });
+      if (level3 === "not-verified") {
+        try {
+          deps.onUnparsed?.({
+            answerId: rec.id,
+            sentenceIndex: job.sentenceIndex,
+            handle: job.handle,
+            empty: reply.trim() === "",
+            retried,
+            reply: reply.slice(0, UNPARSED_REPLY_CHARS),
+          });
+        } catch {
+          // A failing hook must not break judging.
+        }
+      }
       return { level3, reason: level3 === "not-verified" ? "parse" : null };
     } catch {
       // Never retried; the chip waits for the deadline. A throw at the deadline is the deadline

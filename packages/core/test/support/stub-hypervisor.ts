@@ -13,6 +13,8 @@ import type {
   HypervisorPort,
   MetricPoint,
   MetricTimeframe,
+  NodeMetrics,
+  NodeResources,
   PrecheckResult,
   Snapshot,
   TaskLogPage,
@@ -85,6 +87,10 @@ export interface StubHypervisor extends HypervisorPort {
   /** Spec 062: metric points per VM and timeframe, served by `vmMetrics` (caps.metrics). */
   readonly metrics: Map<string, readonly MetricPoint[]>;
   setMetrics(vmid: number, timeframe: MetricTimeframe, points: readonly MetricPoint[]): void;
+  /** Spec 106: allocation per node, served by `nodeResources` (caps.nodeMetrics). */
+  readonly nodeResourceFacts: Map<string, NodeResources>;
+  /** Spec 106: metric points per node and timeframe, served by `nodeMetrics` (caps.nodeMetrics). */
+  readonly nodeMetricPoints: Map<string, readonly MetricPoint[]>;
   /** What the next resizeDisk call returns as its task ref instead of a scripted task id. */
   resizeRef: string | null;
   /** What `openConsole` answers (caps.console); set by a test. */
@@ -148,6 +154,22 @@ export const createStubHypervisor = (): StubHypervisor => {
     setMetrics: (vmid, timeframe, points) => {
       stub.metrics.set(`${vmid}:${timeframe}`, points);
     },
+    nodeResourceFacts: new Map<string, NodeResources>(),
+    nodeMetricPoints: new Map<string, readonly MetricPoint[]>(),
+    nodeResources: async (node) => {
+      const r = stub.nodeResourceFacts.get(node);
+      if (!r) throw new PortError("NotFound", `no node ${node}`);
+      return r;
+    },
+    nodeMetrics: async (node, timeframe): Promise<NodeMetrics> => {
+      if (!stub.nodeResourceFacts.has(node)) throw new PortError("NotFound", `no node ${node}`);
+      return {
+        node,
+        timeframe,
+        points: stub.nodeMetricPoints.get(`${node}:${timeframe}`) ?? [],
+        readAt: new Date(0),
+      };
+    },
     resizeRef: null,
     consoleOpener: null,
     nodeList: [],
@@ -191,13 +213,15 @@ export const createStubHypervisor = (): StubHypervisor => {
       points: stub.metrics.get(`${ref.vmid}:${timeframe}`) ?? [],
       readAt: new Date(0),
     }),
-    resizeDisk: async (ref, disk, newSizeGiB) => {
+    resizeDisk: async (ref, disk, newSizeGiB, o) => {
+      const withCredential = o?.credential ? { credential: o.credential } : {};
       if (stub.resizeRef === null)
         return action<{ disk: string; newSizeGiB: number }>("resizeDisk")(ref, {
           disk,
           newSizeGiB,
+          ...withCredential,
         });
-      calls.push({ action: "resizeDisk", ref, args: { disk, newSizeGiB } });
+      calls.push({ action: "resizeDisk", ref, args: { disk, newSizeGiB, ...withCredential } });
       const err = failures.get("resizeDisk");
       if (err) {
         failures.delete("resizeDisk");

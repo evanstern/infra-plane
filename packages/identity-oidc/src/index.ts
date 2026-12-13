@@ -64,6 +64,11 @@ const toGroups = (value: unknown): string[] => {
   return [];
 };
 
+const nameOf = (claims: Record<string, unknown>): { name?: string } => {
+  const name = toStringClaim(claims.name) ?? toStringClaim(claims.preferred_username);
+  return name === undefined ? {} : { name };
+};
+
 const toStringClaim = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
@@ -150,6 +155,7 @@ export const createOidcIdentity = async (opts: OidcIdentityOptions): Promise<Ide
           toStringClaim(claims.preferred_username) ??
           toStringClaim(claims.email) ??
           claims.sub,
+        ...nameOf(claims),
         groups: toGroups(claims[groupsClaim]),
         idToken,
       };

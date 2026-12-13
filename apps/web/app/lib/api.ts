@@ -52,6 +52,7 @@ import {
   type Coverage,
   type CreatedAgentKey,
   type CreatedAgentRuntime,
+  type CredentialsView,
   captureDraftSchema,
   captureOptionsSchema,
   captureSubmitResponseSchema,
@@ -62,6 +63,7 @@ import {
   coverageSchema,
   createdAgentKeySchema,
   createdAgentRuntimeSchema,
+  credentialsViewSchema,
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
@@ -795,6 +797,7 @@ export interface TimelineFilter {
   entity?: string;
   kind?: string[];
   actor?: string;
+  q?: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -1585,6 +1588,15 @@ export type { SecretInventory };
 export function getSecrets(entity?: string): Promise<SecretInventory> {
   const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
   return request(`/api/secrets${q}`, null, secretInventorySchema);
+}
+
+// ---- Credential broker (spec 115): adapters, root sources by name, and recent credential ids ----
+
+export type { CredentialsView };
+
+/** GET /api/credentials: names, ids and times only; a credential's value is never sent. */
+export function getCredentials(): Promise<CredentialsView> {
+  return request("/api/credentials", null, credentialsViewSchema);
 }
 
 // ---- Deploys (spec 058): history, and the plans a deploy and a rollback make ----

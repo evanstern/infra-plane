@@ -60,10 +60,12 @@ import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { buildBackupSkip, createApp } from "../src/app.js";
 import { buildAuthorization } from "../src/authz-wiring.js";
 import { loadConfig } from "../src/config.js";
+import { type BuiltCredentials, buildCredentials } from "../src/credentials-wiring.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
 import { buildDesiredPorts } from "../src/drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
+import { buildHostCommand } from "../src/host-wiring.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import { buildDriftChecks } from "../src/iac-wiring.js";
 import { buildImageUpdatesWiring } from "../src/image-updates-wiring.js";
@@ -113,6 +115,8 @@ export interface Harness {
   /** The authorization service the app serves (`legacy` unless IP_AUTHZ=cedar was configured). */
   readonly authz: import("@infra-plane/core").AuthorizationService;
   readonly clock: () => Date;
+  /** The credential broker built from the config (spec 115); its fakes are set under `IP_BROKER_*=fake`. */
+  readonly credentials: BuiltCredentials;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -155,6 +159,11 @@ export const startHarness = async (
     hostEnv?: Readonly<Record<string, string | undefined>>;
     /** Hosts-file entries host access treats as the baseline (spec 064); default: none. */
     hostFileTargets?: readonly import("@infra-plane/core").HostAccessFileTarget[];
+    /**
+     * A host-command port (spec 119); absent, `IP_RUNBOOK_COMMANDS=fake` in `configEnv` builds the
+     * demo's, and otherwise host commands are off.
+     */
+    hostCommandPort?: import("@infra-plane/core").HostCommandPort;
     /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -323,7 +332,11 @@ export const startHarness = async (
   authzBuilt.bind({ inventory, runtime: opts.runtime ?? null, catalog: () => opts.catalog });
   await authzBuilt.start();
   const authz = authzBuilt.service;
+  const hostCommand = opts.hostCommandPort ?? buildHostCommand(config, { clock });
+  // The credential broker the config names (spec 115), shared by the gate and the app like start-up.
+  const credentials = buildCredentials(config, { store, audit, clock });
   const gate = createGate({
+    credentials: credentials.service,
     ext: { gateway: () => gatewayHolder.current },
     store,
     hypervisor,
@@ -359,6 +372,7 @@ export const startHarness = async (
     ...(opts.hygienePort && opts.hostActionsPort
       ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
       : {}),
+    ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -424,6 +438,7 @@ export const startHarness = async (
     ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
     ...(provisioning ? { provisioningJob: provisioning.job } : {}),
     ...(imageUpdates ? { imageUpdatesJob: imageUpdates.job } : {}),
+    ...(credentials.job ? { credentialsJob: credentials.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -454,6 +469,8 @@ export const startHarness = async (
     reportBinding,
     audit,
     clock,
+    credentials: credentials.service,
+    ...(credentials.job ? { credentialsJob: credentials.job } : {}),
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
     ...(opts.logs ? { logs: opts.logs } : {}),
@@ -463,6 +480,7 @@ export const startHarness = async (
     ...(hygiene ? { hygiene: hygiene.service } : {}),
     ...(expiry ? { expiry } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    ...(hostCommand ? { hostCommand } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
@@ -532,6 +550,7 @@ export const startHarness = async (
     audit,
     consoleSessions,
     clock,
+    credentials,
     advance: (ms) => {
       offset += ms;
     },

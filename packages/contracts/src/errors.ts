@@ -528,6 +528,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "This IaC runner cannot plan or apply.",
   },
+  // Credential broker (spec 115, ADR-0101): the apply could not get a short-lived credential.
+  "credentials.unavailable": {
+    status: 503,
+    retryable: true,
+    message: "A credential for this change could not be issued; nothing was changed.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

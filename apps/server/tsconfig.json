@@ -160,6 +160,9 @@
       "path": "../../packages/metrics-beszel"
     },
     {
+      "path": "../../packages/metrics-hypervisor"
+    },
+    {
       "path": "../../packages/source-health"
     },
     {
@@ -230,6 +233,12 @@
     },
     {
       "path": "../../packages/forge-github"
+    },
+    {
+      "path": "../../packages/broker-proxmox"
+    },
+    {
+      "path": "../../packages/broker-github-app"
     }
   ]
 }

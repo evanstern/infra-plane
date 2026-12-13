@@ -15,6 +15,7 @@ import type {
   ConsoleSessions,
   ContextEngineService,
   CoverageService,
+  CredentialService,
   DependencyService,
   DeployService,
   DetectorService,
@@ -122,6 +123,8 @@ export interface ApiServices {
   readonly reconciler?: Reconciler;
   /** The secret inventory; absent when no secret source is configured (spec 057). */
   readonly secrets?: SecretsService;
+  /** The credential broker: adapters and recent credential ids (spec 115). Names and ids only. */
+  readonly credentials?: CredentialService;
   /** Deploy records and the runner per stack; absent when no deploy runner is configured (spec 058). */
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records; absent when no instance is configured (spec 074). */

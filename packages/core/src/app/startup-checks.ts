@@ -45,6 +45,10 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "engine-call": ["conditionalWrite"],
   // A run is updated as each step finishes and as its plan settles (spec 118).
   "runbook-run": ["conditionalWrite"],
+  // The output of one approved host command, written once under its plan id (spec 119).
+  "host-command-run": ["conditionalWrite"],
+  // One record per issued credential: ids and times, updated as it is revoked (spec 115).
+  credential: ["conditionalWrite"],
   // A role binding is edited in place; a person record is refreshed at each sign-in (spec 113).
   "authz-binding": ["conditionalWrite"],
   "authz-person": ["conditionalWrite"],

@@ -15,6 +15,7 @@
 
 import {
   type DeepReadonly,
+  isHostCommandPlanAction,
   type PlanDetailView,
   type PlanLogEndFrame,
   type PlanLogLineFrame,
@@ -33,6 +34,7 @@ import {
   type AuditEntry,
   auditEntryJson,
   filterPlans,
+  GateError,
   isFinal,
   planJson,
   planRawChange,
@@ -94,6 +96,13 @@ export const planRoutes = (): Hono<ApiEnv> => {
           : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
       async (actor, produced) => {
         const input = parseInput(planChangeRequestSchema, raw);
+        // A host command is planned only by a runbook run, never from a bare request (ADR-0075).
+        if (isHostCommandPlanAction(input.action)) {
+          throw new GateError(
+            "unsupported",
+            "host.command plans are made by a runbook run, not requested directly",
+          );
+        }
         const plan = await c.get("services").gate.planChange(
           { actor, surface: "ui" },
           {
