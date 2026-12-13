@@ -14,6 +14,7 @@ import {
   type SshCommandTargetConfig,
   type SshExec,
 } from "../src/index.js";
+import { fixedEd25519Key } from "./support/fixed-keys.js";
 
 const NOW = new Date("2026-12-12T10:00:00.000Z");
 const later = () => new Date(NOW.getTime() + 60_000);
@@ -184,8 +185,8 @@ certRenewalContract("host-ssh command (injected transport)", async () => ({
 
 // ---- the real transport, against an in-process server on loopback ----------------------------
 
-const hostKey = utils.generateKeyPairSync("ed25519");
-const clientKey = utils.generateKeyPairSync("ed25519");
+const hostKey = fixedEd25519Key(0x41);
+const clientKey = fixedEd25519Key(0x42);
 const blobOf = (publicKey: string): Buffer => {
   const parsed = utils.parseKey(publicKey);
   if (parsed instanceof Error) throw parsed;

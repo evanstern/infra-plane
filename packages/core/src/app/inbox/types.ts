@@ -2,6 +2,7 @@
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
 import type {
   DeployRecordView,
+  DeviceView,
   DriftCheckView,
   DriftReport,
   EngineUnreachable,
@@ -80,6 +81,8 @@ export interface CollectContext {
   readonly imageUpdatesByPlan?: ReadonlyMap<string, readonly ImageUpdateView[]>;
   /** Context engines whose state is `unreachable`, with the streak facts (spec 085); absent without engines. */
   readonly engines?: readonly (EngineUnreachable & { readonly name: string })[];
+  /** Discovered devices (spec 129); absent when discovery is not configured. */
+  readonly devices?: readonly DeviceView[];
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

@@ -21,6 +21,7 @@ import {
   type PveClientOptions,
 } from "./client.js";
 import { type ConsoleCredential, openConsole } from "./console.js";
+import * as guestNicsOf from "./guest-nics.js";
 import * as load from "./load.js";
 import * as pickers from "./pickers.js";
 import * as resources from "./resources.js";
@@ -79,6 +80,7 @@ const BASE_CAPABILITIES: HypervisorCapabilities = {
   backupJobs: true,
   load: true,
   nodeMetrics: true,
+  guestNics: true,
 };
 
 interface ResourceRow {
@@ -210,6 +212,7 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     nodeResources: (node) => load.nodeResources(client, node, clock()),
     nodeMetrics: (node, timeframe) => load.nodeMetrics(client, node, timeframe, clock()),
 
+    guestNics: () => guestNicsOf.guestNics(client),
     listTemplates: () => pickers.listTemplates(client),
     listStorages: () => pickers.listStorages(client),
     listBridges: () => pickers.listBridges(client),

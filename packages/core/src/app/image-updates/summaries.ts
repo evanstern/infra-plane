@@ -66,7 +66,7 @@ export const createImageSummarizer = (opts: ImageSummarizerOptions): ImageSummar
         notes: text.slice(0, SUMMARY_NOTES_MAX),
       });
       const reply = await opts.llm.complete({
-        purpose: "answer",
+        purpose: "draft",
         messages: [
           { role: "system", content: SUMMARY_SYSTEM_PROMPT },
           { role: "user", content: JSON.stringify(envelope) },

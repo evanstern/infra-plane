@@ -2,6 +2,7 @@
 // page. The Inbox never approves.
 import { fingerprintOf, type InboxItem } from "../../../domain/inbox.js";
 import { effectiveStatus, planTargetName } from "../../../domain/plan.js";
+import { planRawChangeLine } from "../../plan-display.js";
 import type { InboxKind } from "../types.js";
 import { imageEvidence } from "./image-update.js";
 
@@ -84,6 +85,13 @@ export const planPending: InboxKind = {
           evidence: [
             {
               fact: `Plan ${p.action} on ${name} is pending approval`,
+              source: "plans",
+              at: created,
+              stale: false,
+            },
+            // The change as the stored plan holds it, beside the summary lines (spec 123, I7).
+            {
+              fact: `Raw change, from the stored plan: ${planRawChangeLine(p)}`,
               source: "plans",
               at: created,
               stale: false,

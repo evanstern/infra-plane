@@ -116,8 +116,11 @@ describe("the request", () => {
       (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
     );
     expect(records.map((o) => o.id).sort()).toEqual([
+      "audit_export_reset",
+      "audit_export_set",
       "backup_skip_remove",
       "backup_skip_set",
+      "clear_status_note",
       "expiry_windows_set",
       "forge_open_runbook_change",
       "gateway_upstream_disable",
@@ -145,6 +148,10 @@ describe("the request", () => {
       "knowledge_capture_decision",
       "knowledge_capture_lesson",
       "knowledge_undo_capture",
+      "model_local_only_set",
+      "model_provider_remove",
+      "model_provider_set",
+      "model_role_set",
       "postmortem_edit",
       "postmortem_file",
       "postmortem_unfile",
@@ -157,9 +164,12 @@ describe("the request", () => {
       "schedule_resume",
       "schedule_run_now",
       "schedule_update",
+      "set_status_note",
       "start_investigation",
       "update_service",
       "vm_propose",
+      "wiki_remove",
+      "wiki_set",
     ]);
     for (const op of records) {
       // start_investigation is a record write marked "starts a run" (spec 053 D3).

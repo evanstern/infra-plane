@@ -16,12 +16,14 @@ import {
   type BackupPlanDisks,
   type BlastRadiusView,
   isCertRenewPlanAction,
+  isDiscoveryPlanAction,
   isDrillPlanAction,
   isExtPlanAction,
   isHostCommandPlanAction,
   isHousekeepingPlanAction,
   isIacPlanAction,
   isNetworkPlanAction,
+  isNetworkScanPlanAction,
   isStackPlanAction,
   isStoragePlanAction,
   isWorkloadPlanAction,
@@ -36,6 +38,7 @@ import {
   effectiveStatus,
   GateError,
   isCertRenewalTarget,
+  isDiscoveryTarget,
   isDrillTarget,
   isExtTarget,
   isHostCommandTarget,
@@ -83,6 +86,7 @@ import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js"
 import type { BackupSkipService } from "./backups/skip-list.js";
 import { type CredentialService, CredentialsUnavailableError } from "./credentials/service.js";
 import { type CertGateOptions, createCertFamily } from "./gate-cert.js";
+import { createDiscoveryFamily, type DiscoveryGateOptions } from "./gate-discovery.js";
 import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import { createExtFamily, type ExtGateOptions } from "./gate-ext.js";
@@ -237,6 +241,8 @@ export interface GateOptions {
   readonly housekeeping?: HousekeepingGateOptions;
   /** Certificate renewal (spec 111); absent: `cert.renew` is refused as unsupported. */
   readonly cert?: CertGateOptions;
+  /** Network discovery (spec 129); absent: the discovery actions are refused as unsupported. */
+  readonly discovery?: DiscoveryGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -528,6 +534,9 @@ export const createGate = (opts: GateOptions): Gate => {
       case "host.command":
       case "node.updates.refresh":
       case "cert.renew":
+      case "network.scan":
+      case "device.adopt":
+      case "device.ignore":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -698,6 +707,9 @@ export const createGate = (opts: GateOptions): Gate => {
       case "host.command":
       case "node.updates.refresh":
       case "cert.renew":
+      case "network.scan":
+      case "device.adopt":
+      case "device.ignore":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -794,6 +806,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isHostCommandTarget(plan.target) ||
       isNodeTarget(plan.target) ||
       isCertRenewalTarget(plan.target) ||
+      isDiscoveryTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
@@ -826,6 +839,9 @@ export const createGate = (opts: GateOptions): Gate => {
       case "host.command":
       case "node.updates.refresh":
       case "cert.renew":
+      case "network.scan":
+      case "device.adopt":
+      case "device.ignore":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -1216,7 +1232,9 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("dns.") &&
       !action.startsWith("ext.") &&
       !action.startsWith("node.") &&
-      !action.startsWith("cert."),
+      !action.startsWith("cert.") &&
+      !action.startsWith("network.") &&
+      !action.startsWith("device."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -1304,6 +1322,9 @@ export const createGate = (opts: GateOptions): Gate => {
         case "host.command":
         case "node.updates.refresh":
         case "cert.renew":
+        case "network.scan":
+        case "device.adopt":
+        case "device.ignore":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -1426,6 +1447,7 @@ export const createGate = (opts: GateOptions): Gate => {
       ? [createHousekeepingFamily(kit, { ...opts.housekeeping, adapter })]
       : []),
     ...(opts.cert ? [createCertFamily(kit, opts.cert)] : []),
+    ...(opts.discovery ? [createDiscoveryFamily(kit, opts.discovery)] : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -1433,6 +1455,12 @@ export const createGate = (opts: GateOptions): Gate => {
     if (found) return found;
     if (action.startsWith("drill.")) {
       throw new GateError("unsupported", "restore drills are not configured");
+    }
+    if (isDiscoveryPlanAction(action)) {
+      throw new GateError(
+        "unsupported",
+        "network discovery is off (set IP_DISCOVERY_FILE); docs/discovery.md",
+      );
     }
     if (action === "cert.renew") {
       throw new GateError(
@@ -1503,7 +1531,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isExtTarget(target) ||
       isHostCommandTarget(target) ||
       isNodeTarget(target) ||
-      isCertRenewalTarget(target)
+      isCertRenewalTarget(target) ||
+      isDiscoveryTarget(target)
     ) {
       return null;
     }
@@ -1539,6 +1568,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isHostCommandPlanAction(action) ||
       isHousekeepingPlanAction(action) ||
       isCertRenewPlanAction(action) ||
+      isDiscoveryPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1558,7 +1588,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isExtTarget(t) ||
       isHostCommandTarget(t) ||
       isNodeTarget(t) ||
-      isCertRenewalTarget(t)
+      isCertRenewalTarget(t) ||
+      isDiscoveryTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {
@@ -1680,6 +1711,10 @@ export const createGate = (opts: GateOptions): Gate => {
       // A host command changes a host: an operator applies it (ADR-0075).
       if (isHostCommandPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply a host command");
+      }
+      // A scan sends probes onto the network: an operator applies it (ADR-0120).
+      if (isNetworkScanPlanAction(plan.action) && caller.actor.kind !== "operator") {
+        throw new GateError("not-operator", "only an operator can apply a network scan");
       }
       // A renewal runs commands on a host: an operator applies it (ADR-0094).
       if (isCertRenewPlanAction(plan.action) && caller.actor.kind !== "operator") {

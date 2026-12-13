@@ -132,7 +132,7 @@ describe("Header", () => {
     expect(link.textContent).toBe("Plans");
   });
 
-  it("opens the user menu from the operator's name with Audit, Secrets, Agent keys, Settings and Sign out", async () => {
+  it("opens the user menu from the operator's name with Audit, Secrets, Agent keys, Household status, Settings and Sign out", async () => {
     renderHeader("/estate");
     await userEvent.click(screen.getByRole("button", { name: /Ada Operator/ }));
     const menu = await screen.findByRole("menu");
@@ -141,6 +141,7 @@ describe("Header", () => {
       "Audit",
       "Secrets",
       "Agent keys",
+      "Household status",
       "Settings",
       "Sign out",
     ]);

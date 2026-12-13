@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { authzBindingInputSchema } from "./authorization.js";
 import { backupSkipFileSchema } from "./backup-skip.js";
+import { modelsFileSchema } from "./models.js";
 import { pluginsFileSchema } from "./plugins-config.js";
 
 export const REALM_MANIFEST_VERSION = 1;
@@ -62,6 +63,13 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     kind: "json",
     description: "Media servers for the transcode view.",
     doc: "docs/deploy.md",
+  },
+  {
+    section: "llm",
+    variable: "IP_LLM_FILE",
+    kind: "json",
+    description: "Model providers, the model of each role, and the local-only switch.",
+    doc: "docs/models.md",
   },
   {
     section: "mcpSources",
@@ -218,6 +226,28 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     description: "Role bindings to seed (needs IP_AUTHZ=cedar).",
     doc: "docs/authorization.md",
   },
+  {
+    section: "wikis",
+    variable: "IP_WIKIS_FILE",
+    kind: "json",
+    description: "Wikis the docs tools read besides the bundled help wiki.",
+    doc: "docs/wikis.md",
+  },
+  {
+    section: "auditExport",
+    variable: "IP_AUDIT_EXPORT_FILE",
+    kind: "json",
+    description:
+      "Where the audit log is pushed as OpenTelemetry spans (headers by secret reference).",
+    doc: "docs/audit-export.md",
+  },
+  {
+    section: "discovery",
+    variable: "IP_DISCOVERY_FILE",
+    kind: "json",
+    description: "Network discovery instances, scan allow list and source of truth.",
+    doc: "docs/discovery.md",
+  },
 ];
 
 /** The manifest key for a section's variable, or null. */
@@ -241,6 +271,7 @@ const settingValue = z
   });
 
 const sectionSchemas: Readonly<Record<string, z.ZodType>> = {
+  llm: modelsFileSchema,
   backupSkip: backupSkipFileSchema,
   plugins: pluginsFileSchema,
   authzBindings: z.array(authzBindingInputSchema),

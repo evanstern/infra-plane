@@ -7,6 +7,12 @@
   "include": ["src"],
   "references": [
     {
+      "path": "../../packages/audit-export-fake"
+    },
+    {
+      "path": "../../packages/audit-export-otlp"
+    },
+    {
       "path": "../../packages/contracts"
     },
     {
@@ -185,6 +191,18 @@
     },
     {
       "path": "../../packages/source-logs"
+    },
+    {
+      "path": "../../packages/discovery-fake"
+    },
+    {
+      "path": "../../packages/discovery-pihole"
+    },
+    {
+      "path": "../../packages/discovery-nmap"
+    },
+    {
+      "path": "../../packages/sot-netbox"
     },
     {
       "path": "../../packages/expiry-fake"

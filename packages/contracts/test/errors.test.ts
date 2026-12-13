@@ -60,6 +60,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "rate-limited": [429, true],
   "alerts.unknown_group": [404, false],
   "alerts.unknown_notifier": [404, false],
+  "alerts.unknown_detector": [404, false],
   "hygiene.bad_entity": [400, false],
   "catalog.conflict": [409, false],
   "catalog.not_found": [404, false],
@@ -69,6 +70,17 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "host_access.not_found": [404, false],
   "host_access.read_only": [409, false],
   "host_access.invalid": [400, false],
+  "models.conflict": [409, false],
+  "models.not_found": [404, false],
+  "models.invalid": [400, false],
+  "models.not_local": [409, false],
+  "models.in_use": [409, false],
+  "models.unavailable": [409, false],
+  "wiki.conflict": [409, false],
+  "wiki.not_found": [404, false],
+  "wiki.invalid": [400, false],
+  "audit_export.conflict": [409, false],
+  "audit_export.invalid": [400, false],
   "expiry.conflict": [409, false],
   "expiry.invalid": [400, false],
   "expiry.not_configured": [409, false],
@@ -130,6 +142,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "iac.plan_failed": [502, false],
   "iac.apply_unsupported": [422, false],
   "credentials.unavailable": [503, true],
+  "household.note_invalid": [400, false],
 };
 
 describe("error registry", () => {

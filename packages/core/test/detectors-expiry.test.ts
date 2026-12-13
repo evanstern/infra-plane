@@ -157,6 +157,8 @@ describe("expiry detector kind", () => {
         lastPing: async () => null,
         samples: () => [],
         workloadState: () => "unknown",
+        timeZone: "UTC",
+        history: async () => ({ ok: false, source: null, reason: "no history" }),
         expiry: async () => (
           await s.tick(),
           {

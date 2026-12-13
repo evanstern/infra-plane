@@ -4,14 +4,21 @@
 import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
+  AUDIT_EXPORT_DOCS_PAGE,
+  type AuditExportConfig,
+  type AuditExportContent,
   type AuthzBindingInput,
   alertsConfigSchema,
+  auditExportConfigSchema,
   authzBindingInputSchema,
   type BackupSkipEntry,
   backupSkipFileSchema,
   type CertRenewalEntry,
   certRenewalFileSchema,
+  DEFAULT_JUDGE_MIN_AGREEMENT,
   DEPENDENCY_SOURCES,
+  type DiscoveryFile,
+  discoveryFileSchema,
   ENGINE_NAME_RESERVED,
   type ExpiryConfigFile,
   evalIdSchema,
@@ -26,7 +33,9 @@ import {
   type LogsConfig,
   logsConfigSchema,
   type McpUpstreamFileEntry,
+  type ModelsFile,
   mcpUpstreamFileEntrySchema,
+  modelsFileSchema,
   type NetworkFile,
   networkFileSchema,
   type PluginEntry,
@@ -37,6 +46,9 @@ import {
   type RealmView,
   type StorageConfigFile,
   storageConfigFileSchema,
+  WIKIS_DOCS_PAGE,
+  type WikiConfigEntry,
+  wikiConfigEntrySchema,
 } from "@infra-plane/contracts";
 import {
   archiveBaseProblem,
@@ -106,6 +118,21 @@ export type HealthConfig =
       readonly pollSeconds: number;
     };
 
+/** One metrics-history instance for learned detectors (spec 130, ADR-0121). */
+export interface HistoryInstanceConfig {
+  readonly name: string;
+  readonly kind: "hypervisor" | "beszel" | "rollup" | "fake";
+  /** For `beszel`: the health source whose credentials it reuses; unset: the first beszel one. */
+  readonly source?: string | undefined;
+}
+
+/** Metrics history (spec 130): the instances, or none (then the wiring chooses a default). */
+export interface HistoryConfig {
+  readonly instances: readonly HistoryInstanceConfig[];
+  /** Days the rollup keeps its hourly points (`IP_HISTORY_ROLLUP_DAYS`). */
+  readonly rollupDays: number;
+}
+
 /** The central log store (spec 061): none, the demo's fake store, or a deployment file. */
 export type LogsStoreConfig =
   | { readonly source: "fake" }
@@ -145,6 +172,10 @@ export type CertRenewalConfig =
       readonly file: string;
       readonly entries: readonly CertRenewalEntry[];
     };
+/** Network discovery and the source of truth (spec 129): none, the demo's fakes, or a deployment file. */
+export type DiscoveryConfig =
+  | { readonly source: "fake" }
+  | { readonly source: "file"; readonly file: string; readonly settings: DiscoveryFile };
 /** Alerts and detectors (spec 059): none, the demo's fake notifier and senders, or a file. */
 export type AlertsSettings =
   | { readonly source: "fake" }
@@ -508,6 +539,15 @@ export interface Config {
   readonly planTtlMinutes: number;
   /** Seconds a successful read is written to the audit log once per key; 0 writes all (IP_AUDIT_READ_WINDOW_SEC). */
   readonly auditReadWindowSec: number;
+  /**
+   * The audit span export (spec 123, ADR-0111): the file's settings, the baseline the app's
+   * record is layered over (null when IP_AUDIT_EXPORT_FILE is unset), and whether tool arguments
+   * are exported (IP_AUDIT_EXPORT_CONTENT; "off" by default, never set from the app).
+   */
+  readonly auditExport: {
+    readonly file: AuditExportConfig | null;
+    readonly content: AuditExportContent;
+  };
   /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
   readonly timeZone: string;
   readonly hypervisor:
@@ -539,6 +579,16 @@ export interface Config {
         readonly toolCalling?: boolean;
       }
     | null;
+  /**
+   * Model providers and roles (spec 122, ADR-0110). `file` is the parsed IP_LLM_FILE, or null.
+   * The old IP_LLM_* variables stay in `llm` and mean one provider named `default`.
+   */
+  readonly models: {
+    readonly file: ModelsFile | null;
+    readonly path: string | null;
+    /** IP_JUDGE_MIN_AGREEMENT, else the file's `judgeMinAgreement`, else 0.9. */
+    readonly judgeMinAgreement: number;
+  };
   /** The Akashic context source. Null when IP_AKASHIC_URL is unset (the source is disabled). */
   readonly akashic: {
     readonly url: string;
@@ -618,6 +668,11 @@ export interface Config {
    * unset in development; the wiring then reads the repository's docs/help and the package version.
    */
   readonly appDocs: { readonly dir: string | null; readonly version: string | null } | null;
+  /**
+   * Wikis of the same format beside the bundled one (spec 121), from IP_WIKIS_FILE: the baseline
+   * the app's own wiki records are layered over. Empty when the variable is unset.
+   */
+  readonly wikis: readonly WikiConfigEntry[];
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
   readonly qaJudgeMaxTokens: number;
@@ -642,6 +697,8 @@ export interface Config {
   readonly pluginExample: { readonly name: string; readonly port: number } | null;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
+  /** Metrics history for learned detectors (spec 130). */
+  readonly metricsHistory: HistoryConfig;
   /** The central log store (spec 061). Null when neither IP_LOGS nor IP_LOGS_FILE is set. */
   readonly logs: LogsStoreConfig | null;
   /** The MCP gateway's baseline upstreams (spec 077). Null when neither variable is set. */
@@ -662,10 +719,21 @@ export interface Config {
    */
   readonly runbookCommands: "ssh" | "fake" | null;
   /**
+   * Knowledge graph source (spec 132, ADR-0125): a context engine's own edges on the knowledge
+   * graph view. `fake` (the demo) or null (no engine edges; the dependency map and documents still
+   * show).
+   */
+  readonly knowledgeGraph: "fake" | null;
+  /**
    * Certificate renewal (spec 111, ADR-0094): `file` (the entries of IP_CERT_RENEWAL_FILE, run over
    * the host-command port), `fake` (the demo) or null (off: no Renew is offered).
    */
   readonly certRenewal: CertRenewalConfig | null;
+  /**
+   * Network discovery and source-of-truth sync (spec 129, ADR-0120): `file` (IP_DISCOVERY_FILE),
+   * `fake` (the demo) or null (off: no Unadopted group, no scan, no import).
+   */
+  readonly discovery: DiscoveryConfig | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
   /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
@@ -856,6 +924,12 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 120" })
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
+  // The audit span export (spec 123): a YAML or JSON file of push settings (the baseline for the
+  // app's own record), and whether tool arguments go with the spans. See docs/audit-export.md.
+  IP_AUDIT_EXPORT_FILE: optional,
+  IP_AUDIT_EXPORT_CONTENT: z
+    .enum(["off", "args"], { error: 'must be "off" or "args" (see docs/audit-export.md)' })
+    .default("off"),
   IP_AUDIT_READ_WINDOW_SEC: z.coerce
     .number({
       error: "must be a whole number from 0 to 86400 (0 writes every read); see docs/deploy.md",
@@ -897,6 +971,13 @@ const schema = z.object({
   IP_LLM_MODEL: optional,
   IP_LLM_JUDGE_MODEL: optional,
   IP_LLM_TOOL_CALLING: bool,
+  // Model providers and roles (spec 122): YAML or JSON; the old IP_LLM_* variables cannot be mixed in.
+  IP_LLM_FILE: optional,
+  IP_JUDGE_MIN_AGREEMENT: z.coerce
+    .number({ error: "must be a number from 0 to 1" })
+    .min(0, { error: "must be a number from 0 to 1" })
+    .max(1, { error: "must be a number from 0 to 1" })
+    .optional(),
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
@@ -907,6 +988,9 @@ const schema = z.object({
     .default("on"),
   IP_APP_DOCS_DIR: optional,
   IP_APP_VERSION: optional,
+  // Other wikis of the same format the docs tools read (spec 121): a YAML or JSON file. The app's
+  // own records are layered over it (Settings > Wikis). See docs/wikis.md.
+  IP_WIKIS_FILE: optional,
   // MCP search/fetch sources (spec 071): a JSON file of entries; each names the variable that holds
   // its bearer token (`tokenEnv`), never the token. See docs/mcp-sources.md.
   IP_MCP_SOURCES_FILE: optional,
@@ -1039,6 +1123,15 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(60),
+  // Metrics history for learned detectors (spec 130): a JSON list of instances or a short form
+  // such as `hypervisor,beszel,rollup`; and the days the rollup keeps its hourly points.
+  IP_HISTORY: optional,
+  IP_HISTORY_ROLLUP_DAYS: z.coerce
+    .number({ error: "must be a whole number from 1 to 400" })
+    .int({ error: "must be a whole number from 1 to 400" })
+    .min(1, { error: "must be a whole number from 1 to 400" })
+    .max(400, { error: "must be a whole number from 1 to 400" })
+    .default(42),
   IP_LOGS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_LOGS_FILE: optional,
   IP_MCP_UPSTREAMS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
@@ -1065,8 +1158,11 @@ const schema = z.object({
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
+  IP_KNOWLEDGE_GRAPH: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_CERT_RENEWAL: z.enum(["fake", "file"], { error: 'must be "fake" or "file"' }).optional(),
   IP_CERT_RENEWAL_FILE: optional,
+  IP_DISCOVERY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_DISCOVERY_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
@@ -1967,6 +2063,193 @@ const RESERVED_SOURCE_NAMES: readonly string[] = [
 /** The name `IP_FAKE_SOURCE=true` gives the fake personal notes source. */
 const FAKE_NOTES_SOURCE_NAME = "notes";
 
+const MODELS_DOC = "docs/models.md";
+const LEGACY_LLM_VARIABLES = [
+  "IP_LLM_KIND",
+  "IP_LLM_URL",
+  "IP_LLM_API_KEY",
+  "IP_LLM_MODEL",
+  "IP_LLM_JUDGE_MODEL",
+  "IP_LLM_TOOL_CALLING",
+] as const;
+
+/**
+ * Model providers and roles (spec 122 D2). IP_LLM_FILE (YAML or JSON) is the baseline; the old
+ * IP_LLM_* variables mean one provider named `default` (built by the server from `config.llm`).
+ * Setting both is a start-up error. Every problem names docs/models.md and never a key value.
+ * The local-only address check needs DNS, so it runs at start in the server, not here.
+ */
+const readModels = (
+  env: object,
+  values: Readonly<Record<string, string | undefined>>,
+  read: ReadSecretFile,
+  problems: string[],
+): Config["models"] => {
+  const e = env as Readonly<Record<string, string | undefined>> & {
+    IP_JUDGE_MIN_AGREEMENT?: number | undefined;
+  };
+  const none = (judge: number | undefined): Config["models"] => ({
+    file: null,
+    path: null,
+    judgeMinAgreement: judge ?? DEFAULT_JUDGE_MIN_AGREEMENT,
+  });
+  const file = e.IP_LLM_FILE;
+  if (file === undefined) return none(e.IP_JUDGE_MIN_AGREEMENT);
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_LLM_FILE: ${file}: ${where}${msg} (see ${MODELS_DOC})`);
+  const set = LEGACY_LLM_VARIABLES.filter(
+    (v) => (e[v] as unknown) !== undefined && e[v] !== "" && (e[v] as unknown) !== false,
+  );
+  if (set.length > 0) {
+    problems.push(
+      `IP_LLM_FILE: cannot be set together with ${set.join(", ")}; the old variables mean one provider named "default", so move them into the file (see ${MODELS_DOC})`,
+    );
+    return none(e.IP_JUDGE_MIN_AGREEMENT);
+  }
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file));
+  } catch (err) {
+    const why =
+      err instanceof Error && err.name.startsWith("YAML")
+        ? "is not valid YAML or JSON"
+        : "cannot be read";
+    add("the file ", why);
+    return none(e.IP_JUDGE_MIN_AGREEMENT);
+  }
+  const parsed = modelsFileSchema.safeParse(raw ?? {});
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+      add(where, issue.message);
+    }
+    return none(e.IP_JUDGE_MIN_AGREEMENT);
+  }
+  const f = parsed.data;
+  for (const [role, setting] of Object.entries(f.roles)) {
+    if (setting && !Object.hasOwn(f.providers, setting.provider)) {
+      add(`roles.${role}.provider: `, `"${setting.provider}" is not a provider in this file`);
+    }
+  }
+  for (const [name, p] of Object.entries(f.providers)) {
+    if (p.adapter === "fake" && e.NODE_ENV === "production") {
+      add(`providers.${name}.adapter: `, "fake is not allowed when NODE_ENV=production");
+    }
+    if (p.keyEnv !== undefined && (values[p.keyEnv] === undefined || values[p.keyEnv] === "")) {
+      add(`providers.${name}.keyEnv: `, `the variable ${p.keyEnv} is not set`);
+    }
+    if (p.keyFile !== undefined) {
+      try {
+        read(p.keyFile);
+      } catch {
+        add(`providers.${name}.keyFile: `, `${p.keyFile} cannot be read`);
+      }
+    }
+  }
+  return {
+    file: f,
+    path: file,
+    judgeMinAgreement:
+      e.IP_JUDGE_MIN_AGREEMENT ?? f.judgeMinAgreement ?? DEFAULT_JUDGE_MIN_AGREEMENT,
+  };
+};
+
+/**
+ * Parses and checks the wikis file (spec 121 D1): YAML or JSON, `{ wikis: [...] }` or the list
+ * itself. Every problem names the file, the wiki and the key, and ends with the docs page, so a
+ * bad file fails at start-up with where to look. A folder that cannot be read is not a start-up
+ * error: that wiki is listed with its problem in Settings and the others are served.
+ */
+const readWikisFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): WikiConfigEntry[] => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_WIKIS_FILE: ${file}: ${where}${msg}; see ${WIKIS_DOCS_PAGE}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file));
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return [];
+  }
+  const list: unknown =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as { wikis?: unknown }).wikis
+      : raw;
+  if (!Array.isArray(list) || list.length === 0) {
+    add("", "must be a list of wikis, or an object with a non-empty `wikis` list");
+    return [];
+  }
+  const out: WikiConfigEntry[] = [];
+  const seen = new Set<string>();
+  list.forEach((item, i) => {
+    const nm =
+      item && typeof item === "object" && typeof (item as { name?: unknown }).name === "string"
+        ? ` "${(item as { name: string }).name}"`
+        : "";
+    const parsed = wikiConfigEntrySchema.safeParse(item);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = issue.path.join(".");
+        add(`[${i}]${nm}: ${key}${key ? ": " : ""}`, issue.message);
+      }
+      return;
+    }
+    if (seen.has(parsed.data.name)) {
+      add(`[${i}] "${parsed.data.name}": name: `, "must be unique");
+      return;
+    }
+    seen.add(parsed.data.name);
+    out.push(parsed.data);
+  });
+  return problems.length > start ? [] : out;
+};
+
+/**
+ * Parses and checks the audit export file (spec 123): YAML or JSON, one object. Every problem
+ * names the file and the key, and ends with the docs page, so a bad file fails at start-up with
+ * where to look. A header holds a secret reference (an environment variable name or a file path),
+ * never a value; a key named `value` is refused by the strict schema.
+ */
+const readAuditExportFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): AuditExportConfig | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_AUDIT_EXPORT_FILE: ${file}: ${where}${msg}; see ${AUDIT_EXPORT_DOCS_PAGE}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file));
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return null;
+  }
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    add("", "must be one object of settings");
+    return null;
+  }
+  const parsed = auditExportConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.join(".");
+      add(`${key}${key ? ": " : ""}`, issue.message);
+    }
+    return null;
+  }
+  return problems.length > start ? null : parsed.data;
+};
+
 const mcpSourcesFileSchema = z
   .array(
     z
@@ -2542,6 +2825,73 @@ const readHealthSources = (
     }
   });
   return problems.length > start ? null : sources;
+};
+
+const HISTORY_KINDS = ["hypervisor", "beszel", "rollup", "fake"] as const;
+const historyInstanceSchema = z.strictObject({
+  name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, { error: "a short name" }),
+  kind: z.enum(HISTORY_KINDS, { error: `kind must be one of ${HISTORY_KINDS.join(", ")}` }),
+  source: z.string().min(1).optional(),
+});
+
+/**
+ * Parses IP_HISTORY (spec 130): a JSON list of `{ name, kind, source? }` or the short form
+ * `hypervisor,beszel,rollup` (each word is a kind and its name). Problems name the variable and the
+ * rule, never a credential.
+ */
+const readHistory = (
+  raw: string | undefined,
+  health: HealthConfig | null,
+  production: boolean,
+  problems: string[],
+): readonly HistoryInstanceConfig[] => {
+  if (raw === undefined) return [];
+  const start = problems.length;
+  const add = (msg: string) => problems.push(`IP_HISTORY: ${msg}`);
+  let list: unknown;
+  if (raw.trimStart().startsWith("[")) {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      add("is not valid JSON");
+      return [];
+    }
+  } else {
+    list = raw
+      .split(",")
+      .map((w) => w.trim())
+      .filter((w) => w !== "")
+      .map((w) => ({ name: w, kind: w }));
+  }
+  const parsed = z.array(historyInstanceSchema).min(1).safeParse(list);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(`${issue.path.join(".") || "list"}: ${issue.message}`);
+    }
+    return [];
+  }
+  const beszel =
+    health?.source === "file"
+      ? health.sources.filter((s) => s.kind === "beszel").map((s) => s.name)
+      : [];
+  const seen = new Set<string>();
+  for (const i of parsed.data) {
+    if (seen.has(i.name)) add(`duplicate instance name "${i.name}"`);
+    seen.add(i.name);
+    if (i.kind === "fake" && production) add("kind fake is not allowed when NODE_ENV=production");
+    if (i.source !== undefined && i.kind !== "beszel")
+      add(`${i.name}: source is only for kind beszel`);
+    if (i.kind === "beszel") {
+      if (beszel.length === 0) {
+        add(
+          `${i.name}: kind beszel needs a beszel source in IP_HEALTH_SOURCES_FILE (it reuses its credentials)`,
+        );
+      } else if (i.source !== undefined && !beszel.includes(i.source)) {
+        add(`${i.name}: source "${i.source}" is not a beszel source in IP_HEALTH_SOURCES_FILE`);
+      }
+    }
+  }
+  return problems.length > start ? [] : parsed.data;
 };
 
 /**
@@ -3485,6 +3835,53 @@ const readCertRenewalFile = (
 };
 
 /**
+ * Parses and checks the discovery file (spec 129 R1). JSON. Problems name the file, the entry and the
+ * rule, point at docs/discovery.md, and never echo a credential: a Pi-hole password and a NetBox
+ * token are named by environment variables that must be set.
+ */
+const readDiscoveryFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): DiscoveryFile | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_DISCOVERY_FILE: ${file}: ${where}${msg} (see docs/discovery.md)`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = discoveryFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length > 0 ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  const f = parsed.data;
+  f.instances.forEach((i, n) => {
+    const at = `instances[${n}] "${i.name}": `;
+    if (i.kind === "pihole-dhcp" && (env[i.passwordEnv] ?? "") === "") {
+      add(at, `passwordEnv ${i.passwordEnv} is not set`);
+    }
+    if (i.kind === "fake") add(at, "kind fake is for the demo; use IP_DISCOVERY=fake");
+  });
+  if (f.sourceOfTruth?.kind === "netbox" && (env[f.sourceOfTruth.tokenEnv] ?? "") === "") {
+    add("sourceOfTruth: ", `tokenEnv ${f.sourceOfTruth.tokenEnv} is not set`);
+  }
+  if (f.sourceOfTruth?.kind === "fake")
+    add("sourceOfTruth: ", "kind fake is for the demo; use IP_DISCOVERY=fake");
+  if (f.instances.length === 0 && f.sourceOfTruth === undefined) {
+    add("", "must list at least one instance or a sourceOfTruth");
+  }
+  return problems.length > start ? null : f;
+};
+
+/**
  * Parses and checks the expiry watch file (spec 065 D12). JSON. Problems name the file, the entry
  * and the rule, and point at docs/expiry.md; never a credential. A Tailscale API key is named by
  * an environment variable that must be set.
@@ -3800,6 +4197,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       };
     }
   }
+  const models = readModels(e, values, read, problems);
   let akashic: Config["akashic"] = null;
   if (e.IP_AKASHIC_URL !== undefined) {
     if (!httpUrl.safeParse(e.IP_AKASHIC_URL).success) {
@@ -3853,6 +4251,11 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     e.IP_MCP_SOURCES_FILE === undefined
       ? []
       : (readMcpSources(e.IP_MCP_SOURCES_FILE, read, values, fakeSource !== null, problems) ?? []);
+  const auditExportFile =
+    e.IP_AUDIT_EXPORT_FILE === undefined
+      ? null
+      : readAuditExportFile(e.IP_AUDIT_EXPORT_FILE, read, problems);
+  const wikis = e.IP_WIKIS_FILE === undefined ? [] : readWikisFile(e.IP_WIKIS_FILE, read, problems);
   const evalSets =
     e.IP_EVAL_SETS === undefined
       ? []
@@ -4041,6 +4444,10 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       };
     }
   }
+  const metricsHistory: HistoryConfig = {
+    instances: readHistory(e.IP_HISTORY, health, e.NODE_ENV === "production", problems),
+    rollupDays: e.IP_HISTORY_ROLLUP_DAYS,
+  };
   let logs: LogsStoreConfig | null = null;
   const logsFile = e.IP_LOGS_FILE;
   if (e.IP_LOGS !== undefined && logsFile !== undefined) {
@@ -4141,6 +4548,13 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
     runbookCommands = "ssh";
   }
+  let knowledgeGraph: "fake" | null = null;
+  if (e.IP_KNOWLEDGE_GRAPH === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_KNOWLEDGE_GRAPH: fake is not allowed when NODE_ENV=production");
+    }
+    knowledgeGraph = "fake";
+  }
   let certRenewal: CertRenewalConfig | null = null;
   const certMode = e.IP_CERT_RENEWAL ?? (e.IP_CERT_RENEWAL_FILE !== undefined ? "file" : undefined);
   if (certMode === "fake") {
@@ -4174,6 +4588,19 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       const entries = readCertRenewalFile(certFile, read, problems);
       if (entries) certRenewal = { source: "file", file: certFile, entries };
     }
+  }
+  let discovery: DiscoveryConfig | null = null;
+  const discoveryFile = e.IP_DISCOVERY_FILE;
+  if (e.IP_DISCOVERY !== undefined && discoveryFile !== undefined) {
+    problems.push("IP_DISCOVERY: not allowed together with IP_DISCOVERY_FILE; choose one");
+  } else if (e.IP_DISCOVERY === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_DISCOVERY: fake is not allowed when NODE_ENV=production");
+    }
+    discovery = { source: "fake" };
+  } else if (discoveryFile !== undefined) {
+    const settings = readDiscoveryFile(discoveryFile, read, values, problems);
+    if (settings) discovery = { source: "file", file: discoveryFile, settings };
   }
   let drill: DrillConfig | null = null;
   let drillArchive: DrillArchiveConfig | null = null;
@@ -4571,12 +4998,15 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
     auditReadWindowSec: e.IP_AUDIT_READ_WINDOW_SEC,
+    auditExport: { file: auditExportFile, content: e.IP_AUDIT_EXPORT_CONTENT },
     timeZone: e.IP_TIMEZONE,
     hypervisor,
+    metricsHistory,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
     housekeeping,
     media,
     llm,
+    models,
     akashic,
     fakeSource,
     history,
@@ -4601,7 +5031,9 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     alerts,
     hygiene,
     runbookCommands,
+    knowledgeGraph,
     certRenewal,
+    discovery,
     drill,
     drillArchive,
     safetySnapshots: {
@@ -4626,6 +5058,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       e.IP_APP_DOCS === "off"
         ? null
         : { dir: e.IP_APP_DOCS_DIR ?? null, version: e.IP_APP_VERSION ?? null },
+    wikis,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
     backup: {

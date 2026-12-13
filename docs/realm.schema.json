@@ -38,6 +38,138 @@
     "media": {
       "description": "Media servers for the transcode view. Same content as the file named by IP_MEDIA_FILE (docs/deploy.md)."
     },
+    "llm": {
+      "type": "object",
+      "properties": {
+        "providers": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "adapter": {
+                "default": "openai-compatible",
+                "type": "string",
+                "enum": ["openai-compatible", "fake"]
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "keyEnv": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "keyFile": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "toolCalling": {
+                "default": "auto",
+                "type": "string",
+                "enum": ["auto", "on", "off"]
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 600000
+              }
+            },
+            "required": ["url"],
+            "additionalProperties": false
+          }
+        },
+        "roles": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["provider", "model"],
+              "additionalProperties": false
+            },
+            "judge": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["provider", "model"],
+              "additionalProperties": false
+            },
+            "tools": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["provider", "model"],
+              "additionalProperties": false
+            },
+            "draft": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["provider", "model"],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "localOnly": {
+          "default": false,
+          "type": "boolean"
+        },
+        "judgeMinAgreement": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "description": "Model providers, the model of each role, and the local-only switch. Same content as the file named by IP_LLM_FILE (docs/models.md)."
+    },
     "mcpSources": {
       "description": "MCP search and fetch servers used as context sources. Same content as the file named by IP_MCP_SOURCES_FILE (docs/mcp-sources.md)."
     },
@@ -175,7 +307,7 @@
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "operator", "viewer"]
+            "enum": ["owner", "operator", "viewer", "household"]
           },
           "scope": {
             "anyOf": [
@@ -199,6 +331,15 @@
         "required": ["principal", "role", "scope"]
       },
       "description": "Role bindings to seed (needs IP_AUTHZ=cedar). Same content as the file named by IP_AUTHZ_BINDINGS_FILE (docs/authorization.md)."
+    },
+    "wikis": {
+      "description": "Wikis the docs tools read besides the bundled help wiki. Same content as the file named by IP_WIKIS_FILE (docs/wikis.md)."
+    },
+    "auditExport": {
+      "description": "Where the audit log is pushed as OpenTelemetry spans (headers by secret reference). Same content as the file named by IP_AUDIT_EXPORT_FILE (docs/audit-export.md)."
+    },
+    "discovery": {
+      "description": "Network discovery instances, scan allow list and source of truth. Same content as the file named by IP_DISCOVERY_FILE (docs/discovery.md)."
     }
   },
   "required": ["version"],

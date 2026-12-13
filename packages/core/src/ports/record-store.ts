@@ -49,7 +49,15 @@ export type RecordType =
   | "host-command-run"
   | "credential"
   | "authz-binding"
-  | "authz-person";
+  | "authz-person"
+  | "model-config"
+  | "status-note"
+  | "discovered-device"
+  | "network-scan"
+  | "wiki"
+  | "audit-export"
+  | "audit-export-state"
+  | "history-point";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

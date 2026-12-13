@@ -23,6 +23,9 @@ export const ACTION_TEXT: Record<string, string> = {
   "host.patch": "Install pending package updates on the VM",
   "host.command": "Run a shell command on the host",
   "cert.renew": "Renew the certificate by running its declared commands on the host",
+  "network.scan": "Scan a subnet for devices, sending probes onto the network",
+  "device.adopt": "Write a catalog entry for a discovered device and mark it adopted",
+  "device.ignore": "Hide a discovered device until its fingerprint changes",
   "stack.deploy": "Deploy the stack",
   "stack.rollback": "Roll the stack back to an earlier revision",
 };
@@ -466,14 +469,22 @@ export const RAW_PEEK_LINES = 3;
 export function RawChangeSection({
   raw,
   mode = "view",
+  source,
 }: {
   raw: PlanRawChange;
   mode?: "view" | "collapsed";
+  /** Where the text came from, shown above the body (spec 123, I7). */
+  source?: string;
 }) {
   const [open, setOpen] = useState(mode === "view");
   const lines = rawChangeLines(raw);
   const body = (
     <div data-slot="raw-change-body" className="flex flex-col gap-1.5">
+      {source ? (
+        <p data-slot="raw-change-source" className="m-0 text-sm text-fg-muted">
+          {source}
+        </p>
+      ) : null}
       <p className="m-0 font-mono text-sm break-all">
         <span className="font-sans text-fg-muted">Raw action:</span> {raw.action}
       </p>
@@ -734,6 +745,14 @@ export function PlanCard({
                 <span className="font-mono">{plan.target.account}</span>. The exact commands are
                 shown below. infra-plane cannot undo it.
               </span>
+            ) : plan.target.kind === "discovery" ? (
+              <span data-slot="discovery-target">
+                {plan.target.subject === "scan" ? "subnet " : "device "}
+                <span className="font-mono">{plan.target.name}</span>
+                {plan.target.subject === "scan"
+                  ? ", scanned from the server. The traffic it sends is shown below."
+                  : ". Nothing is changed on the device."}
+              </span>
             ) : plan.target.kind === "network" ? (
               <>
                 {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
@@ -813,7 +832,16 @@ export function PlanCard({
           <PlanPreviews previews={plan.previews} />
         ) : null}
 
-        {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
+        {plan.rawChange ? (
+          <RawChangeSection
+            raw={plan.rawChange}
+            source={`Read from the stored plan (version ${plan.version}), not from any summary.${
+              plan.requestedBy?.kind === "agent"
+                ? " Parameter values were supplied by an agent."
+                : ""
+            }`}
+          />
+        ) : null}
 
         {plan.blastRadius ? <BlastRadiusList radius={plan.blastRadius} /> : null}
 
@@ -952,6 +980,13 @@ export function PlanCard({
                 <dd className="font-mono">{plan.fingerprint.liveHash.slice(0, 12)}</dd>
                 <dt className="text-fg-muted">Desired</dt>
                 <dd className="font-mono">{plan.fingerprint.desiredHash.slice(0, 12)}</dd>
+              </>
+            ) : "discoveryHash" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">
+                  {plan.fingerprint.subject === "scan" ? "Scan" : "Device"}
+                </dt>
+                <dd className="font-mono">{plan.fingerprint.discoveryHash.slice(0, 12)}</dd>
               </>
             ) : (
               <>

@@ -1,12 +1,36 @@
 // Spec 059 T016: the intake and heartbeat endpoints (bearer token, size and rate limits, audited),
 // the operator reads and the operator-only test send, and the 404 of an absent feature.
 import { createGenericFormat } from "@infra-plane/alerts-intake";
-import { createAlertService, createDetectorService } from "@infra-plane/core";
+import {
+  createAlertService,
+  createDetectorService,
+  createHistoryRouter,
+  type MetricsHistoryPort,
+} from "@infra-plane/core";
 import { createFakeNotifier, type FakeNotifier } from "@infra-plane/notifier-fake";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
 const TOKEN = "sender-token-example-1";
+
+/** Three weeks of a flat hourly series for the VM a learned detector watches (spec 130). */
+const flatHistory: MetricsHistoryPort = {
+  name: "history-example",
+  kind: "fake",
+  covers: (key) => key === "vm:9002",
+  series: async (_key, _signal, from, to) => {
+    const out = [];
+    const end = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+    for (
+      let t = Math.max(from.getTime(), end - 21 * 86_400_000);
+      t < to.getTime();
+      t += 3_600_000
+    ) {
+      out.push({ hour: new Date(t), value: 20 });
+    }
+    return out;
+  },
+};
 const alert = (over: Record<string, unknown> = {}) => ({
   alerts: [
     {
@@ -53,7 +77,20 @@ describe("alert routes with alerts configured", () => {
           detectors: [
             { name: "cron-sync", kind: "heartbeat", every: "1h", token: "uptime" },
             { name: "no-token", kind: "heartbeat", every: "1h" },
+            {
+              name: "learned-vm",
+              kind: "learned",
+              entity: "vm:9002",
+              signal: "cpu",
+              weeks: 4,
+              dropPct: 25,
+              sustain: "2h",
+              minHistory: "14d",
+              floorPct: 0.5,
+              push: false,
+            },
           ],
+          history: { router: createHistoryRouter({ instances: [flatHistory], clock }) },
         });
         const alerts = createAlertService({
           store,
@@ -147,7 +184,7 @@ describe("alert routes with alerts configured", () => {
     const missing = await h.app.request("/api/alerts/groups/none", { headers: session(op) });
     expect(missing.status).toBe(404);
     const det = await h.app.request("/api/alerts/detectors", { headers: session(op) });
-    expect(((await det.json()) as unknown[]).length).toBe(2);
+    expect(((await det.json()) as unknown[]).length).toBe(3);
     const settings = await h.app.request("/api/alerts/settings", { headers: session(op) });
     const s = (await settings.json()) as {
       notifiers: { name: string }[];
@@ -156,6 +193,28 @@ describe("alert routes with alerts configured", () => {
     expect(s.notifiers[0]?.name).toBe("phone");
     expect(JSON.stringify(s)).not.toContain(TOKEN);
     expect((await lastAudit("alerts.settings"))?.outcome).toBe("succeeded");
+  });
+
+  it("serves a learned detector's baseline for its own entity, audited as a read (spec 130)", async () => {
+    const ok = await h.app.request("/api/alerts/detectors/learned-vm/baseline?entity=vm:9002", {
+      headers: session(op),
+    });
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { detector: string; source: string; recent: unknown[] };
+    expect(body).toMatchObject({ detector: "learned-vm", source: "history-example" });
+    expect(body.recent).toHaveLength(24);
+    const audit = await lastAudit("alerts.detector_baseline");
+    expect(audit).toMatchObject({ outcome: "succeeded", kind: "read" });
+    // Not the detector's entity, not a learned detector, not a detector at all: all 404.
+    for (const path of [
+      "learned-vm/baseline",
+      "learned-vm/baseline?entity=vm:9003",
+      "cron-sync/baseline?entity=",
+      "ghost/baseline",
+    ]) {
+      const res = await h.app.request(`/api/alerts/detectors/${path}`, { headers: session(op) });
+      expect(res.status, path).toBe(404);
+    }
   });
 
   it("lists the group in the Inbox under Cannot wait", async () => {
@@ -216,7 +275,7 @@ describe("alert routes without alerts", () => {
       h.app.request(path, { method: "POST", headers: { authorization: `Bearer ${TOKEN}` } });
     expect((await post("/api/alerts/intake/uptime")).status).toBe(404);
     expect((await post("/api/alerts/heartbeats/x")).status).toBe(404);
-    for (const path of ["groups", "groups/x", "detectors", "settings"]) {
+    for (const path of ["groups", "groups/x", "detectors", "detectors/x/baseline", "settings"]) {
       expect((await h.app.request(`/api/alerts/${path}`, { headers: session(op) })).status).toBe(
         404,
       );

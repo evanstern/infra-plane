@@ -21,6 +21,16 @@ export interface FxContainerStats {
   updated: string;
 }
 
+/** A stats record of any resolution (spec 130): `type` is Beszel's `1m`, `10m`, `20m`, `120m` or `480m`. */
+export interface FxStatsRecord {
+  collection: "system_stats" | "container_stats";
+  system: string;
+  type: string;
+  /** PocketBase date format. The record is the mean of the period that ends here. */
+  created: string;
+  stats: unknown;
+}
+
 export const seedSystems = (): FxSystem[] => [
   {
     id: "sys000000000001",
@@ -78,7 +88,11 @@ export interface BeszelFixture {
 }
 
 export const startBeszelFixture = (
-  opts: { systems?: FxSystem[]; containerStats?: FxContainerStats[] } = {},
+  opts: {
+    systems?: FxSystem[];
+    containerStats?: FxContainerStats[];
+    history?: FxStatsRecord[];
+  } = {},
 ): Promise<BeszelFixture> =>
   new Promise((resolve, reject) => {
     const systems = opts.systems ?? seedSystems();
@@ -141,6 +155,28 @@ export const startBeszelFixture = (
 
       if (url.pathname === "/api/collections/systems/records")
         return list(systems.map((s) => ({ ...s, collectionName: "systems" })));
+      const hist = /^\/api\/collections\/(system_stats|container_stats)\/records$/.exec(
+        url.pathname,
+      );
+      if (hist && opts.history && /created/.test(url.searchParams.get("filter") ?? "")) {
+        const filter = url.searchParams.get("filter") ?? "";
+        const sys = /system\s*=\s*'([^']+)'/.exec(filter)?.[1];
+        const type = /type\s*=\s*'([^']+)'/.exec(filter)?.[1];
+        const ge = /created\s*>=\s*'([^']+)'/.exec(filter)?.[1];
+        const lt = /created\s*<\s*'([^']+)'/.exec(filter)?.[1];
+        const ms = (v: string) => Date.parse(v.replace(" ", "T"));
+        const rows = opts.history
+          .filter(
+            (r) =>
+              r.collection === hist[1] &&
+              (!sys || r.system === sys) &&
+              (!type || r.type === type) &&
+              (!ge || ms(r.created) >= ms(ge)) &&
+              (!lt || ms(r.created) < ms(lt)),
+          )
+          .sort((a, b) => ms(a.created) - ms(b.created));
+        return list(rows);
+      }
       if (url.pathname === "/api/collections/container_stats/records") {
         if (noContainers) return send(404, { code: 404, message: "Missing collection context." });
         const filter = url.searchParams.get("filter") ?? "";

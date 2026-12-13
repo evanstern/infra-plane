@@ -1,6 +1,6 @@
 // End-to-end walk of answer-quality evals (specs/068-answer-evals, SC3), against the demo stack:
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
-// The demo stack runs the fake model and the fake document source (IP_LLM_KIND=fake,
+// The demo stack runs the fake model and the fake document source (IP_LLM_FILE with fake providers,
 // IP_FAKE_SOURCE=true), so the repo's `demo` golden set is offered with no further setting and its
 // numbers are deterministic. Run it from Settings > Answer quality, see the rates and the case
 // table, and open one case's answer. CI only.

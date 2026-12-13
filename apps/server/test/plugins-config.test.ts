@@ -186,10 +186,10 @@ describe("kind plugin on the read ports", () => {
 
 describe("demo example plugin", () => {
   it("lists the example plugin with IP_PLUGIN_EXAMPLE_PORT, and refuses it in production", () => {
-    const c = loadConfig({ ...base, IP_HEALTH: "fake", IP_PLUGIN_EXAMPLE_PORT: "9511" });
-    expect(c.pluginExample).toEqual({ name: "example", port: 9511 });
-    expect(c.plugins).toEqual([{ name: "example", url: "http://127.0.0.1:9511/mcp" }]);
-    expect(problemsOf({ NODE_ENV: "production", IP_PLUGIN_EXAMPLE_PORT: "9511" }, {})).toContain(
+    const c = loadConfig({ ...base, IP_HEALTH: "fake", IP_PLUGIN_EXAMPLE_PORT: "9513" });
+    expect(c.pluginExample).toEqual({ name: "example", port: 9513 });
+    expect(c.plugins).toEqual([{ name: "example", url: "http://127.0.0.1:9513/mcp" }]);
+    expect(problemsOf({ NODE_ENV: "production", IP_PLUGIN_EXAMPLE_PORT: "9513" }, {})).toContain(
       "IP_PLUGIN_EXAMPLE_PORT: not allowed when NODE_ENV=production",
     );
     expect(problemsOf({ IP_PLUGIN_EXAMPLE_PORT: "x" }, {})).toContain("must be a port number");

@@ -66,3 +66,27 @@ describe("catalog record codec", () => {
     }
   });
 });
+
+describe("the household block (spec 133)", () => {
+  it("round-trips through the record form", () => {
+    const rec = toCatalogRecord({
+      ...entry,
+      household: { show: true, name: "The family shop", description: "Orders." },
+    });
+    expect(rec.household).toEqual({ show: true, name: "The family shop", description: "Orders." });
+    const back = parseCatalogRecord(JSON.parse(JSON.stringify(rec)));
+    expect(back.ok && back.entry.household).toEqual(rec.household);
+  });
+
+  it("leaves it out of a record that has none, and reads an older record as not shown", () => {
+    expect("household" in toCatalogRecord(entry)).toBe(false);
+    const back = parseCatalogRecord(JSON.parse(JSON.stringify(toCatalogRecord(entry))));
+    expect(back.ok && back.entry.household).toBeUndefined();
+  });
+
+  it("is refused when it holds a field it does not know", () => {
+    expect(() =>
+      validateCatalogInput({ ...entry, household: { show: true, host: "h1" } as never }),
+    ).toThrow(/household/);
+  });
+});

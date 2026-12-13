@@ -28,6 +28,7 @@ import {
   createConsoleSessions,
   createDocumentService,
   createGate,
+  createHouseholdStatusService,
   createImageBumpProposer,
   createInboxService,
   createInventoryService,
@@ -37,6 +38,7 @@ import {
   createQaConfirmations,
   createQaReview,
   createRunbookService,
+  createStatusNoteService,
   createVmProposer,
   createVmResourcesService,
   createVmTranscodes,
@@ -66,6 +68,7 @@ import { createGatewayHandler, createMcpHandler, type McpServices } from "@infra
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
+import { buildAuditExport } from "./audit-export-wiring.js";
 import { type BuiltAuthorization, buildAuthorization } from "./authz-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
@@ -74,6 +77,7 @@ import { buildCertRenewal } from "./cert-renewal-wiring.js";
 import { type BuiltCredentials, buildCredentials } from "./credentials-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDeployWiring } from "./deploy-wiring.js";
+import { buildDiscoveryWiring, type DiscoveryWiring } from "./discovery-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
@@ -89,6 +93,7 @@ import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildIncidents } from "./incidents-wiring.js";
+import { buildKnowledgeGraph } from "./knowledge-graph-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -103,6 +108,7 @@ import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
 import { mountWeb } from "./web.js";
+import { withWikis } from "./wikis-wiring.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
 
@@ -183,6 +189,8 @@ export const buildDomainServices = (
     readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     /** The certificate renewal port (spec 111); undefined builds it from the configuration. */
     readonly certRenewalPort?: import("@infra-plane/core").CertRenewalPort | null;
+    /** The discovery wiring (spec 129); undefined builds it from the configuration. */
+    readonly discoveryWiring?: DiscoveryWiring | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
@@ -225,6 +233,8 @@ export const buildDomainServices = (
   hostCommand: import("@infra-plane/core").HostCommandPort | null;
   /** The certificate renewal port (spec 111, ADR-0094); null when IP_CERT_RENEWAL is unset. */
   certRenewal: import("@infra-plane/core").CertRenewalPort | null;
+  /** Null when network discovery is not configured (spec 129). Start-up starts and stops its service. */
+  discovery: DiscoveryWiring | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
@@ -357,6 +367,18 @@ export const buildDomainServices = (
         ...(deps.iacRunners ? { runners: deps.iacRunners } : {}),
       });
   const provisioningService = deps.provisioning ?? provisioningWiring?.service;
+  const discovery =
+    deps.discoveryWiring === undefined
+      ? buildDiscoveryWiring(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          hypervisor: deps.hypervisor,
+          runtime,
+          hostAccess: hostPorts?.hostAccess,
+          network: networkWiring?.service ?? null,
+          catalog: () => holder?.current,
+        })
+      : deps.discoveryWiring;
   const backupSkip = deps.backupSkip ?? buildBackupSkip(deps);
   // Credential broker (spec 115): one service for the gate's applies, the forge ports and Settings.
   const builtCredentials = deps.credentials
@@ -395,6 +417,7 @@ export const buildDomainServices = (
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
     ...(certRenewal && expiry ? { cert: { port: certRenewal, expiry } } : {}),
+    ...(discovery ? { discovery: { discovery: discovery.service } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -422,6 +445,7 @@ export const buildDomainServices = (
     hostPorts,
     hostCommand,
     certRenewal,
+    discovery,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
     provisioning: provisioningWiring,
@@ -497,6 +521,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     hostPorts?: BuiltHostPorts | null;
     hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     certRenewal?: import("@infra-plane/core").CertRenewalPort | null;
+    discovery?: DiscoveryWiring | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
     provisioning?: ProvisioningWiring | null;
@@ -609,6 +634,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
   const runbookHostCommand = domain.hostCommand ?? deps.hostCommand ?? null;
   const certRenewal = deps.certRenewalPort ?? domain.certRenewal ?? null;
+  const discoveryWiring = deps.discoveryWiring ?? domain.discovery ?? null;
+  const discovery = deps.discovery ?? discoveryWiring?.service;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -644,7 +671,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       health ?? undefined,
       storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
+      { store: deps.store, clock: deps.clock },
     );
+  // Model settings the app holds (spec 122): read when this function built the ports; start-up
+  // that hands in its own ports has loaded them already.
+  if (!deps.qa) void qaBase.models?.load().catch(() => undefined);
   const builtImageUpdates = deps.imageUpdates
     ? null
     : buildImageUpdatesWiring(deps.config, {
@@ -720,6 +751,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
+      ...(discovery ? { discovery } : {}),
       incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
@@ -783,20 +815,31 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
       });
   const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
-  const qaPorts = withEngines(
-    deps.qa
-      ? qaBase
-      : withLogsSource(qaBase, builtLogs, {
-          clock: deps.clock,
-          uiBaseUrl: deps.config.publicUrl,
-        }),
-    {
-      store: deps.store,
-      clock: deps.clock,
-      timeZone: deps.config.timeZone,
-      limits: deps.config.engineLimits,
-    },
+  const qaPorts = withWikis(
+    withEngines(
+      deps.qa
+        ? qaBase
+        : withLogsSource(qaBase, builtLogs, {
+            clock: deps.clock,
+            uiBaseUrl: deps.config.publicUrl,
+          }),
+      {
+        store: deps.store,
+        clock: deps.clock,
+        timeZone: deps.config.timeZone,
+        limits: deps.config.engineLimits,
+      },
+    ),
+    { store: deps.store, clock: deps.clock, config: deps.config },
   );
+  // Start-up awaits this itself; here the records are layered over the file's wikis as soon as
+  // the store answers, and the settings routes read them again on every call.
+  void qaPorts.wikiConfig?.refresh().catch(() => undefined);
+  // The audit span export settings: start-up builds and shares one; otherwise built here.
+  const auditExport =
+    deps.auditExport ??
+    buildAuditExport({ store: deps.store, clock: deps.clock, config: deps.config }).service;
+  void auditExport.refresh().catch(() => undefined);
   enginesHolder.current = qaPorts.engineService;
   const timeline = buildTimeline(
     deps.store,
@@ -807,6 +850,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     provisioning,
     imageUpdates,
     qaPorts.engineService,
+    discovery !== undefined,
   );
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
   const vmResources =
@@ -858,6 +902,20 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     runtime,
     catalog: () => catalogRef,
   });
+  // The household status page (spec 133): notes the operators write, and the view over the marked
+  // catalog services, their health and the open incidents.
+  const statusNotes = createStatusNoteService({
+    store: deps.store,
+    clock: deps.clock,
+    ...(catalog ? { catalog } : {}),
+  });
+  const household = createHouseholdStatusService({
+    clock: deps.clock,
+    notes: statusNotes,
+    incidents,
+    ...(catalog ? { catalog } : {}),
+    ...(health ? { health } : {}),
+  });
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
@@ -882,10 +940,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(housekeeping ? { housekeeping } : {}),
     ...(expiry ? { expiry } : {}),
     ...(certRenewal ? { certRenewal } : {}),
+    ...(discovery ? { discovery } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    ...(qaPorts.models ? { models: qaPorts.models } : {}),
     backupSkip: deps.backupSkip ?? domain.backupSkip ?? buildBackupSkip(deps),
     gateway,
     ...(logs ? { logs } : {}),
@@ -918,6 +978,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qaReview: createQaReview(deps.store),
     inbox,
     incidents,
+    statusNotes,
+    household,
     vmResources,
     consoleSessions,
     ...(transcodes ? { transcodes } : {}),
@@ -940,6 +1002,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
       }),
     documents,
+    // The dependency map with documents added (spec 132, ADR-0125).
+    knowledgeGraph: buildKnowledgeGraph({
+      config: deps.config,
+      dependencies: dependencyWiring.service,
+      catalog,
+      sources: qaPorts.sources,
+      clock: deps.clock,
+    }),
     // Executable runbooks (spec 118): runs are records; every step is an operation call.
     runbooks: createRunbookService({
       store: deps.store,
@@ -992,6 +1062,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qaService,
     ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),
+    ...(qaPorts.wikiConfig ? { wikiConfig: qaPorts.wikiConfig } : {}),
+    auditExport,
     // The knowledge tools search the same sources the answer path does (spec 120).
     knowledge: createKnowledgeService({
       sources: qaPorts.sources,

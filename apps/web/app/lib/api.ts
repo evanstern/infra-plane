@@ -12,6 +12,10 @@ import {
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
+  type AuditExportFields,
+  type AuditExportQuery,
+  type AuditExportResetResult,
+  type AuditExportView,
   type AuditPage,
   type AuthzBindingInput,
   type AuthzBindingView,
@@ -24,6 +28,8 @@ import {
   agentRuntimeCheckSchema,
   agentRuntimeListSchema,
   alertGroupViewSchema,
+  auditExportResetResultSchema,
+  auditExportViewSchema,
   auditPageSchema,
   authzBindingSchema,
   authzMeSchema,
@@ -67,6 +73,9 @@ import {
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
+  type DeviceListView,
+  type DeviceView,
+  type DiscoveryStatusView,
   type DriftChecksResponse,
   type DriftCheckView,
   type DriftReport,
@@ -75,6 +84,9 @@ import {
   dependenciesResponseSchema,
   dependencyGraphSchema,
   deploysResponseSchema,
+  deviceListViewSchema,
+  deviceViewSchema,
+  discoveryStatusViewSchema,
   driftCheckSchema,
   driftChecksResponseSchema,
   driftReportSchema,
@@ -117,6 +129,7 @@ import {
   type HostAccessResetResult,
   type HostAccessTestResult,
   type HostAccessView,
+  type HouseholdStatusView,
   type HvTemplatesResponse,
   type HygieneEntityView,
   type HygieneReportView,
@@ -125,6 +138,7 @@ import {
   hostAccessResetResultSchema,
   hostAccessTestResultSchema,
   hostAccessViewSchema,
+  householdStatusSchema,
   hvTemplatesResponseSchema,
   hygieneEntityViewSchema,
   hygieneReportSchema,
@@ -150,6 +164,8 @@ import {
   incidentViewSchema,
   instanceSharesSchema,
   inventorySchema,
+  type KnowledgeGraphView,
+  knowledgeGraphViewSchema,
   type LogCountInput,
   type LogCounts,
   type LogDraftInput,
@@ -246,6 +262,9 @@ import {
   type StackDrift,
   type StartInvestigationRequest,
   type StartRunRequest,
+  type StatusNoteInput,
+  type StatusNoteResponse,
+  type StatusNoteView,
   type StorageInstanceView,
   type StorageReport,
   type SubjectDetailView,
@@ -261,6 +280,9 @@ import {
   snapshotListSchema,
   stackDetailSchema,
   stackDriftSchema,
+  statusNoteClearedSchema,
+  statusNoteResponseSchema,
+  statusNoteSchema,
   storageInstanceViewSchema,
   storageReportSchema,
   subjectDetailSchema,
@@ -276,6 +298,13 @@ import {
   vmPreviewSchema,
   vmProposalSchema,
   vmProposalsResponseSchema,
+  type WikiFields,
+  type WikiList,
+  type WikiRemoveResult,
+  type WikiView,
+  wikiListSchema,
+  wikiRemoveResultSchema,
+  wikiViewSchema,
 } from "@infra-plane/contracts";
 
 // The wire shapes are declared once, in `@infra-plane/contracts` (ADR-0021). The names the screens
@@ -1082,6 +1111,43 @@ export function putService(
   });
 }
 
+/** GET /api/services/:name/status-note: the operator's note on a service, or null (spec 133). */
+export function getStatusNote(name: string): Promise<StatusNoteResponse> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/status-note`,
+    null,
+    statusNoteResponseSchema,
+  );
+}
+
+/** PUT /api/services/:name/status-note: sets the note the household page shows (operator, CSRF). */
+export function putStatusNote(
+  name: string,
+  body: StatusNoteInput,
+  csrf: string | null,
+): Promise<StatusNoteView> {
+  return request(`/api/services/${encodeURIComponent(name)}/status-note`, csrf, statusNoteSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** DELETE /api/services/:name/status-note: clears the note (operator, CSRF). */
+export function deleteStatusNote(name: string, csrf: string | null): Promise<unknown> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/status-note`,
+    csrf,
+    statusNoteClearedSchema,
+    { method: "DELETE" },
+  );
+}
+
+/** GET /api/household/status: the household status page's data (spec 133). */
+export function getHouseholdStatus(): Promise<HouseholdStatusView> {
+  return request("/api/household/status", null, householdStatusSchema);
+}
+
 /** The stored entry a `catalog.conflict` answer carries, or null when it has none or it is unreadable. */
 export function conflictCurrent(error: unknown): CatalogEntry | null {
   if (!(error instanceof ApiError) || error.code !== "catalog.conflict") return null;
@@ -1293,6 +1359,20 @@ export function getDependencies(key: string): Promise<DependenciesResponse> {
 /** GET /api/map: the whole graph, entities and edges, with the sources that were missing. */
 export function getDependencyMap(): Promise<DependencyGraphView> {
   return request("/api/map", null, dependencyGraphSchema);
+}
+
+/** GET /api/knowledge-graph: the dependency map around one entity with the documents about it (spec 132). */
+export function getKnowledgeGraph(opts: {
+  focus?: string;
+  depth?: 1 | 2;
+  hints?: boolean;
+}): Promise<KnowledgeGraphView> {
+  const q = new URLSearchParams();
+  if (opts.focus) q.set("focus", opts.focus);
+  if (opts.depth) q.set("depth", String(opts.depth));
+  if (opts.hints !== undefined) q.set("hints", String(opts.hints));
+  const qs = q.toString();
+  return request(`/api/knowledge-graph${qs ? `?${qs}` : ""}`, null, knowledgeGraphViewSchema);
 }
 
 /** GET /api/blast-radius: what an action on the entity takes with it (default: it goes away). */
@@ -1526,6 +1606,132 @@ export function hostAccessConflictCurrent(error: unknown): HostAccessView | null
   const details = error.details;
   if (typeof details !== "object" || details === null) return null;
   const parsed = hostAccessViewSchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
+}
+
+// ---- Audit export (spec 123) ----
+
+export type { AuditExportFields, AuditExportResetResult, AuditExportView };
+
+/** GET /api/audit-export: the push settings with each part's source, the cursor and the last error. */
+export function getAuditExport(): Promise<AuditExportView> {
+  return request("/api/audit-export", null, auditExportViewSchema);
+}
+
+/**
+ * PUT /api/audit-export. `expectedVersion` is the record version the editor saw (null creates). A
+ * stale version answers 409 `audit_export.conflict` with the stored settings in `details.current`.
+ */
+export function putAuditExport(
+  fields: AuditExportFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<AuditExportView> {
+  return request("/api/audit-export", csrf, auditExportViewSchema, {
+    ...jsonPost({ ...fields, expectedVersion }),
+    method: "PUT",
+  });
+}
+
+/** DELETE /api/audit-export: drops the app's record; the file's settings stand. */
+export function resetAuditExport(
+  version: number | null,
+  csrf: string | null,
+): Promise<AuditExportResetResult> {
+  return request("/api/audit-export", csrf, auditExportResetResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+/** What a span download reports: the file's text and how the server stopped. */
+export interface AuditSpansDownload {
+  readonly text: string;
+  readonly rows: number;
+  readonly limit: number;
+  readonly truncated: boolean;
+  readonly nextToSeq: number | null;
+}
+
+/** GET /api/audit/export: OTLP JSON for a range of the audit log (at most `limit` rows). */
+export async function downloadAuditSpans(query: AuditExportQuery): Promise<AuditSpansDownload> {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v) params.set(k, v);
+  const response = await fetch(`/api/audit/export?${params}`, { credentials: "same-origin" });
+  if (!response.ok) {
+    const { code, message, details } = await readErrorEnvelope(response);
+    throw new ApiError(
+      `Request failed (${response.status})${message === null ? "" : `: ${message}`}`,
+      response.status,
+      code,
+      details,
+      message,
+    );
+  }
+  const next = response.headers.get("x-export-next-to-seq");
+  return {
+    text: await response.text(),
+    rows: Number(response.headers.get("x-export-rows") ?? 0),
+    limit: Number(response.headers.get("x-export-limit") ?? 0),
+    truncated: response.headers.get("x-export-truncated") === "true",
+    nextToSeq: next === null ? null : Number(next),
+  };
+}
+
+/** The stored settings a 409 `audit_export.conflict` carries, or null. */
+export function auditExportConflictCurrent(error: unknown): AuditExportView | null {
+  if (!(error instanceof ApiError) || error.code !== "audit_export.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = auditExportViewSchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
+}
+
+// ---- Wikis (spec 121) ----
+
+export type { WikiFields, WikiList, WikiRemoveResult, WikiView };
+
+const wikiPath = (name: string) => `/api/wikis/${encodeURIComponent(name)}`;
+
+/** GET /api/wikis: the bundled wiki and the configured ones, with origin, notes, version, problems. */
+export function getWikis(): Promise<WikiList> {
+  return request("/api/wikis", null, wikiListSchema);
+}
+
+/**
+ * PUT /api/wikis/:name. `expectedVersion` is the record version the editor saw (null creates). A
+ * stale version answers 409 `wiki.conflict` with the stored wiki in `details.current`.
+ */
+export function putWiki(
+  name: string,
+  fields: WikiFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<WikiView> {
+  return request(wikiPath(name), csrf, wikiViewSchema, {
+    ...jsonPost({ ...fields, expectedVersion }),
+    method: "PUT",
+  });
+}
+
+/** DELETE /api/wikis/:name: drops the app record. `wiki` is null when the wiki is gone. */
+export function removeWiki(
+  name: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<WikiRemoveResult> {
+  return request(wikiPath(name), csrf, wikiRemoveResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+/** The stored wiki a 409 `wiki.conflict` carries, or null. */
+export function wikiConflictCurrent(error: unknown): WikiView | null {
+  if (!(error instanceof ApiError) || error.code !== "wiki.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = wikiViewSchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
 }
 
@@ -2132,4 +2338,77 @@ export function createNodeRefreshPlan(node: string, csrf: string | null): Promis
     planSchema,
     jsonPost({ action: "node.updates.refresh", params: { node } }),
   );
+}
+
+// ---- Network discovery and source of truth (spec 129) ----
+
+export type { DeviceListView, DeviceView, DiscoveryStatusView };
+
+/** The devices discovery found, optionally limited to one state. A failed read rejects. */
+export function getDevices(state?: DeviceView["state"]): Promise<DeviceListView> {
+  return request(
+    `/api/discovery/devices${state ? `?state=${encodeURIComponent(state)}` : ""}`,
+    null,
+    deviceListViewSchema,
+  );
+}
+
+/** One device, or null for an unknown key. */
+export async function getDevice(key: string): Promise<DeviceView | null> {
+  try {
+    return await request(
+      `/api/discovery/devices/${encodeURIComponent(key)}`,
+      null,
+      deviceViewSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export function getDiscoveryStatus(): Promise<DiscoveryStatusView> {
+  return request("/api/discovery/status", null, discoveryStatusViewSchema);
+}
+
+/** "Import now": reads the source of truth at once; answers the status afterwards. */
+export function importDiscovery(csrf: string | null): Promise<DiscoveryStatusView> {
+  return request("/api/discovery/import", csrf, discoveryStatusViewSchema, { method: "POST" });
+}
+
+/** "Refresh": reads the passive instances at once; answers the status afterwards. */
+export function observeDiscovery(csrf: string | null): Promise<DiscoveryStatusView> {
+  return request("/api/discovery/observe", csrf, discoveryStatusViewSchema, { method: "POST" });
+}
+
+const planWith = (action: string, params: Record<string, unknown>, csrf: string | null) =>
+  request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, params }),
+  });
+
+/** "Scan now": a `network.scan` plan for a subnet on the allow list. */
+export function createNetworkScanPlan(
+  subnet: string,
+  probes: readonly string[] | undefined,
+  csrf: string | null,
+): Promise<Plan> {
+  return planWith("network.scan", { subnet, ...(probes ? { probes } : {}) }, csrf);
+}
+
+/** "Adopt": a `device.adopt` plan that writes a catalog entry for the device. */
+export function createDeviceAdoptPlan(
+  params: { key: string; name: string; purpose: string; placementHost?: string },
+  csrf: string | null,
+): Promise<Plan> {
+  return planWith("device.adopt", params, csrf);
+}
+
+/** "Ignore": a `device.ignore` plan; the device returns if its fingerprint changes. */
+export function createDeviceIgnorePlan(
+  params: { key: string; reason?: string },
+  csrf: string | null,
+): Promise<Plan> {
+  return planWith("device.ignore", params, csrf);
 }

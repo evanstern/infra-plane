@@ -76,6 +76,14 @@ describe("default agent tool set", () => {
       "host_access_disable",
       "host_access_enable",
       "host_access_reset",
+      "model_provider_set",
+      "model_provider_remove",
+      "model_role_set",
+      "model_local_only_set",
+      "wiki_set",
+      "wiki_remove",
+      "audit_export_set",
+      "audit_export_reset",
       "incident_declare",
       "incident_acknowledge",
       "incident_note_add",
@@ -90,6 +98,8 @@ describe("default agent tool set", () => {
       "postmortem_unfile",
       "backup_skip_set",
       "backup_skip_remove",
+      "set_status_note",
+      "clear_status_note",
       "expiry_windows_set",
       "gateway_upstream_set",
       "gateway_upstream_disable",
@@ -128,12 +138,12 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 59 with the four resource, transcode, console and grow operations (spec 062), 60 with gateway_upstreams_list (spec 077), 61 with list_expiry (spec 065), 62 with list_image_updates (spec 075), 64 with vm_preview and list_vm_proposals (spec 076; vm_propose is operator-only), 65 with backup_skip_list (spec 081), plus list_incidents and get_incident (spec 066), 69 with search_engine and fetch_engine_item (spec 083), 70 with storage_rescan (spec 082), 71 with forge_open_fix_pr (spec 117), 74 with runbook_list, runbook_get and runbook_get_run (spec 118), 76 with get_node_resources and get_node_metrics (spec 106), 77 with get_host_housekeeping (spec 110), 78 with list_cert_renewals (spec 111), 81 with docs_index, docs_search and docs_read (spec 096), 83 with knowledge_search and knowledge_fetch (spec 120).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(83);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 59 with the four resource, transcode, console and grow operations (spec 062), 60 with gateway_upstreams_list (spec 077), 61 with list_expiry (spec 065), 62 with list_image_updates (spec 075), 64 with vm_preview and list_vm_proposals (spec 076; vm_propose is operator-only), 65 with backup_skip_list (spec 081), plus list_incidents and get_incident (spec 066), 69 with search_engine and fetch_engine_item (spec 083), 70 with storage_rescan (spec 082), 71 with forge_open_fix_pr (spec 117), 74 with runbook_list, runbook_get and runbook_get_run (spec 118), 76 with get_node_resources and get_node_metrics (spec 106), 77 with get_host_housekeeping (spec 110), 78 with list_cert_renewals (spec 111), 81 with docs_index, docs_search and docs_read (spec 096), 83 with knowledge_search and knowledge_fetch (spec 120), 84 with get_knowledge_graph (spec 132), 85 with wiki_list (spec 121; wiki_set and wiki_remove are operator-only), 86 with list_discovered_devices (spec 129), 87 with model_list (spec 122), 88 with get_detector_baseline (spec 130), 89 with audit_export_status (spec 123).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(89);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 39 when the hypervisor has every feature and a runtime, health, catalog, dependency and drift service exist (no alerts), and drops get_task_log without taskLog", () => {
+  it("offers all 40 when the hypervisor has every feature and a runtime, health, catalog, dependency and drift service exist (no alerts), and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
@@ -142,7 +152,7 @@ describe("default agent tool set", () => {
       dependencies: {} as never,
       drift: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(39);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(40);
     // The two host hygiene operations (spec 048) need a hygiene service as well.
     const withHygiene = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
@@ -152,8 +162,8 @@ describe("default agent tool set", () => {
       dependencies: {} as never,
       hygiene: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(40);
-    // With the alert and detector services (spec 059) the three alert reads join: 36.
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(41);
+    // With the alert and detector services (spec 059) the three alert reads join: 36 (spec 130 adds a fourth).
     const withAlerts = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
@@ -165,9 +175,14 @@ describe("default agent tool set", () => {
     const withIds = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withAlerts).map(
       (o) => o.id,
     );
-    expect(withIds).toHaveLength(39);
+    expect(withIds).toHaveLength(40);
     expect(withIds).toEqual(
-      expect.arrayContaining(["list_alert_groups", "get_alert_group", "list_detectors"]),
+      expect.arrayContaining([
+        "list_alert_groups",
+        "get_alert_group",
+        "list_detectors",
+        "get_detector_baseline",
+      ]),
     );
     // The four log operations (spec 061) need a log service, and draft_log_query a model as well.
     const withLogs = portFeatures({
@@ -184,7 +199,7 @@ describe("default agent tool set", () => {
     ).toEqual(
       expect.arrayContaining(["query_logs", "count_logs", "log_patterns", "draft_log_query"]),
     );
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs)).toHaveLength(44);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs)).toHaveLength(45);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });

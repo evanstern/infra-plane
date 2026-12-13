@@ -114,6 +114,11 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That notifier is not configured.",
   },
+  "alerts.unknown_detector": {
+    status: 404,
+    retryable: false,
+    message: "That learned detector is not configured.",
+  },
   // Service catalog (spec 046).
   "catalog.conflict": {
     status: 409,
@@ -135,6 +140,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Household status page (spec 133).
+  "household.note_invalid": {
+    status: 400,
+    retryable: false,
+    message: "That status note is not valid.",
+  },
   // Host access settings (spec 064).
   "host_access.conflict": {
     status: 409,
@@ -155,6 +166,64 @@ export const ERROR_CODES = {
     status: 400,
     retryable: false,
     message: "Those host access settings are not valid.",
+  },
+  // Model providers and roles (spec 122).
+  "models.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The model settings changed; reload and try again.",
+  },
+  "models.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That provider is not set up.",
+  },
+  "models.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those model settings are not valid.",
+  },
+  "models.not_local": {
+    status: 409,
+    retryable: false,
+    message: "Local-only mode is on, and that provider is not on a private address.",
+  },
+  "models.in_use": {
+    status: 409,
+    retryable: false,
+    message: "A role still uses that provider.",
+  },
+  "models.unavailable": {
+    status: 409,
+    retryable: false,
+    message: "No model is configured for that role.",
+  },
+  // Configured wikis (spec 121).
+  "wiki.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The wiki settings changed; reload and try again.",
+  },
+  "wiki.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That wiki is not configured.",
+  },
+  "wiki.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those wiki settings are not valid.",
+  },
+  // Audit export settings (spec 123).
+  "audit_export.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The audit export settings changed; reload and try again.",
+  },
+  "audit_export.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those audit export settings are not valid.",
   },
   // Incidents and postmortem drafts (spec 066).
   "incident.not_found": {

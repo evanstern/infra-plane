@@ -55,9 +55,12 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_host_housekeeping",
     "list_host_hygiene",
     "host_access_list",
+    // Offered only with a model file (spec 122), so other deployments keep their tool list.
+    "model_list",
     "backup_skip_list",
     "list_expiry",
     "list_cert_renewals",
+    "list_discovered_devices",
     "gateway_upstreams_list",
     "list_drills",
     "list_deploys",
@@ -82,11 +85,14 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_timeline",
     "get_dependencies",
     "get_blast_radius",
+    // The map around an entity with the documents about it (spec 132).
+    "get_knowledge_graph",
     "inbox_list",
     "inbox_item",
     "list_alert_groups",
     "get_alert_group",
     "list_detectors",
+    "get_detector_baseline",
     "list_incidents",
     "get_incident",
     "schedule_list",
@@ -101,6 +107,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "docs_index",
     "docs_search",
     "docs_read",
+    // Which wikis the docs tools read (spec 121).
+    "wiki_list",
+    // Where the audit log is pushed as spans; offered once an export is configured (spec 123).
+    "audit_export_status",
     // Searches the knowledge sources with the assistant's own query (spec 120).
     "knowledge_search",
     "knowledge_fetch",
@@ -148,6 +158,17 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_disable",
   "host_access_enable",
   "host_access_reset",
+  // Model providers and roles (spec 122): an operator edits which model does which job.
+  "model_provider_set",
+  "model_provider_remove",
+  "model_role_set",
+  "model_local_only_set",
+  // Configured wikis (spec 121): an operator edits which wikis the docs tools read.
+  "wiki_set",
+  "wiki_remove",
+  // The audit span push (spec 123, ADR-0111): an operator sets where the audit log is sent.
+  "audit_export_set",
+  "audit_export_reset",
   // Incidents (spec 066 D6, SC-004): an operator declares, acknowledges, notes, resolves, edits
   // and files; no agent key changes an incident. `incident_note_remove`, `incident_delete` and
   // `postmortem_unfile` are the inverses the Undo of a note, a declaration and a filing call.
@@ -166,6 +187,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   // Backup skip list (spec 081): an operator edits which disks a VM backup skips.
   "backup_skip_set",
   "backup_skip_remove",
+  // Household status notes (spec 133): an operator writes the line the household page shows.
+  "set_status_note",
+  "clear_status_note",
   // Expiry windows (spec 065): an operator tunes when an item is noticed and when a push goes out.
   "expiry_windows_set",
   // MCP gateway (spec 077): an operator edits which servers sit behind the gateway.
@@ -261,10 +285,13 @@ export const portFeatures = (
         | "dependencies"
         | "hygiene"
         | "hostAccess"
+        | "models"
         | "incidents"
         | "backupSkip"
+        | "statusNotes"
         | "expiry"
         | "certRenewal"
+        | "discovery"
         | "gateway"
         | "alerts"
         | "detectors"
@@ -279,6 +306,8 @@ export const portFeatures = (
         | "imageUpdates"
         | "engines"
         | "wikis"
+        | "wikiConfig"
+        | "auditExport"
         | "knowledge"
       >
     >,
@@ -316,14 +345,22 @@ export const portFeatures = (
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
     : {}),
+  // The model service exists when an LLM is configured; `file` says a model file is the baseline (spec 122).
+  ...(services.models
+    ? { models: { configured: true, file: services.models.fromFile, write: true } }
+    : {}),
   // The incident service exists whenever the record store does (spec 066).
   ...(services.incidents ? { incidents: { configured: true } } : {}),
   // The skip list exists on the server whatever the hypervisor (spec 081).
   ...(services.backupSkip ? { backupSkip: { configured: true } } : {}),
+  // Status notes exist on the server whatever the catalog (spec 133).
+  ...(services.statusNotes ? { statusNotes: { configured: true } } : {}),
   // The expiry service exists when an expiry source is configured (spec 065).
   ...(services.expiry ? { expiry: { configured: true } } : {}),
   // Certificate renewal is configured with IP_CERT_RENEWAL (spec 111).
   ...(services.certRenewal ? { certRenewal: { configured: true } } : {}),
+  // Discovery is configured with IP_DISCOVERY_FILE (spec 129).
+  ...(services.discovery ? { discovery: { configured: true } } : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
   ...(services.logs
     ? {
@@ -348,6 +385,16 @@ export const portFeatures = (
   ...(services.engines ? { engines: { configured: services.engines.names().length > 0 } } : {}),
   // The docs tools exist when at least one wiki is configured (spec 096).
   ...(services.wikis && services.wikis.size > 0 ? { wikis: { configured: true } } : {}),
+  // The wiki settings exist whenever the record store does; `configured` says a wiki besides the
+  // bundled one is set, which is when agents are offered wiki_list (spec 121).
+  ...(services.wikiConfig
+    ? { wikiConfig: { configured: services.wikiConfig.configured(), write: true } }
+    : {}),
+  // The audit export settings exist whenever the record store does; `configured` says the file or
+  // the app holds settings, which is when agents are offered audit_export_status (spec 123).
+  ...(services.auditExport
+    ? { auditExport: { configured: services.auditExport.configured(), write: true } }
+    : {}),
   // The knowledge tools exist when at least one knowledge source is configured (spec 120).
   ...(services.knowledge && services.knowledge.names().length > 0
     ? { knowledge: { configured: true } }

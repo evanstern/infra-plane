@@ -304,6 +304,12 @@ importers:
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
+      '@infra-plane/audit-export-fake':
+        specifier: workspace:*
+        version: link:../../packages/audit-export-fake
+      '@infra-plane/audit-export-otlp':
+        specifier: workspace:*
+        version: link:../../packages/audit-export-otlp
       '@infra-plane/authz-cedar':
         specifier: workspace:*
         version: link:../../packages/authz-cedar
@@ -343,6 +349,15 @@ importers:
       '@infra-plane/desired-iac-dir':
         specifier: workspace:*
         version: link:../../packages/desired-iac-dir
+      '@infra-plane/discovery-fake':
+        specifier: workspace:*
+        version: link:../../packages/discovery-fake
+      '@infra-plane/discovery-nmap':
+        specifier: workspace:*
+        version: link:../../packages/discovery-nmap
+      '@infra-plane/discovery-pihole':
+        specifier: workspace:*
+        version: link:../../packages/discovery-pihole
       '@infra-plane/dns-fake':
         specifier: workspace:*
         version: link:../../packages/dns-fake
@@ -493,6 +508,9 @@ importers:
       '@infra-plane/secrets-vaultwarden':
         specifier: workspace:*
         version: link:../../packages/secrets-vaultwarden
+      '@infra-plane/sot-netbox':
+        specifier: workspace:*
+        version: link:../../packages/sot-netbox
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic
@@ -731,6 +749,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/audit-export-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/audit-export-otlp:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/authz-cedar:
     dependencies:
       '@cedar-policy/cedar-wasm':
@@ -888,6 +926,36 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/discovery-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/discovery-nmap:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/discovery-pihole:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
@@ -1452,6 +1520,16 @@ importers:
         version: link:../config
 
   packages/secrets-vaultwarden:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/sot-netbox:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*

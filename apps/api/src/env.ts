@@ -8,6 +8,7 @@ import type {
   AgentRunService,
   AgentRuntimeService,
   AlertService,
+  AuditExportService,
   AuditService,
   AuthorizationService,
   BackupService,
@@ -20,6 +21,7 @@ import type {
   DependencyService,
   DeployService,
   DetectorService,
+  DiscoveryService,
   DriftCheckService,
   DriftService,
   DrillService,
@@ -29,6 +31,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HouseholdStatusService,
   HousekeepingService,
   HygieneService,
   HypervisorPort,
@@ -39,7 +42,9 @@ import type {
   IncidentService,
   InventoryService,
   KeepRule,
+  KnowledgeGraphService,
   LogService,
+  ModelService,
   NetworkService,
   ProvisioningService,
   Qa,
@@ -53,11 +58,13 @@ import type {
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
+  StatusNoteService,
   StorageService,
   TimelineService,
   VmProposer,
   VmResourcesService,
   VmTranscodesService,
+  WikiConfigService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -110,6 +117,8 @@ export interface ApiServices {
   readonly detectors?: DetectorService;
   /** The expiry service (spec 065); absent when no expiry source is configured. */
   readonly expiry?: ExpiryService;
+  /** Network discovery and source-of-truth sync (spec 129); absent when none is configured. */
+  readonly discovery?: DiscoveryService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** The effective configuration with each part's source (spec 125); absent in tests that skip it. */
@@ -118,6 +127,12 @@ export interface ApiServices {
   readonly plugins?: PluginsService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** The audit span export settings and push state (spec 123); the server always builds it. */
+  readonly auditExport?: AuditExportService;
+  /** Model providers and roles (spec 122); absent when no model is configured. */
+  readonly models?: ModelService;
+  /** Wiki settings (spec 121); the server always builds it. */
+  readonly wikiConfig?: WikiConfigService;
   /** The backup skip list (spec 081); the server always builds it. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
@@ -128,6 +143,10 @@ export interface ApiServices {
   readonly safetyKeepRule?: KeepRule;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
+  /** The household status page's view (spec 133); the server always builds it. */
+  readonly household?: HouseholdStatusService;
+  /** The status notes operators write on services (spec 133); the server always builds it. */
+  readonly statusNotes?: StatusNoteService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
   /** The drift service; absent when no desired-state source is configured (spec 056). */
@@ -154,6 +173,8 @@ export interface ApiServices {
   readonly imageBumps: ImageBumpProposer;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
+  /** The knowledge graph: the dependency map with documents added (spec 132). */
+  readonly knowledgeGraph?: KnowledgeGraphService;
   readonly inbox: InboxService;
   /** Incidents and postmortem drafts (spec 066). */
   readonly incidents: IncidentService;

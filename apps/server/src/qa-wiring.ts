@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { APP_PAGE_PATTERNS } from "@infra-plane/contracts";
+import { APP_PAGE_PATTERNS, type WikiProblemView } from "@infra-plane/contracts";
 import type {
   AlertService,
   BackupService,
@@ -20,8 +20,10 @@ import type {
   HealthService,
   HypervisorPort,
   LlmProviderPort,
+  ModelService,
   RuntimeInventoryService,
   StorageService,
+  WikiConfigService,
   WikiPort,
 } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
@@ -46,10 +48,19 @@ import {
   type HistorySourceConfig,
   realHistorySource,
 } from "./history-wiring.js";
-
 import { fakeNotesSource, realMcpSource } from "./mcp-sources-wiring.js";
+import { buildModels, type ModelsWiringOptions, modelsBaseline } from "./models-wiring.js";
 
-export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
+/** The OpenAI adapter's settings. `apiKey` may be read at each call (spec 122: a key by reference). */
+export interface OpenAiLlmConfig {
+  readonly kind: "openai";
+  readonly url: string;
+  readonly apiKey: string | (() => string | undefined) | undefined;
+  readonly model: string;
+  readonly judgeModel: string;
+  readonly toolCalling?: boolean;
+  readonly timeoutMs?: number;
+}
 export type AkashicSourceConfig = NonNullable<Config["akashic"]>;
 export type AppDocsSourceConfig = NonNullable<Config["appDocs"]>;
 
@@ -115,6 +126,7 @@ export const realQaFactories: QaAdapterFactories = {
       model: c.model,
       judgeModel: c.judgeModel,
       toolCalling: c.toolCalling === true,
+      ...(c.timeoutMs !== undefined ? { timeoutMs: c.timeoutMs } : {}),
     }),
   sourceAkashic: (c) =>
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
@@ -155,6 +167,8 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
+  /** Model providers and roles (spec 122); present when `llm` is the router over them. */
+  readonly models?: ModelService;
   /** Akashic (when configured), the history source and the MCP sources (when configured), the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
@@ -175,6 +189,14 @@ export interface QaPorts {
   readonly wikis?: ReadonlyMap<string, WikiPort>;
   /** What is wrong with the wikis at start, one line each; the server logs them (spec 096 D3). */
   readonly wikiProblems?: readonly string[];
+  /** The bundled wiki as `withWikis` layers the configured ones over it (spec 121). */
+  readonly wikiBundled?: {
+    readonly port?: WikiPort;
+    readonly problems: readonly WikiProblemView[];
+    readonly error?: string;
+  };
+  /** Set by `withWikis`: the wiki settings service, whose live map is `wikis` (spec 121). */
+  readonly wikiConfig?: WikiConfigService;
   /** Probes behind `/readyz`. */
   readonly probes: QaProbes;
 }
@@ -205,14 +227,32 @@ export const buildQaPorts = (
   storage?: StorageService,
   /** The alert service; when absent (alerts not configured) no alerts source is registered. */
   alerts?: { readonly service: AlertService; readonly detectors?: DetectorViewsSource },
+  /**
+   * Model providers and roles (spec 122): given, the model is the router over the effective set
+   * and `QaPorts.models` is the service behind Settings > Models. Absent, the configured adapter
+   * is used directly (a caller without a record store).
+   */
+  modelsOptions?: ModelsWiringOptions,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
   let gateway: Probe | undefined;
-  if (config.llm?.kind === "fake") llm = createDemoLlm();
-  if (config.llm?.kind === "openai") {
-    const adapter = factories.llmOpenai(config.llm);
-    llm = adapter;
-    gateway = adapter.probe?.bind(adapter);
+  let models: ModelService | undefined;
+  const baseline = modelsOptions ? modelsBaseline(config) : null;
+  if (modelsOptions && baseline) {
+    models = buildModels(config, baseline, factories, modelsOptions);
+    llm = models.llm;
+    const answer = baseline.roles.answer;
+    if (answer && baseline.providers[answer.provider]?.adapter === "openai-compatible") {
+      const router = models.llm;
+      gateway = (deadline) => router.probe(deadline);
+    }
+  } else {
+    if (config.llm?.kind === "fake") llm = createDemoLlm();
+    if (config.llm?.kind === "openai") {
+      const adapter = factories.llmOpenai(config.llm);
+      llm = adapter;
+      gateway = adapter.probe?.bind(adapter);
+    }
   }
 
   const sources: ContextSourcePort[] = [];
@@ -279,6 +319,7 @@ export const buildQaPorts = (
   // tools off and says why.
   const wikis = new Map<string, WikiPort>();
   const wikiProblems: string[] = [];
+  let wikiBundled: QaPorts["wikiBundled"];
   if (config.appDocs) {
     try {
       const wiki = factories.wikiAppDocs({
@@ -286,18 +327,27 @@ export const buildQaPorts = (
         version: config.appDocs.version ?? packageVersion(),
       });
       wikis.set(wiki.describe().name, wiki);
-      for (const p of wiki.validate()) wikiProblems.push(`${p.note ?? "INDEX.md"}: ${p.message}`);
+      const found = wiki.validate();
+      for (const p of found) wikiProblems.push(`${p.note ?? "INDEX.md"}: ${p.message}`);
+      wikiBundled = {
+        port: wiki,
+        problems: found.map((p) => ({ note: p.note, message: p.message })),
+      };
     } catch (e) {
-      wikiProblems.push(e instanceof Error ? e.message : "the app docs wiki could not be read");
+      const message = e instanceof Error ? e.message : "the app docs wiki could not be read";
+      wikiProblems.push(message);
+      wikiBundled = { problems: [], error: message };
     }
   }
 
   return {
     llm,
+    ...(models ? { models } : {}),
     sources,
     engines,
     ...(wikis.size > 0 ? { wikis } : {}),
     ...(wikiProblems.length > 0 ? { wikiProblems } : {}),
+    ...(wikiBundled ? { wikiBundled } : {}),
     sourceDeadlineMs: config.sourceDeadlineMs,
     maxTurns: config.qaMaxTurns,
     judgeMaxTokens: config.qaJudgeMaxTokens,

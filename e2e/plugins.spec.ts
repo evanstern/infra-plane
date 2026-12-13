@@ -1,5 +1,5 @@
 // End-to-end walk of specs/126-adapter-plugins, against the demo stack: the server runs the example
-// plugin in-process (IP_PLUGIN_EXAMPLE_PORT=9511, demo only) and one health source reads through it.
+// plugin in-process (IP_PLUGIN_EXAMPLE_PORT=9513, demo only) and one health source reads through it.
 // Settings > Adapter plugins marks it out of process, with its host and the source that uses it,
 // and Check runs plugin.describe.
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
@@ -21,7 +21,7 @@ test.describe("adapter plugins", () => {
 
     const row = section.getByTestId("plugin-row-example");
     await expect(row.getByText("out of process")).toBeVisible();
-    await expect(row.getByText("127.0.0.1:9511")).toBeVisible();
+    await expect(row.getByText("127.0.0.1:9513")).toBeVisible();
     await expect(row.getByText("example-plugin")).toBeVisible();
 
     await row.getByRole("button", { name: "Check" }).click();

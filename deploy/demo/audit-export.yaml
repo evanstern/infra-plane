@@ -1,0 +1,8 @@
+# The demo's audit span export (spec 123): the fake adapter keeps spans in memory, so Settings >
+# Audit export shows a cursor and a last push without a collector. Nothing here names a site. A real
+# deployment uses adapter otlp-http, an endpoint and headers by secret reference; see
+# docs/audit-export.md.
+adapter: fake
+intervalSec: 10
+settleSec: 0
+backfill: true

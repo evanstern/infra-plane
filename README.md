@@ -150,6 +150,15 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   decision is [ADR-0028](docs/adr/0028-service-catalog-port.md). The walk-through is
   [`specs/046-entity-pages-coverage/quickstart.md`](specs/046-entity-pages-coverage/quickstart.md).
 
+## What the household status page does
+
+- **One page for people who are not operators.** `/status`, in a minimal screen with no top bar,
+  lists the services an operator marked: each Working, Slow, Not working or Unknown, with the
+  operator's own note or an open incident's title as the reason, and nothing internal. A person
+  signs in the same way and holds the `household` role. Setup, the four words and what is never
+  shown are in [`docs/household-status.md`](docs/household-status.md); the decision is
+  [ADR-0126](docs/adr/0126-household-status-page.md).
+
 ## What the dependency map does
 
 - **A blast radius on every plan.** The plan page and the chat plan block list what a change takes
@@ -166,6 +175,9 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   `get_blast_radius`. Setup, one section per source: [`docs/dependencies.md`](docs/dependencies.md).
   The walk-through is
   [`specs/055-dependency-map/quickstart.md`](specs/055-dependency-map/quickstart.md).
+- **Documents on the map.** The map's Documents mode puts one entity in focus with the documents
+  about it and its neighbours; a document says what it is about in its front matter. See
+  [`docs/knowledge-graph.md`](docs/knowledge-graph.md).
 ## Desired vs actual
 
 - **Where the estate has walked away from its repository.** The Drift report

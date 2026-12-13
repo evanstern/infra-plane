@@ -37,6 +37,10 @@ export const TIMELINE_KINDS = [
   "engine.recovered",
   "engine.slow",
   "engine.slow-cleared",
+  "device.found",
+  "device.adopted",
+  "device.ignored",
+  "network.scanned",
 ] as const;
 export const timelineKindSchema = z.enum(TIMELINE_KINDS);
 export type TimelineKind = z.infer<typeof timelineKindSchema>;
@@ -51,7 +55,7 @@ export type TimelineOutcome = z.infer<typeof timelineOutcomeSchema>;
  * the instance is a storage instance name, which has no `/`).
  */
 export const ENTITY_KEY_RE =
-  /^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\/.+|workload:[^/]+\/.+|share:[^/]+\/.+|engine:.+)$/;
+  /^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\/.+|workload:[^/]+\/.+|share:[^/]+\/.+|engine:.+|device:.+)$/;
 export const entityKeySchema = z.string().regex(ENTITY_KEY_RE);
 export type EntityKey = z.infer<typeof entityKeySchema>;
 

@@ -37,6 +37,7 @@ import { createFakeNotifier, type FakeNotifier } from "@infra-plane/notifier-fak
 import { createGotifyNotifier } from "@infra-plane/notifier-gotify";
 import type { Config, Env } from "./config.js";
 import { type BuiltHealth, buildHealth, type HealthWiringOptions } from "./health-wiring.js";
+import { type BuiltHistory, buildHistory, DEMO_HISTORY_SUBJECT } from "./metrics-history-wiring.js";
 
 /** The demo's sender token (quickstart step 2). Public on purpose: it is a demo credential. */
 export const DEMO_SENDER_TOKEN = "demo-token";
@@ -45,6 +46,8 @@ export const DEMO_NOTIFIER = "demo-push";
 /** The demo's second fake notifier: takes the expiry detectors' pushes (spec 065 D9), so the shared `demo-push` count stays the alerts walk's own. */
 export const DEMO_EXPIRY_NOTIFIER = "demo-expiry-push";
 export const DEMO_HEARTBEAT = "demo-heartbeat";
+/** The demo's learned detector (spec 130): on the fake history source, Inbox only. */
+export const DEMO_LEARNED = "demo-learned-quiet";
 
 /** The demo's configuration: a fake notifier, one sender, one route and one detector of each kind. */
 export const demoAlertsConfig = (): AlertsConfig =>
@@ -87,6 +90,14 @@ export const demoAlertsConfig = (): AlertsConfig =>
         floorPct: 1,
         window: "2m",
       },
+      // Spec 130: learned on the fake metrics history (three weeks of a weekly shape). No `push`, so
+      // when the control port drops it the Inbox shows it and no notifier is called.
+      {
+        name: DEMO_LEARNED,
+        kind: "learned",
+        entity: DEMO_HISTORY_SUBJECT,
+        signal: "cpu",
+      },
       {
         name: "demo-backup-fresh",
         kind: "freshness",
@@ -118,6 +129,13 @@ export interface BuiltMonitoring {
    * down now (quickstart step 5). Null unless alerts are the demo.
    */
   readonly lapseHeartbeat: ((name: string) => Promise<void>) | null;
+  /**
+   * Demo only: makes the fake metrics history drop (or restore) one subject, then re-evaluates
+   * (spec 130). Null unless alerts are the demo and a fake history instance exists.
+   */
+  readonly dropHistory: ((subject: string, dropped: boolean) => Promise<void>) | null;
+  /** The metrics-history instances built for learned detectors; null when there are none. */
+  readonly history: BuiltHistory | null;
 }
 
 const secretOf = (env: Env, name: string | undefined, what: string): string => {
@@ -209,6 +227,20 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
   const hc = config.health;
   let detectors: DetectorService | null = null;
   const declared: readonly DetectorConfig[] = parts?.config.detectors ?? [];
+  // Spec 130: the metrics-history instances learned detectors read, over the same Timeline.
+  const learned = declared.some((d) => d.kind === "learned");
+  const timeline = parts ? timelineFor(options.store, options.backups, true) : null;
+  const history =
+    parts && timeline && learned
+      ? buildHistory(config, {
+          clock: options.clock,
+          store: options.store,
+          hypervisor: options.hypervisor,
+          timeline,
+          env: options.env,
+          learned,
+        })
+      : null;
   const health =
     buildHealth(config, {
       ...options,
@@ -222,8 +254,17 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
                 ...(options.expiry ? { expiry: options.expiry } : {}),
                 metrics,
                 ...(options.runtime ? { runtime: options.runtime } : {}),
-                timeline: timelineFor(options.store, options.backups, true),
+                timeline: timeline ?? timelineFor(options.store, options.backups, true),
                 intervalSec: hc?.pollSeconds ?? 60,
+                timeZone: config.timeZone,
+                ...(history
+                  ? {
+                      history: {
+                        router: history.router,
+                        ...(history.rollup ? { rollup: history.rollup } : {}),
+                      },
+                    }
+                  : {}),
               });
               return detectorHealthSource(detectors, declared, options.expiry !== undefined);
             },
@@ -231,7 +272,15 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
         : {}),
     }) ?? null;
   if (!parts) {
-    return { health, alerts: null, detectors: null, fakeNotifiers: [], lapseHeartbeat: null };
+    return {
+      health,
+      alerts: null,
+      detectors: null,
+      fakeNotifiers: [],
+      lapseHeartbeat: null,
+      dropHistory: null,
+      history: null,
+    };
   }
   // A deployment with alerts but no detector still serves `list_detectors` (an empty list).
   const detectorService =
@@ -281,12 +330,25 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
         await alerts.evaluateNow();
       }
     : null;
+  const fake = history?.fakes[0];
+  const dropHistory =
+    demo && fake
+      ? async (subject: string, dropped: boolean): Promise<void> => {
+          if (dropped) fake.drop(subject);
+          else fake.restore(subject);
+          history.router.invalidate();
+          await health?.service.refreshNow();
+          await alerts.evaluateNow();
+        }
+      : null;
   return {
     health,
     alerts,
     detectors: detectorService,
     fakeNotifiers: parts.fakeNotifiers,
     lapseHeartbeat,
+    dropHistory,
+    history,
   };
 };
 

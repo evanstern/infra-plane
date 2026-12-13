@@ -8,10 +8,13 @@ import type {
   ExpiryReportView,
 } from "@infra-plane/contracts";
 import type { z } from "zod";
+import type { HistorySignal } from "../../ports/metrics-history.js";
+import type { HistoryRead } from "../history/router.js";
 import { activityKind } from "./kinds/activity.js";
 import { expiryKind } from "./kinds/expiry.js";
 import { freshnessKind } from "./kinds/freshness.js";
 import { heartbeatKind } from "./kinds/heartbeat.js";
+import { learnedKind } from "./kinds/learned.js";
 
 export interface DetectorResult {
   readonly state: DetectorState;
@@ -19,6 +22,8 @@ export interface DetectorResult {
   readonly reason: string;
   /** When the state began; null when it is not known. */
   readonly since: Date | null;
+  /** Spec 130: the metrics-history instance a `learned` detector read; absent for other kinds. */
+  readonly source?: string | null;
 }
 
 /** One reading of the load of a subject, kept in memory by the detector service. */
@@ -43,6 +48,13 @@ export interface DetectorDeps {
   expiry(): Promise<ExpiryReportView | null>;
   /** The newest Timeline event of a kind for an entity. `unreachable`: a source could not be read. */
   newestEvent(kind: string, entity: string): Promise<{ at: Date | null; unreachable: boolean }>;
+  /** IANA zone the hour of the week is read in (`IP_TIMEZONE`, spec 130). */
+  readonly timeZone: string;
+  /**
+   * Hourly history of a subject from the metrics-history instance that serves it, cached for the
+   * hour (spec 130). `from` up to `to` (both on the hour); a failure comes back as `ok: false`.
+   */
+  history(subjectKey: string, signal: HistorySignal, from: Date, to: Date): Promise<HistoryRead>;
 }
 
 export interface DetectorKind<K extends DetectorKindName = DetectorKindName> {
@@ -63,6 +75,7 @@ export const DETECTOR_KINDS: Registry = {
   activity: activityKind,
   freshness: freshnessKind,
   expiry: expiryKind,
+  learned: learnedKind,
 };
 
 export const detectorKindOf = (config: DetectorConfig): DetectorKind =>

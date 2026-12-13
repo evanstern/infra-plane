@@ -39,6 +39,7 @@ export {
   type DesiredStateHarness,
   desiredStateContract,
 } from "./desired-state.contract.js";
+export { type DiscoveryHarness, discoveryContract } from "./discovery.contract.js";
 export {
   type DnsRecordsHarness,
   dnsRecordsContract,
@@ -86,6 +87,11 @@ export {
   mediaServerContract,
 } from "./media-server.contract.js";
 export {
+  type MetricsHistoryFixtures,
+  type MetricsHistoryHarness,
+  metricsHistoryContract,
+} from "./metrics-history.contract.js";
+export {
   type MetricsSourceFixtures,
   type MetricsSourceHarness,
   metricsSourceContract,
@@ -124,6 +130,10 @@ export {
   type ServiceCatalogHarness,
   serviceCatalogContract,
 } from "./service-catalog.contract.js";
+export {
+  type SourceOfTruthHarness,
+  sourceOfTruthContract,
+} from "./source-of-truth.contract.js";
 export {
   type StorageFixtures,
   type StorageHarness,

@@ -146,6 +146,7 @@ export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
       (purpose === "judge" ? judge : answers).unshift(reply);
     },
     capabilities: () => capabilities,
+    probeTools: async () => toolCalling,
     stream: (req) => run(req),
     async complete(req) {
       let out = "";

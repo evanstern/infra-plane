@@ -27,6 +27,9 @@ export const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "host.command": "Run a command on",
   "node.updates.refresh": "Refresh the update list of",
   "cert.renew": "Renew the certificate of",
+  "network.scan": "Scan the network",
+  "device.adopt": "Adopt the device",
+  "device.ignore": "Ignore the device",
 };
 
 /** The name a plan's target goes by: a VM's name, a workload's, a stack's or a mount's. */
@@ -44,6 +47,26 @@ export const planRawChange = (plan: PlanRecord): PlanRawChange => {
     steps: plan.steps.map((s) => ({ index: s.index, kind: s.kind, params: s.params })),
     ...(typeof command === "string" ? { command } : {}),
   };
+};
+
+const scalarOf = (v: unknown): string =>
+  typeof v === "string" ? v : (JSON.stringify(v) ?? String(v));
+
+/**
+ * The raw change as one line, read from the stored plan (spec 123, I7): the action, its parameters
+ * as `key: value`, and the runner's command where there is one. For lists and the Inbox, where the
+ * full section does not fit; it is never written by an agent or the model, so it can sit beside
+ * any summary. Clipped at `max` characters.
+ */
+export const planRawChangeLine = (plan: PlanRecord, max = 300): string => {
+  // A list's plan may be a lighter record than the plan page's; a missing part reads as empty.
+  const raw = planRawChange({ ...plan, steps: plan.steps ?? [], params: plan.params ?? {} });
+  const params = Object.entries(raw.params).map(([k, v]) => `${k}: ${scalarOf(v)}`);
+  const line = [raw.action, ...(params.length > 0 ? [`(${params.join(", ")})`] : [])]
+    .concat(raw.command ? [`$ ${raw.command}`] : [])
+    .join(" ")
+    .replace(/\s+/g, " ");
+  return line.length <= max ? line : `${line.slice(0, max - 1)}…`;
 };
 
 /** One line naming the change, for example "Reboot vm-example-01". */

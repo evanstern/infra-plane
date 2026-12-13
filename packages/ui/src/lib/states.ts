@@ -31,7 +31,8 @@ export type Family =
   | "Network"
   | "Engine"
   | "Capability"
-  | "Incident";
+  | "Incident"
+  | "Device";
 
 export type Hue =
   | "ok"
@@ -230,6 +231,10 @@ export const STATES: readonly StateEntry[] = [
 
   // Expiry (additions-proposal §1.2, spec 065): a certificate, domain or VPN key against its notice
   // window. `expired` takes the danger hue (§1.6); `expiring` is action solid, no amber.
+  // Device (spec 129): a discovered device the estate has not accounted for, one it adopted, one it ignores.
+  entry("Device", "unknown", "CircleHelp", "action", "solid", { label: "unadopted" }),
+  entry("Device", "adopted", "Circle:filled", "ok", "mid"),
+  entry("Device", "ignored", "CircleDashed", "neutral", "pale"),
   entry("Expiry", "valid", "Circle:filled", "ok", "mid"),
   entry("Expiry", "expiring", "Hourglass", "action", "solid"),
   entry("Expiry", "expired", "CircleX:filled", "danger", "solid"),

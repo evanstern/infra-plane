@@ -590,7 +590,7 @@ export const createIncidentService = (opts: IncidentServiceOptions): IncidentSer
     if (opts.llm) {
       try {
         const reply = await opts.llm.complete({
-          purpose: "answer",
+          purpose: "draft",
           messages: [
             { role: "system", content: INCIDENT_DRAFT_SYSTEM_PROMPT },
             { role: "user", content: incidentDraftUserPrompt(i, sources) },

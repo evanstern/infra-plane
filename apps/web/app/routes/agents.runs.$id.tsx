@@ -296,6 +296,9 @@ function RunPageView({
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm [overflow-wrap:anywhere]">
+            <p className="text-fg-muted">
+              Written by the agent. Open the plan to see the raw change it proposes.
+            </p>
             <p>{run.result}</p>
           </CardContent>
         </Card>

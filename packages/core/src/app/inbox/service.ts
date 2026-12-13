@@ -35,6 +35,7 @@ import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
 import type { DeployService } from "../deploys.js";
+import type { DiscoveryService } from "../discovery/service.js";
 import type { DriftService } from "../drift.js";
 import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
@@ -168,6 +169,8 @@ export interface InboxServiceOptions {
   readonly hygiene?: Pick<HygieneService, "report">;
   /** The expiry service (spec 065); without it the expiry kinds collect nothing. */
   readonly expiry?: Pick<ExpiryService, "report">;
+  /** The discovery service (spec 129); without it `device.unknown` collects nothing. */
+  readonly discovery?: Pick<DiscoveryService, "devices">;
   /** The restore-drill service (spec 049); without it no drill item or action appears. */
   readonly drills?: Pick<DrillService, "leftovers"> & Partial<Pick<DrillService, "kinds">>;
   /** The deploy records (spec 058); without them the deploy kind collects nothing. */
@@ -270,6 +273,9 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       ...(secretInventory ? { secrets: secretInventory } : {}),
       ...(hygiene ? { hygiene: await hygiene.report() } : {}),
       ...(opts.expiry ? await expiryFacts(opts.expiry) : {}),
+      ...(opts.discovery
+        ? { devices: await opts.discovery.devices({ state: "unknown" }).catch(() => []) }
+        : {}),
       ...(opts.drills
         ? {
             drillsConfigured: opts.drills.kinds?.().vm ?? true,

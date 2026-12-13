@@ -10,7 +10,13 @@ export const ALERT_RESOLUTIONS = ["sender", "stale"] as const;
 export const GROUP_STATES = ["open", "closed"] as const;
 export const INTAKE_FORMATS = ["generic", "alertmanager"] as const;
 export const NOTIFIER_KINDS = ["gotify", "fake"] as const;
-export const DETECTOR_KIND_NAMES = ["heartbeat", "activity", "freshness", "expiry"] as const;
+export const DETECTOR_KIND_NAMES = [
+  "heartbeat",
+  "activity",
+  "freshness",
+  "expiry",
+  "learned",
+] as const;
 export const NOTIFICATION_REASONS = ["opened", "escalated", "repeat", "resolved", "test"] as const;
 export const NOTIFICATION_OUTCOMES = ["sent", "failed"] as const;
 export const DETECTOR_STATES = ["up", "down", "silent"] as const;
@@ -129,8 +135,41 @@ export const detectorViewSchema = z.object({
   state: detectorStateSchema,
   since: z.string().nullable(),
   reason: z.string(),
+  /** Spec 130: the metrics-history instance serving a `learned` detector; absent for other kinds. */
+  historySource: z.string().nullable().optional(),
 });
 export type DetectorView = z.infer<typeof detectorViewSchema>;
+
+/** One hour of a learned detector's last day against its baseline (spec 130). */
+export const detectorBaselineHourSchema = z.object({
+  /** Start of the hour, ISO. */
+  hour: z.string(),
+  value: z.number().nullable(),
+  baseline: z.number().nullable(),
+});
+export type DetectorBaselineHour = z.infer<typeof detectorBaselineHourSchema>;
+
+/** The baseline of one learned detector (spec 130): by hour of the week, the last hours, state. */
+export const detectorBaselineViewSchema = z.object({
+  detector: z.string(),
+  state: detectorStateSchema,
+  reason: z.string(),
+  /** The metrics-history instance that serves it; null when none could be chosen. */
+  source: z.string().nullable(),
+  /** `cpu`, or `events:<timeline kind>`. */
+  signal: z.string(),
+  /** `%` for cpu, `per hour` for events. */
+  unit: z.string(),
+  timeZone: z.string(),
+  params: z.record(z.string(), z.unknown()),
+  /** Whole days of history seen and needed; set while the detector is still collecting. */
+  collecting: z.object({ haveDays: z.number(), needDays: z.number() }).nullable(),
+  /** The median per hour of the week, 0 to 167 from Monday 00:00 in `timeZone`. */
+  byHourOfWeek: z.array(z.object({ weekHour: z.number().int(), value: z.number().nullable() })),
+  /** The last 24 completed hours, oldest first. */
+  recent: z.array(detectorBaselineHourSchema),
+});
+export type DetectorBaselineView = z.infer<typeof detectorBaselineViewSchema>;
 
 export const notifierCapabilitiesSchema = z.object({
   actions: z.boolean(),
@@ -270,11 +309,76 @@ export const expiryDetectorSchema = z.object({
   /** `soon`: inside the soon window; `expired`: past `notAfter`; `down`: a tunnel not seen. */
   threshold: z.enum(["soon", "expired", "down"]),
 });
+/**
+ * `learned { container | host | entity, signal, weeks, dropPct, sustain, minHistory, floorPct,
+ * push }` (spec 130, ADR-0121): the subject is much quieter than it usually is at this hour of the
+ * week. `signal` is `cpu` or `events` (then `event` names the Timeline kind and `entity` the
+ * Timeline entity). Silent until `minHistory` of history exists; Inbox only unless `push`.
+ */
+export const learnedDetectorSchema = z
+  .object({
+    ...detectorBase,
+    kind: z.literal("learned"),
+    container: z.string().optional(),
+    host: z.string().optional(),
+    signal: z.enum(["cpu", "events"]).default("cpu"),
+    /** The Timeline kind counted per hour, for `signal: events`. */
+    event: timelineKindSchema.optional(),
+    /** Past weeks the baseline takes its median over. */
+    weeks: z.number().int().min(1).max(12).default(4),
+    /** A drop is each sustained hour under this percent of its baseline. */
+    dropPct: z.number().gt(0).lt(100).default(25),
+    /** How long the drop must last: whole hours, 1h to 24h. */
+    sustain: durationSchema.default("2h"),
+    /** History needed before the detector judges. */
+    minHistory: durationSchema.default("14d"),
+    /** A baseline hour below this (percent CPU, or events an hour) is too quiet to judge. */
+    floorPct: z.number().min(0).default(0.5),
+    /** Push to the routes' notifiers; false: the Inbox item only. */
+    push: z.boolean().default(false),
+  })
+  .superRefine((d, ctx) => {
+    if (d.container === undefined && d.host === undefined && d.entity === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "a learned detector needs a container, a host or an entity",
+      });
+    }
+    if (d.signal === "events") {
+      if (d.event === undefined) {
+        ctx.addIssue({ code: "custom", path: ["event"], message: "signal events needs an event" });
+      }
+      if (d.entity === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["entity"],
+          message: "signal events needs an entity",
+        });
+      }
+    }
+    const sustain = parseDurationSec(d.sustain);
+    if (sustain === null || sustain % 3600 !== 0 || sustain < 3600 || sustain > 86_400) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sustain"],
+        message: "a whole number of hours from 1h to 24h",
+      });
+    }
+    const min = parseDurationSec(d.minHistory);
+    if (min !== null && min > d.weeks * 7 * 86_400) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["minHistory"],
+        message: "must not be longer than the weeks the baseline reads",
+      });
+    }
+  });
 export const detectorConfigSchema = z.union([
   heartbeatDetectorSchema,
   activityDetectorSchema,
   freshnessDetectorSchema,
   expiryDetectorSchema,
+  learnedDetectorSchema,
 ]);
 export type DetectorConfig = z.infer<typeof detectorConfigSchema>;
 

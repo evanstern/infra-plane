@@ -81,6 +81,9 @@ services:
       - "127.0.0.1:9502:9502"
       # Out-of-band control of the demo alerts (lapse or ping the demo heartbeat; spec 059).
       - "127.0.0.1:9503:9503"
+      # Out-of-band control of the fake metrics history (spec 130: make the demo's learned
+      # detector subject drop or recover). 9511 is another control port; this one is 9512.
+      - "127.0.0.1:9512:9512"
       # Out-of-band control of the fake log store (add a line, go unreachable; see
       # apps/server/src/index.ts and packages/logs-fake). 9504 and 9505 are the storage and mount
       # controls.
@@ -93,6 +96,9 @@ services:
       # Out-of-band control of the demo forge's merge (spec 076: POST /pulls/<number>/merge marks
       # a fake pull request merged and commits its file into the demo checkout).
       - "127.0.0.1:9510:9510"
+      # Out-of-band control of the fake network discovery (spec 129: change a fake device's open
+      # ports so an ignored device returns, make a source fail; see packages/discovery-fake).
+      - "127.0.0.1:9511:9511"
       # Out-of-band control of the fake expiry source (spec 065: advance time, renew an item, set a
       # tunnel; see packages/expiry-fake).
       - "127.0.0.1:9507:9507"
@@ -129,7 +135,7 @@ services:
       # Adapter plugins (spec 126): the example plugin runs inside the app process on this loopback
       # port (demo only), and one health source reads its checks through the plugin protocol, so
       # Settings shows an out-of-process adapter with a working Check. No network is used.
-      IP_PLUGIN_EXAMPLE_PORT: "9511"
+      IP_PLUGIN_EXAMPLE_PORT: "9513"
       # Central log store (spec 061): a fake store with two days of lines on the demo entities; the
       # scripted demo model drafts queries from questions.
       IP_LOGS: fake
@@ -142,6 +148,12 @@ services:
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
       IP_ALERTS_CONTROL_PORT: "9503"
+      # Metrics history for learned detectors (spec 130): with IP_ALERTS=fake and no IP_HISTORY,
+      # the demo gets the fake instance `demo-history` with three weeks of a weekly-shaped series
+      # for the demo VM 9002, behind the demo's learned detector `demo-learned-quiet`. The control
+      # port makes that subject drop, so the detector goes down and the Inbox shows it (Inbox only:
+      # no push).
+      IP_HISTORY_CONTROL_PORT: "9512"
       # Incidents (spec 066): a critical alert group offers "Declare incident" after one minute
       # (the shortest the setting allows, so the walk does not wait the default fifteen), and
       # postmortems are filed in a fake knowledge store that lives with the process.
@@ -152,9 +164,16 @@ services:
       # Runbook host commands (spec 119): the demo VM 9004 has a fake runbook account, and the demo
       # runbook's one command returns a fixed output. No host is touched.
       IP_RUNBOOK_COMMANDS: fake
+      # Knowledge graph (spec 132): a fake context engine adds two edges to the map's Documents mode.
+      IP_KNOWLEDGE_GRAPH: fake
       # Certificate renewal (spec 111): the demo's expiring wiki certificate has one renewal entry;
       # applying its plan moves the date 90 days out in the fake expiry source. No host is touched.
       IP_CERT_RENEWAL: fake
+      # Network discovery and source-of-truth sync (spec 129): a fake passive source with three
+      # unknown devices (documentation-range addresses), a VM NIC match, a fake NetBox, and one
+      # scan subnet. Nothing probes a network. The control port changes a device's ports.
+      IP_DISCOVERY: fake
+      IP_DISCOVERY_CONTROL_PORT: "9511"
       # Short-lived credentials (spec 115): fake brokers mint an opaque, expiring credential for
       # each apply on the demo VMs and for each pull request, and revoke it afterwards. No
       # hypervisor or forge is called.
@@ -217,15 +236,26 @@ services:
       IP_IMAGE_UPDATES: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
-      IP_LLM_KIND: fake
+      # Spec 122: two scripted providers, one on loopback and one that looks off-LAN (never
+      # called), with the roles split across them, so Settings > Models has something to show.
+      IP_LLM_FILE: /srv/demo/llm.json
       IP_FAKE_SOURCE: "true"
       IP_FAKE_SOURCE_CONTROL_PORT: "9501"
       # Backup proof: a placeholder archive folder (read-only mount) and a declared list.
       IP_BACKUP_ARCHIVE_DIR: /srv/demo/backups
       IP_BACKUP_SUBJECTS_FILE: /srv/demo/backup-subjects.json
       IP_BACKUP_REFRESH_SEC: "30"
+      # A second wiki beside the bundled app docs (spec 121): a placeholder folder, read through the
+      # docs tools and listed in Settings > Wikis.
+      IP_WIKIS_FILE: /srv/demo/wikis.yaml
+      # The audit span push with the fake exporter, so Settings > Audit export shows a cursor (spec 123).
+      IP_AUDIT_EXPORT_FILE: /srv/demo/audit-export.yaml
     volumes:
+      - ./demo/audit-export.yaml:/srv/demo/audit-export.yaml:ro
+      - ./demo/wikis.yaml:/srv/demo/wikis.yaml:ro
+      - ./demo/wikis:/srv/demo/wikis:ro
       - ./demo/backups:/srv/demo/backups:ro
       - ./demo/backup-subjects.json:/srv/demo/backup-subjects.json:ro
       - ./demo/drills.json:/srv/demo/drills.json:ro
       - ./demo/authz-bindings.json:/srv/demo/authz-bindings.json:ro
+      - ./demo/llm.json:/srv/demo/llm.json:ro

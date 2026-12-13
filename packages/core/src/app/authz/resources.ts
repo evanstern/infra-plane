@@ -128,6 +128,11 @@ export const planResourceKey = (plan: Pick<PlanRecord, "target" | "vmid">): stri
     case "node":
       // A hypervisor node's housekeeping plan (ADR-0093) is about that node.
       return typeof t.node === "string" && t.node !== "" ? `node:${t.node}` : ESTATE_RESOURCE;
+    case "discovery":
+      // A device plan is about that device's own key; a scan is estate-wide (ADR-0120).
+      return t.subject === "device" && typeof t.key === "string" && t.key !== ""
+        ? `device:${t.key}`
+        : ESTATE_RESOURCE;
     case "mount":
       return typeof t.share === "string" && t.share.includes("/")
         ? `share:${t.share}`

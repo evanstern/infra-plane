@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   getBackups,
   getCoverage,
+  getDevices,
   getEngines,
   getInbox,
   getInventory,
@@ -52,8 +53,13 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
         (l) => l.engines,
         () => [],
       ),
+      // Without discovery (none configured, or a failed read) the tree has no Unadopted group.
+      getDevices("unknown").then(
+        (l) => l.devices,
+        () => [],
+      ),
     ]).then(
-      ([inventory, subjects, hosts, entries, rows, shares, storageInstances, engines]) => {
+      ([inventory, subjects, hosts, entries, rows, shares, storageInstances, engines, devices]) => {
         if (!cancelled) {
           setTree(
             buildEstateTree(
@@ -65,6 +71,7 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
               shares,
               storageInstances,
               engines,
+              devices,
             ),
           );
         }

@@ -15,6 +15,11 @@ import {
   stackPlanTargetSchema,
 } from "./deploys.js";
 import {
+  discoveryFingerprintSchema,
+  discoveryPlanTargetSchema,
+  isDiscoveryPlanAction,
+} from "./discovery.js";
+import {
   hostCommandFingerprintSchema,
   hostCommandPlanTargetSchema,
   isHostCommandPlanAction,
@@ -70,6 +75,9 @@ export const PLAN_ACTIONS = [
   "host.command",
   "node.updates.refresh",
   "cert.renew",
+  "network.scan",
+  "device.adopt",
+  "device.ignore",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -179,6 +187,7 @@ export const planTargetSchema = z.union([
   hostCommandPlanTargetSchema,
   nodePlanTargetSchema,
   certRenewalPlanTargetSchema,
+  discoveryPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -233,6 +242,7 @@ export const planFingerprintSchema = z.union([
   hostCommandFingerprintSchema,
   nodeRefreshFingerprintSchema,
   certRenewalFingerprintSchema,
+  discoveryFingerprintSchema,
 ]);
 
 /**
@@ -473,6 +483,22 @@ export const refinePlanChange = (
         code: "custom",
         path: ["params", "node"],
         message: `${v.action} takes params.node: the hypervisor node name`,
+      });
+    }
+  } else if (isDiscoveryPlanAction(v.action)) {
+    // Discovery plans name their subject in params (spec 129); no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({ code: "custom", path: [k], message: `${v.action} takes params, not ${k}` });
+      }
+    }
+    const need = v.action === "network.scan" ? "subnet" : "key";
+    const value = v.params?.[need];
+    if (typeof value !== "string" || value.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", need],
+        message: `${v.action} takes params.${need}`,
       });
     }
   } else if (isCertRenewPlanAction(v.action)) {

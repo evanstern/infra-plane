@@ -6,16 +6,20 @@ import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
 import { LogsSettings } from "~/components/logs/logs-settings";
 import { AnswerQualitySection } from "~/components/settings/answer-quality-section";
+import { AuditExportSection } from "~/components/settings/audit-export-section";
 import { BackupSkipSection } from "~/components/settings/backup-skip-section";
 import { CredentialsSection } from "~/components/settings/credentials-section";
+import { DiscoverySection } from "~/components/settings/discovery-section";
 import { EnginesLinkSection } from "~/components/settings/engines-link-section";
 import { ExpiryWindowsSection } from "~/components/settings/expiry-windows-section";
 import { HostAccessSection } from "~/components/settings/host-access-section";
 import { McpServersSection } from "~/components/settings/mcp-servers-section";
+import { ModelsSection } from "~/components/settings/models-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
 import { PluginsSection } from "~/components/settings/plugins-section";
 import { RealmSection } from "~/components/settings/realm-section";
+import { WikisSection } from "~/components/settings/wikis-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
 import { getAuthzMe } from "~/lib/api";
 import { type AssistantMode, applyAssistantMode } from "~/lib/assistant-mode";
@@ -148,11 +152,15 @@ function SettingsForOwners({ csrf }: { csrf: string | null }) {
       <McpServersSection csrf={csrf} />
       <NotificationsSection csrf={csrf} />
       <ExpiryWindowsSection csrf={csrf} />
+      <DiscoverySection csrf={csrf} />
       <AgentRuntimesSettings />
       <LogsSettings />
       <StorageSettings />
       <PluginsSection csrf={csrf} />
       <EnginesLinkSection />
+      <ModelsSection csrf={csrf} />
+      <WikisSection csrf={csrf} />
+      <AuditExportSection csrf={csrf} />
       <AnswerQualitySection />
       <RealmSection />
     </>

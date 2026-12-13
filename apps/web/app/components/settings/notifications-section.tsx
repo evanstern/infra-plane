@@ -15,7 +15,8 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { formatTime } from "@infra-plane/ui/lib/format";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { LearnedBaseline } from "~/components/learned-baseline";
 import { getNotificationSettings, sendTestNotification } from "~/lib/api";
 import { entityLabel } from "~/lib/health";
 
@@ -235,16 +236,32 @@ export function NotificationsView({
                 </TableHeader>
                 <TableBody>
                   {settings.detectors.map((d) => (
-                    <TableRow key={d.name}>
-                      <TableCell>
-                        <StatusBadge family="Check" state={d.state} />
-                      </TableCell>
-                      <TableCell className="font-medium">{d.name}</TableCell>
-                      <TableCell className="mono">{d.kind}</TableCell>
-                      <TableCell>{entityLabel(d.entity)}</TableCell>
-                      <TableCell>{paramsText(d)}</TableCell>
-                      <TableCell>{d.reason}</TableCell>
-                    </TableRow>
+                    <Fragment key={d.name}>
+                      <TableRow>
+                        <TableCell>
+                          <StatusBadge family="Check" state={d.state} />
+                        </TableCell>
+                        <TableCell className="font-medium">{d.name}</TableCell>
+                        <TableCell className="mono">{d.kind}</TableCell>
+                        <TableCell>{entityLabel(d.entity)}</TableCell>
+                        <TableCell>{paramsText(d)}</TableCell>
+                        <TableCell>
+                          {d.reason}
+                          {d.historySource ? (
+                            <span className="block text-xs text-muted-foreground">
+                              History from {d.historySource}
+                            </span>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                      {d.kind === "learned" ? (
+                        <TableRow>
+                          <TableCell colSpan={6}>
+                            <LearnedBaseline name={d.name} entity={d.entity} />
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
+                    </Fragment>
                   ))}
                 </TableBody>
               </Table>

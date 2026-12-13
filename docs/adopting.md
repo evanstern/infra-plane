@@ -62,6 +62,7 @@ storage:
 | Section          | Replaces                  | What it holds                                                                                                       | Format                   |
 | ---------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------ |
 | `media`          | `IP_MEDIA_FILE`           | Media servers for the transcode view.                                                                               | `docs/deploy.md`         |
+| `llm`            | `IP_LLM_FILE`             | Model providers, the model of each role, and the local-only switch.                                                 | `docs/models.md`         |
 | `mcpSources`     | `IP_MCP_SOURCES_FILE`     | MCP search and fetch servers used as context sources.                                                               | `docs/mcp-sources.md`    |
 | `runtimeHosts`   | `IP_RUNTIME_HOSTS_FILE`   | Workload-runtime hosts reached through a relay.                                                                     | `docs/runtime-relay.md`  |
 | `healthSources`  | `IP_HEALTH_SOURCES_FILE`  | Health and metrics sources.                                                                                         | `docs/health-sources.md` |
@@ -84,6 +85,9 @@ storage:
 | `backupSkip`     | `IP_BACKUP_SKIP_FILE`     | Backup skip list (the baseline for the app overlay).                                                                | `docs/backups.md`        |
 | `authzPolicy`    | `IP_AUTHZ_POLICY_FILE`    | Extra Cedar policy text added to the shipped base policies (needs IP_AUTHZ=cedar). Write it as a YAML block string. | `docs/authorization.md`  |
 | `authzBindings`  | `IP_AUTHZ_BINDINGS_FILE`  | Role bindings to seed (needs IP_AUTHZ=cedar).                                                                       | `docs/authorization.md`  |
+| `wikis`          | `IP_WIKIS_FILE`           | Wikis the docs tools read besides the bundled help wiki.                                                            | `docs/wikis.md`          |
+| `auditExport`    | `IP_AUDIT_EXPORT_FILE`    | Where the audit log is pushed as OpenTelemetry spans (headers by secret reference).                                 | `docs/audit-export.md`   |
+| `discovery`      | `IP_DISCOVERY_FILE`       | Network discovery instances, scan allow list and source of truth.                                                   | `docs/discovery.md`      |
 
 `IP_CATALOG_FILE` has no section: the catalog file is a store the app writes (`docs/service-catalog.md`),
 so it stays a variable (set it under `settings`, or in the environment) with a path on a writable

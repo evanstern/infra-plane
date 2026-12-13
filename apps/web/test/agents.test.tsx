@@ -365,6 +365,7 @@ describe("run page", () => {
     expect(screen.queryByRole("button", { name: "Cancel run" })).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByText("Handled.")).toBeTruthy();
+    expect(screen.getByText(/Written by the agent/)).toBeTruthy();
   });
 
   it("refreshes while the run is not finished", async () => {

@@ -194,5 +194,56 @@ export const authorizationContract = (
       expect(ask("reversible", { effect: "change", reversible: false })).toBe("deny");
       expect(ask("destructive", { effect: "change", reversible: false })).toBe("allow");
     });
+
+    it("household reads the status page and nothing else (ADR-0126)", () => {
+      const port = make();
+      const h = [binding("hh", { kind: "user", id: "a" }, "household")];
+      const page = port.decide(req(user("a"), "read", "household-status", h));
+      expect(page.decision).toBe("allow");
+      expect(page.policyIds).toContain("hh");
+      for (const resource of ["estate", "settings", "vm:100", "node:n1", "stack:h1/web"]) {
+        expect(port.decide(req(user("a"), "read", resource, h)).decision, resource).toBe("deny");
+      }
+      for (const action of [
+        "record",
+        "change",
+        "plan.propose",
+        "plan.approve",
+        "plan.apply",
+        "plan.reject",
+        "settings.manage",
+      ] as const) {
+        expect(port.decide(req(user("a"), action, "household-status", h)).decision, action).toBe(
+          "deny",
+        );
+      }
+    });
+
+    it("a household group binding reaches its members, and the role confers nothing on a stranger", () => {
+      const port = make();
+      const h = [binding("hg", { kind: "group", id: "family" }, "household")];
+      expect(port.decide(req(user("a", ["family"]), "read", "household-status", h)).decision).toBe(
+        "allow",
+      );
+      expect(port.decide(req(user("a"), "read", "household-status", [])).decision).toBe("deny");
+    });
+
+    it("an owner or operator is not shut out of the status page", () => {
+      const port = make();
+      expect(
+        port.decide(
+          req(user("a"), "read", "household-status", [
+            binding("own", { kind: "user", id: "a" }, "owner"),
+          ]),
+        ).decision,
+      ).toBe("allow");
+      expect(
+        port.decide(
+          req(user("a"), "read", "household-status", [
+            binding("op", { kind: "user", id: "a" }, "operator"),
+          ]),
+        ).decision,
+      ).toBe("allow");
+    });
   });
 };

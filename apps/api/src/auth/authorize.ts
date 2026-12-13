@@ -7,6 +7,7 @@ import {
   type Allow,
   type AuthzAction,
   ESTATE_RESOURCE,
+  HOUSEHOLD_RESOURCE,
   planResourceKey,
   resourceKeyOfInput,
   SETTINGS_RESOURCE,
@@ -23,6 +24,9 @@ const SETTINGS_ALL = [
   /^\/credentials(\/|$)/,
   /^\/mcp-upstreams(\/|$)/,
   /^\/host-access(\/|$)/,
+  /^\/models(\/|$)/,
+  /^\/wikis(\/|$)/,
+  /^\/audit-export(\/|$)/,
   /^\/realm(\/|$)/,
   /^\/plugins(\/|$)/,
 ];
@@ -40,12 +44,13 @@ const LISTS = [
   /^\/inventory(\/events)?$/,
   /^\/inbox(\/quiet)?$/,
   /^\/timeline$/,
-  /^\/audit$/,
+  /^\/audit(\/export)?$/,
   /^\/runbooks\/runs$/,
   /^\/agents\/runs$/,
   /^\/runtime\/hosts$/,
   /^\/services$/,
   /^\/plans$/,
+  /^\/discovery\/devices$/,
 ];
 
 const stripApi = (path: string): string => path.replace(/^\/api(?=\/|$)/, "");
@@ -69,13 +74,24 @@ export const resourceOfPath = (path: string, query: URLSearchParams): string | n
   if (m?.[1] && m[2]) return `workload:${decode(m[1])}/${decode(m[2])}`;
   m = /^\/runtime\/hosts\/([^/]+)/.exec(path);
   if (m?.[1]) return `host:${decode(m[1])}`;
+  m = /^\/discovery\/devices\/([^/]+)/.exec(path);
+  if (m?.[1]) return `device:${decode(m[1])}`;
   m = /^\/services\/([^/]+)/.exec(path);
   if (m?.[1]) return `service:${decode(m[1])}`;
   m = /^\/health\/entities\/(.+)$/.exec(path);
   if (m?.[1]) return decode(m[1]);
   const entity = query.get("entity");
-  if (entity && /^[a-z]+:.+/.test(entity) && /^\/(dependencies|blast-radius)$/.test(path))
+  // Spec 130: a learned detector's baseline names its entity in the query (the route checks it
+  // is the detector's own), so a scoped person reads only the detectors on entities in scope.
+  if (
+    entity &&
+    /^[a-z]+:.+/.test(entity) &&
+    /^\/(dependencies|blast-radius|alerts\/detectors\/[^/]+\/baseline)$/.test(path)
+  )
     return entity;
+  // The knowledge graph names its entity as `focus`; without one it is an estate-wide read (spec 132).
+  const focus = query.get("focus");
+  if (focus && /^[a-z]+:.+/.test(focus) && path === "/knowledge-graph") return focus;
   return null;
 };
 
@@ -100,7 +116,12 @@ export const requireAuthorization = (): MiddlewareHandler<ApiEnv> => async (c, n
   let action: AuthzAction;
   let resource: string;
   let listOnly = false;
-  if (
+  if (read && path === "/household/status") {
+    // The household status page (ADR-0126): the household role, or anyone who holds a binding.
+    if (await authz.canViewHousehold(actor)) return next();
+    action = "read";
+    resource = HOUSEHOLD_RESOURCE;
+  } else if (
     SETTINGS_ALL.some((re) => re.test(path)) ||
     (!read && SETTINGS_WRITES.some((re) => re.test(path)))
   ) {

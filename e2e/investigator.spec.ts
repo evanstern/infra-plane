@@ -102,7 +102,7 @@ test.describe("investigator", () => {
     await expect(table.getByRole("row", { name: /demo-investigator/ })).toContainText(
       "Investigator",
     );
-    const role = page.getByLabel("Role");
+    const role = page.getByLabel("Role", { exact: true });
     await expect(role.locator("option")).toHaveText(["General", "Investigator"]);
   });
 });

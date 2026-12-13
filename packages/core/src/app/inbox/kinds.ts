@@ -8,6 +8,7 @@ import { backupVerificationFailed } from "./kinds/backup-verification-failed.js"
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
 import { deployFailed } from "./kinds/deploy-failed.js";
+import { deviceUnknown } from "./kinds/device-unknown.js";
 import { driftDetected } from "./kinds/drift-detected.js";
 import { drillLeftover } from "./kinds/drill-leftover.js";
 import { engineUnreachable } from "./kinds/engine-unreachable.js";
@@ -57,4 +58,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   expiryExpired,
   tunnelDown,
   vmProposal,
+  deviceUnknown,
 ];
