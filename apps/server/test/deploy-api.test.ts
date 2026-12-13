@@ -11,6 +11,10 @@ import { createFakeDesiredState } from "@infra-plane/desired-fake";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
+// The base golden is taken with a document source, so it lists the knowledge tools (spec 120); this harness has none.
+const NO_KNOWLEDGE = (t: { name: string }): boolean =>
+  t.name !== "knowledge_search" && t.name !== "knowledge_fetch";
+
 const enc = encodeURIComponent;
 const HOST = "docker-example-01";
 const GOLDEN = join(
@@ -346,9 +350,11 @@ describe("tools/list golden with deploy runners", () => {
     const text = `${JSON.stringify(tools, null, 2)}\n`;
     if (process.env.UPDATE_GOLDEN === "1") writeFileSync(GOLDEN, text);
     expect(JSON.parse(text)).toEqual(JSON.parse(readFileSync(GOLDEN, "utf8")));
-    const base = JSON.parse(
-      readFileSync(join(dirname(GOLDEN), "mcp-tools-list.golden.json"), "utf8"),
-    ) as { name: string }[];
+    const base = (
+      JSON.parse(readFileSync(join(dirname(GOLDEN), "mcp-tools-list.golden.json"), "utf8")) as {
+        name: string;
+      }[]
+    ).filter(NO_KNOWLEDGE);
     expect(tools.map((t) => t.name).filter((n) => n !== "list_deploys")).toEqual(
       base.map((t) => t.name),
     );
