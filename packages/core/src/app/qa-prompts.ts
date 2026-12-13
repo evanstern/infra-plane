@@ -31,6 +31,17 @@ export const APP_DOCS_NAVIGATE_RULE =
 export const DOCS_TOOL_RULE =
   "For a question about how to use the app, call docs_search (or docs_index) and then docs_read on the best note; follow its links when one note is not enough. Never answer a how-to question from memory.";
 
+/**
+ * Spec 120 D2: added when `knowledge_search` is offered. Extends rule 9: a source supplied is a
+ * sample of a search, so a miss is followed by a search of the model's own before giving up.
+ */
+export const KNOWLEDGE_RULE =
+  "13. When the supplied notes do not answer the question, search the knowledge sources with knowledge_search and a better query (names, synonyms, the entity's id), fetch the best hits with knowledge_fetch, and cite them. Never say there are no notes on a subject before searching.";
+
+/** Added to the tool-phase prompt when the knowledge tools are offered (spec 120 D2). */
+export const KNOWLEDGE_TOOL_RULE =
+  "When the retrieved sources do not answer the question, call knowledge_search with a better query (names, synonyms, the entity's id), then knowledge_fetch on the best hits, so they can be cited. Never say there are no notes on a subject before searching.";
+
 export interface PromptChunk {
   readonly handle: string;
   readonly source: string;
@@ -70,6 +81,8 @@ export const buildAnswerMessages = (input: {
   readonly capabilities?: boolean;
   /** Spec 096 D5: the docs tools were offered on this turn; adds the how-to rule. */
   readonly docsTools?: boolean;
+  /** Spec 120 D2: `knowledge_search` was offered on this turn; adds rule 13. */
+  readonly knowledgeTools?: boolean;
   /** Spec 096: navigation is offered on this turn (a view profile applies). */
   readonly canNavigate?: boolean;
 }): ChatMessage[] => {
@@ -86,6 +99,7 @@ export const buildAnswerMessages = (input: {
         ...(input.docsTools
           ? [APP_DOCS_RULE + (input.canNavigate ? APP_DOCS_NAVIGATE_RULE : "")]
           : []),
+        ...(input.knowledgeTools ? [KNOWLEDGE_RULE] : []),
       ].join("\n"),
     },
   ];
@@ -150,6 +164,8 @@ export const buildToolMessages = (input: {
   readonly viewLimit?: string;
   /** The docs tools are offered (spec 096 D5). */
   readonly docsTools?: boolean;
+  /** The knowledge tools are offered (spec 120 D2). */
+  readonly knowledgeTools?: boolean;
 }): ChatMessage[] => [
   {
     role: "system",
@@ -158,6 +174,7 @@ export const buildToolMessages = (input: {
       ...(input.canShow ? [SHOW_PROMPT_RULE] : []),
       ...(input.canPlan ? [PLAN_RULE] : []),
       ...(input.docsTools ? [DOCS_TOOL_RULE] : []),
+      ...(input.knowledgeTools ? [KNOWLEDGE_TOOL_RULE] : []),
       ...(input.preamble ? [`The operator's view: ${input.preamble}`] : []),
       ...(input.viewLimit ? [`Limit of this view: ${input.viewLimit}`] : []),
     ].join("\n"),

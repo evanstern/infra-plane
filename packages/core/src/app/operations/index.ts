@@ -59,6 +59,7 @@ import {
   knowledgeCaptureLesson,
   knowledgeUndoCapture,
 } from "./knowledge.js";
+import { knowledgeOperations } from "./knowledge-search.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { listDnsRecords, listRoutes } from "./network.js";
 import { nodeResourceOperations } from "./node-resources.js";
@@ -117,6 +118,7 @@ export {
   OPEN_RUNBOOK_CHANGE_OPERATION_ID,
   UNDO_CAPTURE_OPERATION_ID,
 } from "./knowledge.js";
+export * from "./knowledge-search.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
@@ -248,4 +250,5 @@ export const operationRegistry = createRegistry([
   ...uiOperations,
   ...runbookOperations,
   ...docsOperations,
+  ...knowledgeOperations,
 ]);

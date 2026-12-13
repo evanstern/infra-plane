@@ -9,6 +9,10 @@ import { createDemoHostFacts } from "@infra-plane/host-fake";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
+// The base golden is taken with a document source, so it lists the knowledge tools (spec 120); this harness has none.
+const NO_KNOWLEDGE = (t: { name: string }): boolean =>
+  t.name !== "knowledge_search" && t.name !== "knowledge_fetch";
+
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const GOLDEN = join(FIXTURES, "mcp-tools-list.hygiene.golden.json");
 const BASE = join(FIXTURES, "mcp-tools-list.golden.json");
@@ -63,7 +67,7 @@ describe("tools/list golden with host hygiene", () => {
   it("adds exactly get_host_hygiene, host_access_list and list_host_hygiene to the base list, all read only", async () => {
     const out = await rpc("tools/list", {});
     const tools = (out.result as { tools: Tool[] }).tools;
-    const base = JSON.parse(readFileSync(BASE, "utf8")) as Tool[];
+    const base = (JSON.parse(readFileSync(BASE, "utf8")) as Tool[]).filter(NO_KNOWLEDGE);
     const added = tools.map((t) => t.name).filter((n) => !base.some((b) => b.name === n));
     expect(added.sort()).toEqual(["get_host_hygiene", "host_access_list", "list_host_hygiene"]);
     for (const t of tools.filter((x) => added.includes(x.name))) {

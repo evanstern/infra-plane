@@ -65,7 +65,7 @@ test.describe("network discovery", () => {
     const detail = page.getByRole("article", { name: itemTitle(PRINTER) });
     await detail.getByRole("button", { name: "Adopt", exact: true }).click();
     const form = detail.getByRole("form", { name: "Adopt device" });
-    await expect(form.getByLabel("Catalog name")).toHaveValue(PRINTER);
+    await expect(form.getByLabel("Catalog name", { exact: true })).toHaveValue(PRINTER);
     await form.getByLabel("What it is for").fill("Prints shipping labels");
     await form.getByRole("button", { name: "Plan the adoption" }).click();
 
