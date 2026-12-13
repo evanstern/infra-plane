@@ -1,7 +1,11 @@
 ---
-
+name: secrets
 title: Secrets
+description: The Secrets page: which secrets your stacks use, their state and age. Values are never shown.
+kind: page
 page: /secrets
+related:
+  - estate
 ---
 
 # Secrets
@@ -16,7 +20,7 @@ secret source is set up, the page says so.
 
 ## See the secrets of one stack or service
 
-Open the stack or service in the Estate and choose its Secrets tab.
+Open the stack or service in the [[estate]] and choose its Secrets tab.
 
 ## Find the runbook for a secret
 

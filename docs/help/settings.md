@@ -1,7 +1,13 @@
 ---
-
+name: settings
 title: Settings
+description: The Settings page: theme and assistant panel layout, host access, skipped disks, answer quality, expiry windows, notifications and MCP servers.
+kind: page
 page: /settings
+related:
+  - set-up-host-access
+  - assistant
+  - estate
 ---
 
 # Settings
@@ -15,11 +21,7 @@ choose Docked, which sits beside the page, or Overlay, which floats over it.
 
 ## Set up host access
 
-Under "Host access" choose "Add host". Fill in "Entity" (for example vm:9005), "Address", "Port"
-and a "Hygiene user" with its "Key variable name". "Patch user (optional)" and "Drill user
-(optional)" enable patching and drills. A key is named by an environment variable; the key itself
-is never entered here. Choose "Save host". Use "Test connection" to check it, "Edit" to change it
-and "Reset" to remove it.
+Under "Host access" choose "Add host". See [[set-up-host-access]].
 
 ## Skip a disk in backups
 
@@ -29,7 +31,7 @@ reason, and choose "Save".
 ## Check answer quality
 
 Under "Answer quality", choose "Run" on a golden set. A run asks every question of the set through
-the same assistant you use and scores the answers. "Cases" shows each question with its outcome.
+the same [[assistant]] you use and scores the answers. "Cases" shows each question with its outcome.
 If no golden set is configured, the section says so.
 
 ## Set expiry windows
@@ -49,4 +51,4 @@ test it.
 
 ## Context engines
 
-"Open the context engines" goes to the Estate page for them.
+"Open the context engines" goes to the [[estate]] page for them.

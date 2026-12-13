@@ -1,13 +1,19 @@
 ---
-
+name: inbox
 title: Inbox
+description: The Inbox page: the ranked list of what needs you, how to open an item and the actions an item offers.
+kind: page
 page: /inbox
+related:
+  - snooze-or-dismiss-an-inbox-item
+  - investigate-an-inbox-item
+  - declare-an-incident
+  - assistant
 ---
 
 # Inbox
 
-The Inbox lists what needs you, ranked. Open an item to see its evidence. When nothing needs you,
-the list says "Nothing needs you".
+The Inbox lists what needs you, ranked. When nothing needs you, the list says "Nothing needs you".
 
 ## Open an item
 
@@ -16,30 +22,12 @@ rests on, the reason it ranks where it does, and links to the entity and the rep
 the list" on a narrow screen. If the item was resolved meanwhile, the page says "This item is no
 longer in the Inbox".
 
-## Snooze an item
+## What an item offers
 
-Open the item and choose "Snooze". Fill in "Snooze until" and "Reason", then choose "Confirm". The
-item leaves the list and comes back when the time passes. Choose "Undo" to bring it back at once.
-
-## Dismiss an item
-
-Open the item and choose "Dismiss". Fill in "Reason" and choose "Confirm". A dismissed item returns
-if the facts it rests on change. Snoozed and dismissed items stay in the "Snoozed and dismissed"
-list, where "Undo" restores them.
-
-## Investigate an item
-
-Choose "Investigate" on an item to have an agent read what it needs, record what it thinks and
-propose a plan if a change is needed. You still approve any plan. If no agent runtime is set up, the
-page links to "Add one in Settings".
-
-## Ask about an item
-
-Choose "Ask about this" to open the assistant with the item as context.
-
-## Declare an incident from an item
-
-Choose "Declare incident" on an item. See the incidents guide.
+- "Snooze" and "Dismiss" take it off the list: see [[snooze-or-dismiss-an-inbox-item]].
+- "Investigate" has an agent look into it: see [[investigate-an-inbox-item]].
+- "Declare incident" opens an incident: see [[declare-an-incident]].
+- "Ask about this" opens the [[assistant]] with the item as context.
 
 ## See what was checked and is fine
 
