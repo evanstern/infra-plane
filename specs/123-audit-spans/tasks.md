@@ -12,4 +12,12 @@ Commit each task as `TASK-86 T0xx: <summary>`. Tests first.
 - [x] T006 Approval guard: audit each approval surface, record findings in the spec notes, fix the
       gaps (raw change beside agent text, approval bound to the shown version)
 - [x] T007 Docs: docs/audit-export.md, deploy.md, adopting.md row, help notes
-- [ ] T008 `pnpm check` and record totals here
+- [x] T008 `pnpm check` and record totals here
+
+## Results (T008)
+
+`pnpm check --continue`: 360 of 360 tasks passed. Tests: core 3178, server 1212 (136 files), web
+1282, ui 433, contracts 582, store-postgres 41, store-memory 20, api 16, audit-export-otlp 8,
+audit-export-fake 2. The e2e walk `e2e/audit-export.spec.ts` passed against a natively run server
+with the demo environment.
+
