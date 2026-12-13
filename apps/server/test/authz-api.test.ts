@@ -222,6 +222,9 @@ describe("a scoped operator sees and acts only in scope (SC3)", () => {
     expect((await as("media", "GET", `/api/plans/${outsidePlanId}`)).status).toBe(403);
     expect((await as("media", "GET", "/api/vms/9001/snapshots")).status).toBe(403);
     expect((await as("media", "GET", "/api/vms/9003/snapshots")).status).toBe(200);
+    // A node's own pages are about that node.
+    expect((await as("media", "GET", "/api/nodes/node-a/resources")).status).toBe(403);
+    expect((await as("media", "GET", "/api/nodes/node-b/resources")).status).not.toBe(403);
     // An estate-wide read that names no entity needs an unscoped read.
     expect((await as("media", "GET", "/api/health/report")).status).toBe(403);
   });

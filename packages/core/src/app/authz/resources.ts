@@ -125,6 +125,9 @@ export const planResourceKey = (plan: Pick<PlanRecord, "target" | "vmid">): stri
     case "host-command":
       // A host command runs on one entity (a host or a VM): the plan is about that entity.
       return asKey(t.entity) ?? (plan.vmid !== null ? `vm:${plan.vmid}` : ESTATE_RESOURCE);
+    case "node":
+      // A hypervisor node's housekeeping plan (ADR-0093) is about that node.
+      return typeof t.node === "string" && t.node !== "" ? `node:${t.node}` : ESTATE_RESOURCE;
     case "mount":
       return typeof t.share === "string" && t.share.includes("/")
         ? `share:${t.share}`

@@ -59,6 +59,8 @@ const decode = (s: string): string => {
 export const resourceOfPath = (path: string, query: URLSearchParams): string | null => {
   let m = /^\/vms\/(\d+)(\/|$)/.exec(path);
   if (m?.[1]) return `vm:${m[1]}`;
+  m = /^\/nodes\/([^/]+)(\/|$)/.exec(path);
+  if (m?.[1]) return `node:${decode(m[1])}`;
   m = /^\/runtime\/hosts\/([^/]+)\/stacks\/([^/]+)/.exec(path);
   if (m?.[1] && m[2]) return `stack:${decode(m[1])}/${decode(m[2])}`;
   m = /^\/runtime\/hosts\/([^/]+)\/workloads\/([^/]+)/.exec(path);
