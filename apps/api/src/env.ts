@@ -20,6 +20,7 @@ import type {
   DependencyService,
   DeployService,
   DetectorService,
+  DiscoveryService,
   DriftCheckService,
   DriftService,
   DrillService,
@@ -107,6 +108,8 @@ export interface ApiServices {
   readonly detectors?: DetectorService;
   /** The expiry service (spec 065); absent when no expiry source is configured. */
   readonly expiry?: ExpiryService;
+  /** Network discovery and source-of-truth sync (spec 129); absent when none is configured. */
+  readonly discovery?: DiscoveryService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** The effective configuration with each part's source (spec 125); absent in tests that skip it. */

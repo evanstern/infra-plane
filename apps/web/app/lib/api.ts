@@ -67,6 +67,9 @@ import {
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
+  type DeviceListView,
+  type DeviceView,
+  type DiscoveryStatusView,
   type DriftChecksResponse,
   type DriftCheckView,
   type DriftReport,
@@ -75,6 +78,9 @@ import {
   dependenciesResponseSchema,
   dependencyGraphSchema,
   deploysResponseSchema,
+  deviceListViewSchema,
+  deviceViewSchema,
+  discoveryStatusViewSchema,
   driftCheckSchema,
   driftChecksResponseSchema,
   driftReportSchema,
@@ -2228,4 +2234,77 @@ export function createNodeRefreshPlan(node: string, csrf: string | null): Promis
     planSchema,
     jsonPost({ action: "node.updates.refresh", params: { node } }),
   );
+}
+
+// ---- Network discovery and source of truth (spec 129) ----
+
+export type { DeviceListView, DeviceView, DiscoveryStatusView };
+
+/** The devices discovery found, optionally limited to one state. A failed read rejects. */
+export function getDevices(state?: DeviceView["state"]): Promise<DeviceListView> {
+  return request(
+    `/api/discovery/devices${state ? `?state=${encodeURIComponent(state)}` : ""}`,
+    null,
+    deviceListViewSchema,
+  );
+}
+
+/** One device, or null for an unknown key. */
+export async function getDevice(key: string): Promise<DeviceView | null> {
+  try {
+    return await request(
+      `/api/discovery/devices/${encodeURIComponent(key)}`,
+      null,
+      deviceViewSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export function getDiscoveryStatus(): Promise<DiscoveryStatusView> {
+  return request("/api/discovery/status", null, discoveryStatusViewSchema);
+}
+
+/** "Import now": reads the source of truth at once; answers the status afterwards. */
+export function importDiscovery(csrf: string | null): Promise<DiscoveryStatusView> {
+  return request("/api/discovery/import", csrf, discoveryStatusViewSchema, { method: "POST" });
+}
+
+/** "Refresh": reads the passive instances at once; answers the status afterwards. */
+export function observeDiscovery(csrf: string | null): Promise<DiscoveryStatusView> {
+  return request("/api/discovery/observe", csrf, discoveryStatusViewSchema, { method: "POST" });
+}
+
+const planWith = (action: string, params: Record<string, unknown>, csrf: string | null) =>
+  request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, params }),
+  });
+
+/** "Scan now": a `network.scan` plan for a subnet on the allow list. */
+export function createNetworkScanPlan(
+  subnet: string,
+  probes: readonly string[] | undefined,
+  csrf: string | null,
+): Promise<Plan> {
+  return planWith("network.scan", { subnet, ...(probes ? { probes } : {}) }, csrf);
+}
+
+/** "Adopt": a `device.adopt` plan that writes a catalog entry for the device. */
+export function createDeviceAdoptPlan(
+  params: { key: string; name: string; purpose: string; placementHost?: string },
+  csrf: string | null,
+): Promise<Plan> {
+  return planWith("device.adopt", params, csrf);
+}
+
+/** "Ignore": a `device.ignore` plan; the device returns if its fingerprint changes. */
+export function createDeviceIgnorePlan(
+  params: { key: string; reason?: string },
+  csrf: string | null,
+): Promise<Plan> {
+  return planWith("device.ignore", params, csrf);
 }

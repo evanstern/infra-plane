@@ -129,6 +129,10 @@ export interface AppDeps {
   readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
   /** The certificate renewal port (spec 111); createApp takes the domain's when omitted. */
   readonly certRenewalPort?: import("@infra-plane/core").CertRenewalPort | null;
+  /** The discovery wiring (spec 129); createApp takes the domain's when omitted. */
+  readonly discoveryWiring?: import("./discovery-wiring.js").DiscoveryWiring | null;
+  /** Network discovery and source-of-truth sync (spec 129); absent when IP_DISCOVERY[_FILE] is unset. */
+  readonly discovery?: import("@infra-plane/core").DiscoveryService;
   /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */

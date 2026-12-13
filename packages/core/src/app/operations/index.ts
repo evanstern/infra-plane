@@ -8,6 +8,7 @@ import { getCoverage, getService, listServices, updateService } from "./catalog.
 import { listCertRenewals } from "./cert-renewal.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
+import { listDiscoveredDevices } from "./discovery.js";
 import { docsOperations } from "./docs.js";
 import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
@@ -181,6 +182,7 @@ export const operationRegistry = createRegistry([
   clearStatusNote,
   listExpiry,
   listCertRenewals,
+  listDiscoveredDevices,
   expirySetWindows,
   gatewayUpstreamsList,
   gatewayUpstreamSet,

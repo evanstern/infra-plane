@@ -18,6 +18,7 @@ export * from "./coverage.js";
 export * from "./credentials.js";
 export * from "./dependencies.js";
 export * from "./deploys.js";
+export * from "./discovery.js";
 export * from "./display.js";
 export * from "./drift.js";
 export * from "./drift-checks.js";

@@ -58,6 +58,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "backup_skip_list",
     "list_expiry",
     "list_cert_renewals",
+    "list_discovered_devices",
     "gateway_upstreams_list",
     "list_drills",
     "list_deploys",
@@ -276,6 +277,7 @@ export const portFeatures = (
         | "statusNotes"
         | "expiry"
         | "certRenewal"
+        | "discovery"
         | "gateway"
         | "alerts"
         | "detectors"
@@ -338,6 +340,8 @@ export const portFeatures = (
   ...(services.expiry ? { expiry: { configured: true } } : {}),
   // Certificate renewal is configured with IP_CERT_RENEWAL (spec 111).
   ...(services.certRenewal ? { certRenewal: { configured: true } } : {}),
+  // Discovery is configured with IP_DISCOVERY_FILE (spec 129).
+  ...(services.discovery ? { discovery: { configured: true } } : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
   ...(services.logs
     ? {

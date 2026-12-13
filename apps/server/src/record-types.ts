@@ -51,4 +51,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "authz-person",
   "status-note",
   "wiki",
+  "discovered-device",
+  "network-scan",
 ];

@@ -24,6 +24,8 @@ export type ViewKind =
   | "share-tab"
   | "engines"
   | "engine"
+  | "devices"
+  | "device"
   | "storage"
   | "expiry"
   | "backups"
@@ -191,6 +193,18 @@ export const engineView: ViewHandle = (data, { params }) => {
   const engine = params.engine ?? "";
   const name = nameOf(record(record(data)?.detail)?.engine) ?? engine;
   return { key: `engine:${engine}`, name, icon: "view", kind: "engine", subject: name };
+};
+
+export const devicesView: ViewHandle = () => {
+  return { key: "estate:devices", name: "Discovered devices", icon: "view", kind: "devices" };
+};
+
+export const deviceView: ViewHandle = (data, { params }) => {
+  const key = params.key ?? "";
+  const device = record(data)?.device;
+  const host = record(device)?.hostname;
+  const name = nameOf(device) ?? (typeof host === "string" && host !== "" ? host : key);
+  return { key: `device:${key}`, name, icon: "view", kind: "device", subject: name };
 };
 
 export const storageReportView: ViewHandle = () => {
@@ -516,6 +530,13 @@ export function suggestionsFor(view: ViewInfo): string[] {
       return ["Which engine answered most questions last week?", "Is any engine slow?"];
     case "engine":
       return [`Why might ${s} be slow?`, `What does ${s} report about itself?`];
+    case "devices":
+      return [
+        "Which devices has discovery found that nobody has adopted?",
+        "Which devices were ignored?",
+      ];
+    case "device":
+      return [`What is ${s}?`, "Which devices has discovery found that nobody has adopted?"];
     case "storage":
       return ["Which storage will fill soonest?", "Are any mounts stale?"];
     case "expiry":

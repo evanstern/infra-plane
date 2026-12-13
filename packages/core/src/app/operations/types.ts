@@ -36,6 +36,7 @@ import type { CoverageService } from "../coverage.js";
 import type { DependencyService } from "../dependencies/service.js";
 import type { DeployService } from "../deploys.js";
 import type { DetectorService } from "../detectors/service.js";
+import type { DiscoveryService } from "../discovery/service.js";
 import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
 import type { DriftCheckService } from "../drift-checks/service.js";
@@ -93,6 +94,8 @@ export interface OperationServices {
   readonly expiry?: ExpiryService;
   /** The certificate renewal port; present when IP_CERT_RENEWAL is configured (spec 111). */
   readonly certRenewal?: CertRenewalPort;
+  /** The discovery service; present when IP_DISCOVERY_FILE is set (spec 129). */
+  readonly discovery?: DiscoveryService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */

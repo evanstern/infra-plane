@@ -2,7 +2,7 @@
 // immediately before the claim; apply is refused unless every field matches.
 // Both captures MUST come from HypervisorPort.getVm: list reads may omit fields (for example a
 // null configDigest), and mixing the two reads would make every plan look drifted.
-import type { NodeRefreshFingerprint } from "@infra-plane/contracts";
+import type { DiscoveryFingerprint, NodeRefreshFingerprint } from "@infra-plane/contracts";
 import type { Vm, VmStatus } from "../ports/hypervisor.js";
 import type { MountState, ProbedMount } from "../ports/mount-probe.js";
 import type { Workload } from "../ports/workload-runtime.js";
@@ -292,6 +292,7 @@ export type PlanFingerprint =
   | ExtFingerprint
   | HostCommandFingerprint
   | NodeRefreshFingerprint
+  | DiscoveryFingerprint
   | CertRenewalFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
@@ -383,4 +384,20 @@ export const nodeRefreshDriftFields = (
 ): string[] => {
   if (current === null) return ["missing"];
   return NODE_REFRESH_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+export type { DiscoveryFingerprint };
+
+export const DISCOVERY_DRIFT_FIELDS = [
+  "discoveryHash",
+  "targetCounter",
+] as const satisfies readonly (keyof DiscoveryFingerprint)[];
+
+/** Names of the drift fields that differ; a device or subnet that is gone (null) is ["missing"]. */
+export const discoveryDriftFields = (
+  planned: DiscoveryFingerprint,
+  current: DiscoveryFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return DISCOVERY_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };

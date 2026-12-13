@@ -21,6 +21,7 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "ext-call": "Tool call",
   "host-command": "Host command",
   "cert-renewal": "Certificate renewal",
+  "network-scan": "Network scan",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -39,6 +40,8 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
     "The host, the runbook account, the timeout and the exact text the host's shell will run. Nothing has run. infra-plane cannot undo what the command then does.",
   "cert-renewal":
     "The certificate, the host, the runbook account and the exact renew and reload commands. Nothing has run. The renewal counts as done only when the expiry watch then sees a later expiry.",
+  "network-scan":
+    "The subnet, the probes and the traffic they send. Nothing has been sent. Probing a network you do not own, or one whose owner has not agreed, can be a breach of policy or of law.",
 };
 
 export interface ParsedDiff {

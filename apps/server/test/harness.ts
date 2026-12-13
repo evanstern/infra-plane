@@ -36,6 +36,7 @@ import {
   type HealthService,
   type HostFactsPort,
   type HousekeepingService,
+  type HypervisorPort,
   type IdentityPort,
   type InventoryService,
   type LogService,
@@ -174,6 +175,12 @@ export const startHarness = async (
     hostCommandPort?: import("@infra-plane/core").HostCommandPort;
     /** A certificate renewal port (spec 111); with `expirySources` it turns on `cert.renew` plans. */
     certRenewalPort?: import("@infra-plane/core").CertRenewalPort;
+    /** A discovery service (spec 129); turns on the discovery routes, Inbox kind and plan actions. */
+    discovery?: (ctx: {
+      store: RecordStorePort;
+      clock: () => Date;
+      hypervisor: HypervisorPort;
+    }) => import("@infra-plane/core").DiscoveryService;
     /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -348,6 +355,7 @@ export const startHarness = async (
   await authzBuilt.start();
   const authz = authzBuilt.service;
   const hostCommand = opts.hostCommandPort ?? buildHostCommand(config, { clock });
+  const discovery = opts.discovery?.({ store, clock, hypervisor });
   const expiry = opts.expirySources
     ? createExpiryService({
         store,
@@ -401,6 +409,7 @@ export const startHarness = async (
       : {}),
     ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
     ...(opts.certRenewalPort && expiry ? { cert: { port: opts.certRenewalPort, expiry } } : {}),
+    ...(discovery ? { discovery: { discovery } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -508,6 +517,7 @@ export const startHarness = async (
     ...(hostAccess ? { hostAccess } : {}),
     ...(hostCommand ? { hostCommand } : {}),
     ...(opts.certRenewalPort ? { certRenewalPort: opts.certRenewalPort } : {}),
+    ...(discovery ? { discovery } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
