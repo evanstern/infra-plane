@@ -383,6 +383,7 @@ export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_
 export IP_MCP_UPSTREAMS=fake   # optional: demo MCP server behind the auth gateway (/mcp/gateway/demo)
 export IP_AGENT_RUNTIME=fake   # optional: a scripted demo agent; or paperclip / openclaw (docs/agent-runtimes.md)
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
+export IP_HOUSEKEEPING=fake   # optional: demo hypervisor housekeeping (node Overview panel, update-list refresh plan)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
 export IP_IAC=fake       # optional: demo IaC workspaces (scheduled drift checks; add a Drift check schedule on Agents)

@@ -458,6 +458,15 @@ export type IacConfig =
       readonly terraform: IacTerraformSettings;
     };
 
+/** Hypervisor host housekeeping (spec 110): where the reads come from and the check thresholds. */
+export interface HousekeepingConfig {
+  readonly source: "proxmox" | "fake";
+  /** A disk at or above this percent of rated life used is degraded. */
+  readonly wearoutPct: number;
+  /** A security update pending longer than this many days degrades the updates check. */
+  readonly securityGraceDays: number;
+}
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -604,6 +613,8 @@ export interface Config {
   readonly mcpUpstreams: McpUpstreamsConfig | null;
   /** Storage health (spec 060). Null when neither IP_STORAGE nor IP_STORAGE_FILE is set. */
   readonly storage: StorageConfig | null;
+  /** Hypervisor host housekeeping (spec 110). Null when IP_HOUSEKEEPING is unset. */
+  readonly housekeeping: HousekeepingConfig | null;
   /** Expiry watch (spec 065). Null when neither IP_EXPIRY nor IP_EXPIRY_FILE is set. */
   readonly expiry: ExpiryConfig | null;
   /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
@@ -981,6 +992,19 @@ const schema = z.object({
   IP_MCP_UPSTREAMS_FILE: optional,
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
+  IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
+  IP_HOUSEKEEPING_WEAROUT_PCT: z.coerce
+    .number({ error: "must be a whole percent from 1 to 100" })
+    .int({ error: "must be a whole percent from 1 to 100" })
+    .min(1, { error: "must be a whole percent from 1 to 100" })
+    .max(100, { error: "must be a whole percent from 1 to 100" })
+    .default(80),
+  IP_HOUSEKEEPING_SECURITY_GRACE_DAYS: z.coerce
+    .number({ error: "must be a whole number of days from 0 to 365" })
+    .int({ error: "must be a whole number of days from 0 to 365" })
+    .min(0, { error: "must be a whole number of days from 0 to 365" })
+    .max(365, { error: "must be a whole number of days from 0 to 365" })
+    .default(7),
   IP_EXPIRY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_EXPIRY_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
@@ -3709,6 +3733,28 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let housekeeping: HousekeepingConfig | null = null;
+  if (e.IP_HOUSEKEEPING === "proxmox") {
+    if (e.IP_HYPERVISOR !== "proxmox") {
+      problems.push(
+        "IP_HOUSEKEEPING: proxmox needs IP_HYPERVISOR=proxmox (it reuses its connection); see docs/host-housekeeping.md",
+      );
+    }
+    housekeeping = {
+      source: "proxmox",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
+  } else if (e.IP_HOUSEKEEPING === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_HOUSEKEEPING: fake is not allowed when NODE_ENV=production");
+    }
+    housekeeping = {
+      source: "fake",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
+  }
   let media: MediaConfig | null = null;
   const mediaFile = e.IP_MEDIA_FILE;
   if (e.IP_MEDIA !== undefined && mediaFile !== undefined) {
@@ -4240,6 +4286,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     timeZone: e.IP_TIMEZONE,
     hypervisor,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
+    housekeeping,
     media,
     llm,
     akashic,

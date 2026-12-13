@@ -18,6 +18,7 @@ import {
   type HostCommandPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
+  type NodePlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
   type PlanOutcome,
@@ -36,6 +37,7 @@ export {
   type HostCommandPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
+  type NodePlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
   type PlanOutcome,
@@ -97,7 +99,8 @@ export type PlanTarget =
   | NetworkPlanTarget
   | IacPlanTarget
   | ExtPlanTarget
-  | HostCommandPlanTarget;
+  | HostCommandPlanTarget
+  | NodePlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
@@ -105,6 +108,7 @@ export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind ===
 export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
 export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind === "network";
 export const isIacTarget = (t: PlanTarget): t is IacPlanTarget => t.kind === "iac";
+export const isNodeTarget = (t: PlanTarget): t is NodePlanTarget => t.kind === "node";
 export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
 export const isHostCommandTarget = (t: PlanTarget): t is HostCommandPlanTarget =>
   t.kind === "host-command";

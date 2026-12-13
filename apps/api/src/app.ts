@@ -23,6 +23,7 @@ import { evalRoutes } from "./api/evals.js";
 import { expiryRoutes } from "./api/expiry.js";
 import { healthRoutes } from "./api/health.js";
 import { hostAccessRoutes } from "./api/host-access.js";
+import { housekeepingRoutes } from "./api/housekeeping.js";
 import { hygieneRoutes } from "./api/hygiene.js";
 import { imageUpdateCheckRoutes, imageUpdateRoutes } from "./api/image-updates.js";
 import { inboxRoutes } from "./api/inbox.js";
@@ -119,6 +120,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/schedules", scheduleRoutes());
   app.route("/runtime", runtimeRoutes());
   app.route("/storage", storageRoutes());
+  app.route("/nodes", housekeepingRoutes());
   app.route("/services", catalogRoutes());
   app.route("/nodes", nodeResourceRoutes());
   app.route("/vms", vmRoutes());

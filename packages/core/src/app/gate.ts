@@ -18,6 +18,7 @@ import {
   isDrillPlanAction,
   isExtPlanAction,
   isHostCommandPlanAction,
+  isHousekeepingPlanAction,
   isIacPlanAction,
   isNetworkPlanAction,
   isStackPlanAction,
@@ -39,6 +40,7 @@ import {
   isLive,
   isMountTarget,
   isNetworkTarget,
+  isNodeTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -80,6 +82,7 @@ import type {
 import { timeoutParam } from "./gate-family.js";
 import { createHostFamily, type HostGateOptions } from "./gate-host.js";
 import { createHostCommandFamily, type HostCommandGateOptions } from "./gate-host-command.js";
+import { createHousekeepingFamily, type HousekeepingGateOptions } from "./gate-housekeeping.js";
 import { createIacFamily, type IacGateOptions } from "./gate-iac.js";
 import { createNetworkFamily, type NetworkGateOptions } from "./gate-network.js";
 import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
@@ -208,6 +211,8 @@ export interface GateOptions {
   readonly ext?: ExtGateOptions;
   /** Runbook host commands (spec 119); absent: `host.command` is refused as unsupported. */
   readonly hostCommand?: HostCommandGateOptions;
+  /** Hypervisor host housekeeping (spec 110); absent: `node.updates.refresh` is refused as unsupported. */
+  readonly housekeeping?: HousekeepingGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -483,6 +488,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -636,6 +642,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -730,6 +737,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
       isHostCommandTarget(plan.target) ||
+      isNodeTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
@@ -760,6 +768,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -1088,7 +1097,8 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("route.") &&
       !action.startsWith("iac.") &&
       !action.startsWith("dns.") &&
-      !action.startsWith("ext."),
+      !action.startsWith("ext.") &&
+      !action.startsWith("node."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -1174,6 +1184,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "iac.apply":
         case "ext.call":
         case "host.command":
+        case "node.updates.refresh":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -1292,6 +1303,9 @@ export const createGate = (opts: GateOptions): Gate => {
     ...(opts.iac ? [createIacFamily(kit, opts.iac)] : []),
     ...(opts.ext ? [createExtFamily(kit, opts.ext)] : []),
     ...(opts.hostCommand ? [createHostCommandFamily(kit, opts.hostCommand)] : []),
+    ...(opts.housekeeping
+      ? [createHousekeepingFamily(kit, { ...opts.housekeeping, adapter })]
+      : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -1317,6 +1331,12 @@ export const createGate = (opts: GateOptions): Gate => {
     }
     if (action.startsWith("iac.")) {
       throw new GateError("unsupported", "applying IaC changes is not configured");
+    }
+    if (action.startsWith("node.")) {
+      throw new GateError(
+        "unsupported",
+        "host housekeeping is not configured (set IP_HOUSEKEEPING)",
+      );
     }
     if (action.startsWith("ext.")) {
       throw new GateError("unsupported", "pass-through tools are not configured");
@@ -1355,7 +1375,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillTarget(target) ||
       isMountTarget(target) ||
       isExtTarget(target) ||
-      isHostCommandTarget(target)
+      isHostCommandTarget(target) ||
+      isNodeTarget(target)
     ) {
       return null;
     }
@@ -1389,6 +1410,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacPlanAction(action) ||
       isExtPlanAction(action) ||
       isHostCommandPlanAction(action) ||
+      isHousekeepingPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1406,7 +1428,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isNetworkTarget(t) ||
       isIacTarget(t) ||
       isExtTarget(t) ||
-      isHostCommandTarget(t)
+      isHostCommandTarget(t) ||
+      isNodeTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {
