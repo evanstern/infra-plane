@@ -66,12 +66,30 @@ export const buildTimeline = (
       new Map((await createAgentKeyService(store).list()).map((k) => [k.id, k.name])),
   });
 
-/** A label for the digest record; the model name or "fake", never a URL or a key. */
-export const modelLabel = (config: Pick<Config, "llm">): string | null =>
-  config.llm?.kind === "openai" ? config.llm.model : config.llm?.kind === "fake" ? "fake" : null;
+/**
+ * A label for the digest record; the model name or "fake", never a URL or a key. With a model file
+ * (spec 122) it is the draft role's model, which falls back to the answer role's.
+ */
+export const modelLabel = (
+  config: Pick<Config, "llm"> & { readonly models?: Pick<Config["models"], "file"> },
+): string | null => {
+  const file = config.models?.file;
+  if (file) {
+    const role = file.roles.draft ?? file.roles.answer;
+    if (!role) return null;
+    return file.providers[role.provider]?.adapter === "fake" ? "fake" : role.model;
+  }
+  return config.llm?.kind === "openai"
+    ? config.llm.model
+    : config.llm?.kind === "fake"
+      ? "fake"
+      : null;
+};
 
 export interface ReportsDeps {
-  readonly config: Pick<Config, "llm" | "timeZone">;
+  readonly config: Pick<Config, "llm" | "timeZone"> & {
+    readonly models?: Pick<Config["models"], "file">;
+  };
   readonly store: RecordStorePort;
   readonly clock: () => Date;
   readonly gate: Gate;

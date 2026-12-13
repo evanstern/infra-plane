@@ -132,7 +132,7 @@ describe("/api/models", () => {
 
   it("runs the judge check, stores it, and shows it as not below the bar", async () => {
     const before = await call("GET", "/api/models/judge-check");
-    expect(await before.json()).toEqual({ check: null });
+    expect(await before.json()).toEqual({ check: null, minAgreement: 0.9 });
     const run = await call("POST", "/api/models/judge-check", {});
     expect(run.status).toBe(200);
     const check = (await run.json()) as { agreement: number; total: number; stale: boolean };

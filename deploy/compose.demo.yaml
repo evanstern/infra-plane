@@ -213,7 +213,9 @@ services:
       IP_IMAGE_UPDATES: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
-      IP_LLM_KIND: fake
+      # Spec 122: two scripted providers, one on loopback and one that looks off-LAN (never
+      # called), with the roles split across them, so Settings > Models has something to show.
+      IP_LLM_FILE: /srv/demo/llm.json
       IP_FAKE_SOURCE: "true"
       IP_FAKE_SOURCE_CONTROL_PORT: "9501"
       # Backup proof: a placeholder archive folder (read-only mount) and a declared list.
@@ -225,3 +227,4 @@ services:
       - ./demo/backup-subjects.json:/srv/demo/backup-subjects.json:ro
       - ./demo/drills.json:/srv/demo/drills.json:ro
       - ./demo/authz-bindings.json:/srv/demo/authz-bindings.json:ro
+      - ./demo/llm.json:/srv/demo/llm.json:ro

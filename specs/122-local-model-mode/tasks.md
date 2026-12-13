@@ -10,7 +10,7 @@ Commit each task as `TASK-76 T0xx: <summary>`. Tests first.
       address classifier and local-only checks (start, save, call)
 - [x] T004 Tests, then build: model records layered over the file, operations, API routes, Cedar
 - [x] T005 Tests, then build: judge calibration cases and judge check, IP_JUDGE_MIN_AGREEMENT
-- [ ] T006 Tests, then build: Settings > Models section, off-LAN report, judge check in Answer
+- [x] T006 Tests, then build: Settings > Models section, off-LAN report, judge check in Answer
       quality; demo providers; e2e walk
 - [ ] T007 Docs: docs/models.md, deploy.md, adopting.md row, help notes
 - [ ] T008 `pnpm check` and record totals here

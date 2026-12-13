@@ -9,7 +9,7 @@
 // POST   /api/models/providers/:name/test  → ModelTestResult      (models.provider.test), body: { model? }
 // PUT    /api/models/roles/:role           → ModelRoleView        (models.role.set), body: { value }
 // PUT    /api/models/local-only            → { localOnly }        (models.local_only.set)
-// GET    /api/models/judge-check           → { check }            (models.judge_check.get)
+// GET    /api/models/judge-check           → { check, minAgreement } (models.judge_check.get)
 // POST   /api/models/judge-check           → ModelJudgeCheckView  (models.judge_check.run): runs the
 //                                            judge role over the calibration cases
 //
@@ -129,7 +129,10 @@ export const modelRoutes = (): Hono<ApiEnv> => {
 
   r.get("/judge-check", (c) =>
     audited(c, "models.judge_check.get", {}, async () =>
-      c.json({ check: await serviceOf(c).judgeCheck() }),
+      c.json({
+        check: await serviceOf(c).judgeCheck(),
+        minAgreement: serviceOf(c).judgeMinAgreement,
+      }),
     ),
   );
 

@@ -295,3 +295,13 @@ export const modelTestResultSchema = z
   })
   .strict();
 export type ModelTestResult = z.infer<typeof modelTestResultSchema>;
+
+/** GET /api/models/judge-check: the latest check (or none) and the bar it is held to. */
+export const modelJudgeCheckResponseSchema = z.object({
+  check: modelJudgeCheckViewSchema.nullable(),
+  minAgreement: z.number(),
+});
+export type ModelJudgeCheckResponse = z.infer<typeof modelJudgeCheckResponseSchema>;
+
+/** Responses whose body the web does not read (deletes and the local-only switch). */
+export const modelIgnoredResponseSchema = z.unknown();

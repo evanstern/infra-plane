@@ -1,0 +1,54 @@
+// End-to-end walk of Settings > Models (specs/122-local-model-mode), against the demo stack:
+//   docker compose -f deploy/compose.demo.yaml up -d --build --wait
+// The demo stack reads deploy/demo/llm.json: a scripted provider on loopback (local-fake) and one
+// that looks off the local network (cloud-fake, never called), with the roles split across them.
+// See the providers and roles, test a provider, run the judge check, and see Local only refuse while
+// a role points at the provider that is not local. CI only.
+import { expect, type Page, test } from "@playwright/test";
+
+const WIDE = { width: 1440, height: 900 };
+
+async function signIn(page: Page, returnTo: string): Promise<void> {
+  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+}
+
+test.describe("models", () => {
+  test("shows providers and roles, tests a provider, runs the judge check, and holds Local only", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/settings");
+
+    await expect(page.getByRole("heading", { name: "Models", level: 2 })).toBeVisible();
+
+    const providers = page.getByRole("table", { name: "Model providers", exact: true });
+    const local = providers.locator("[data-slot=model-provider][data-provider=local-fake]");
+    const cloud = providers.locator("[data-slot=model-provider][data-provider=cloud-fake]");
+    await expect(local).toContainText("On the local network");
+    await expect(cloud).toContainText("Off the local network");
+
+    const roles = page.getByRole("table", { name: "Model roles", exact: true });
+    await expect(roles.locator("[data-slot=model-role][data-role=draft]")).toBeVisible();
+
+    // The off-LAN report is there (scripted providers never send anything, so it is not listed).
+    await expect(
+      page.getByRole("heading", { name: "Sends data off the local network" }),
+    ).toBeVisible();
+
+    await local.getByRole("button", { name: "Test", exact: true }).click();
+    await expect(local).toContainText("Answered", { timeout: 30_000 });
+
+    // The scripted judge agrees with every built-in case.
+    await page.getByRole("button", { name: "Run judge check" }).first().click();
+    await expect(page.locator("[data-slot=judge-check-result]").first()).toContainText("100%", {
+      timeout: 60_000,
+    });
+    await expect(page.locator("[data-slot=judge-warning]")).toHaveCount(0);
+
+    // Local only is refused while the draft role points at the provider that is not local.
+    await page.getByRole("checkbox", { name: "Local only" }).click();
+    await expect(page.locator("[data-slot=local-only-error]")).toBeVisible();
+  });
+});
