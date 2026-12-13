@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-13T22:23:44Z'
-updated_date: '2026-12-13T22:26:23Z'
+updated_date: '2026-12-13T22:27:24Z'
 labels:
   - akashic
   - bug
@@ -17,7 +17,7 @@ ordinal: 145000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Akashic answers get_knowledge_by_tag with {"entries": null} when no entry carries the tag. catalog-akashic (headersByTag) and knowledge-akashic (idsByUrn) refuse anything but a list with Invalid ('returned no entries list'), so production could not list an empty catalog or add its first service (found 2026-12-13 seeding the household services, infinitynode.media TASK-163).
+Akashic answers get_knowledge_by_tag with {"entries": null} when no entry carries the tag. catalog-akashic (headersByTag) and knowledge-akashic (idsByUrn) refuse anything but a list with Invalid ('returned no entries list'), so production could not list an empty catalog or add its first service (found 2026-12-13 while seeding the household services in the deployment).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
