@@ -18,9 +18,10 @@ afterEach(cleanup);
 
 const view: RealmView = {
   manifest: "/config/realm.yaml",
+  warnings: ["deprecated: 1 non-secret IP_* variable still configures this deployment"],
   variables: [
     { name: "IP_PORT", source: "realm", secret: false, value: "9090" },
-    { name: "IP_TIMEZONE", source: "env", secret: false, value: "UTC" },
+    { name: "IP_TIMEZONE", source: "env (deprecated)", secret: false, value: "UTC" },
     { name: "IP_HYPERVISOR", source: "default", secret: false },
     { name: "IP_SESSION_SECRET", source: "env", secret: true, state: "set" },
     { name: "IP_LLM_API_KEY", source: "default", secret: true, state: "missing" },
@@ -32,6 +33,13 @@ const view: RealmView = {
       source: "realm",
       description: "Storage instances.",
       doc: "docs/storage.md",
+    },
+    {
+      section: "alerts",
+      variable: "IP_ALERTS_FILE",
+      source: "env (deprecated)",
+      description: "Alert senders.",
+      doc: "docs/alerts.md",
     },
     {
       section: "drills",
@@ -55,11 +63,16 @@ describe("Settings > Realm", () => {
     expect(within(storage as HTMLElement).getByText("Manifest")).toBeTruthy();
     const drills = sections.getByText("drills").closest("tr");
     expect(within(drills as HTMLElement).getByText("Default")).toBeTruthy();
+    const alerts = sections.getByText("alerts").closest("tr");
+    expect(within(alerts as HTMLElement).getByText("Environment (deprecated)")).toBeTruthy();
+    expect(screen.getByText(/deprecated: 1 non-secret/)).toBeTruthy();
 
     const vars = within(screen.getByRole("table", { name: "Configuration variables" }));
     const port = vars.getByText("IP_PORT").closest("tr") as HTMLElement;
     expect(within(port).getByText("Manifest")).toBeTruthy();
     expect(within(port).getByText("9090")).toBeTruthy();
+    const tz = vars.getByText("IP_TIMEZONE").closest("tr") as HTMLElement;
+    expect(within(tz).getByText("Environment (deprecated)")).toBeTruthy();
     const secret = vars.getByText("IP_SESSION_SECRET").closest("tr") as HTMLElement;
     expect(within(secret).getByText("set")).toBeTruthy();
     const missing = vars.getByText("IP_LLM_API_KEY").closest("tr") as HTMLElement;
@@ -69,7 +82,7 @@ describe("Settings > Realm", () => {
   });
 
   it("says so when there is no manifest", async () => {
-    getRealm.mockResolvedValue({ manifest: null, variables: [], sections: [] });
+    getRealm.mockResolvedValue({ manifest: null, warnings: [], variables: [], sections: [] });
     render(<RealmSection />);
     await screen.findByText(/No manifest/);
   });

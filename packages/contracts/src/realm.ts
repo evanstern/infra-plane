@@ -268,7 +268,11 @@ export const realmManifestSchema = z
   });
 export type RealmManifest = z.infer<typeof realmManifestSchema>;
 
-export const realmSourceSchema = z.enum(["env", "realm", "default"]);
+/**
+ * Where a value came from: the manifest, a non-secret variable or file the manifest replaces
+ * (`env (deprecated)`), a variable that stays a variable or a secret (`env`), or the default.
+ */
+export const realmSourceSchema = z.enum(["realm", "env (deprecated)", "env", "default"]);
 export type RealmSource = z.infer<typeof realmSourceSchema>;
 
 /** One variable in the effective configuration. A secret carries `state`, never a value. */
@@ -296,6 +300,8 @@ export type RealmSectionView = z.infer<typeof realmSectionViewSchema>;
 export const realmViewSchema = z.object({
   /** The manifest path (IP_REALM_FILE), or null when the deployment uses variables and files only. */
   manifest: z.string().nullable(),
+  /** Start-up warnings: one line naming the deprecated variables still in use, or empty. */
+  warnings: z.array(z.string()),
   variables: z.array(realmVariableViewSchema),
   sections: z.array(realmSectionViewSchema),
 });

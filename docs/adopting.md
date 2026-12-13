@@ -18,12 +18,15 @@ and what it should print, and every section links to the page that holds its for
 ## 2. Get the Compose file
 
 `deploy/compose.yaml` is the adopter Compose file: the app and PostgreSQL, the manifest mounted
-read-only at `/config/realm.yaml` with `IP_REALM_FILE` set, and secrets as files. It holds no site
-values. Copy it, `deploy/.env.example` and nothing else from `deploy/` into your own directory.
+read-only at `/config/realm.yaml` with `IP_REALM_FILE` set, and secrets as files. It passes no
+non-secret `IP_*` variable: those belong in the manifest. It holds no site values. Copy it,
+`deploy/.env.example` (the image, the manifest path and optional secret file paths) and nothing
+else from `deploy/` into your own directory.
 
 ## 3. Write the manifest
 
-Print a starter, with every section present and commented out:
+Print a starter, with every section and the usual settings present and commented out (uncomment
+what you use):
 
 ```
 docker run --rm ghcr.io/example-owner/infra-plane:latest node apps/server/dist/realm.js init > realm.yaml
@@ -87,10 +90,34 @@ volume. `IP_PVE_CA_FILE` stays a variable too: it names a certificate file you m
 
 ## 4. Precedence
 
-For each variable, the process environment wins, then the manifest, then the app's default. A
-variable set in the environment replaces a section as a whole; there is no deep merge. App overlays
-(ADR-0043: backup skip, MCP servers, host access and so on) still sit on top of whichever baseline
-you have. An empty environment variable counts as unset.
+The manifest replaces the non-secret `IP_*` variables and `IP_*_FILE` files. They still load as a
+deprecated fallback, with these rules:
+
+- A non-secret variable (or `IP_*_FILE`) that is set and that the manifest also sets fails start-up,
+  with one problem per clash that names both, for example
+  `IP_STORAGE_FILE is set and IP_REALM_FILE: /config/realm.yaml: storage is present; remove one`.
+  An empty variable counts as unset. There is no deep merge and no silent winner.
+- A non-secret variable or file the manifest does not cover keeps loading, and start-up logs one
+  warning that lists each such variable and where it belongs in the manifest.
+- With no manifest the app reads its variables and files as before, plus the same warning line.
+- Not deprecated and never in a migrated manifest: secrets, `IP_REALM_FILE`, `IP_CATALOG_FILE` and
+  `IP_PVE_CA_FILE`, and variables that are not part of the configuration (such as the demo
+  controls).
+
+App overlays (ADR-0043: backup skip, MCP servers, host access and so on) still sit on top of the
+manifest.
+
+### Move an existing deployment: `realm migrate`
+
+```
+node apps/server/dist/realm.js migrate --out realm.yaml
+```
+
+`migrate` reads the non-secret variables and `IP_*_FILE` files in its environment and writes the
+equal manifest: a `settings` map plus each file's content as its section (the authz policy text as
+a text section). It never writes a secret and never overwrites a file. It then lists the variables
+you can remove once the manifest is mounted, on standard error when the manifest goes to standard
+output. Mount the manifest, set `IP_REALM_FILE`, remove the listed variables, run `realm check`.
 
 ## 5. Secrets
 
@@ -118,7 +145,8 @@ section reads `IP_REALM_FILE: <path>: <section>.<field>: <message>`. Start-up pr
 problems and refuses to start.
 
 To see what the app will use, run `realm show`: each section and variable with its source
-(`env`, `realm` or `default`). A secret prints as `set` or `missing`, never its value. The same
+(`realm`, `env (deprecated)`, `env` or `default`; `env` marks the few variables that stay
+variables). A secret prints as `set` or `missing`, never its value. The same
 view is in the app at Settings, Realm (owners only, read only).
 
 ## 7. Start and verify
@@ -134,11 +162,11 @@ adapter's docs page (the Format column above) for what to expect on its page in 
 
 ## 8. Change something later
 
-Edit the manifest (or the environment), run `realm check`, restart the app. Settings that the app
+Edit the manifest, run `realm check`, restart the app. Settings that the app
 lets you edit (people and access, host access, MCP servers, backup skip) are edited in the app and
 stay on top of the manifest.
 
 ## Without a manifest
 
-Nothing changes: with `IP_REALM_FILE` unset the app reads its variables and files exactly as before.
-You can move over one section at a time.
+Nothing else changes: with `IP_REALM_FILE` unset the app reads its variables and files exactly as
+before, and logs the one deprecation warning that points at `realm migrate`.

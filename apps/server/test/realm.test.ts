@@ -5,6 +5,7 @@ import { isRealmSecretVariable, REALM_SECTIONS } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { CONFIG_VARIABLES, ConfigError, type Env, loadConfig } from "../src/config.js";
+import { type RealmIo, runRealm } from "../src/realm-commands.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
@@ -39,19 +40,76 @@ const problemsOf = (env: Env, read: (p: string) => string): readonly string[] =>
 const REALM = "/config/realm.yaml";
 
 describe("realm layer", () => {
-  it("fills unset variables from settings, and the environment wins", () => {
+  it("fills settings from the manifest and reports where each came from", () => {
     const read = files({
       [REALM]:
         "version: 1\nsettings:\n  IP_PORT: 9090\n  IP_TIMEZONE: Europe/Berlin\n  IP_PLAN_TTL_MINUTES: 30\n",
     });
-    const c = loadConfig({ ...base, IP_REALM_FILE: REALM, IP_PLAN_TTL_MINUTES: "45" }, read);
+    const c = loadConfig({ ...base, IP_REALM_FILE: REALM }, read);
     expect(c.port).toBe(9090);
     expect(c.timeZone).toBe("Europe/Berlin");
-    expect(c.planTtlMinutes).toBe(45);
+    expect(c.planTtlMinutes).toBe(30);
     const src = (n: string) => c.realm.variables.find((v) => v.name === n)?.source;
     expect(src("IP_PORT")).toBe("realm");
-    expect(src("IP_PLAN_TTL_MINUTES")).toBe("env");
+    expect(src("IP_PUBLIC_URL")).toBe("env (deprecated)");
+    expect(src("IP_REALM_FILE")).toBe("env");
     expect(src("IP_AUDIT_READ_WINDOW_SEC")).toBe("default");
+  });
+
+  it("fails start-up when a variable and the manifest set the same setting", () => {
+    const read = files({ [REALM]: "version: 1\nsettings:\n  IP_PLAN_TTL_MINUTES: 30\n" });
+    const problems = problemsOf({ ...base, IP_REALM_FILE: REALM, IP_PLAN_TTL_MINUTES: "45" }, read);
+    expect(problems).toEqual([
+      `IP_PLAN_TTL_MINUTES is set and IP_REALM_FILE: ${REALM}: settings.IP_PLAN_TTL_MINUTES is present; remove one`,
+    ]);
+  });
+
+  it("fails start-up when an IP_*_FILE and the manifest set the same section", () => {
+    const read = files({
+      [REALM]: "version: 1\nbackupSubjects:\n  services: [{ name: db }]\n",
+      "/etc/subjects.json": JSON.stringify({ services: [{ name: "x" }] }),
+    });
+    const problems = problemsOf(
+      { ...base, IP_REALM_FILE: REALM, IP_BACKUP_SUBJECTS_FILE: "/etc/subjects.json" },
+      read,
+    );
+    expect(problems).toEqual([
+      `IP_BACKUP_SUBJECTS_FILE is set and IP_REALM_FILE: ${REALM}: backupSubjects is present; remove one`,
+    ]);
+  });
+
+  it("treats an empty variable as unset, so there is no clash", () => {
+    const read = files({ [REALM]: "version: 1\nsettings:\n  IP_PLAN_TTL_MINUTES: 30\n" });
+    const c = loadConfig({ ...base, IP_REALM_FILE: REALM, IP_PLAN_TTL_MINUTES: "" }, read);
+    expect(c.planTtlMinutes).toBe(30);
+  });
+
+  it("loads a variable the manifest does not cover, with one deprecation warning", () => {
+    const read = files({
+      [REALM]: "version: 1\nsettings:\n  IP_PORT: 9090\n",
+      "/etc/subjects.json": JSON.stringify({ services: [{ name: "from-env" }] }),
+    });
+    const c = loadConfig(
+      {
+        ...base,
+        IP_REALM_FILE: REALM,
+        IP_BACKUP_SUBJECTS_FILE: "/etc/subjects.json",
+        IP_TIMEZONE: "UTC",
+      },
+      read,
+    );
+    expect(c.backup.subjectsConfig.services).toEqual([{ name: "from-env" }]);
+    expect(c.realm.sections.find((x) => x.section === "backupSubjects")?.source).toBe(
+      "env (deprecated)",
+    );
+    expect(c.realm.warnings).toHaveLength(1);
+    const w = c.realm.warnings[0] ?? "";
+    expect(w).toContain("IP_BACKUP_SUBJECTS_FILE -> backupSubjects");
+    expect(w).toContain("IP_TIMEZONE -> settings.IP_TIMEZONE");
+    expect(w).toContain("realm migrate");
+    expect(w).toContain("docs/adopting.md");
+    expect(w).not.toContain("IP_SESSION_SECRET");
+    expect(w).not.toContain("IP_REALM_FILE ->");
   });
 
   it("joins a list setting with commas and writes booleans as text", () => {
@@ -77,19 +135,6 @@ describe("realm layer", () => {
     expect(c.backup.subjectsConfig.services).toEqual([{ name: "db" }]);
     const s = c.realm.sections.find((x) => x.section === "backupSubjects");
     expect(s?.source).toBe("realm");
-  });
-
-  it("lets the environment replace a section as a whole", () => {
-    const read = files({
-      [REALM]: "version: 1\nbackupSubjects:\n  services:\n    - name: from-realm\n",
-      "/etc/subjects.json": JSON.stringify({ services: [{ name: "from-env" }] }),
-    });
-    const c = loadConfig(
-      { ...base, IP_REALM_FILE: REALM, IP_BACKUP_SUBJECTS_FILE: "/etc/subjects.json" },
-      read,
-    );
-    expect(c.backup.subjectsConfig.services).toEqual([{ name: "from-env" }]);
-    expect(c.realm.sections.find((x) => x.section === "backupSubjects")?.source).toBe("env");
   });
 
   it("passes text sections through unchanged", () => {
@@ -163,10 +208,41 @@ describe("realm layer", () => {
     expect(c.realm.variables.find((v) => v.name === "IP_LLM_API_KEY")?.state).toBe("missing");
   });
 
-  it("without a manifest behaves as before", () => {
+  it("without a manifest behaves as before, plus one deprecation warning", () => {
     const c = loadConfig(base);
     expect(c.realm.manifest).toBeNull();
     expect(c.realm.sections.every((s) => s.source === "default")).toBe(true);
+    expect(c.realm.warnings).toHaveLength(1);
+    expect(c.realm.warnings[0]).toContain("IP_PUBLIC_URL -> settings.IP_PUBLIC_URL");
+    // Secrets, the manifest path, the catalog file and the CA file are never listed.
+    const w = loadConfig({
+      ...base,
+      IP_CATALOG_FILE: "/var/catalog.json",
+      IP_PVE_CA_FILE: "/ca.pem",
+      IP_PVE_URL: "https://pve.example.internal:8006",
+      IP_PVE_TOKEN_ID: "t@pve!x",
+      IP_PVE_TOKEN_SECRET: "x",
+      IP_HYPERVISOR: "proxmox",
+    }).realm.warnings.join("\n");
+    expect(w).not.toContain("CATALOG");
+    expect(w).not.toContain("PVE_CA");
+    expect(w).not.toContain("SECRET");
+  });
+
+  it("logs no warning when no deprecated variable is set", () => {
+    const read = files({
+      [REALM]:
+        "version: 1\nsettings:\n  IP_PUBLIC_URL: http://localhost:8080\n  IP_OIDC_ISSUER: https://id.example.internal\n  IP_OIDC_CLIENT_ID: infra-plane\n  IP_OIDC_OPERATOR_GROUP: ops\n  IP_HYPERVISOR: fake\n",
+    });
+    const secrets: Env = {
+      IP_DATABASE_URL: base.IP_DATABASE_URL,
+      IP_SESSION_SECRET: base.IP_SESSION_SECRET,
+      IP_OIDC_CLIENT_SECRET: base.IP_OIDC_CLIENT_SECRET,
+      IP_REALM_FILE: REALM,
+    };
+    const c = loadConfig(secrets, read);
+    expect(c.realm.warnings).toEqual([]);
+    expect(c.hypervisor.kind).toBe("fake");
   });
 });
 
@@ -205,23 +281,36 @@ describe("demo equivalence (D7)", () => {
     return v;
   };
 
-  it("loads the same effective configuration from variables and files, and from a manifest", () => {
+  it("loads the same effective configuration from variables and files, and from the migrated manifest", () => {
     const viaFiles = loadConfig(env, demoFile);
 
-    const sectionVars = new Map(REALM_SECTIONS.map((s) => [s.variable, s.section]));
-    const manifest: Record<string, unknown> = { version: 1, settings: {} };
-    const keep: Record<string, string> = {};
-    for (const [k, v] of Object.entries(env)) {
-      const section = sectionVars.get(k);
-      if (section !== undefined) manifest[section] = JSON.parse(demoFile(v));
-      else if (isRealmSecretVariable(k) || !CONFIG_VARIABLES.includes(k)) keep[k] = v;
-      else (manifest.settings as Record<string, string>)[k] = v;
+    let manifestText = "";
+    const out: string[] = [];
+    const io: RealmIo = {
+      env,
+      read: demoFile,
+      writeNew: (_p, t) => {
+        manifestText = t;
+      },
+      out: (l) => out.push(l),
+      err: (l) => out.push(l),
+    };
+    expect(runRealm(["migrate", "--out", "/m.yaml"], io)).toBe(0);
+    const removable = out.filter((l) => /^ {2}IP_[A-Z0-9_]+$/.test(l)).map((l) => l.trim());
+    expect(removable.length).toBeGreaterThan(3);
+
+    const manifest = parseYaml(manifestText) as Record<string, unknown>;
+    const kept = Object.fromEntries(Object.entries(env).filter(([k]) => !removable.includes(k)));
+    // What stays is secrets and variables the schema does not read.
+    for (const k of Object.keys(kept)) {
+      expect(isRealmSecretVariable(k) || !CONFIG_VARIABLES.includes(k)).toBe(true);
     }
-    const read = (p: string) => (p === REALM ? JSON.stringify(manifest) : demoFile(p));
-    const viaManifest = loadConfig({ ...keep, IP_REALM_FILE: REALM }, read);
+    const read = (p: string) => (p === REALM ? manifestText : demoFile(p));
+    const viaManifest = loadConfig({ ...kept, IP_REALM_FILE: REALM }, read);
 
     expect(Object.keys(manifest).length).toBeGreaterThan(3);
     expect(strip(viaManifest)).toEqual(strip(viaFiles));
     expect(viaManifest.realm.manifest).toBe(REALM);
+    expect(viaManifest.realm.warnings).toEqual([]);
   });
 });

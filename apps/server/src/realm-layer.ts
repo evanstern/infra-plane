@@ -1,8 +1,10 @@
 // The realm layer (spec 125, ADR-0115): turns an adopter manifest into the inputs `loadConfig`
 // already reads. The manifest's `settings` fill unset variables; each section becomes a virtual
 // file `realm:<section>` that the existing `read` resolves, and the section's `IP_*_FILE` variable
-// is pointed at it. The process environment wins over the manifest, variable by variable, and a
-// section is replaced as a whole. No feature loader knows the manifest exists.
+// is pointed at it. The manifest replaces the non-secret variables and files (ADR-0115): one that
+// is still set and covers a setting or section the manifest also sets is a start-up problem naming
+// both; one the manifest does not cover keeps loading as a deprecated fallback and is listed in one
+// warning. No feature loader knows the manifest exists.
 import {
   isRealmSecretVariable,
   REALM_SECTIONS,
@@ -34,6 +36,25 @@ export interface RealmLayer {
   readonly view: () => RealmView;
 }
 
+/** Variables that stay variables: never in a migrated manifest and never deprecated. */
+const NOT_DEPRECATED = new Set(["IP_REALM_FILE", "IP_CATALOG_FILE", "IP_PVE_CA_FILE"]);
+
+/**
+ * True for a variable the manifest replaces: one the configuration reads, that is not a secret and
+ * is not one of the three that stay variables (the manifest path, the catalog store, a CA path).
+ */
+export const isDeprecatedVariable = (name: string, known: readonly string[]): boolean =>
+  /^IP_/.test(name) &&
+  known.includes(name) &&
+  !NOT_DEPRECATED.has(name) &&
+  !isRealmSecretVariable(name);
+
+/** Where a deprecated variable belongs in the manifest: its section, or `settings.<name>`. */
+export const manifestTarget = (name: string): string => {
+  const section = REALM_SECTIONS.find((s) => s.variable === name);
+  return section !== undefined ? section.section : `settings.${name}`;
+};
+
 const set = (v: string | undefined): v is string => v !== undefined && v !== "";
 
 const settingToString = (v: string | number | boolean | readonly (string | number)[]): string =>
@@ -45,13 +66,22 @@ const sectionPath = (section: string, rest: string): string =>
 
 export const applyRealm = (env: Env, read: Read, knownVariables: readonly string[]): RealmLayer => {
   const manifest = set(env[REALM_VARIABLE]) ? (env[REALM_VARIABLE] as string) : null;
+  const deprecated = knownVariables.filter(
+    (n) => isDeprecatedVariable(n, knownVariables) && set(env[n]),
+  );
+  const warnings =
+    deprecated.length === 0
+      ? []
+      : [
+          `deprecated: ${deprecated.length} non-secret IP_* variable${deprecated.length === 1 ? "" : "s"} still configure this deployment; move each into the realm manifest (${deprecated.map((n) => `${n} -> ${manifestTarget(n)}`).join(", ")}); \`realm migrate\` writes the manifest for you (docs/adopting.md)`,
+        ];
   const noRealm = (problems: readonly string[], merged: Env): RealmLayer => ({
     env: merged,
     read,
     problems,
     manifest,
     rename: (p) => p,
-    view: () => buildView(env, merged, manifest, new Set(), new Set(), knownVariables),
+    view: () => buildView(env, merged, manifest, new Set(), new Set(), knownVariables, warnings),
   });
   if (manifest === null) return noRealm([], env);
 
@@ -129,7 +159,10 @@ export const applyRealm = (env: Env, read: Read, knownVariables: readonly string
     }
   }
 
-  // Sections: a defined one replaces the file named by its variable, unless the environment sets it.
+  // Sections: a defined one replaces the file named by its variable. A still-set file variable is
+  // a clash and stops start-up, naming both.
+  const clash = (variable: string, target: string): string =>
+    `${variable} is set and ${at}: ${target} is present; remove one`;
   const sections = new Map<string, string>();
   const fromRealm = new Set<string>();
   const merged: Record<string, string | undefined> = { ...env };
@@ -142,14 +175,22 @@ export const applyRealm = (env: Env, read: Read, knownVariables: readonly string
       );
       continue;
     }
-    if (set(env[info.variable])) continue; // the environment wins, section as a whole
+    if (set(env[info.variable])) {
+      problems.push(clash(info.variable, info.section));
+      continue;
+    }
     sections.set(info.section, info.kind === "text" ? (value as string) : JSON.stringify(value));
     merged[info.variable] = `${VIRTUAL}${info.section}`;
     fromRealm.add(info.variable);
   }
   const settingNames = new Set<string>();
   for (const [name, value] of Object.entries(settings)) {
-    if (set(env[name])) continue;
+    if (set(env[name])) {
+      if (isDeprecatedVariable(name, knownVariables)) {
+        problems.push(clash(name, `settings.${name}`));
+      }
+      continue; // a variable that stays a variable keeps its environment value
+    }
     if (fromRealm.has(name)) continue;
     merged[name] = value;
     settingNames.add(name);
@@ -178,7 +219,7 @@ export const applyRealm = (env: Env, read: Read, knownVariables: readonly string
     problems,
     manifest,
     rename,
-    view: () => buildView(env, merged, manifest, fromRealm, settingNames, knownVariables),
+    view: () => buildView(env, merged, manifest, fromRealm, settingNames, knownVariables, warnings),
   };
 };
 
@@ -193,6 +234,7 @@ const buildView = (
   sectionVars: ReadonlySet<string>,
   settingVars: ReadonlySet<string>,
   known: readonly string[],
+  warnings: readonly string[],
 ): RealmView => {
   const sectionVariables = new Set(REALM_SECTIONS.map((s) => s.variable));
   const names = [...new Set([...known, REALM_VARIABLE])]
@@ -209,7 +251,15 @@ const buildView = (
         state: present ? ("set" as const) : ("missing" as const),
       };
     }
-    if (set(env[name])) return { name, source: "env" as const, secret: false, value: env[name] };
+    if (set(env[name])) {
+      const source = isDeprecatedVariable(name, known) ? "env (deprecated)" : "env";
+      return {
+        name,
+        source: source as "env" | "env (deprecated)",
+        secret: false,
+        value: env[name],
+      };
+    }
     if (settingVars.has(name)) {
       return { name, source: "realm" as const, secret: false, value: merged[name] };
     }
@@ -217,6 +267,7 @@ const buildView = (
   });
   return {
     manifest,
+    warnings: [...warnings],
     variables,
     sections: REALM_SECTIONS.map((s: RealmSectionInfo) => ({
       section: s.section,
@@ -224,7 +275,7 @@ const buildView = (
       source: sectionVars.has(s.variable)
         ? ("realm" as const)
         : set(env[s.variable])
-          ? ("env" as const)
+          ? ("env (deprecated)" as const)
           : ("default" as const),
       description: s.description,
       doc: s.doc,

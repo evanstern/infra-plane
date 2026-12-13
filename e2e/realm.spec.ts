@@ -20,7 +20,7 @@ test.describe("realm view", () => {
 
     const sections = section.getByRole("table", { name: "Configuration sections" });
     const drills = sections.getByRole("row").filter({ hasText: "IP_DRILLS_FILE" });
-    await expect(drills.getByText("Environment")).toBeVisible();
+    await expect(drills.getByText("Environment (deprecated)")).toBeVisible();
     const storage = sections.getByRole("row").filter({ hasText: "IP_STORAGE_FILE" });
     await expect(storage.getByText("Default")).toBeVisible();
 

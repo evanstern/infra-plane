@@ -1,6 +1,6 @@
 // Settings → Realm (spec 125 D5, ADR-0115): the effective configuration and where each part came
-// from (environment, the manifest, or a default). Read only: editing stays in the manifest, the
-// environment and the app overlays. A secret shows its name and set or missing, never a value.
+// from (the manifest, a deprecated variable or file, the environment, or a default). Read only:
+// editing stays in the manifest and the app overlays. A secret shows its name and set or missing, never a value.
 import type { RealmView } from "@infra-plane/contracts";
 import { Badge } from "@infra-plane/ui/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
@@ -15,7 +15,12 @@ import {
 import { useEffect, useState } from "react";
 import { getRealm } from "~/lib/api";
 
-const SOURCE_LABEL = { env: "Environment", realm: "Manifest", default: "Default" } as const;
+const SOURCE_LABEL = {
+  realm: "Manifest",
+  "env (deprecated)": "Environment (deprecated)",
+  env: "Environment",
+  default: "Default",
+} as const;
 
 export function RealmPanel({ view }: { view: RealmView }) {
   const listed = view.variables.filter((v) => v.secret || v.source !== "default");
@@ -26,11 +31,17 @@ export function RealmPanel({ view }: { view: RealmView }) {
           "No manifest: this deployment is configured by variables and files."
         ) : (
           <>
-            Manifest: <code>{view.manifest}</code>. The environment wins over the manifest. To
-            change a value, edit the manifest or the environment and restart; docs/adopting.md.
+            Manifest: <code>{view.manifest}</code>. The manifest replaces non-secret variables and
+            files; one that is still set loads as a deprecated fallback. To change a value, edit the
+            manifest and restart; docs/adopting.md.
           </>
         )}
       </p>
+      {view.warnings.map((w) => (
+        <p key={w} className="text-sm text-muted-foreground" data-slot="realm-warning">
+          {w}
+        </p>
+      ))}
       <div className="overflow-x-auto">
         <Table aria-label="Configuration sections">
           <TableHeader>
