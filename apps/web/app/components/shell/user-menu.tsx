@@ -59,7 +59,8 @@ export function UserMenu({ displayName, csrf }: { displayName: string; csrf: str
         ))}
         <form method="post" action="/auth/sign-out">
           <input type="hidden" name="csrf" value={csrf ?? ""} />
-          <DropdownMenuItem asChild>
+          {/* Keep the menu open on select: closing it unmounts the form before the click submits it. */}
+          <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>
             <button type="submit" className="w-full text-left">
               Sign out
             </button>
