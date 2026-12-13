@@ -199,6 +199,17 @@ describe("Go to (D1, D4)", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("lists demo-web under Go to for 'Jump to vm-9001' and Enter opens it (spec 095)", async () => {
+    const { router } = setup("/inbox");
+    await openWithKeys();
+    await userEvent.click(box());
+    await userEvent.paste("Jump to vm-9001");
+    const first = within(screen.getByRole("listbox")).getAllByRole("option")[0];
+    expect(first?.textContent).toContain("demo-web");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/estate/vms/9001"));
+  });
+
   it("finds the Backups report under Reports and opens it", async () => {
     const { router } = setup("/inbox");
     await openWithKeys();

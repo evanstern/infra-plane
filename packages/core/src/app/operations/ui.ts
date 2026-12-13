@@ -56,7 +56,10 @@ export const uiHighlight = make(
 export const uiNavigate = make(
   "navigate",
   "Go to a page",
-  "Goes to an app page or switches a tab; `to` is an app path such as /estate or /inbox.",
+  "Goes to an app page. For an entity page (a VM, node, stack, service, share, engine, plan, " +
+    "incident, ...) give `entity: { kind, key, tab? }` and never compose its path. Use `to` only " +
+    "for a section such as /estate or /inbox. Give exactly one of `entity` and `to`. A path no " +
+    "page serves is refused.",
 );
 export const uiGroup = make("group", "Group the page", "Groups the page's items by a field.");
 export const uiSort = make(
