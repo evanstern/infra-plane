@@ -210,6 +210,13 @@ export const REALM_SECTIONS: readonly RealmSectionInfo[] = [
     description: "Role bindings to seed (needs IP_AUTHZ=cedar).",
     doc: "docs/authorization.md",
   },
+  {
+    section: "discovery",
+    variable: "IP_DISCOVERY_FILE",
+    kind: "json",
+    description: "Network discovery instances, scan allow list and source of truth.",
+    doc: "docs/discovery.md",
+  },
 ];
 
 /** The manifest key for a section's variable, or null. */

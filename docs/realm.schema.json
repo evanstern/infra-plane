@@ -167,6 +167,9 @@
         "required": ["principal", "role", "scope"]
       },
       "description": "Role bindings to seed (needs IP_AUTHZ=cedar). Same content as the file named by IP_AUTHZ_BINDINGS_FILE (docs/authorization.md)."
+    },
+    "discovery": {
+      "description": "Network discovery instances, scan allow list and source of truth. Same content as the file named by IP_DISCOVERY_FILE (docs/discovery.md)."
     }
   },
   "required": ["version"],
