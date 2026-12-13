@@ -5,12 +5,13 @@
 // renders it in its own format.
 import type { ErrorCode } from "@infra-plane/contracts";
 import type { z } from "zod";
-import type { Actor, AuditSurface, AuditVia } from "../../domain/audit.js";
+import type { Actor, AuditKind, AuditSurface, AuditVia } from "../../domain/audit.js";
 import { isPortError, type PortError } from "../../ports/errors.js";
 import { authorizeOperation } from "../authz/enforce.js";
 import type { OperationRegistry } from "./registry.js";
 import {
   type DisplayHost,
+  type EffectClass,
   type OperationCaller,
   type OperationContext,
   OperationRefusal,
@@ -74,6 +75,10 @@ export interface InvokeOptions {
   readonly onOutcomeEntry?: (entryId: string) => void;
 }
 
+/** Spec 101 D1: effect classes read and ui only look; record and change write (ADR-0022). */
+export const auditKindOfEffect = (effect: EffectClass): AuditKind =>
+  effect === "read" || effect === "ui" ? "read" : "change";
+
 export const invokeOperation = async (
   registry: OperationRegistry,
   id: string,
@@ -91,6 +96,7 @@ export const invokeOperation = async (
   const base = {
     surface: opts.surface,
     tool: op.id,
+    kind: auditKindOfEffect(op.effect),
     args: input,
     target: withExtra(op.audit?.target?.(input) ?? null),
     planId: op.audit?.planId?.(input) ?? null,

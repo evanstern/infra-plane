@@ -72,6 +72,7 @@ export const authRoutes = (): Hono<ApiEnv> => {
     const pending = parseSignIn(raw, clock().getTime());
     const refuse = async (status: 400 | 403, reason: string, message: string) => {
       await audit.record({
+        kind: "change",
         actor: { kind: "anonymous" },
         surface: "ui",
         tool: "sign_in",
@@ -96,6 +97,7 @@ export const authRoutes = (): Hono<ApiEnv> => {
         return refuse(403, err.message, "The identity provider's answer was not accepted.");
       }
       await audit.record({
+        kind: "change",
         actor: { kind: "anonymous" },
         surface: "ui",
         tool: "sign_in",
@@ -118,6 +120,7 @@ export const authRoutes = (): Hono<ApiEnv> => {
     const { token, session } = await sessions.create(who);
     sessions.setCookie(c, token);
     await audit.record({
+      kind: "change",
       actor: operatorActor(session),
       surface: "ui",
       tool: "sign_in",
@@ -132,6 +135,7 @@ export const authRoutes = (): Hono<ApiEnv> => {
     await sessions.end(session);
     sessions.clearCookie(c);
     await audit.record({
+      kind: "change",
       actor: operatorActor(session),
       surface: "ui",
       tool: "sign_out",

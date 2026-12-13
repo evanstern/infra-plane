@@ -3,6 +3,7 @@
 // registry code and status) or failed (anything else, rethrown).
 import {
   type Actor,
+  type AuditKind,
   isAlertsError,
   isGateError,
   isQaError,
@@ -19,7 +20,18 @@ export interface AuditedOpts {
   readonly target?: Readonly<Record<string, unknown>> | null;
   readonly planId?: string | null;
   readonly args?: unknown;
+  /**
+   * Overrides the kind derived from the request method (GET and HEAD are reads, everything else
+   * is a change); for a route where the method misleads, such as a POST that only looks.
+   */
+  readonly kind?: AuditKind;
 }
+
+/** Spec 101 D1: a GET or HEAD request only looks; every other method changes something. */
+export const auditKindOfMethod = (method: string): AuditKind => {
+  const m = method.toUpperCase();
+  return m === "GET" || m === "HEAD" ? "read" : "change";
+};
 
 /** Runs one UI operation and writes exactly one audit entry for it. */
 export const audited = async (
@@ -43,6 +55,7 @@ export const audited = async (
     actor,
     surface: "ui" as const,
     tool,
+    kind: opts.kind ?? auditKindOfMethod(c.req.method),
     target: opts.target ?? null,
     planId: opts.planId ?? null,
     args: opts.args ?? null,

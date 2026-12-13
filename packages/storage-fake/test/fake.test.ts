@@ -47,3 +47,23 @@ describe("fake storage control methods", () => {
     );
   });
 });
+
+describe("fake storage history (spec 108 R6)", () => {
+  it("serves a deterministic series ending at the injected clock", async () => {
+    const now = new Date("2026-12-01T00:00:00Z");
+    const make = () =>
+      createFakeStorage({
+        instance: "nas-example",
+        clock: () => now,
+        volumes: [{ id: "v1", name: "V1", totalBytes: 1000, usedBytes: 600 }],
+        shares: [],
+      });
+    const a = await make().volumeHistory?.("v1", 30, new Date(now.getTime() + 5000));
+    const b = await make().volumeHistory?.("v1", 30, new Date(now.getTime() + 5000));
+    expect(a).toEqual(b);
+    expect(a?.length).toBeGreaterThan(24);
+    expect(a?.at(-1)?.at).toEqual(now);
+    expect(a?.at(-1)?.usedBytes).toBe(600);
+    expect((a?.[0]?.usedBytes ?? 0) < 600).toBe(true);
+  });
+});

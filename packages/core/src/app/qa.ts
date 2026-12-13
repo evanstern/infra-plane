@@ -66,6 +66,7 @@ import {
 } from "./operations/index.js";
 import type { AnyOperation, DisplayRequest, DisplaySource } from "./operations/types.js";
 import { buildPlanDisplays, type CreatedPlan } from "./plan-display.js";
+import { buildCapabilitiesChunk } from "./qa-capabilities.js";
 import { answerFreshness, type FreshnessEntry, storeFreshness } from "./qa-freshness.js";
 import {
   JUDGE_CONCURRENCY,
@@ -657,6 +658,8 @@ export const createQa = (opts: QaOptions): Qa => {
       // The view's ids, read again now through the services (spec 042 decision 5). They become
       // live chunks after the tool results, so the tool phase's handle numbering holds.
       let contextChunks: readonly ToolChunk[] = [];
+      // Spec 094: what this turn's tools can do, as a live source after the context chunks.
+      let capabilitiesChunks: readonly ToolChunk[] = [];
       if (c.profile && c.context && opts.tools) {
         contextChunks = await readContextChunks(
           c.profile,
@@ -692,6 +695,8 @@ export const createQa = (opts: QaOptions): Qa => {
               ),
               ...ext,
             ];
+        const capabilities = buildCapabilitiesChunk({ profile: c.profile, operations, clock });
+        if (capabilities) capabilitiesChunks = [capabilities];
         if (operations.length > 0) {
           toolPhaseStart = clock();
           priorSources = displaySourcesOf(
@@ -778,7 +783,13 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         // Tool results first: they take the live reserve before retrieved live chunks.
-        newChunks: [...toolChunks, ...contextChunks, ...planChunks, ...q.chunks],
+        newChunks: [
+          ...toolChunks,
+          ...contextChunks,
+          ...capabilitiesChunks,
+          ...planChunks,
+          ...q.chunks,
+        ],
         isLive: (n) => n.kind === "live",
         // A live chunk is never a duplicate: a re-read carries a new as-of time.
         sameAs: (h, n) =>
@@ -874,6 +885,7 @@ export const createQa = (opts: QaOptions): Qa => {
             }
           : {}),
         ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
+        ...(capabilitiesChunks.length > 0 ? { capabilities: true } : {}),
       });
 
       const splitter = createSentenceSplitter();

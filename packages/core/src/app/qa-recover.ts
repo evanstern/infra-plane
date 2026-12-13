@@ -76,6 +76,7 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
     if (!done) continue;
     failed++;
     await opts.audit?.record({
+      kind: "change",
       actor: { kind: "system" },
       surface: "system",
       tool: "qa.recover",
@@ -106,6 +107,7 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
     if (!done) continue;
     deadline++;
     await opts.audit?.record({
+      kind: "change",
       actor: { kind: "system" },
       surface: "system",
       tool: "qa.recover",

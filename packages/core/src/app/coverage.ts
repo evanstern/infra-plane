@@ -55,6 +55,7 @@ const BACKED_UP_FLAGS: readonly BackupFlag[] = [
   "no-backup",
   "verification-failed",
   "overdue",
+  "unscheduled",
   "size-drop",
 ];
 const RESTORE_FLAGS: readonly BackupFlag[] = ["restore-failed", "unproven", "proof-stale"];
@@ -64,6 +65,7 @@ const FLAG_LABEL: Record<BackupFlag, string> = {
   "restore-failed": "Restore failed",
   "verification-failed": "Verification failed",
   overdue: "Overdue",
+  unscheduled: "Not scheduled",
   "size-drop": "Size drop",
   unproven: "Unproven",
   "proof-stale": "Proof stale",

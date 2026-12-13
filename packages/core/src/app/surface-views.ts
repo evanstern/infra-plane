@@ -20,11 +20,14 @@ import type {
   SubjectView,
 } from "@infra-plane/contracts";
 import {
+  AUDIT_KINDS,
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
   type AuditEntry,
+  type AuditKind,
   type AuditOutcome,
   type AuditSurface,
+  isAuditKind,
   isAuditOutcome,
   isAuditSurface,
 } from "../domain/audit.js";
@@ -80,6 +83,7 @@ export interface RawAuditQuery {
   readonly outcome?: unknown;
   readonly planId?: unknown;
   readonly surface?: unknown;
+  readonly kind?: unknown;
   readonly cursor?: unknown;
 }
 
@@ -108,6 +112,7 @@ export const parseAuditQuery = (raw: RawAuditQuery): AuditQuery => {
     outcome?: AuditOutcome;
     planId?: string;
     surface?: AuditSurface;
+    kind?: AuditKind;
   } = {};
   if (present(raw.from)) filter.from = time("from", raw.from);
   if (present(raw.to)) filter.to = time("to", raw.to);
@@ -131,6 +136,12 @@ export const parseAuditQuery = (raw: RawAuditQuery): AuditQuery => {
       throw new GateError("bad-input", `surface must be one of ${AUDIT_SURFACES.join(", ")}`);
     }
     filter.surface = raw.surface;
+  }
+  if (present(raw.kind)) {
+    if (!isAuditKind(raw.kind)) {
+      throw new GateError("bad-input", `kind must be one of ${AUDIT_KINDS.join(", ")}`);
+    }
+    filter.kind = raw.kind;
   }
   return present(raw.cursor) ? { filter, cursor: text("cursor", raw.cursor) } : { filter };
 };
@@ -338,6 +349,15 @@ const subjectStateJson = (s: SubjectState<ServedProof>) =>
     recent: s.recent.map(backupJson),
     sizeTrend: [...s.sizeTrend],
     proof: proofSummaryJson(s.proof),
+    jobs: s.jobs.map((j) => ({
+      id: j.id,
+      sourceName: j.sourceName,
+      enabled: j.enabled,
+      schedule: j.schedule,
+      storage: j.storage,
+      retention: j.retention,
+      selection: j.selection,
+    })),
     flags: [...s.flags],
     stale: s.stale,
   }) satisfies DeepReadonly<SubjectStateView>;
@@ -351,6 +371,7 @@ export const backupStateJson = (state: BackupState) =>
           name: s.name,
           kind: s.kind,
           reachable: s.reachable,
+          schedules: s.schedules ?? false,
           lastReadAt: isoOrNull(s.lastReadAt),
           error: s.error,
         }) satisfies DeepReadonly<SourceStateView>,

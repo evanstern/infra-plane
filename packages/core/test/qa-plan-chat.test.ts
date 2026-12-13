@@ -15,7 +15,12 @@ import {
 } from "../src/app/operations/index.js";
 import { planRawChange } from "../src/app/plan-display.js";
 import type { QaEvent } from "../src/app/qa.js";
-import { PLAN_RULE, SYSTEM_PROMPT, TOOL_OUTPUT_RULE } from "../src/app/qa-prompts.js";
+import {
+  CAPABILITIES_RULE,
+  PLAN_RULE,
+  SYSTEM_PROMPT,
+  TOOL_OUTPUT_RULE,
+} from "../src/app/qa-prompts.js";
 import { answerView } from "../src/app/qa-review.js";
 import { isRefusedInChat, NOT_CALLABLE_FROM_CHAT } from "../src/app/qa-tools.js";
 import type { PlanRecord } from "../src/domain/plan.js";
@@ -338,11 +343,13 @@ describe("T006: the prompt rule", () => {
     expect(PLAN_RULE).toMatch(/operator's own decision/);
   });
 
-  it("an answer prompt on a turn with no plan or record call is unchanged", async () => {
+  it("an answer prompt on a turn with no plan or record call adds only the capabilities rule", async () => {
     const t = setupToolTurn({ script: [callsOf({ name: "list_vms", arguments: {} })] });
     await ask(t.h, "which VMs?");
     expect(systemOf(t, "answer")).not.toContain(PLAN_RULE);
-    expect(systemOf(t, "answer")).toBe(`${SYSTEM_PROMPT}\n${TOOL_OUTPUT_RULE}`);
+    expect(systemOf(t, "answer")).toBe(
+      `${SYSTEM_PROMPT}\n${TOOL_OUTPUT_RULE}\n${CAPABILITIES_RULE}`,
+    );
   });
 });
 

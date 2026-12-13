@@ -174,6 +174,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
   ): Promise<boolean> => {
     try {
       await opts.audit.record({
+        kind: "change",
         actor,
         surface: "gateway",
         tool,

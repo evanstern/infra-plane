@@ -177,6 +177,19 @@ describe("backup kinds", () => {
     expect(item.sinceWord).toBe("past the limit");
   });
 
+  it("backup.behind: a VM no enabled job covers is an item with a not-scheduled title (spec 109)", async () => {
+    const st = subjectState(web, [backup("b1", web, ago(HOUR))], [proof("p1", web, ago(DAY))], {
+      unscheduled: true,
+    });
+    expect(st.flags).toEqual(["unscheduled"]);
+    const items = ofKind(await collect(ctxOf({ backups: backupState([st]) })), "backup.behind");
+    expect(items).toHaveLength(1);
+    const [item] = items as [InboxItem];
+    expect(item.pill).toEqual({ family: "Backup flag", state: "unscheduled" });
+    expect(item.title).toContain("not scheduled");
+    expect(item.sinceWord).toBe("not in any job");
+  });
+
   it("backup.behind: size drop alone gives a size-drop pill", async () => {
     const backups = [
       backup("b1", web, ago(4 * HOUR), { sizeBytes: 1000 }),

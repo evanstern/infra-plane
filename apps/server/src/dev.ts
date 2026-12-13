@@ -99,7 +99,9 @@ const main = async (): Promise<void> => {
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),
   });
-  const audit = createAuditService(store, clock);
+  const audit = createAuditService(store, clock, {
+    readWindowSec: config.auditReadWindowSec,
+  });
 
   const vite = await (await loadVite()).createServer({
     root: webRoot,

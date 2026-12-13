@@ -718,6 +718,8 @@ export interface AuditFilter {
   outcome?: string;
   /** `gateway` shows the MCP gateway's entries only (spec 077). */
   surface?: string;
+  /** `change` or `read` (spec 101); entries written before it existed match neither. */
+  kind?: string;
   cursor?: string | null;
 }
 

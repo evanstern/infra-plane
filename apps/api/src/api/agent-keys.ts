@@ -53,6 +53,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
     const { agentKeys, audit } = c.get("services");
     const keys = await agentKeys.list();
     await audit.record({
+      kind: "change",
       actor: operatorActor(c.get("session")),
       surface: "ui",
       tool: "agent_key.list",
@@ -76,6 +77,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
     }
     const refuse = async (reason: string, details?: unknown) => {
       await audit.record({
+        kind: "change",
         actor,
         surface: "ui",
         tool: "agent_key.create",
@@ -120,6 +122,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
         input.tier ?? "read-only",
       );
       await audit.record({
+        kind: "change",
         actor,
         surface: "ui",
         tool: "agent_key.create",
@@ -148,6 +151,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
     const { id } = parseInput(agentKeyIdParamSchema, c.req.param());
     const key = await agentKeys.revoke(id);
     await audit.record({
+      kind: "change",
       actor: operatorActor(c.get("session")),
       surface: "ui",
       tool: "agent_key.revoke",

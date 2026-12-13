@@ -141,7 +141,9 @@ const main = async (): Promise<void> => {
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),
   });
-  const audit = createAuditService(store, clock);
+  const audit = createAuditService(store, clock, {
+    readWindowSec: config.auditReadWindowSec,
+  });
   // Authorization (spec 113): built before the gate, which asks it; the tree it reads is bound
   // below once the inventory, runtime and catalog exist. start() refuses an invalid policy set and
   // seeds owner bindings, so a switch to `cedar` cannot lock the operator out.
