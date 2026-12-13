@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T12:25:44Z'
-updated_date: '2026-12-12T22:11:50Z'
+updated_date: '2026-12-13T03:36:27Z'
 labels:
   - testing
   - ci
@@ -40,6 +40,10 @@ Spec specs/104-no-clock-time-bombs: clock-shift shim, injected clock in stores a
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Unit suite (turbo test --force, 163 tasks) unshifted, +2 h and +3 days: 672 files / 8001 tests pass each. Only real bomb: expiry-tls tls.test.ts (cert days vs Date.now()). Follow-up idea: core gate-iac, gate-network, gate-stack, vm-transcodes, secrets build deadlines from Date.now() (none fail at +3 days).
+
+Dispatch: tier=haiku pinned=haiku served=claude-haiku-5-5
+
+CI on PR 129 hit a leaked Radix HoverCard timer in apps/web/test/reports.test.tsx (window is not defined after teardown); fixed in bb5fd79f. Candidate: qa-conversation.test.tsx ~668 leaves an S1 close timer pending the same way.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
