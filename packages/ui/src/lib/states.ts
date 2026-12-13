@@ -15,6 +15,7 @@ export type Family =
   | "VM lock"
   | "Agent key"
   | "Verification"
+  | "Source check"
   | "Backup flag"
   | "Restore proof"
   | "Check"
@@ -183,6 +184,13 @@ export const STATES: readonly StateEntry[] = [
   entry("Verification", "failed", "CircleX:filled", "danger", "solid"),
   entry("Verification", "unverified", "CircleHelp", "unknown", "pale", { dashed: true }),
   entry("Verification", "pending", "CircleDashed", "neutral", "pale"),
+
+  // The backup source's own integrity check (spec 102), named so it is not read as the restore
+  // result. "not checked" is muted, never warning: a source that never checks is not a fault.
+  entry("Source check", "verified", "CircleCheck:ring", "ok", "mid", { label: "checked" }),
+  entry("Source check", "failed", "CircleX:filled", "danger", "solid", { label: "check failed" }),
+  entry("Source check", "unverified", "CircleHelp", "neutral", "pale", { label: "not checked" }),
+  entry("Source check", "pending", "CircleDashed", "neutral", "pale", { label: "checking" }),
 
   // A restore proof's outcome reads "passed" or "failed", as the proof form and schema do.
   entry("Restore proof", "passed", "CircleCheck:filled", "ok", "mid"),

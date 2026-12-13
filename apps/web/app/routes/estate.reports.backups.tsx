@@ -1,4 +1,5 @@
 import { type BackupStateView, backupStateSchema } from "@infra-plane/contracts";
+import { SourceCheckHead } from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
@@ -179,7 +180,7 @@ function BackupsView({
                   <TableHead>Subject</TableHead>
                   <TableHead>Kind</TableHead>
                   <TableHead>Last backup</TableHead>
-                  <TableHead>Verification</TableHead>
+                  <SourceCheckHead />
                   <TableHead>Size</TableHead>
                   <TableHead>Flags</TableHead>
                   <TableHead>Restore proof</TableHead>
