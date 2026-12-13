@@ -93,6 +93,9 @@ services:
       # Out-of-band control of the demo forge's merge (spec 076: POST /pulls/<number>/merge marks
       # a fake pull request merged and commits its file into the demo checkout).
       - "127.0.0.1:9510:9510"
+      # Out-of-band control of the fake network discovery (spec 129: change a fake device's open
+      # ports so an ignored device returns, make a source fail; see packages/discovery-fake).
+      - "127.0.0.1:9511:9511"
       # Out-of-band control of the fake expiry source (spec 065: advance time, renew an item, set a
       # tunnel; see packages/expiry-fake).
       - "127.0.0.1:9507:9507"
@@ -151,6 +154,11 @@ services:
       # Certificate renewal (spec 111): the demo's expiring wiki certificate has one renewal entry;
       # applying its plan moves the date 90 days out in the fake expiry source. No host is touched.
       IP_CERT_RENEWAL: fake
+      # Network discovery and source-of-truth sync (spec 129): a fake passive source with three
+      # unknown devices (documentation-range addresses), a VM NIC match, a fake NetBox, and one
+      # scan subnet. Nothing probes a network. The control port changes a device's ports.
+      IP_DISCOVERY: fake
+      IP_DISCOVERY_CONTROL_PORT: "9511"
       # Short-lived credentials (spec 115): fake brokers mint an opaque, expiring credential for
       # each apply on the demo VMs and for each pull request, and revoke it afterwards. No
       # hypervisor or forge is called.

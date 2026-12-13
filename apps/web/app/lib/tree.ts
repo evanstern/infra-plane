@@ -4,6 +4,7 @@ import {
   BACKUP_FLAGS,
   type CatalogEntryView,
   type CoverageRow,
+  type DeviceView,
   type EngineSummary,
   type RuntimeHostState,
   type ShareView,
@@ -12,11 +13,21 @@ import {
 } from "@infra-plane/contracts";
 import { findState, type Rung } from "@infra-plane/ui/lib/states";
 import type { Inventory } from "~/lib/api";
+import { DEVICES_ADDRESS, deviceAddress, deviceLabel } from "~/lib/discovery";
 import { type PillSpec, stackAddress, stackFlagPill } from "~/lib/runtime";
 import { isGapCell, serviceAddress } from "~/lib/services";
 import { instanceAddress, SHARES_ADDRESS, shareAddress } from "~/lib/storage";
 
-export type TreeKind = "realm" | "group" | "node" | "vm" | "stack" | "service" | "share" | "engine";
+export type TreeKind =
+  | "realm"
+  | "group"
+  | "node"
+  | "vm"
+  | "stack"
+  | "service"
+  | "share"
+  | "engine"
+  | "device";
 
 /** A state worth a pill on a tree row: a family and a state of the state table. */
 export interface TreeFlag {
@@ -29,7 +40,8 @@ export interface TreeFlag {
     | "Check"
     | "Coverage"
     | "Capacity"
-    | "Engine";
+    | "Engine"
+    | "Device";
   state: string;
   /** The runtime's own word, shown after the table's label (a stack's "unhealthy"). */
   detail?: string;
@@ -256,6 +268,32 @@ function enginesGroup(engines: readonly EngineSummary[]): TreeNode | null {
 }
 
 /**
+ * The "Unadopted" group (spec 129): one row per device discovery found that no known entity accounts
+ * for. Null when there are none, so there is no group. Each row is a device-unknown flag: an action
+ * state, not a failure.
+ */
+function unadoptedGroup(devices: readonly DeviceView[]): TreeNode | null {
+  const unknown = devices.filter((d) => d.state === "unknown");
+  if (unknown.length === 0) return null;
+  const children: TreeNode[] = unknown.map((d) => ({
+    id: `device:${d.key}`,
+    kind: "device" as const,
+    name: deviceLabel(d),
+    to: deviceAddress(d.key),
+    flag: topFlag([{ family: "Device", state: "unknown", declared: true }]),
+    children: [],
+  }));
+  return {
+    id: "group:unadopted",
+    kind: "group",
+    name: "Unadopted",
+    to: DEVICES_ADDRESS,
+    flag: worst(children),
+    children,
+  };
+}
+
+/**
  * Builds the tree from the inventory, the backup subjects, (spec 044) the runtime hosts and (spec
  * 046) the service catalog. Rows keep the inventory's order. A host's stacks sit under the VM it
  * runs on; a host with no VM in the inventory goes in a "Hosts" group at the end of the realm. A
@@ -272,6 +310,7 @@ export function buildEstateTree(
   shares: readonly ShareView[] = [],
   storageInstances: readonly StorageInstanceView[] = [],
   engines: readonly EngineSummary[] = [],
+  devices: readonly DeviceView[] = [],
 ): TreeNode {
   const backupFlags = new Map(subjects.map((s) => [s.subject.key, s.flags]));
   const vmids = new Set(inventory.vms.map((vm) => vm.vmid));
@@ -357,6 +396,8 @@ export function buildEstateTree(
   if (sharesRow) children.push(sharesRow);
   const enginesRow = enginesGroup(engines);
   if (enginesRow) children.push(enginesRow);
+  const unadoptedRow = unadoptedGroup(devices);
+  if (unadoptedRow) children.push(unadoptedRow);
   return {
     id: "realm",
     kind: "realm",

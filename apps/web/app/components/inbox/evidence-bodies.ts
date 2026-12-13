@@ -7,6 +7,7 @@ import type { InboxItem } from "~/lib/api";
 import { AlertGroupBody } from "./alert-group-body";
 import { CheckHistoryBody } from "./check-history-body";
 import { DeployFailedBody } from "./deploy-failed-body";
+import { DeviceUnknownBody } from "./device-unknown-body";
 import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { EngineUnreachableBody } from "./engine-unreachable-body";
@@ -69,3 +70,5 @@ registerEvidenceBody("vm.proposal", VmProposalBody);
 registerEvidenceBody("image.update", ImageUpdateBody);
 // The engine kind of spec 085 says what an unreachable engine means for answers.
 registerEvidenceBody("engine.unreachable", EngineUnreachableBody);
+// The device kind of spec 129 shows what discovery knows about the device, with Adopt and Ignore.
+registerEvidenceBody("device.unknown", DeviceUnknownBody);

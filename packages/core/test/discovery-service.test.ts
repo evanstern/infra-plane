@@ -260,6 +260,7 @@ describe("the Inbox", () => {
     const inbox = createInboxService({
       store: s.store,
       clock: s.clock,
+      hypervisorLabel: "demo",
       backups: { state: () => ({ subjects: [], runs: [], at: null }) } as never,
       inventory: { snapshot: () => ({ vms: [], nodes: [], readAt: null, stale: false }) } as never,
       runs: { waiting: async () => [] } as never,

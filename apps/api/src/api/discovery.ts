@@ -14,7 +14,12 @@
 //
 // With discovery off the lists are empty (`configured: false`) and the writes are 409
 // `unsupported`.
-import { DEVICE_STATES, type DeviceListView, deviceKeySchema } from "@infra-plane/contracts";
+import {
+  DEVICE_STATES,
+  type DeviceListView,
+  deviceKeySchema,
+  FORGET_DAYS_DEFAULT,
+} from "@infra-plane/contracts";
 import { GateError } from "@infra-plane/core";
 import { Hono } from "hono";
 import { allowOf } from "../auth/authorize.js";
@@ -37,7 +42,8 @@ export const discoveryRoutes = (): Hono<ApiEnv> => {
           instances: [],
           subnets: [],
           sourceOfTruth: null,
-          devices: { unknown: 0, adopted: 0, ignored: 0 },
+          counts: { unknown: 0, adopted: 0, ignored: 0 },
+          forgetDays: FORGET_DAYS_DEFAULT,
         });
       }
       return c.json(await discovery.status());

@@ -23,6 +23,8 @@ export const APP_PAGE_PATTERNS: readonly string[] = [
   "/estate/shares/:instance",
   "/estate/shares/:instance/:share",
   "/estate/shares/:instance/:share/:tab",
+  "/estate/devices",
+  "/estate/devices/:key",
   "/estate/engines",
   "/estate/engines/:engine",
   "/estate/engines/:engine/:tab",
