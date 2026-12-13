@@ -49,6 +49,9 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "host-command-run": ["conditionalWrite"],
   // One record per issued credential: ids and times, updated as it is revoked (spec 115).
   credential: ["conditionalWrite"],
+  // A role binding is edited in place; a person record is refreshed at each sign-in (spec 113).
+  "authz-binding": ["conditionalWrite"],
+  "authz-person": ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

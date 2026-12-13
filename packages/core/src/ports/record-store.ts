@@ -47,7 +47,9 @@ export type RecordType =
   | "engine-call"
   | "runbook-run"
   | "host-command-run"
-  | "credential";
+  | "credential"
+  | "authz-binding"
+  | "authz-person";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

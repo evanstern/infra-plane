@@ -8,6 +8,7 @@
 //
 // Each call is audited once by `audited`; a stream open is audited once, never per line. The
 // stream ends when the client disconnects (the adapter's follow is aborted).
+
 import { logQuerySchema, type WorkloadLogEndFrame } from "@infra-plane/contracts";
 import {
   createRuntimeLogs,
@@ -19,11 +20,22 @@ import {
 } from "@infra-plane/core";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { allowOf } from "../auth/authorize.js";
 import type { ApiEnv } from "../env.js";
 import { notFound } from "../errors.js";
 import { audited } from "./audited.js";
 import { parseInput } from "./input.js";
 import { HEARTBEAT_MS } from "./sse.js";
+
+const filterByKey = async <T>(
+  items: readonly T[],
+  keyOf: (t: T) => string,
+  allow: (k: string) => Promise<boolean>,
+): Promise<T[]> => {
+  const out: T[] = [];
+  for (const i of items) if (await allow(keyOf(i))) out.push(i);
+  return out;
+};
 
 export const runtimeRoutes = (): Hono<ApiEnv> => {
   const r = new Hono<ApiEnv>();
@@ -36,7 +48,18 @@ export const runtimeRoutes = (): Hono<ApiEnv> => {
   r.get("/hosts", (c) =>
     audited(c, "runtime.hosts", {}, async () => {
       const runtime = c.get("services").runtime;
-      return c.json((runtime?.hosts() ?? []).map(runtimeHostJson));
+      const hosts = (runtime?.hosts() ?? []).map(runtimeHostJson);
+      // A host is read through the VM it runs on, else as itself; its stacks one by one (spec 113 D9c).
+      const allow = allowOf(c);
+      const visible = [];
+      for (const h of hosts) {
+        const hostKey = h.vmid === null ? `host:${h.name}` : `vm:${h.vmid}`;
+        const stacks = await filterByKey(h.stacks, (s) => `stack:${h.name}/${s.name}`, allow);
+        if (stacks.length > 0 || (await allow(hostKey))) {
+          visible.push((await allow(hostKey)) ? h : { ...h, stacks });
+        }
+      }
+      return c.json(visible);
     }),
   );
 

@@ -26,6 +26,7 @@ import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
+import type { AuthorizationService } from "../authz/service.js";
 import type { BackupSkipService } from "../backups/skip-list.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
@@ -67,6 +68,8 @@ export interface OperationServices {
   readonly store: RecordStorePort;
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
+  /** The authorization service (spec 113); absent in tests that predate it: nothing is checked. */
+  readonly authz?: AuthorizationService;
   readonly clock: () => Date;
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
@@ -418,6 +421,15 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
    */
   readonly settledLink?: (result: O) => { readonly href: string; readonly label: string } | null;
   readonly audit?: OperationAudit<I, O>;
+  /**
+   * Lists only (spec 113 D9c): drops from a result what the caller may not read. `allow` answers
+   * for one entity key; null asks about an item that names no entity. An operation without it that
+   * names no entity is a read of the whole estate and needs an unscoped read.
+   */
+  readonly scopeFilter?: (
+    result: O,
+    allow: (entityKey: string | null) => Promise<boolean>,
+  ) => Promise<O>;
   run(ctx: OperationContext, input: I): Promise<O>;
 }
 

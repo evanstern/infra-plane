@@ -84,6 +84,8 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "backup_skip.not_found": [404, false],
   "backup_skip.invalid": [400, false],
   "plan.warning-not-overridden": [422, false],
+  "authz.denied": [403, false],
+  "authz.last_owner": [409, false],
   "mcp_upstream.conflict": [409, false],
   "mcp_upstream.not_found": [404, false],
   "mcp_upstream.read_only": [409, false],
