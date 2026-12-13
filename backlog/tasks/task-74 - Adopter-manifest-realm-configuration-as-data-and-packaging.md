@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-13T06:25:56Z'
+updated_date: '2026-12-13T06:42:36Z'
 labels:
   - placeholder
   - roadmap
@@ -49,6 +49,9 @@ Operator answers 2026-12-13: manifest replaces the files; YAML (JSON accepted); 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Implementer calls: IP_CATALOG_FILE and IP_PVE_CA_FILE stay variables; JSON Schema field-checks backupSkip/authz only, loaders validate the rest; compose service stays app; new source value env for non-deprecated variables; .env.example keeps compose-level paths.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+CI fix: scripts/check-compose.sh asserted the spec-008 compose contract (IP_HYPERVISOR default); rewritten to spec 125 D6 (manifest mount, secrets only, no non-secret IP_* passthrough).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
