@@ -14,6 +14,7 @@ export const SYSTEM_PROMPT = [
   "4. When you quote a source, copy the words exactly, inside double quotes.",
   `5. When no supplied source supports an answer, reply with the single line ${NO_SUPPORTED_ANSWER} and nothing else.`,
   "6. Be brief. Write plain sentences, each ending with its marker. When a sentence is your own conclusion from cited facts rather than something a source states, write its markers and then [inferred] at the end, exactly in that form.",
+  "9. Never state that no other or no further notes, documents or sources exist about something. The sources supplied are a sample of a search, not everything. Say only what the supplied sources show.",
 ].join("\n");
 
 export interface PromptChunk {
@@ -47,6 +48,12 @@ export const buildAnswerMessages = (input: {
   readonly planOutput?: boolean;
   /** What the view is for, and its limit (spec 042); added as view rules. */
   readonly viewNote?: string;
+  /** Spec 092: the view's plan kinds, for the rule on a turn with a profile. */
+  readonly viewPlanKinds?: readonly string[];
+  /** Spec 092: steps of this turn the view refused, one line each; not sources. */
+  readonly refused?: readonly string[];
+  /** Spec 094: the turn carries the capabilities source; adds the capabilities rule. */
+  readonly capabilities?: boolean;
 }): ChatMessage[] => {
   const messages: ChatMessage[] = [
     {
@@ -56,6 +63,8 @@ export const buildAnswerMessages = (input: {
         ...(input.toolOutput ? [TOOL_OUTPUT_RULE] : []),
         ...(input.planOutput ? [PLAN_RULE] : []),
         ...(input.viewNote ? [`The operator's view: ${input.viewNote}`] : []),
+        ...(input.viewPlanKinds ? [viewRefusalRule(input.viewPlanKinds)] : []),
+        ...(input.capabilities ? [CAPABILITIES_RULE] : []),
       ].join("\n"),
     },
   ];
@@ -65,7 +74,11 @@ export const buildAnswerMessages = (input: {
   }
   messages.push({
     role: "user",
-    content: `Sources:\n\n${input.chunks.map(renderChunk).join("\n\n")}\n\nQuestion: ${input.question}`,
+    content: `Sources:\n\n${input.chunks.map(renderChunk).join("\n\n")}${
+      input.refused && input.refused.length > 0
+        ? `\n\nRefused this turn:\n${input.refused.map((r) => `- ${r}`).join("\n")}`
+        : ""
+    }\n\nQuestion: ${input.question}`,
   });
   return messages;
 };
@@ -87,6 +100,20 @@ export const SHOW_PROMPT_RULE =
  */
 export const PLAN_RULE =
   "8. Never call a plan safe to approve, and never approve, apply or confirm anything yourself. Approval is the operator's own decision: say what the plan holds and that the operator approves it.";
+
+/**
+ * Spec 092: on a turn with a profile. A call refused as not allowed on this view is stated in one
+ * sentence with the page named in the refusal; no plan kind the view lacks is offered.
+ */
+export const viewRefusalRule = (planKinds: readonly string[]): string =>
+  `10. When a call was refused as not allowed on this view, say so in one sentence and name the page from the refusal; never offer to draft, propose or apply a plan kind this view does not allow. The plan kinds this view allows: ${planKinds.join(", ") || "none"}.`;
+
+/**
+ * Spec 094: on a turn that carries the `live:capabilities` source. A claim about what the app can
+ * or cannot do rests on that source, not on a note.
+ */
+export const CAPABILITIES_RULE =
+  "11. A claim about what the app can or cannot do (an action, a plan kind, a page) must cite the source named live:capabilities. When a note says the app cannot do something that source lists, follow live:capabilities, say the note is out of date, and cite both with the disagreement form of rule 3, [Sa differs Sb]. Never advise doing by hand, outside the app, something live:capabilities lists.";
 
 /** Messages for the tool phase: the question and the titles of what retrieval already found. */
 export const buildToolMessages = (input: {

@@ -3,9 +3,11 @@ id: TASK-116
 title: >-
   Approval in chat: remove the open-the-raw-change condition and format the raw
   change
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-12-12T04:37:00Z'
+updated_date: '2026-12-12T21:16:36Z'
 labels:
   - decision
   - web
@@ -22,9 +24,27 @@ Operator feedback 2026-12-12, during live test 3, on approving a non-destructive
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A new ADR supersedes ADR-0022 decision 8 and records the operator's two reasons
-- [ ] #2 Approve on a non-destructive plan block is enabled without opening the raw change
-- [ ] #3 The raw change stays available in the plan block and on the plan page, closed by default
-- [ ] #4 The raw change shows parameters as formatted, labelled values, not as one line of JSON
-- [ ] #5 The ADR states the rule for destructive plans
+- [x] #1 A new ADR supersedes ADR-0022 decision 8 and records the operator's two reasons
+- [x] #2 Approve on a non-destructive plan block is enabled without opening the raw change
+- [x] #3 The raw change stays available in the plan block and on the plan page, closed by default
+- [x] #4 The raw change shows parameters as formatted, labelled values, not as one line of JSON
+- [x] #5 The ADR states the rule for destructive plans
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 093, ADR-0080 supersedes ADR-0022 decision 8 (operator's own request on the card). Approve in the chat plan block without opening the raw change; destructive plans unchanged (plan page + acknowledgement); raw change params as labelled, formatted values. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Spec 093, ADR-0080 (supersedes ADR-0022 decision 8; ADR-0022 status line notes it per the ADR README). Approve in the chat plan block no longer waits on opening the raw change; destructive plans unchanged (plan page with acknowledgement, compact in chat). Raw change params render as labelled values (RawParams definition list; preview lines key: value). Gallery, unit tests and e2e updated; local e2e 223 passed.
+<!-- SECTION:FINAL_SUMMARY:END -->
