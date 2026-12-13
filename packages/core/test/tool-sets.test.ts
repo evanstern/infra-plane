@@ -92,6 +92,8 @@ describe("default agent tool set", () => {
       "postmortem_unfile",
       "backup_skip_set",
       "backup_skip_remove",
+      "set_status_note",
+      "clear_status_note",
       "expiry_windows_set",
       "gateway_upstream_set",
       "gateway_upstream_disable",

@@ -49,6 +49,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "credential",
   "authz-binding",
   "authz-person",
+  "status-note",
   "wiki",
   "discovered-device",
   "network-scan",

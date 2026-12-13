@@ -28,6 +28,11 @@ permit (
 @id("role-viewer")
 permit (principal in ?principal, action == Action::"read", resource in ?resource);
 
+// household (ADR-0126): read the household status page and nothing else. The resource is fixed,
+// so the template has no resource slot; the adapter links it once per binding.
+@id("role-household")
+permit (principal in ?principal, action == Action::"read", resource == Resource::"household-status");
+
 // An agent key never decides a plan and never manages Settings, whatever its role.
 @id("forbid-agent-decides")
 @reason("an agent key cannot approve or reject a plan or manage settings")

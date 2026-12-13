@@ -359,6 +359,47 @@ export function ServiceForm({
         />
       </Field>
 
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">Household status page</legend>
+        <div className="flex items-center gap-2">
+          <input
+            id={id("household-show")}
+            type="checkbox"
+            checked={form.householdShow}
+            onChange={(e) => set("householdShow", e.target.checked)}
+          />
+          <Label htmlFor={id("household-show")}>
+            Show this service on the household status page
+          </Label>
+        </div>
+        <Field
+          id={id("household-name")}
+          label="Name on the status page"
+          error={errors.householdName}
+          hint="A plain name people know it by. Empty uses the display name."
+        >
+          <Input
+            id={id("household-name")}
+            value={form.householdName}
+            onChange={(e) => set("householdName", e.target.value)}
+            aria-invalid={errors.householdName ? true : undefined}
+          />
+        </Field>
+        <Field
+          id={id("household-description")}
+          label="Short description on the status page"
+          error={errors.householdDescription}
+          hint="At most 200 characters, in plain words."
+        >
+          <Input
+            id={id("household-description")}
+            value={form.householdDescription}
+            onChange={(e) => set("householdDescription", e.target.value)}
+            aria-invalid={errors.householdDescription ? true : undefined}
+          />
+        </Field>
+      </fieldset>
+
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={busy}>
           {busy ? "Saving..." : "Save"}

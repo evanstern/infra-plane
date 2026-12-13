@@ -50,6 +50,7 @@ export type RecordType =
   | "credential"
   | "authz-binding"
   | "authz-person"
+  | "status-note"
   | "discovered-device"
   | "network-scan"
   | "wiki";

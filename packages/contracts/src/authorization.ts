@@ -2,7 +2,11 @@
 // caller's own rights. The core's port uses the same constants.
 import { z } from "zod";
 
-export const AUTHZ_ROLES = ["owner", "operator", "viewer"] as const;
+/**
+ * `household` (ADR-0126) is the one role that is not a rung of the ladder: it may read the status
+ * page and nothing else.
+ */
+export const AUTHZ_ROLES = ["owner", "operator", "viewer", "household"] as const;
 export const authzRoleSchema = z.enum(AUTHZ_ROLES);
 export type AuthzRoleView = z.infer<typeof authzRoleSchema>;
 
@@ -104,6 +108,8 @@ export const authzMeSchema = z.object({
   settings: z.boolean(),
   /** True when the person may change anything at all (any operator or owner binding). */
   canChange: z.boolean(),
+  /** True when the person holds the household role and no other: the web app shows only /status. */
+  householdOnly: z.boolean().optional(),
 });
 export type AuthzMe = z.infer<typeof authzMeSchema>;
 

@@ -54,6 +54,7 @@ export const APP_PAGE_PATTERNS: readonly string[] = [
   "/audit",
   "/agent-keys",
   "/design",
+  "/status",
 ];
 
 /** The pages with one fixed segment: what `to` is for when no entity is named. */

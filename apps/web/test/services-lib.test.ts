@@ -146,6 +146,7 @@ describe("the edit form", () => {
         backup: { expected: "subject", subject: "service:shop" },
         notes: "",
         dependsOn: [],
+        household: null,
         expectedVersion: 3,
       },
     });

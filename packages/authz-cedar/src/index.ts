@@ -45,6 +45,8 @@ interface Loaded {
 
 const ENTITY = (type: string, id: string) => ({ type, id });
 const ESTATE = "estate";
+/** The resource of the household status page (ADR-0126); the household role reads it and nothing else. */
+const HOUSEHOLD = "household-status";
 
 const errorText = (e: { message: string; help?: string | null }): string =>
   e.help ? `${e.message} (${e.help})` : e.message;
@@ -95,6 +97,18 @@ const linksFor = (
 }[] => {
   const type =
     b.principal.kind === "user" ? "User" : b.principal.kind === "group" ? "Group" : "AgentKey";
+  if (b.role === "household") {
+    // A fixed resource: one link, and only when the request is about that resource.
+    return chain.has(HOUSEHOLD)
+      ? [
+          {
+            templateId: "role-household",
+            newId: b.id,
+            values: { "?principal": ENTITY(type, b.principal.id) },
+          },
+        ]
+      : [];
+  }
   const scope = b.scope === "all" ? [ESTATE] : b.scope;
   const out: ReturnType<typeof linksFor> = [];
   scope.forEach((key, i) => {
