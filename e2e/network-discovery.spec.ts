@@ -84,7 +84,7 @@ test.describe("network discovery", () => {
     const list = await page.request.get("/api/discovery/devices?state=adopted");
     const key = ((await list.json()) as { devices: { key: string }[] }).devices[0]?.key ?? "";
     await page.goto(`/estate/devices/${key}`);
-    await expect(page.getByRole("link", { name: PRINTER })).toBeVisible();
+    await expect(page.locator("dl").getByRole("link", { name: PRINTER })).toBeVisible();
   });
 
   test("ignore the camera: it leaves the Inbox, and returns when its ports change", async ({
