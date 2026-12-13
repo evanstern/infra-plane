@@ -1,22 +1,32 @@
 // The fake adapter (ADR-0100): scripted decisions for tests. By default it allows everything an agent
 // key may do and remembers the requests it saw.
-import type {
-  AuthorizationPort,
-  AuthzDecision,
-  AuthzRequest,
-  AuthzValidation,
+import {
+  type AuthorizationPort,
+  type AuthzDecision,
+  type AuthzRequest,
+  type AuthzValidation,
+  HOUSEHOLD_RESOURCE,
 } from "../../ports/authorization.js";
 
 export interface FakeAuthorization extends AuthorizationPort {
   readonly requests: AuthzRequest[];
 }
 
+/** True for a person whose every binding is the household role (ADR-0126). */
+const householdOnly = (r: AuthzRequest): boolean =>
+  r.bindings.length > 0 && r.bindings.every((b) => b.role === "household");
+
 export const createFakeAuthorization = (
-  rule: (request: AuthzRequest) => AuthzDecision | "allow" | "deny" = (r) =>
-    r.principal.kind === "agent" &&
-    (r.action === "plan.approve" || r.action === "plan.reject" || r.action === "settings.manage")
+  rule: (request: AuthzRequest) => AuthzDecision | "allow" | "deny" = (r) => {
+    // A household person may read the status page and nothing else.
+    if (householdOnly(r)) {
+      return r.action === "read" && r.resource.key === HOUSEHOLD_RESOURCE ? "allow" : "deny";
+    }
+    return r.principal.kind === "agent" &&
+      (r.action === "plan.approve" || r.action === "plan.reject" || r.action === "settings.manage")
       ? "deny"
-      : "allow",
+      : "allow";
+  },
   validation: AuthzValidation = { ok: true, errors: [] },
 ): FakeAuthorization => {
   const requests: AuthzRequest[] = [];

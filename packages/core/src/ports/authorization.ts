@@ -14,6 +14,8 @@ export type AuthzTier = (typeof AUTHZ_TIERS)[number];
 export const ESTATE_RESOURCE = "estate";
 /** The resource of Settings and access management. */
 export const SETTINGS_RESOURCE = "settings";
+/** The resource of the household status page (ADR-0126): the one thing a household role may read. */
+export const HOUSEHOLD_RESOURCE = "household-status";
 
 export type AuthzPrincipal =
   | { readonly kind: "user"; readonly id: string; readonly groups: readonly string[] }

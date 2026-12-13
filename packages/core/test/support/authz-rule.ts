@@ -45,12 +45,14 @@ export const roleRule = (req: AuthzRequest): AuthzDecision => {
   }
   const chain = new Set(["estate", resource.key, ...resource.ancestors]);
   for (const b of req.bindings) {
-    const covers = b.scope === "all" || b.scope.some((k) => chain.has(k));
+    const covers = b.role === "household" || b.scope === "all" || b.scope.some((k) => chain.has(k));
     if (!covers) continue;
     const ok =
       b.role === "owner" ||
       (b.role === "operator" && OPERATOR_ACTIONS.has(action)) ||
-      (b.role === "viewer" && action === "read");
+      (b.role === "viewer" && action === "read") ||
+      // The household role reads the one status page and nothing else (ADR-0126).
+      (b.role === "household" && action === "read" && resource.key === "household-status");
     if (ok) return { decision: "allow", policyIds: [b.id], reason: "allowed" };
   }
   return { decision: "deny", policyIds: [], reason: "" };

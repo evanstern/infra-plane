@@ -29,6 +29,7 @@ import {
   hostAccessReset,
   hostAccessSet,
 } from "./host-access.js";
+import { clearStatusNote, setStatusNote } from "./household.js";
 import { getHostHousekeeping } from "./housekeeping.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
@@ -169,6 +170,8 @@ export const operationRegistry = createRegistry([
   backupSkipList,
   backupSkipSet,
   backupSkipRemove,
+  setStatusNote,
+  clearStatusNote,
   listExpiry,
   listCertRenewals,
   expirySetWindows,
