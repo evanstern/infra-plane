@@ -51,7 +51,7 @@ describe("GET /api/assist/profiles/:id (AC #1)", () => {
     expect(inbox.tools.find((t) => t.id === "inbox_snooze")?.effect).toBe("record");
     expect(vm.tools.map((t) => t.id)).not.toContain("inbox_snooze");
     expect(vm.planKinds).toContain("vm.reboot");
-    expect(inbox.planKinds).toEqual(["vm.backup"]);
+    expect(inbox.planKinds).toEqual(["vm.backup", "cert.renew"]);
     expect(inbox.limit).toBe(15);
     expect(inbox.count).toBe(inbox.tools.length);
     expect(inbox.tools.map((t) => t.id)).not.toEqual(vm.tools.map((t) => t.id));

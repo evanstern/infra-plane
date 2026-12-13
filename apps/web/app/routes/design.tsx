@@ -212,6 +212,7 @@ function BackupDemo() {
             "restore-failed",
             "verification-failed",
             "overdue",
+            "unscheduled",
             "size-drop",
             "unproven",
             "proof-stale",
@@ -813,6 +814,26 @@ function PlanInChatDemo() {
         onApprove={() => undefined}
         onReject={() => undefined}
       />
+      <PlanBlock
+        plan={{
+          ...chatPlanFull,
+          planId: "plan-demo-0043",
+          rawChange: {
+            action: "snapshot.create",
+            params: { name: "before-change", keepMemory: false, note: null },
+            steps: [
+              {
+                index: 0,
+                kind: "snapshot.create",
+                params: { name: "before-change", disks: ["scsi0", "scsi1"] },
+              },
+            ],
+          },
+        }}
+        nowMs={NOW}
+        onApprove={() => undefined}
+        onReject={() => undefined}
+      />
       <PlanRow plan={chatPlanRow} />
       <PlanBlockCompact plan={chatPlanCompact} />
     </div>
@@ -1344,7 +1365,7 @@ export default function DesignPage() {
         <Section
           id="plan-in-chat"
           title="Plan in chat"
-          lede="A plan the assistant proposed. The first plan of a turn is the plan block: the plan card in one column, the raw change collapsed to its first lines, Approve disabled with its reason in text until the raw change is opened. A further plan is one row that opens in place. A destructive plan is compact: the amber band, the first loss line, and a link, with no approve control."
+          lede="A plan the assistant proposed. The first plan of a turn is the plan block: the plan card in one column, the raw change collapsed to its first lines as key: value, and Approve enabled without opening it (ADR-0080). A further plan is one row that opens in place. A destructive plan is compact: the amber band, the first loss line, and a link, with no approve control."
         >
           <PlanInChatDemo />
         </Section>

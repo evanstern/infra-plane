@@ -72,6 +72,7 @@ const answerCase = (over: Partial<GoldenCase> = {}): GoldenCase => ({
   expect: "answer",
   mustCite: [],
   mustContain: [],
+  mustNotContain: [],
   tags: [],
   ...over,
 });
@@ -239,6 +240,23 @@ describe("latency", () => {
     expect(t.answerLatency).toEqual({ meanMs: 21, maxMs: 31 });
     expect(t.judgeLatency).toEqual({ meanMs: 6, maxMs: 8 });
     expect(scoreTotals([c]).answerLatency).toBeNull();
+  });
+});
+
+describe("forbidden phrases", () => {
+  it("fails an answer holding a mustNotContain phrase, ignoring case, and names it", () => {
+    const rec = answer([{ handle: "S1", item: "a", level3: "supported" }]);
+    const s = scoreCase(answerCase({ mustNotContain: ["NIGHTLY", "no other note"] }), rec);
+    expect(s.phrasesForbidden).toEqual(["NIGHTLY"]);
+    expect(s.failures).toEqual(["forbidden-phrase"]);
+    expect(s.passed).toBe(false);
+  });
+
+  it("passes when none of the phrases appears", () => {
+    const rec = answer([{ handle: "S1", item: "a", level3: "supported" }]);
+    const s = scoreCase(answerCase({ mustNotContain: ["no other note"] }), rec);
+    expect(s.phrasesForbidden).toEqual([]);
+    expect(s.passed).toBe(true);
   });
 });
 

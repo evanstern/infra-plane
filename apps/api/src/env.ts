@@ -8,12 +8,14 @@ import type {
   AgentRuntimeService,
   AlertService,
   AuditService,
+  AuthorizationService,
   BackupService,
   BackupSkipService,
   CatalogService,
   ConsoleSessions,
   ContextEngineService,
   CoverageService,
+  CredentialService,
   DependencyService,
   DeployService,
   DetectorService,
@@ -26,6 +28,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HousekeepingService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -71,6 +74,8 @@ export interface ApiServices {
   readonly identity: IdentityPort;
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
+  /** Who may do what (spec 113); absent in tests that predate it: nothing is checked. */
+  readonly authz?: AuthorizationService;
   readonly clock: () => Date;
   readonly sessions: SessionManager;
   readonly agentKeys: AgentKeyService;
@@ -87,6 +92,8 @@ export interface ApiServices {
   readonly logs?: LogService;
   /** The storage service; absent when no storage is configured (spec 060). */
   readonly storage?: StorageService;
+  /** The host housekeeping service; absent when `IP_HOUSEKEEPING` is unset (spec 110). */
+  readonly housekeeping?: HousekeepingService;
   /** The context engines (spec 082); absent when none is configured: the list is empty. */
   readonly engines?: ContextEngineService;
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
@@ -119,6 +126,8 @@ export interface ApiServices {
   readonly reconciler?: Reconciler;
   /** The secret inventory; absent when no secret source is configured (spec 057). */
   readonly secrets?: SecretsService;
+  /** The credential broker: adapters and recent credential ids (spec 115). Names and ids only. */
+  readonly credentials?: CredentialService;
   /** Deploy records and the runner per stack; absent when no deploy runner is configured (spec 058). */
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records; absent when no instance is configured (spec 074). */

@@ -7,7 +7,9 @@ import {
   DropdownMenuTrigger,
 } from "@infra-plane/ui/components/ui/dropdown-menu";
 import { ChevronDown, User } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { getAuthzMe } from "~/lib/api";
 import { userMenuEntries } from "~/lib/user-menu";
 
 /**
@@ -16,6 +18,22 @@ import { userMenuEntries } from "~/lib/user-menu";
  * to an icon; the accessible name stays.
  */
 export function UserMenu({ displayName, csrf }: { displayName: string; csrf: string | null }) {
+  // Settings and Agent keys are for owners (ADR-0100 D6): the links go for everyone else. When the
+  // question cannot be answered the links stay; the server refuses what the person may not do.
+  const [owner, setOwner] = useState(true);
+  useEffect(() => {
+    let live = true;
+    getAuthzMe().then(
+      (me) => live && setOwner(me.settings),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const entries = userMenuEntries().filter(
+    (e) => owner || (e.id !== "settings" && e.id !== "agent-keys"),
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -34,7 +52,7 @@ export function UserMenu({ displayName, csrf }: { displayName: string; csrf: str
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {userMenuEntries().map((entry) => (
+        {entries.map((entry) => (
           <DropdownMenuItem key={entry.id} asChild>
             <Link to={entry.to}>{entry.label}</Link>
           </DropdownMenuItem>

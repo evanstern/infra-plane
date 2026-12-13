@@ -42,6 +42,36 @@ describe("Backups page", () => {
     expect(FakeEventSource.last?.url).toBe("/api/backups/events");
   });
 
+  it("shows the schedule of a covered VM and Not scheduled for the one no job covers (spec 109)", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    render(
+      <MemoryRouter>
+        <BackupsPage loaderData={backupState} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("columnheader", { name: "Schedule" })).toBeTruthy();
+    const row = (key: string) => document.querySelector(`[data-subject="${key}"]`);
+    const covered = row("vm:9001");
+    expect(covered?.querySelector("[data-slot=backup-schedule]")?.textContent).toContain(
+      "demo-nightly",
+    );
+    expect(covered?.querySelector("[data-slot=backup-schedule]")?.textContent).toContain("02:00");
+    expect(row("vm:9004")?.textContent).toContain("Not scheduled");
+    expect(screen.queryByTestId("schedules-unknown")).toBeNull();
+  });
+
+  it("says schedules are not known when no source reports jobs (spec 109)", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const sources = backupState.sources.map((s) => ({ ...s, schedules: false }));
+    render(
+      <MemoryRouter>
+        <BackupsPage loaderData={{ ...backupState, sources }} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("columnheader", { name: "Schedule" })).toBeNull();
+    expect(screen.getByTestId("schedules-unknown").textContent).toContain("not known");
+  });
+
   it("replaces the state on a valid change event and ignores a malformed one", async () => {
     vi.stubGlobal("EventSource", FakeEventSource);
     render(
@@ -87,6 +117,34 @@ describe("Backup subject page", () => {
     );
     return render(<RouterProvider router={router} />);
   };
+
+  it("shows the covering jobs on the subject page (spec 109)", async () => {
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok-1" }),
+          children: [
+            {
+              path: "estate/reports/backups/:key",
+              element: (
+                <BackupSubjectPage
+                  loaderData={{ key: "vm:9001", detail, canBackUp: false, missing: false }}
+                />
+              ),
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("heading", { name: "Schedule" });
+    expect(document.querySelector("[data-slot=backup-jobs]")?.textContent).toContain(
+      "keep-daily=7, keep-weekly=4",
+    );
+  });
 
   it("words proof outcomes in the table as passed or failed (T049)", async () => {
     const proof = (outcome: "passed" | "failed", id: string) => ({

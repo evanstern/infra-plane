@@ -28,6 +28,8 @@ export interface FakeForgeChange extends ForgeChangePort {
   putFile(repo: string, ref: string, path: string, content: string): void;
   /** Every pull request opened, oldest first. */
   readonly pullRequests: () => readonly FakeOpenedPullRequest[];
+  /** The id of the credential each pull request was opened with (spec 115), or null; oldest first. */
+  readonly credentialIds: () => readonly (string | null)[];
   /** true: every call throws Unreachable. */
   setDown(down: boolean): void;
 }
@@ -64,6 +66,7 @@ export const createFakeForgeChange = (options: FakeForgeChangeOptions = {}): Fak
   for (const f of options.files ?? []) files.set(key(f.repo, main, f.path), f.content);
   const branches = new Map<string, Set<string>>();
   const prs: FakeOpenedPullRequest[] = [];
+  const credentialIds: (string | null)[] = [];
   let down = false;
 
   const branchesOf = (repo: string): Set<string> => {
@@ -82,6 +85,7 @@ export const createFakeForgeChange = (options: FakeForgeChangeOptions = {}): Fak
   return {
     name: "forge-fake",
     pullRequests: () => prs.map((p) => ({ ...p })),
+    credentialIds: () => [...credentialIds],
     putFile(repo, ref, path, content) {
       branchesOf(repo).add(ref);
       files.set(key(repo, ref, path), content);
@@ -93,7 +97,7 @@ export const createFakeForgeChange = (options: FakeForgeChangeOptions = {}): Fak
       up();
       return files.get(key(repo, ref, path)) ?? null;
     },
-    async openPullRequest(req): Promise<OpenedPullRequest> {
+    async openPullRequest(req, _deadline, wopts): Promise<OpenedPullRequest> {
       up();
       if (!known(req.repo)) throw new PortError("NotFound", "no such repository");
       const have = branchesOf(req.repo);
@@ -113,6 +117,7 @@ export const createFakeForgeChange = (options: FakeForgeChangeOptions = {}): Fak
       }
       const number = prs.filter((p) => p.repo === req.repo).length + 1;
       const url = `${FAKE_CHANGE_URL}/${req.repo}/pull/${number}`;
+      credentialIds.push(wopts?.credential?.id ?? null);
       prs.push({
         ...req,
         files: req.files.map((f) => ({ ...f })),

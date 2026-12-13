@@ -56,6 +56,9 @@
       "path": "packages/metrics-beszel"
     },
     {
+      "path": "packages/metrics-hypervisor"
+    },
+    {
       "path": "packages/health-gatus"
     },
     {
@@ -125,6 +128,12 @@
       "path": "packages/drill-proxmox"
     },
     {
+      "path": "packages/broker-proxmox"
+    },
+    {
+      "path": "packages/broker-github-app"
+    },
+    {
       "path": "packages/host-fake"
     },
     {
@@ -141,6 +150,9 @@
     },
     {
       "path": "packages/identity-fake"
+    },
+    {
+      "path": "packages/authz-cedar"
     },
     {
       "path": "packages/llm-openai"

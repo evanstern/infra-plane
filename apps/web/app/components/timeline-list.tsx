@@ -13,6 +13,7 @@ import {
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
+import { formatTimeFixed, useTimeFormat } from "@infra-plane/ui/lib/format";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { listTimeline } from "~/lib/api";
@@ -26,6 +27,9 @@ import {
   type WindowId,
 } from "~/lib/timeline-filters";
 import { useUiIntentHandlers } from "~/lib/ui-intents";
+
+/** How long the search field waits after the last key before it searches (spec 099 D6). */
+export const SEARCH_DEBOUNCE_MS = 400;
 
 /**
  * The change timeline: filters in the address, rows newest first, "Load older" at the end.
@@ -46,9 +50,12 @@ export function TimelineList({
   const filters = filtersFromParams(params);
   const [entityText, setEntityText] = useState(filters.entity);
   const [actorText, setActorText] = useState(filters.actor);
+  const [qText, setQText] = useState(filters.q);
+  const timeFormat = useTimeFormat();
   const [events, setEvents] = useState(initial?.events ?? []);
   const [cursor, setCursor] = useState(initial?.nextCursor ?? null);
   const [unreachable, setUnreachable] = useState(initial?.unreachable ?? []);
+  const [searchedTo, setSearchedTo] = useState(initial?.searchedTo ?? null);
   const [busy, setBusy] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
 
@@ -56,15 +63,34 @@ export function TimelineList({
     setEvents(initial?.events ?? []);
     setCursor(initial?.nextCursor ?? null);
     setUnreachable(initial?.unreachable ?? []);
+    setSearchedTo(initial?.searchedTo ?? null);
     setMoreError(null);
   }, [initial]);
   useEffect(() => {
     setEntityText(filters.entity);
     setActorText(filters.actor);
-  }, [filters.entity, filters.actor]);
+    setQText(filters.q);
+  }, [filters.entity, filters.actor, filters.q]);
 
-  const apply = (next: TimelineFilters) => setParams(filtersToParams(next));
-  const set = (patch: Partial<TimelineFilters>) => apply({ ...filters, ...patch });
+  // The filters last asked for. The address updates only after the page's data loads, so a second
+  // change made before then must build on the first, not on the address it has yet to replace.
+  const asked = useRef({ address: params.toString(), filters });
+  if (asked.current.address !== params.toString()) {
+    asked.current = { address: params.toString(), filters };
+  }
+  const apply = (next: TimelineFilters) => {
+    asked.current = { ...asked.current, filters: next };
+    setParams(filtersToParams(next));
+  };
+  const set = (patch: Partial<TimelineFilters>) => apply({ ...asked.current.filters, ...patch });
+  // The search runs a moment after the last key; Enter or Apply runs it at once.
+  const setRef = useRef(set);
+  setRef.current = set;
+  useEffect(() => {
+    if (qText.trim() === filters.q) return;
+    const t = setTimeout(() => setRef.current({ q: qText.trim() }), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [qText, filters.q]);
   const toggleKind = (k: TimelineKind) =>
     set({
       kinds: filters.kinds.includes(k)
@@ -90,6 +116,8 @@ export function TimelineList({
           next = { ...before, entity: text };
         } else if (field === "actor") {
           next = { ...before, actor: text };
+        } else if (field === "q") {
+          next = { ...before, q: text };
         } else if (field === "kind") {
           if (!(TIMELINE_KINDS as readonly string[]).includes(text)) {
             return { refused: `"${text}" is not a kind of change.` };
@@ -100,7 +128,9 @@ export function TimelineList({
           if (!w) return { refused: `"${text}" is not a time window.` };
           next = { ...before, from: "", to: "", window: w.id };
         } else {
-          return { refused: "the Timeline filters by entity, actor, kind or window." };
+          return {
+            refused: "the Timeline filters by entity, actor, kind, window or search text (q).",
+          };
         }
         apply(next);
         return {
@@ -134,6 +164,7 @@ export function TimelineList({
       setEvents((prev) => [...prev, ...next.events]);
       setCursor(next.nextCursor);
       setUnreachable((prev) => [...new Set([...prev, ...next.unreachable])]);
+      setSearchedTo(next.searchedTo ?? null);
     } catch (e) {
       setMoreError(e instanceof Error ? e.message : "Unexpected error");
     } finally {
@@ -150,7 +181,7 @@ export function TimelineList({
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          set({ entity: entityText.trim(), actor: actorText.trim() });
+          set({ entity: entityText.trim(), actor: actorText.trim(), q: qText.trim() });
         }}
       >
         <div className="space-y-1.5">
@@ -183,6 +214,17 @@ export function TimelineList({
             />
           </div>
         )}
+        <div className="space-y-1.5">
+          <Label htmlFor="tl-q">Search</Label>
+          <Input
+            id="tl-q"
+            type="search"
+            className="w-56"
+            placeholder="Name, entity or parameter"
+            value={qText}
+            onChange={(e) => setQText(e.target.value)}
+          />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="tl-actor">Actor</Label>
           <Input
@@ -228,7 +270,11 @@ export function TimelineList({
 
       {initial === null ? null : events.length === 0 ? (
         <div className="space-y-2">
-          <p className="text-sm text-fg-muted">No changes in this window.</p>
+          <p className="text-sm text-fg-muted">
+            {filters.q
+              ? `No changes match "${filters.q}" in this window.`
+              : "No changes in this window."}
+          </p>
           {widerWindow ? (
             <Button
               type="button"
@@ -283,9 +329,14 @@ export function TimelineList({
           {moreError}
         </p>
       ) : null}
+      {cursor && filters.q && searchedTo ? (
+        <p data-slot="searched-back" className="text-sm text-fg-muted">
+          Searched back to {formatTimeFixed(searchedTo, timeFormat)}.
+        </p>
+      ) : null}
       {cursor ? (
         <Button type="button" variant="outline" disabled={busy} onClick={() => void loadOlder()}>
-          Load older
+          {filters.q ? "Search further" : "Load older"}
         </Button>
       ) : null}
     </div>

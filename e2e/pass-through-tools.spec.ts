@@ -49,6 +49,7 @@ async function createKey(
   await page.getByLabel("Name", { exact: true }).fill(name);
   if (upstreams) await page.getByLabel("MCP servers (optional)").fill(upstreams);
   if (ext) await page.getByLabel("Pass-through tools (optional)").fill(ext);
+  await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
   await page.getByRole("button", { name: "Create key" }).click();
   await expect(page.getByText(`Key created: ${name}`)).toBeVisible();
   const key = (await page.locator("code").first().textContent())?.trim() ?? "";
@@ -145,6 +146,10 @@ test.describe("pass-through MCP tools", () => {
     await expect(block).toBeVisible();
     await expect(block).toContainText("restart_thing");
     expect(await toolCalls("restart_thing")).toBe(0);
+    // Approve is enabled without opening the raw change (ADR-0080); opening it shows labelled params.
+    await expect(block.getByRole("button", { name: "Approve" })).toBeEnabled();
+    await block.getByText("The raw change", { exact: true }).click();
+    await expect(block.locator("[data-slot=raw-params] dt").first()).toBeVisible();
 
     const plans = await pendingExtPlans(page);
     expect(plans.length).toBe(before + 1);

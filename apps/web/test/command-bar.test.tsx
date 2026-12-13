@@ -89,6 +89,8 @@ function setup(path = "/estate") {
           { path: "estate/reports/backups", element: <p>Backups report</p> },
           { path: "estate/reports/drift", element: <p>Drift report</p> },
           { path: "ask", element: <p>Ask page</p> },
+          { path: "agents", element: <p>Agents page</p> },
+          { path: "agents/reports/:id", element: <p>Digest page</p> },
           {
             path: "estate/vms/:vmid",
             loader: () => ({ vm, stale: false, canBackUp: true, tabs: ["overview", "snapshots"] }),
@@ -197,6 +199,17 @@ describe("Go to (D1, D4)", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("lists demo-web under Go to for 'Jump to vm-9001' and Enter opens it (spec 095)", async () => {
+    const { router } = setup("/inbox");
+    await openWithKeys();
+    await userEvent.click(box());
+    await userEvent.paste("Jump to vm-9001");
+    const first = within(screen.getByRole("listbox")).getAllByRole("option")[0];
+    expect(first?.textContent).toContain("demo-web");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/estate/vms/9001"));
+  });
+
   it("finds the Backups report under Reports and opens it", async () => {
     const { router } = setup("/inbox");
     await openWithKeys();
@@ -204,6 +217,64 @@ describe("Go to (D1, D4)", () => {
     expect(screen.getByText("Reports")).toBeTruthy();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/estate/reports/backups"));
+  });
+
+  it("lists Schedules and New schedule for schedule and opens the form link (spec 100)", async () => {
+    const { router } = setup("/inbox");
+    await openWithKeys();
+    await userEvent.keyboard("schedule");
+    expect(screen.getByRole("option", { name: /^Schedules/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("option", { name: /^New schedule/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/agents"));
+    expect(router.state.location.search).toBe("?new=schedule");
+  });
+
+  it("opens the latest digest for digest, else the Reports section (spec 100)", async () => {
+    fetchSpy.mockImplementation((input: unknown) =>
+      String(input) === "/api/agents/reports"
+        ? Promise.resolve(
+            Response.json({
+              reports: [
+                {
+                  id: "urn:infra-plane:agent-report:r2",
+                  kind: "weekly-digest",
+                  period: {
+                    start: "2026-12-04T07:00:00.000Z",
+                    end: "2026-12-11T07:00:00.000Z",
+                    timeZone: "UTC",
+                  },
+                  counts: [],
+                  model: null,
+                  note: null,
+                  createdAt: "2026-12-11T07:00:05.000Z",
+                },
+              ],
+              nextCursor: null,
+            }),
+          )
+        : Promise.reject(new Error("no network in this test")),
+    );
+    const { router } = setup("/inbox");
+    await openWithKeys();
+    await userEvent.keyboard("digest");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: /^Weekly digest/ })).toBeTruthy(),
+    );
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/agents/reports/${encodeURIComponent("urn:infra-plane:agent-report:r2")}`,
+      ),
+    );
+  });
+
+  it("opens the Reports section for digest when no report exists (spec 100)", async () => {
+    const { router } = setup("/inbox");
+    await openWithKeys();
+    await userEvent.keyboard("digest");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/agents"));
+    expect(router.state.location.hash).toBe("#reports");
   });
 
   it("finds the Drift report under Reports and opens it (spec 056)", async () => {

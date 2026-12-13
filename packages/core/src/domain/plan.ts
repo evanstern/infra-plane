@@ -11,12 +11,15 @@ import {
   type BackupEstimateView,
   type BackupPlanDisks,
   type BlastRadiusView,
+  type CertRenewalPlanTarget,
   type DeployPreview,
   type DrillPlanTarget,
   type ErrorCode,
   type ExtPlanTarget,
+  type HostCommandPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
+  type NodePlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
   type PlanOutcome,
@@ -30,10 +33,13 @@ import type { Actor } from "./audit.js";
 import type { PlanFingerprint } from "./fingerprint.js";
 
 export {
+  type CertRenewalPlanTarget,
   type DrillPlanTarget,
   type ExtPlanTarget,
+  type HostCommandPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
+  type NodePlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
   type PlanOutcome,
@@ -94,7 +100,10 @@ export type PlanTarget =
   | StackPlanTarget
   | NetworkPlanTarget
   | IacPlanTarget
-  | ExtPlanTarget;
+  | ExtPlanTarget
+  | HostCommandPlanTarget
+  | NodePlanTarget
+  | CertRenewalPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
@@ -102,7 +111,12 @@ export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind ===
 export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
 export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind === "network";
 export const isIacTarget = (t: PlanTarget): t is IacPlanTarget => t.kind === "iac";
+export const isNodeTarget = (t: PlanTarget): t is NodePlanTarget => t.kind === "node";
 export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
+export const isCertRenewalTarget = (t: PlanTarget): t is CertRenewalPlanTarget =>
+  t.kind === "cert-renewal";
+export const isHostCommandTarget = (t: PlanTarget): t is HostCommandPlanTarget =>
+  t.kind === "host-command";
 
 /** The name a plan's target goes by: a VM's name, a workload's, a drill target's or `<stack>`. */
 export const planTargetName = (t: PlanTarget): string =>
@@ -198,6 +212,8 @@ export type GateErrorCode = Extract<
   | "backup_skip.not_found"
   | "backup_skip.invalid"
   | "plan.warning-not-overridden"
+  | "authz.denied"
+  | "authz.last_owner"
   | "expiry.conflict"
   | "expiry.invalid"
   | "expiry.not_configured"

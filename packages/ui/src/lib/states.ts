@@ -78,6 +78,7 @@ export type IconKey =
   | "ShieldX"
   | "ShieldQuestion"
   | "TrendingDown"
+  | "CalendarX"
   | "Activity"
   | "BellOff"
   | "SquareX"
@@ -203,6 +204,7 @@ export const STATES: readonly StateEntry[] = [
     label: "verification failed",
   }),
   entry("Backup flag", "overdue", "Clock", "info", "mid"),
+  entry("Backup flag", "unscheduled", "CalendarX", "info", "mid", { label: "Not scheduled" }),
   entry("Backup flag", "size-drop", "TrendingDown", "info", "mid", { label: "size drop" }),
   entry("Backup flag", "unproven", "ShieldQuestion", "violet", "pale"),
   entry("Backup flag", "proof-stale", "History", "stale", "pale", { label: "proof stale" }),

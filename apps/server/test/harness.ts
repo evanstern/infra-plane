@@ -35,6 +35,7 @@ import {
   type GatewayService,
   type HealthService,
   type HostFactsPort,
+  type HousekeepingService,
   type IdentityPort,
   type InventoryService,
   type LogService,
@@ -58,11 +59,14 @@ import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { buildBackupSkip, createApp } from "../src/app.js";
+import { buildAuthorization } from "../src/authz-wiring.js";
 import { loadConfig } from "../src/config.js";
+import { type BuiltCredentials, buildCredentials } from "../src/credentials-wiring.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
 import { buildDesiredPorts } from "../src/drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
+import { buildHostCommand } from "../src/host-wiring.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import { buildDriftChecks } from "../src/iac-wiring.js";
 import { buildImageUpdatesWiring } from "../src/image-updates-wiring.js";
@@ -109,7 +113,11 @@ export interface Harness {
   /** The audit service and console sessions the app serves (spec 062), for the websocket tests. */
   readonly audit: ReturnType<typeof createAuditService>;
   readonly consoleSessions: ConsoleSessions;
+  /** The authorization service the app serves (`legacy` unless IP_AUTHZ=cedar was configured). */
+  readonly authz: import("@infra-plane/core").AuthorizationService;
   readonly clock: () => Date;
+  /** The credential broker built from the config (spec 115); its fakes are set under `IP_BROKER_*=fake`. */
+  readonly credentials: BuiltCredentials;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -124,6 +132,11 @@ export const startHarness = async (
   opts: {
     web?: WebOptions | false;
     hypervisor?: FakeHypervisor;
+    /**
+     * Seconds a repeated successful read is not audited again (spec 101). Defaults to 0 here so
+     * the many tests that assert on each read's row keep seeing one; production defaults to 600.
+     */
+    auditReadWindowSec?: number;
     qa?: QaPorts;
     /** An archive root to add as a second backup source. */
     archiveDir?: string;
@@ -136,6 +149,8 @@ export const startHarness = async (
     logs?: LogService;
     /** The storage service (spec 060); absent means the feature is off (routes answer 404). */
     storage?: StorageService;
+    /** The host housekeeping service (spec 110); absent means the feature is off (routes answer 404). */
+    housekeeping?: HousekeepingService;
     /**
      * The alert and detector services (spec 059), built over the harness's store and clock;
      * absent means the feature is off and every alert route answers 404.
@@ -152,6 +167,13 @@ export const startHarness = async (
     hostEnv?: Readonly<Record<string, string | undefined>>;
     /** Hosts-file entries host access treats as the baseline (spec 064); default: none. */
     hostFileTargets?: readonly import("@infra-plane/core").HostAccessFileTarget[];
+    /**
+     * A host-command port (spec 119); absent, `IP_RUNBOOK_COMMANDS=fake` in `configEnv` builds the
+     * demo's, and otherwise host commands are off.
+     */
+    hostCommandPort?: import("@infra-plane/core").HostCommandPort;
+    /** A certificate renewal port (spec 111); with `expirySources` it turns on `cert.renew` plans. */
+    certRenewalPort?: import("@infra-plane/core").CertRenewalPort;
     /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -234,7 +256,9 @@ export const startHarness = async (
 
   let offset = 0;
   const clock = () => new Date(Date.now() + offset);
-  const audit = createAuditService(store, clock);
+  const audit = createAuditService(store, clock, {
+    readWindowSec: opts.auditReadWindowSec ?? 0,
+  });
 
   const hypervisor = opts.hypervisor ?? createFakeHypervisor();
   const inventory = createInventoryService(hypervisor, { clock });
@@ -315,17 +339,38 @@ export const startHarness = async (
   const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
   // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
   const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
+  // Authorization (spec 113): built over the harness store; the Cedar engine only when asked for.
+  const authzBuilt = buildAuthorization(config, { store, audit, clock });
+  authzBuilt.bind({ inventory, runtime: opts.runtime ?? null, catalog: () => opts.catalog });
+  await authzBuilt.start();
+  const authz = authzBuilt.service;
+  const hostCommand = opts.hostCommandPort ?? buildHostCommand(config, { clock });
+  const expiry = opts.expirySources
+    ? createExpiryService({
+        store,
+        clock,
+        sources: opts.expirySources,
+        ...(opts.certRenewalPort
+          ? { renewableItems: () => opts.certRenewalPort?.targets().map((t) => t.item) ?? [] }
+          : {}),
+      })
+    : null;
+  // The credential broker the config names (spec 115), shared by the gate and the app like start-up.
+  const credentials = buildCredentials(config, { store, audit, clock });
   const gate = createGate({
+    credentials: credentials.service,
     ext: { gateway: () => gatewayHolder.current },
     store,
     hypervisor,
     audit,
+    authz,
     clock,
     adapter: "fake",
     backupSkip,
     ...(config.backup.vmStorage !== undefined
       ? { backupDefaultStorage: config.backup.vmStorage }
       : {}),
+    backupCompress: config.backup.compress,
     ...(config.backup.warnSizeBytes !== null
       ? { backupWarnBytes: config.backup.warnSizeBytes }
       : {}),
@@ -347,9 +392,12 @@ export const startHarness = async (
     ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
+    ...(opts.housekeeping ? { housekeeping: { housekeeping: opts.housekeeping, pollMs: 5 } } : {}),
     ...(opts.hygienePort && opts.hostActionsPort
       ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
       : {}),
+    ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
+    ...(opts.certRenewalPort && expiry ? { cert: { port: opts.certRenewalPort, expiry } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -396,9 +444,6 @@ export const startHarness = async (
     desired: buildDesiredPorts(config, { catalog: () => undefined }),
     gate,
   });
-  const expiry = opts.expirySources
-    ? createExpiryService({ store, clock, sources: opts.expirySources })
-    : null;
   const scheduler = buildScheduler({
     jobServices: reportBinding.services,
     store,
@@ -415,6 +460,7 @@ export const startHarness = async (
     ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
     ...(provisioning ? { provisioningJob: provisioning.job } : {}),
     ...(imageUpdates ? { imageUpdatesJob: imageUpdates.job } : {}),
+    ...(credentials.job ? { credentialsJob: credentials.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -426,6 +472,7 @@ export const startHarness = async (
   });
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
+    authz,
     gatewayHolder,
     ...agent,
     consoleSessions,
@@ -444,15 +491,20 @@ export const startHarness = async (
     reportBinding,
     audit,
     clock,
+    credentials: credentials.service,
+    ...(credentials.job ? { credentialsJob: credentials.job } : {}),
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
     ...(opts.logs ? { logs: opts.logs } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
+    ...(opts.housekeeping ? { housekeeping: opts.housekeeping } : {}),
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(hygiene ? { hygiene: hygiene.service } : {}),
     ...(expiry ? { expiry } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    ...(hostCommand ? { hostCommand } : {}),
+    ...(opts.certRenewalPort ? { certRenewalPort: opts.certRenewalPort } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
@@ -509,6 +561,7 @@ export const startHarness = async (
     hypervisor,
     inventory,
     gate,
+    authz,
     backups,
     scheduler,
     runtime: opts.runtime ?? null,
@@ -521,6 +574,7 @@ export const startHarness = async (
     audit,
     consoleSessions,
     clock,
+    credentials,
     advance: (ms) => {
       offset += ms;
     },
@@ -549,6 +603,7 @@ export const startHarness = async (
       opts.runtime?.stop();
       opts.health?.stop();
       opts.storage?.stop();
+      opts.housekeeping?.stop();
       await issuer.close();
     },
   };

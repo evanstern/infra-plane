@@ -10,6 +10,8 @@ import {
   createHealthService,
   type HealthService,
   type HealthThresholds,
+  type HousekeepingService,
+  type HypervisorPort,
   type MetricsSourceConfig,
   type MetricsSourcePort,
   type PlacementRules,
@@ -24,6 +26,7 @@ import {
 } from "@infra-plane/health-fake";
 import { createGatusCheckSource } from "@infra-plane/health-gatus";
 import { createBeszelMetricsSource } from "@infra-plane/metrics-beszel";
+import { createHypervisorMetricsSource } from "@infra-plane/metrics-hypervisor";
 import type { Config, Env } from "./config.js";
 
 export interface BuiltHealth {
@@ -41,8 +44,15 @@ export interface HealthWiringOptions {
   readonly runtime?: RuntimeInventoryService;
   /** The hypervisor's VMs, for placing checks and hosts by VM name. */
   readonly vms?: { snapshot(): { readonly vms: readonly Vm[] } };
+  /**
+   * The hypervisor the app runs on (spec 106): a source of kind `hypervisor` reads load through it.
+   * Start-up refuses such a source when it is absent or reports no `load` capability.
+   */
+  readonly hypervisor?: HypervisorPort;
   /** The storage service (spec 060); its `storage` check source joins the report. */
   readonly storage?: StorageService;
+  /** The host housekeeping service (spec 110); its `housekeeping` check source joins the report. */
+  readonly housekeeping?: HousekeepingService;
   /** Where each source's credential variables are read from. Default: process.env. */
   readonly env?: Env;
   /**
@@ -84,10 +94,33 @@ const optionsOf = (s: HealthSourceConfig) => ({
   ...(s.thresholds ? { thresholds: definedOnly(s.thresholds) } : {}),
 });
 
+const HYPERVISOR_SOURCE_DOCS = 'see docs/health-sources.md, "Hypervisor"';
+
+/** The `hypervisor` source over the app's own hypervisor; throws when it cannot report load. */
+const hypervisorSource = (name: string, hypervisor: HypervisorPort | undefined) => {
+  if (hypervisor === undefined) {
+    throw new Error(
+      `health source "${name}": kind hypervisor needs a configured hypervisor (IP_HYPERVISOR); ${HYPERVISOR_SOURCE_DOCS}`,
+    );
+  }
+  if (hypervisor.capabilities().load !== true || hypervisor.currentLoad === undefined) {
+    throw new Error(
+      `health source "${name}": the configured hypervisor does not report load; ${HYPERVISOR_SOURCE_DOCS}`,
+    );
+  }
+  return createHypervisorMetricsSource({ name, hypervisor });
+};
+
 /** The health service for the configuration, or null when no source and no runtime is configured. */
 export const buildHealth = (config: Config, options: HealthWiringOptions): BuiltHealth | null => {
   const hc = config.health;
-  if (hc === null && !options.runtime && !options.storage && !options.extraCheckSource) {
+  if (
+    hc === null &&
+    !options.runtime &&
+    !options.storage &&
+    !options.housekeeping &&
+    !options.extraCheckSource
+  ) {
     return null;
   }
   const env = options.env ?? process.env;
@@ -100,10 +133,21 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
     const demo = createDemoHealth({ clock: options.clock });
     checkSources.push({ port: demo.checks });
     metricsSources.push({ port: demo.metrics });
+    // Spec 106: the demo also reads load from the fake hypervisor, beside the fake Beszel.
+    if (options.hypervisor?.capabilities().load === true) {
+      metricsSources.push({ port: hypervisorSource("demo-hypervisor", options.hypervisor) });
+    }
     fakeChecks.push(demo.checks);
     fakeMetrics.push(demo.metrics);
   } else if (hc?.source === "file") {
     for (const s of hc.sources) {
+      if (s.kind === "hypervisor") {
+        metricsSources.push({
+          port: hypervisorSource(s.name, options.hypervisor),
+          ...(s.thresholds ? { thresholds: definedOnly(s.thresholds) } : {}),
+        });
+        continue;
+      }
       const url = s.url as string;
       if (s.kind === "gatus") {
         const token = secretOf(env, s.tokenEnv);
@@ -129,6 +173,13 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
     }
   }
   if (options.storage) checkSources.push({ port: options.storage.checkSource() });
+  // A degraded or down housekeeping state is a failing result; one is enough to show it (spec 110).
+  if (options.housekeeping) {
+    checkSources.push({
+      port: options.housekeeping.checkSource(),
+      thresholds: { downAfter: 1 },
+    });
+  }
   const extra = options.extraCheckSource?.(metricsSources.map((m) => m.port)) ?? null;
   if (extra) checkSources.push(extra);
   const service = createHealthService(

@@ -59,6 +59,7 @@ describe("capabilities", () => {
       metrics: true,
       resizeDisk: true,
       console: true,
+      nodeMetrics: true,
     });
   });
 });
@@ -123,6 +124,39 @@ describe("resource reads", () => {
       headers: { cookie: `ip_session=${op.cookie}`, authorization: "Bearer ipk_example" },
     });
     expect(res.status).toBe(401);
+  });
+});
+
+describe("node resource reads (spec 106)", () => {
+  it("serves a node's allocation and history, and audits both reads", async () => {
+    const op = await signInOperator();
+    const res = await json<{ supported: boolean; node: string; cores: number; readAt: string }>(
+      await api(op, "GET", "/api/nodes/node-a/resources"),
+    );
+    expect(res).toMatchObject({ supported: true, node: "node-a" });
+    expect(res.cores).toBeGreaterThan(0);
+    const week = await json<{ timeframe: string; points: unknown[] }>(
+      await api(op, "GET", "/api/nodes/node-a/metrics?timeframe=week"),
+    );
+    expect(week.timeframe).toBe("week");
+    expect(week.points).toHaveLength(336);
+    const day = await json<{ timeframe: string }>(
+      await api(op, "GET", "/api/nodes/node-a/metrics"),
+    );
+    expect(day.timeframe).toBe("day");
+    const audits = await h.audits();
+    for (const tool of ["get_node_resources", "get_node_metrics"]) {
+      expect(audits.some((a) => a.tool === tool && a.outcome === "succeeded")).toBe(true);
+    }
+  });
+
+  it("answers 404 for an unknown node, 400 for a bad timeframe, and needs a session", async () => {
+    const op = await signInOperator();
+    const unknown = await api(op, "GET", "/api/nodes/no-such-node/metrics");
+    expect(unknown.status).toBe(404);
+    expect((await json<{ error: { code: string } }>(unknown)).error.code).toBe("not-found");
+    expect((await api(op, "GET", "/api/nodes/node-a/metrics?timeframe=year")).status).toBe(400);
+    expect((await h.app.request("/api/nodes/node-a/resources")).status).toBe(401);
   });
 });
 

@@ -1,9 +1,11 @@
 // Read-only audit operations (T083): query_audit and verify_audit. Same filters and bodies as
 // GET /api/audit and POST /api/audit/verify. `outcome` is a plain string so a bad value reaches
 // the shared validator and is refused AND audited (a schema enum would reject it unaudited).
+
 import { z } from "zod";
-import { AUDIT_OUTCOMES, AUDIT_SURFACES } from "../../domain/audit.js";
+import { AUDIT_KINDS, AUDIT_OUTCOMES, AUDIT_SURFACES } from "../../domain/audit.js";
 import { isGateError } from "../../domain/plan.js";
+import { filterAuditEntries } from "../authz/filters.js";
 import { parseAuditQuery, runAuditQuery } from "../surface-views.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
@@ -15,7 +17,8 @@ export const queryAudit = defineOperation({
   description:
     "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor " +
     "(actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, " +
-    `outcome (${AUDIT_OUTCOMES.join(", ")}), planId, surface (${AUDIT_SURFACES.join(", ")}; "gateway" is the MCP gateway). Pass nextCursor back as cursor.`,
+    `outcome (${AUDIT_OUTCOMES.join(", ")}), planId, surface (${AUDIT_SURFACES.join(", ")}; "gateway" is the MCP gateway), ` +
+    `kind (${AUDIT_KINDS.join(", ")}; entries written before kind existed carry neither). Pass nextCursor back as cursor.`,
   input: z.object({
     from: z.string().optional(),
     to: z.string().optional(),
@@ -24,10 +27,15 @@ export const queryAudit = defineOperation({
     outcome: z.string().optional(),
     planId: z.string().optional(),
     surface: z.string().optional(),
+    kind: z.string().optional(),
     cursor: z.string().optional(),
   }),
   effect: "read",
   hints: READ_ONLY,
+  scopeFilter: async (r, allow) => ({
+    ...r,
+    entries: await filterAuditEntries(r.entries as Parameters<typeof filterAuditEntries>[0], allow),
+  }),
   run: async ({ services }, args) => {
     try {
       return { ...(await runAuditQuery(services, parseAuditQuery(args))) };

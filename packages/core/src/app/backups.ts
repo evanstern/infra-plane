@@ -12,6 +12,7 @@ import {
   computeSubjectState,
   parseSubjectKey,
   type Subject,
+  type SubjectJob,
   type SubjectState,
   type SubjectsConfig,
 } from "../domain/backups.js";
@@ -25,7 +26,7 @@ import {
   type RestoreProof,
   validateProofInput,
 } from "../domain/restore-proof.js";
-import type { BackupSourcePort, SubjectKey } from "../ports/backup-source.js";
+import type { BackupJobsReport, BackupSourcePort, SubjectKey } from "../ports/backup-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import type { InventoryService } from "./inventory.js";
@@ -41,6 +42,8 @@ export interface SourceState {
   readonly lastReadAt: Date | null;
   /** The last failure; null while the source reads well. */
   readonly error: string | null;
+  /** Spec 109: the source reports scheduled jobs and they have been read at least once. */
+  readonly schedules?: boolean;
 }
 
 export interface BackupState {
@@ -109,7 +112,7 @@ export interface BackupServiceOptions {
   readonly refreshSec?: number;
   /** A newest passed proof older than this many days flags "proof stale". Default 180. */
   readonly proofMaxAgeDays?: number;
-  /** Deadline handed to each source's listBackups. Default 30 s. */
+  /** Deadline handed to each source's listBackups and listJobs. Default 30 s. */
   readonly sourceDeadlineMs?: number;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
@@ -121,6 +124,8 @@ interface Runtime {
   reachable: boolean;
   lastReadAt: Date | null;
   error: string | null;
+  /** Spec 109: the last good jobs read; null until one succeeds, and kept when a read fails. */
+  jobs: BackupJobsReport | null;
 }
 
 const PROOF_PAGE = 200;
@@ -149,6 +154,7 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
     reachable: false,
     lastReadAt: null,
     error: null,
+    jobs: null,
   }));
   /** Proofs by subject key, as last read from the store. */
   let proofs = new Map<string, RestoreProof[]>();
@@ -182,6 +188,10 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
       backups: all,
     });
     const anyDown = runtimes.some((r) => !r.reachable);
+    // Spec 109: schedules are known from the sources that reported jobs; with none, no flag.
+    const scheduled = runtimes.flatMap((r) =>
+      r.jobs === null ? [] : [{ name: r.source.name, report: r.jobs }],
+    );
     const states = subjects.map((subject) => {
       const own = all.filter((b) => b.subject === subject.key);
       const contributing = new Set(own.map((b) => b.sourceName));
@@ -191,9 +201,28 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
       const stale =
         runtimes.some((r) => !r.reachable && contributing.has(r.source.name)) ||
         (!hasOk && anyDown);
+      const jobs: SubjectJob[] = scheduled.flatMap(({ name, report }) =>
+        report.jobs
+          .filter((j) => j.subjects.includes(subject.key as SubjectKey))
+          .map((j) => ({
+            id: j.id,
+            sourceName: name,
+            enabled: j.enabled,
+            schedule: j.schedule,
+            storage: j.storage,
+            retention: j.retention,
+            selection: j.selection,
+          })),
+      );
+      const unscheduled =
+        scheduled.length > 0 &&
+        (!jobs.some((j) => j.enabled) ||
+          scheduled.some(({ report }) => report.uncovered.includes(subject.key as SubjectKey)));
       return computeSubjectState({
         subject,
         backups: own,
+        jobs,
+        unscheduled,
         proofs: (proofs.get(subject.key) ?? []).map(served),
         now,
         proofMaxAgeDays: maxAgeDays,
@@ -208,6 +237,7 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
         reachable: r.reachable,
         lastReadAt: r.lastReadAt,
         error: r.error,
+        schedules: r.jobs !== null,
       })),
       subjects: states.sort(compareSubjectStates),
       readAt: readTimes.length === 0 ? null : new Date(Math.max(...readTimes)),
@@ -268,6 +298,16 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
     }
   };
 
+  /** Spec 109: a failed jobs read keeps the last jobs and leaves the backups alone. */
+  const readJobs = async (r: Runtime, until: Date): Promise<void> => {
+    if (r.source.capabilities().jobs !== true || r.source.listJobs === undefined) return;
+    try {
+      r.jobs = await r.source.listJobs(until);
+    } catch {
+      // The last known jobs stay; the source's own error comes from the backups read.
+    }
+  };
+
   const poll = async (): Promise<void> => {
     inventory.start();
     if (inventory.snapshot().confirmedAt === null) {
@@ -290,6 +330,7 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
           r.reachable = false;
           r.error = errText(e);
         }
+        await readJobs(r, until);
       }),
     );
     await loadProofs();

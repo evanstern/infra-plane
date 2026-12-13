@@ -168,3 +168,96 @@ describe("proxmox resizeDisk", () => {
     await expect(hv.taskStatus("not-a-task")).rejects.toBeInstanceOf(PortError);
   });
 });
+
+describe("proxmox load and node history (spec 106)", () => {
+  it("declares load and nodeMetrics", async () => {
+    const { fixture, hv } = await setup();
+    try {
+      expect([hv.capabilities().load, hv.capabilities().nodeMetrics]).toEqual([true, true]);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it("currentLoad maps nodes and VMs from one read; disk 0 without an agent reads null", async () => {
+    const { fixture, hv } = await setup();
+    try {
+      const samples = await hv.currentLoad?.(new Date(Date.now() + 60_000));
+      expect(fixture.requests.filter((r) => r === "GET /cluster/resources")).toHaveLength(1);
+      const by = new Map((samples ?? []).map((s) => [s.entity, s]));
+      expect(by.get("node:pve-a")).toMatchObject({
+        name: "pve-a",
+        status: "up",
+        cpuPct: 25,
+        memPct: 25,
+        diskPct: 20,
+      });
+      expect(by.get("node:pve-b")).toMatchObject({
+        status: "down",
+        cpuPct: null,
+        memPct: null,
+        diskPct: null,
+      });
+      // 101 reports 4 GiB of its 10 GiB; 102 is stopped (disk 0 is a real 0); 103 is running, disk 0.
+      expect(by.get("vm:101")).toMatchObject({ status: "up", cpuPct: 2, memPct: 50, diskPct: 40 });
+      expect(by.get("vm:102")).toMatchObject({ status: "down", diskPct: 0 });
+      expect(by.get("vm:103")?.diskPct).toBeNull();
+      // Templates and containers are not samples.
+      expect(by.has("vm:107")).toBe(false);
+      expect(by.has("vm:108")).toBe(false);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it("currentLoad past its deadline throws Unreachable without a request", async () => {
+    const { fixture, hv } = await setup();
+    try {
+      await expect(hv.currentLoad?.(new Date(Date.now() - 1))).rejects.toMatchObject({
+        code: "Unreachable",
+      });
+      expect(fixture.requests).toEqual([]);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it("nodeResources maps cores, sockets, memory, root disk and uptime", async () => {
+    const { fixture, hv } = await setup();
+    try {
+      const r = await hv.nodeResources?.("pve-a");
+      expect(r).toMatchObject({
+        node: "pve-a",
+        cores: 8,
+        sockets: 1,
+        memoryMiB: 32 * 1024,
+        diskTotalBytes: 100 * 1024 ** 3,
+        diskUsedBytes: 20 * 1024 ** 3,
+        uptimeSec: 86_400,
+      });
+      await expect(hv.nodeResources?.("pve-x")).rejects.toMatchObject({ code: "NotFound" });
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it("nodeMetrics maps every point field and leaves the empty first point null", async () => {
+    const { fixture, hv } = await setup();
+    try {
+      const m = await hv.nodeMetrics?.("pve-a", "week");
+      expect(m?.points).toHaveLength(56);
+      expect(m?.points[0]).toMatchObject({ cpuPct: null, memPct: null, netInBps: null });
+      expect(m?.points[1]).toMatchObject({
+        memPct: 25,
+        diskReadBps: null,
+        netInBps: 501,
+        netOutBps: 601,
+      });
+      expect(m?.points[1]?.cpuPct).toBeCloseTo(20.1, 5);
+      expect(fixture.requests).toContain("GET /nodes/pve-a/rrddata");
+      await expect(hv.nodeMetrics?.("pve-x", "day")).rejects.toMatchObject({ code: "NotFound" });
+    } finally {
+      await fixture.close();
+    }
+  });
+});

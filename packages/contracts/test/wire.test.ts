@@ -90,7 +90,7 @@ describe("the enums", () => {
     expect(LEVEL3_STATES).toEqual(["pending", "running", "finished", "deadline"]);
     expect(ANSWER_STATES).toHaveLength(5);
     expect(PLAN_STATUSES).toHaveLength(7);
-    expect(PLAN_ACTIONS).toHaveLength(20);
+    expect(PLAN_ACTIONS).toHaveLength(23);
     expect(PLAN_ACTIONS).toContain("host.patch");
     expect(PLAN_ACTIONS).toContain("vm.disk.grow");
     expect(PLAN_ACTIONS).toContain("storage.remount");
@@ -453,6 +453,10 @@ describe("the backup wire schemas", () => {
       true,
     );
     expect(vmBackupParamsSchema.safeParse({ mode: "stop" }).success).toBe(false);
+    for (const compress of ["zstd", "gzip", "lzo", "none"]) {
+      expect(vmBackupParamsSchema.safeParse({ compress }).success).toBe(true);
+    }
+    expect(vmBackupParamsSchema.safeParse({ compress: "bzip2" }).success).toBe(false);
   });
 });
 

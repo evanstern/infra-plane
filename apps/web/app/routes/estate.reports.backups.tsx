@@ -82,6 +82,8 @@ function BackupsView({
   const unreachable = state.sources.filter((s) => !s.reachable);
   // The server orders subjects by flags, most severe first; the page keeps that order.
   const flagged = state.subjects.filter((s) => s.flags.length > 0).length;
+  // Spec 109: the Schedule column shows when some source reports its jobs.
+  const showSchedule = state.sources.some((s) => s.schedules === true);
 
   // What the assistant can do to this page (spec 042): filter the subjects. The page has its own
   // "Clear filter", so it can be reversed with the panel closed.
@@ -182,17 +184,29 @@ function BackupsView({
                   <TableHead>Last backup</TableHead>
                   <SourceCheckHead />
                   <TableHead>Size</TableHead>
+                  {showSchedule ? <TableHead>Schedule</TableHead> : null}
                   <TableHead>Flags</TableHead>
                   <TableHead>Restore proof</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((row) => (
-                  <BackupRow key={row.subject.key} row={row} nowMs={now} readAt={state.readAt} />
+                  <BackupRow
+                    key={row.subject.key}
+                    row={row}
+                    nowMs={now}
+                    readAt={state.readAt}
+                    showSchedule={showSchedule}
+                  />
                 ))}
               </TableBody>
             </Table>
           )}
+          {state.sources.length > 0 && !showSchedule ? (
+            <p data-testid="schedules-unknown" className="mt-3 text-sm text-muted-foreground">
+              Schedules are not known: no backup source reports its scheduled jobs.
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     </section>

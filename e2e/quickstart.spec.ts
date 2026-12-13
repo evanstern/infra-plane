@@ -130,6 +130,7 @@ test.describe("quickstart walk", () => {
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByRole("heading", { name: "Destructive action" })).toBeVisible();
     await expect(page.getByText("Raw action:")).toBeVisible();
+    await expect(page.getByRole("term").filter({ hasText: "name" }).first()).toBeVisible();
     await expect(page.getByRole("list", { name: "Steps" }).getByText(/^Step 2:/)).toBeVisible();
     const approveButton = page.getByRole("button", { name: "Approve" });
     await expect(approveButton).toBeDisabled();
@@ -165,6 +166,7 @@ test.describe("quickstart walk", () => {
     await page.goto("/agent-keys");
     const keyName = `e2e-agent-${Date.now()}`;
     await page.getByLabel("Name", { exact: true }).fill(keyName);
+    await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByText(`Key created: ${keyName}`)).toBeVisible();
     const key = (await page.locator("code").first().textContent())?.trim() ?? "";

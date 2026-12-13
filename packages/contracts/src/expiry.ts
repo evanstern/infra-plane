@@ -148,6 +148,8 @@ export const expiryItemViewSchema = z.object({
   error: expiryErrorWordSchema.nullable(),
   /** ISO time of the read that produced `notAfter`. */
   readAt: z.string(),
+  /** A renewal entry covers this certificate (spec 111): "Renew" plans a `cert.renew`. */
+  renewable: z.boolean().optional(),
 });
 export type ExpiryItemView = z.infer<typeof expiryItemViewSchema>;
 

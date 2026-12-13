@@ -16,6 +16,8 @@ export const blastEffectOf = (action: PlanAction | undefined): BlastEffect => {
     case "drill.cleanup":
     // A patch changes packages, not availability: a reboot it may need is planned on its own.
     case "host.patch":
+    // A package-list refresh changes no package and no availability (ADR-0093).
+    case "node.updates.refresh":
       return "none";
     default:
       return "unavailable";

@@ -38,7 +38,14 @@ const score = {
 describe("golden set", () => {
   it("fills the defaults of a case", () => {
     const c = goldenCaseSchema.parse(abstainCase);
-    expect(c).toMatchObject({ mustCite: [], mustContain: [], tags: [] });
+    expect(c).toMatchObject({ mustCite: [], mustContain: [], mustNotContain: [], tags: [] });
+  });
+
+  it("accepts mustNotContain, and refuses an empty phrase", () => {
+    expect(
+      goldenCaseSchema.parse({ ...answerCase, mustNotContain: ["no other note"] }).mustNotContain,
+    ).toEqual(["no other note"]);
+    expect(goldenCaseSchema.safeParse({ ...answerCase, mustNotContain: [""] }).success).toBe(false);
   });
 
   it("accepts expectProvenance and refuses an unknown provenance value", () => {

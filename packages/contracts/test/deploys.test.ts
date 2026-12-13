@@ -49,7 +49,7 @@ const fingerprint = {
 
 describe("deploy wire schemas", () => {
   it("add the two stack actions before storage.remount", () => {
-    expect(PLAN_ACTIONS.slice(-8, -6)).toEqual(["stack.deploy", "stack.rollback"]);
+    expect(PLAN_ACTIONS.slice(-11, -9)).toEqual(["stack.deploy", "stack.rollback"]);
     expect(isStackPlanAction("stack.deploy")).toBe(true);
     expect(isStackPlanAction("workload.restart")).toBe(false);
     expect(DEPLOY_PREVIEW_KINDS).toEqual([
@@ -60,6 +60,8 @@ describe("deploy wire schemas", () => {
       "record-table",
       "iac-plan",
       "ext-call",
+      "host-command",
+      "cert-renewal",
     ]);
   });
 
@@ -148,7 +150,8 @@ describe("plan requests for stacks", () => {
 describe("deploy error codes", () => {
   it("are appended last as 409 and 400", () => {
     const keys = Object.keys(ERROR_CODES);
-    expect(keys.slice(-17, -14)).toEqual([
+    const first = keys.indexOf("deploy.no_runner");
+    expect(keys.slice(first, first + 3)).toEqual([
       "deploy.no_runner",
       "deploy.up_to_date",
       "deploy.bad_entity",

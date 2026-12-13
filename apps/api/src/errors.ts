@@ -6,6 +6,7 @@ import {
   isAlertsError,
   isPortError,
   isTimelineError,
+  NodeViewError,
   type PortError,
   VmViewError,
 } from "@infra-plane/core";
@@ -50,6 +51,7 @@ export const onError: ErrorHandler = (err, c) => {
   if (isInputError(err)) return sendError(c, "bad-input", err.message, err.details);
   if (isTimelineError(err)) return sendError(c, err.code, err.message);
   if (err instanceof VmViewError) return sendError(c, err.code, err.message);
+  if (err instanceof NodeViewError) return sendError(c, err.code, err.message);
   if (isAlertsError(err)) return sendError(c, err.code, err.message);
   console.error(err);
   return sendError(c, isPortError(err) ? portErrorCode(err) : "internal");

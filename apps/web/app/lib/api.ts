@@ -13,6 +13,11 @@ import {
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
+  type AuthzBindingInput,
+  type AuthzBindingView,
+  type AuthzMe,
+  type AuthzOverview,
+  type AuthzTierView,
   agentKeyListSchema,
   agentReportListSchema,
   agentReportSchema,
@@ -20,6 +25,9 @@ import {
   agentRuntimeListSchema,
   alertGroupViewSchema,
   auditPageSchema,
+  authzBindingSchema,
+  authzMeSchema,
+  authzOverviewSchema,
   type BackupCapabilitiesView,
   type BackupSkipFields,
   type BackupSkipList,
@@ -38,19 +46,24 @@ import {
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
+  type CheckAccessRequest,
+  type CheckAccessResult,
   type ConfirmationView,
   type Coverage,
   type CreatedAgentKey,
   type CreatedAgentRuntime,
+  type CredentialsView,
   captureDraftSchema,
   captureOptionsSchema,
   captureSubmitResponseSchema,
   catalogEntrySchema,
   catalogListSchema,
+  checkAccessResultSchema,
   confirmationViewSchema,
   coverageSchema,
   createdAgentKeySchema,
   createdAgentRuntimeSchema,
+  credentialsViewSchema,
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
@@ -162,7 +175,9 @@ import {
   mountProbeStatusSchema,
   type NetworkSource,
   type NewSinceQuery,
+  type NodeHousekeepingView,
   type NotificationSettingsView,
+  nodeHousekeepingSchema,
   notificationSettingsViewSchema,
   type PatternReport,
   type PlanAction,
@@ -383,6 +398,7 @@ export function createAgentKey(
   upstreams: readonly string[] = [],
   extTools: readonly string[] = [],
   prRepos: readonly string[] = [],
+  tier?: AuthzTierView,
 ): Promise<CreatedAgentKey> {
   return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
@@ -392,6 +408,7 @@ export function createAgentKey(
       ...(upstreams.length > 0 ? { upstreams } : {}),
       ...(extTools.length > 0 ? { extTools } : {}),
       ...(prRepos.length > 0 ? { prRepos } : {}),
+      ...(tier !== undefined ? { tier } : {}),
     }),
   });
 }
@@ -443,9 +460,21 @@ export function recordRestoreProof(
   );
 }
 
-/** "Back up now": a `vm.backup` plan with the server's default storage and snapshot mode. */
-export function createBackupPlan(vmid: number, csrf: string | null): Promise<Plan> {
-  return createPlan("vm.backup", vmid, { mode: "snapshot" }, csrf);
+/**
+ * "Back up now": a `vm.backup` plan with the server's default storage and snapshot mode. It names
+ * a compression mode only when given one; otherwise the server's default (zstd) applies.
+ */
+export function createBackupPlan(
+  vmid: number,
+  csrf: string | null,
+  compress?: "zstd" | "gzip" | "lzo" | "none",
+): Promise<Plan> {
+  return createPlan(
+    "vm.backup",
+    vmid,
+    { mode: "snapshot", ...(compress ? { compress } : {}) },
+    csrf,
+  );
 }
 
 // ---- Inbox (spec 034) ----
@@ -703,6 +732,8 @@ export interface AuditFilter {
   outcome?: string;
   /** `gateway` shows the MCP gateway's entries only (spec 077). */
   surface?: string;
+  /** `change` or `read` (spec 101); entries written before it existed match neither. */
+  kind?: string;
   cursor?: string | null;
 }
 
@@ -782,6 +813,7 @@ export interface TimelineFilter {
   entity?: string;
   kind?: string[];
   actor?: string;
+  q?: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -1286,6 +1318,15 @@ export function createServiceDrillPlan(subject: string, csrf: string | null): Pr
   });
 }
 
+/** "Renew" on an expiry item (spec 111): a `cert.renew` plan naming the item. */
+export function createCertRenewPlan(item: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "cert.renew", params: { item } }),
+  });
+}
+
 /** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
 export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
   return request("/api/plans", csrf, planSchema, {
@@ -1572,6 +1613,15 @@ export type { SecretInventory };
 export function getSecrets(entity?: string): Promise<SecretInventory> {
   const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
   return request(`/api/secrets${q}`, null, secretInventorySchema);
+}
+
+// ---- Credential broker (spec 115): adapters, root sources by name, and recent credential ids ----
+
+export type { CredentialsView };
+
+/** GET /api/credentials: names, ids and times only; a credential's value is never sent. */
+export function getCredentials(): Promise<CredentialsView> {
+  return request("/api/credentials", null, credentialsViewSchema);
 }
 
 // ---- Deploys (spec 058): history, and the plans a deploy and a rollback make ----
@@ -1955,4 +2005,104 @@ export function unfilePostmortem(id: string, csrf: string | null): Promise<Postm
   return request(`${incidentPath(id)}/postmortem/file`, csrf, postmortemViewSchema, {
     method: "DELETE",
   });
+}
+
+// Authorization (ADR-0100, spec 113).
+
+/** GET /api/authz/me: what the signed-in person may do; every signed-in person may ask. */
+export function getAuthzMe(): Promise<AuthzMe> {
+  return request("/api/authz/me", null, authzMeSchema);
+}
+
+/** GET /api/authz: the People and access page's data (owners only). */
+export function getAuthz(): Promise<AuthzOverview> {
+  return request("/api/authz", null, authzOverviewSchema);
+}
+
+export function createAuthzBinding(
+  input: AuthzBindingInput,
+  csrf: string | null,
+): Promise<AuthzBindingView> {
+  return request("/api/authz/bindings", csrf, authzBindingSchema, jsonPost(input));
+}
+
+export function updateAuthzBinding(
+  id: string,
+  input: AuthzBindingInput,
+  csrf: string | null,
+): Promise<AuthzBindingView> {
+  return request(`/api/authz/bindings/${encodeURIComponent(id)}`, csrf, authzBindingSchema, {
+    ...jsonPost(input),
+    method: "PUT",
+  });
+}
+
+/** DELETE /api/authz/bindings/:id answers 204; the last owner cannot be removed (409). */
+export async function deleteAuthzBinding(id: string, csrf: string | null): Promise<void> {
+  const response = await fetch(`/api/authz/bindings/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { accept: "application/json", "x-csrf-token": csrf ?? "" },
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    const { code, message, details } = await readErrorEnvelope(response);
+    const detail = message === null ? "" : `: ${message}`;
+    throw new ApiError(
+      `Request failed (${response.status})${detail}`,
+      response.status,
+      code,
+      details,
+      message,
+    );
+  }
+}
+
+export function checkAuthzAccess(
+  input: CheckAccessRequest,
+  csrf: string | null,
+): Promise<CheckAccessResult> {
+  return request("/api/authz/check", csrf, checkAccessResultSchema, jsonPost(input));
+}
+
+/** PUT /api/agent-keys/:id/tier: the most a key's agent may do (owners only). */
+export async function setAgentKeyTier(
+  id: string,
+  tier: AuthzTierView,
+  csrf: string | null,
+): Promise<AgentKey> {
+  const body = await request(
+    `/api/agent-keys/${encodeURIComponent(id)}/tier`,
+    csrf,
+    revokedAgentKeySchema,
+    { ...jsonPost({ tier }), method: "PUT" },
+  );
+  return body.key;
+}
+
+// ---- Host housekeeping (spec 110) ----
+
+export type { NodeHousekeepingView };
+
+/** GET /api/nodes/:node/housekeeping; null when housekeeping is not configured or does not know the node. */
+export async function getNodeHousekeeping(node: string): Promise<NodeHousekeepingView | null> {
+  try {
+    return await request(
+      `/api/nodes/${encodeURIComponent(node)}/housekeeping`,
+      null,
+      nodeHousekeepingSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** "Refresh update list": a `node.updates.refresh` plan; nothing runs until an operator approves it. */
+export function createNodeRefreshPlan(node: string, csrf: string | null): Promise<Plan> {
+  return request(
+    "/api/plans",
+    csrf,
+    planSchema,
+    jsonPost({ action: "node.updates.refresh", params: { node } }),
+  );
 }

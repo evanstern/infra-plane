@@ -1,4 +1,6 @@
+export * from "./cert-renewal.js";
 export * from "./collector.js";
+export * from "./command.js";
 export * from "./errors.js";
 export * from "./file-transport.js";
 export * from "./known-hosts.js";

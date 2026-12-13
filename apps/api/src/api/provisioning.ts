@@ -47,7 +47,7 @@ export const provisioningRoutes = (): Hono<ApiEnv> => {
     return audited(
       c,
       "provisioning.preview",
-      { target: { profile: asRecord(body).profile ?? null } },
+      { kind: "read", target: { profile: asRecord(body).profile ?? null } },
       async () => {
         const { provisioning } = c.get("services");
         if (!provisioning) throw unconfigured();

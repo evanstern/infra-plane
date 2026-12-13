@@ -3,7 +3,7 @@
 number: 0074
 title: Executable runbooks, Markdown cells that run infra-plane's own tools
 date: 2026-12-12
-status: Proposed
+status: Accepted
 tags: [architecture, runbooks, gate, audit, agents]
 ---
 

@@ -61,6 +61,19 @@ describe("loadConfig", () => {
     );
   });
 
+  it("reads IP_AUDIT_READ_WINDOW_SEC, defaults to 600, and refuses a value outside 0-86400", () => {
+    expect(loadConfig(base).auditReadWindowSec).toBe(600);
+    expect(loadConfig({ ...base, IP_AUDIT_READ_WINDOW_SEC: "0" }).auditReadWindowSec).toBe(0);
+    expect(loadConfig({ ...base, IP_AUDIT_READ_WINDOW_SEC: "86400" }).auditReadWindowSec).toBe(
+      86400,
+    );
+    for (const bad of ["-1", "86401", "1.5", "ten"]) {
+      const err = failure({ ...base, IP_AUDIT_READ_WINDOW_SEC: bad });
+      expect(err.message).toContain("IP_AUDIT_READ_WINDOW_SEC");
+      expect(err.message).toContain("docs/deploy.md");
+    }
+  });
+
   it("reads IP_TIMEZONE, defaults to UTC, and refuses an unknown zone", () => {
     expect(loadConfig(base).timeZone).toBe("UTC");
     expect(loadConfig({ ...base, IP_TIMEZONE: "Europe/Berlin" }).timeZone).toBe("Europe/Berlin");
@@ -691,6 +704,7 @@ describe("loadConfig", () => {
           skipEntries: [],
           warnSizeBytes: 200e9,
           fleecingStorage: undefined,
+          compress: "zstd",
           stepDeadlineMs: 240 * 60_000,
         });
       });
@@ -728,9 +742,20 @@ describe("loadConfig", () => {
           ["IP_BACKUP_WARN_SIZE_GB", "-1"],
           ["IP_BACKUP_WARN_SIZE_GB", "x"],
           ["IP_BACKUP_WARN_SIZE_GB", "100001"],
+          ["IP_BACKUP_COMPRESS", "bzip2"],
+          ["IP_BACKUP_COMPRESS", "ZSTD"],
         ] as const) {
           expect(failure({ ...base, [k]: v }).message).toContain(k);
         }
+      });
+
+      it("reads IP_BACKUP_COMPRESS and names docs/backups.md when it is wrong (spec 107 SC4)", () => {
+        for (const mode of ["zstd", "gzip", "lzo", "none"] as const) {
+          expect(loadConfig({ ...base, IP_BACKUP_COMPRESS: mode }).backup.compress).toBe(mode);
+        }
+        expect(failure({ ...base, IP_BACKUP_COMPRESS: "bzip2" }).message).toContain(
+          "docs/backups.md",
+        );
       });
 
       const file = { ...base, IP_BACKUP_SUBJECTS_FILE: "/etc/subjects.json" };

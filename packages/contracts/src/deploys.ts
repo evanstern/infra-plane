@@ -15,6 +15,10 @@ export const DEPLOY_PREVIEW_KINDS = [
   "iac-plan",
   // The ext family (spec 078): the server, the tool and the arguments a pass-through call would send.
   "ext-call",
+  // The host.command family (spec 119): the host, account, timeout and exact command text.
+  "host-command",
+  // The cert.renew family (spec 111): the host, account, timeout and exact argv lists.
+  "cert-renewal",
 ] as const;
 export const deployPreviewKindSchema = z.enum(DEPLOY_PREVIEW_KINDS);
 export type DeployPreviewKind = z.infer<typeof deployPreviewKindSchema>;

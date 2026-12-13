@@ -16,6 +16,7 @@ import type { AgentRuntimeCapabilities, AgentRuntimePort } from "../../ports/age
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
+import { tierOfToolSet } from "../authz/tier.js";
 import { DEFAULT_AGENT_TOOL_SET, INVESTIGATOR_TOOL_SET } from "../operations/tool-sets.js";
 
 export interface AgentRuntimeRecord extends StoredRecord {
@@ -174,10 +175,16 @@ export const createAgentRuntimeService = (
     if ((await list()).some((r) => r.name === input.name && r.revokedAt === null)) {
       throw new GateError("precheck-failed", "a runtime with that name already exists");
     }
+    const toolSet = toolSetForRole(input.role as RuntimeRole);
+    // A runtime's key keeps what its role's tool set allows (spec 113 D7): the investigator records
+    // hypotheses and nothing else.
     const { key, secret } = await agentKeys.create(
       `runtime: ${input.name}`,
       createdBy,
-      toolSetForRole(input.role as RuntimeRole),
+      toolSet,
+      [],
+      [],
+      tierOfToolSet(toolSet),
     );
     const record: AgentRuntimeRecord = {
       id: newId("agent-runtime"),

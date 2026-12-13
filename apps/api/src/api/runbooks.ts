@@ -12,6 +12,7 @@
 // POST /api/runbooks/runs/:runId/skip        body { step, reason } → runbookRunSchema
 //
 // A step out of order or a finished run is 422 precheck-failed; an agent session is 403.
+
 import {
   runbookIdSchema,
   runbookRunIdSchema,
@@ -20,8 +21,9 @@ import {
   runbookStartRequestSchema,
   runbookStepRequestSchema,
 } from "@infra-plane/contracts";
-import { GateError } from "@infra-plane/core";
+import { filterRunbookRuns, GateError } from "@infra-plane/core";
 import { Hono } from "hono";
+import { allowOf } from "../auth/authorize.js";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { asRecord, parseInput, readBody } from "./input.js";
@@ -49,7 +51,7 @@ export const runbookRoutes = (): Hono<ApiEnv> => {
         ...(q.runbookId === undefined ? {} : { runbookId: q.runbookId }),
         ...(q.limit === undefined ? {} : { limit: q.limit }),
       });
-      return c.json({ runs });
+      return c.json({ runs: await filterRunbookRuns(runs, allowOf(c)) });
     }),
   );
 

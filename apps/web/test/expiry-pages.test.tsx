@@ -17,17 +17,20 @@ import { expiryReport, expiryWindows, item, tunnel } from "./expiry-fixtures";
 const getExpiryReport = vi.fn();
 const getExpiryWindows = vi.fn();
 const putExpiryWindows = vi.fn();
+const createCertRenewPlan = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
   ...(await orig<typeof import("../app/lib/api")>()),
   getExpiryReport: (...a: unknown[]) => getExpiryReport(...a),
   getExpiryWindows: (...a: unknown[]) => getExpiryWindows(...a),
   putExpiryWindows: (...a: unknown[]) => putExpiryWindows(...a),
+  createCertRenewPlan: (...a: unknown[]) => createCertRenewPlan(...a),
 }));
 
 beforeEach(() => {
   getExpiryReport.mockReset();
   getExpiryWindows.mockReset();
   putExpiryWindows.mockReset();
+  createCertRenewPlan.mockReset();
 });
 afterEach(cleanup);
 
@@ -309,5 +312,64 @@ describe("Settings → Expiry windows", () => {
     render(<ExpiryWindowsSection csrf="tok-1" />);
     await waitFor(() => expect(getExpiryWindows).toHaveBeenCalled());
     expect(screen.queryByRole("heading", { name: "Expiry windows" })).toBeNull();
+  });
+});
+
+describe("Renew (spec 111)", () => {
+  const renewable = () =>
+    expiryReport({
+      items: [
+        item({ renewable: true }),
+        item({
+          id: "demo:certificate:git.example.internal:443",
+          subject: "git.example.internal:443",
+        }),
+      ],
+    });
+
+  it("shows Renew only on a certificate a renewal entry covers, and plans then opens the plan", async () => {
+    createCertRenewPlan.mockResolvedValue({ id: "urn:plan:1" });
+    const router = createMemoryRouter(
+      [
+        { path: "/x", element: <Report loaderData={{ report: renewable() }} /> },
+        { path: "/plans/:id", element: <p>plan page</p> },
+      ],
+      { initialEntries: ["/x"] },
+    );
+    render(<RouterProvider router={router} />);
+    const buttons = await screen.findAllByRole("button", { name: /Renew/ });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.getAttribute("aria-label")).toBe("Renew wiki.example.internal:443");
+    await userEvent.click(buttons[0] as HTMLElement);
+    await screen.findByText("plan page");
+    expect(createCertRenewPlan).toHaveBeenCalledWith(
+      "demo:certificate:wiki.example.internal:443",
+      null,
+    );
+  });
+
+  it("shows no Renew column when nothing is renewable", async () => {
+    inRouter(<Report loaderData={{ report: expiryReport() }} />);
+    await screen.findByRole("table", { name: "Expiry items" });
+    expect(screen.queryByRole("button", { name: /Renew/ })).toBeNull();
+  });
+
+  it("plans once on arrival from the Inbox link and shows a refusal", async () => {
+    createCertRenewPlan.mockRejectedValue(new Error("no renewal entry covers that certificate"));
+    const router = createMemoryRouter(
+      [{ path: "*", element: <Report loaderData={{ report: renewable() }} /> }],
+      {
+        initialEntries: [
+          "/x?plan=cert.renew&item=demo%3Acertificate%3Awiki.example.internal%3A443",
+        ],
+      },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByText(/Could not plan the renewal: no renewal entry covers/);
+    expect(createCertRenewPlan).toHaveBeenCalledTimes(1);
+    expect(createCertRenewPlan).toHaveBeenCalledWith(
+      "demo:certificate:wiki.example.internal:443",
+      null,
+    );
   });
 });

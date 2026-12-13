@@ -14,16 +14,17 @@ import {
   createSshHostFacts,
   type SshTargetConfig,
 } from "../src/index.js";
+import { fixedEd25519Key } from "./support/fixed-keys.js";
 
 const fixtureText = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "fixtures", "apt-nosudo.txt"),
   "utf8",
 );
 
-const hostKey = utils.generateKeyPairSync("ed25519");
-const otherHostKey = utils.generateKeyPairSync("ed25519");
-const clientKey = utils.generateKeyPairSync("ed25519");
-const strangerKey = utils.generateKeyPairSync("ed25519");
+const hostKey = fixedEd25519Key(0x11);
+const otherHostKey = fixedEd25519Key(0x12);
+const clientKey = fixedEd25519Key(0x13);
+const strangerKey = fixedEd25519Key(0x14);
 
 const blobOf = (publicKey: string): Buffer => {
   const parsed = utils.parseKey(publicKey);
@@ -113,6 +114,17 @@ let running: Running | undefined;
 afterEach(async () => {
   await running?.close();
   running = undefined;
+});
+
+describe("fixed test keys", () => {
+  it("parses each fixed key with ssh2 utils.parseKey", () => {
+    for (const pair of [hostKey, otherHostKey, clientKey, strangerKey]) {
+      const priv = utils.parseKey(pair.private);
+      const pub = utils.parseKey(pair.public);
+      expect(priv instanceof Error).toBe(false);
+      expect(pub instanceof Error).toBe(false);
+    }
+  });
 });
 
 describe("ssh2 transport against a local server", () => {

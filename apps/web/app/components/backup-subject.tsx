@@ -4,6 +4,7 @@ import {
   SourceCheckBadge,
   SourceCheckHead,
 } from "@infra-plane/ui/components/ds/backup-badges";
+import { BackupJobList } from "@infra-plane/ui/components/ds/backup-schedule";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { formatBytes } from "@infra-plane/ui/components/ds/size-trend";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
@@ -142,6 +143,29 @@ export function BackupSubjectView({
       ) : null}
       {subject.notBackedUp ? (
         <p className="text-sm text-muted-foreground">Not backed up: {subject.notBackedUp}</p>
+      ) : null}
+
+      {subject.kind === "vm" && subject.origin !== "orphaned" ? (
+        <Card data-slot="backup-schedule">
+          <CardHeader>
+            <CardTitle>
+              <h2>Schedule</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.jobs !== undefined && state.jobs.length > 0 ? (
+              <BackupJobList jobs={state.jobs} />
+            ) : state.flags.includes("unscheduled") ? (
+              <p className="text-sm text-muted-foreground">
+                Not scheduled: no enabled backup job covers this VM.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No scheduled job is known for this VM.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       ) : null}
 
       <Card>
