@@ -227,8 +227,19 @@ describe("Report page", () => {
     ).toBe("/plans/plan-example-1");
     const fact = document.getElementById("fact-changed-S1") as HTMLElement;
     expect(fact.getAttribute("data-highlighted")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /S1/ }));
+    const chip = screen.getByRole("button", { name: /S1/ });
+    await userEvent.click(chip);
     await waitFor(() => expect(fact.getAttribute("data-highlighted")).toBe("true"));
+    // The click opens the modal popover, which sets pointer-events: none on the body, and leaves
+    // the pointer over the chip with the hover card's open timer (150 ms default openDelay) pending.
+    // Close the popover and wait for the body to be interactive again, then move the pointer off:
+    // that clears the open timer and starts the close timer (100 ms default closeDelay). Neither
+    // timer is observable in the DOM, so flush the close delay before the test ends; otherwise it
+    // fires after the jsdom teardown.
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.body.style.pointerEvents).not.toBe("none"));
+    await userEvent.unhover(chip);
+    await new Promise((resolve) => setTimeout(resolve, 100));
   });
 });
 
