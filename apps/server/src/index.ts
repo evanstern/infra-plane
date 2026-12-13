@@ -311,7 +311,20 @@ const main = async (): Promise<void> => {
     health,
     storage ?? undefined,
     alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
+    { store, clock },
   );
+  // Model providers and roles (spec 122): read the app's records, refuse local-only with a
+  // provider that is not on a private address, then probe tool calling without holding start-up.
+  if (qaPortsBase.models) {
+    await qaPortsBase.models.load();
+    const modelProblems = await qaPortsBase.models.startupProblems();
+    if (modelProblems.length > 0) {
+      throw new Error(
+        `local-only mode is on, but ${modelProblems.join("; ")} (see docs/models.md)`,
+      );
+    }
+    void qaPortsBase.models.refreshProbes().catch(() => undefined);
+  }
   // A malformed docs wiki still serves its valid notes; the problems are logged once (spec 096 D3).
   for (const problem of qaPortsBase.wikiProblems ?? []) console.warn(`app docs wiki: ${problem}`);
   let sourceControl: FakeSourceControl | null = null;

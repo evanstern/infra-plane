@@ -59,6 +59,13 @@ import {
   knowledgeUndoCapture,
 } from "./knowledge.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
+import {
+  modelList,
+  modelLocalOnlySet,
+  modelProviderRemove,
+  modelProviderSet,
+  modelRoleSet,
+} from "./models.js";
 import { listDnsRecords, listRoutes } from "./network.js";
 import { nodeResourceOperations } from "./node-resources.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
@@ -166,6 +173,11 @@ export const operationRegistry = createRegistry([
   hostAccessDisable,
   hostAccessEnable,
   hostAccessReset,
+  modelList,
+  modelProviderSet,
+  modelProviderRemove,
+  modelRoleSet,
+  modelLocalOnlySet,
   backupSkipList,
   backupSkipSet,
   backupSkipRemove,

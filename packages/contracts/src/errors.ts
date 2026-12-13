@@ -156,6 +156,37 @@ export const ERROR_CODES = {
     retryable: false,
     message: "Those host access settings are not valid.",
   },
+  // Model providers and roles (spec 122).
+  "models.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The model settings changed; reload and try again.",
+  },
+  "models.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That provider is not set up.",
+  },
+  "models.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those model settings are not valid.",
+  },
+  "models.not_local": {
+    status: 409,
+    retryable: false,
+    message: "Local-only mode is on, and that provider is not on a private address.",
+  },
+  "models.in_use": {
+    status: 409,
+    retryable: false,
+    message: "A role still uses that provider.",
+  },
+  "models.unavailable": {
+    status: 409,
+    retryable: false,
+    message: "No model is configured for that role.",
+  },
   // Incidents and postmortem drafts (spec 066).
   "incident.not_found": {
     status: 404,

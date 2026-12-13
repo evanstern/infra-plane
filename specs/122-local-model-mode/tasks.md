@@ -6,9 +6,9 @@ Commit each task as `TASK-76 T0xx: <summary>`. Tests first.
 - [x] T001 ADR-0110 (Proposed) and README row
 - [x] T002 Tests, then build: widened purpose, router, call sites pass their role, openai adapter
       per-request model and probe, fake follows
-- [ ] T003 Tests, then build: IP_LLM_FILE config (+ old variables as `default`), realm section,
+- [x] T003 Tests, then build: IP_LLM_FILE config (+ old variables as `default`), realm section,
       address classifier and local-only checks (start, save, call)
-- [ ] T004 Tests, then build: model records layered over the file, operations, API routes, Cedar
+- [x] T004 Tests, then build: model records layered over the file, operations, API routes, Cedar
 - [ ] T005 Tests, then build: judge calibration cases and judge check, IP_JUDGE_MIN_AGREEMENT
 - [ ] T006 Tests, then build: Settings > Models section, off-LAN report, judge check in Answer
       quality; demo providers; e2e walk

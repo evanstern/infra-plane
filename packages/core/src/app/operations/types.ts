@@ -53,6 +53,7 @@ import type { InboxService } from "../inbox/service.js";
 import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { LogService } from "../logs/service.js";
+import type { ModelService } from "../models/service.js";
 import type { NetworkService } from "../network/service.js";
 import type { ProvisioningService } from "../provisioning/service.js";
 import type { Qa } from "../qa.js";
@@ -93,6 +94,8 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
   readonly hostAccess?: HostAccessService;
+  /** Model providers and roles (spec 122); present when an LLM is configured. */
+  readonly models?: ModelService;
   /** The backup skip list (spec 081); always present on the server. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); always present on the server, with or without upstreams. */

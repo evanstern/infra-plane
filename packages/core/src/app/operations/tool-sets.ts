@@ -55,6 +55,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_host_housekeeping",
     "list_host_hygiene",
     "host_access_list",
+    // Offered only with a model file (spec 122), so other deployments keep their tool list.
+    "model_list",
     "backup_skip_list",
     "list_expiry",
     "list_cert_renewals",
@@ -145,6 +147,11 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_disable",
   "host_access_enable",
   "host_access_reset",
+  // Model providers and roles (spec 122): an operator edits which model does which job.
+  "model_provider_set",
+  "model_provider_remove",
+  "model_role_set",
+  "model_local_only_set",
   // Incidents (spec 066 D6, SC-004): an operator declares, acknowledges, notes, resolves, edits
   // and files; no agent key changes an incident. `incident_note_remove`, `incident_delete` and
   // `postmortem_unfile` are the inverses the Undo of a note, a declaration and a filing call.
@@ -255,6 +262,7 @@ export const portFeatures = (
         | "dependencies"
         | "hygiene"
         | "hostAccess"
+        | "models"
         | "incidents"
         | "backupSkip"
         | "expiry"
@@ -308,6 +316,10 @@ export const portFeatures = (
   // Host access exists with hygiene; `write` is false under the demo (spec 064).
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
+    : {}),
+  // The model service exists when an LLM is configured; `file` says a model file is the baseline (spec 122).
+  ...(services.models
+    ? { models: { configured: true, file: services.models.fromFile, write: true } }
     : {}),
   // The incident service exists whenever the record store does (spec 066).
   ...(services.incidents ? { incidents: { configured: true } } : {}),

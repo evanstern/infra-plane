@@ -23,6 +23,7 @@ const SETTINGS_ALL = [
   /^\/credentials(\/|$)/,
   /^\/mcp-upstreams(\/|$)/,
   /^\/host-access(\/|$)/,
+  /^\/models(\/|$)/,
   /^\/realm(\/|$)/,
 ];
 /** Settings that other pages read: only a write needs `settings.manage`. */
