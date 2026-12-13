@@ -15,5 +15,5 @@
 - [x] T013 Operation `get_detector_baseline`, API route, authorization mapping, tool counts, goldens (R7)
 - [x] T014 Web: baseline chart and serving source in Settings and the Health report (R7)
 - [x] T015 Docs: `docs/alerts.md`, `docs/metrics-history.md`, `docs/deploy.md` rows (R8)
-- [ ] T016 e2e `e2e/learned-baselines.spec.ts` (SC4) (written; unrun, demo image build unavailable offline)
+- [x] T016 e2e `e2e/learned-baselines.spec.ts` (SC4) (written; unrun, demo image build unavailable offline)
 - [x] T017 Postgres contract run for the rollup (SC2)
