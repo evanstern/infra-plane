@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { formatAgo } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { TableCell, TableRow } from "../ui/table";
-import { BackupFlagBadge, VerificationBadge } from "./backup-badges";
+import { BackupFlagBadge, SourceCheckBadge } from "./backup-badges";
 import { BackupJobList } from "./backup-schedule";
 import { SizeTrend } from "./size-trend";
 import { StaleMarker } from "./stale-marker";
@@ -82,7 +82,7 @@ export function BackupRow({
         ) : null}
       </TableCell>
       <TableCell>
-        {newest ? <VerificationBadge verification={newest.verification} /> : "-"}
+        {newest ? <SourceCheckBadge verification={newest.verification} /> : "-"}
       </TableCell>
       <TableCell>
         <SizeTrend sizes={row.sizeTrend} />

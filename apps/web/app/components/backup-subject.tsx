@@ -1,4 +1,9 @@
-import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
+import type { RestoreProofView } from "@infra-plane/contracts";
+import {
+  BackupFlagBadge,
+  SourceCheckBadge,
+  SourceCheckHead,
+} from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupJobList } from "@infra-plane/ui/components/ds/backup-schedule";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { formatBytes } from "@infra-plane/ui/components/ds/size-trend";
@@ -182,7 +187,8 @@ export function BackupSubjectView({
                   <TableHead>Source</TableHead>
                   <TableHead>Outcome</TableHead>
                   <TableHead>Size</TableHead>
-                  <TableHead>Verification</TableHead>
+                  <SourceCheckHead />
+                  <TableHead>Restore proof</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -193,7 +199,10 @@ export function BackupSubjectView({
                     <TableCell>{b.outcome}</TableCell>
                     <TableCell>{formatBytes(b.sizeBytes)}</TableCell>
                     <TableCell>
-                      <VerificationBadge verification={b.verification} />
+                      <SourceCheckBadge verification={b.verification} />
+                    </TableCell>
+                    <TableCell>
+                      <BackupProofCell proof={newestProofFor(proofs, b)} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -228,7 +237,7 @@ export function BackupSubjectView({
               </TableHeader>
               <TableBody>
                 {proofs.map((p) => (
-                  <TableRow key={p.id}>
+                  <TableRow key={p.id} id={`proof-${p.id}`} className="scroll-mt-20">
                     <TableCell>{formatTime(p.performedAt)}</TableCell>
                     <TableCell>
                       <StatusBadge
@@ -290,6 +299,31 @@ export function BackupSubjectView({
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+/** The newest proof recorded against one backup, matched by source name and backup id. */
+function newestProofFor(proofs: RestoreProofView[], b: { sourceName: string; id: string }) {
+  let newest: RestoreProofView | null = null;
+  for (const p of proofs) {
+    if (p.backupSourceName !== b.sourceName || p.backupId !== b.id) continue;
+    if (newest === null || Date.parse(p.performedAt) > Date.parse(newest.performedAt)) newest = p;
+  }
+  return newest;
+}
+
+/** The restore proof cell of a backup row: the outcome pill and date, linked to the proof's row. */
+function BackupProofCell({ proof }: { proof: RestoreProofView | null }) {
+  if (!proof) return <span className="text-sm text-muted-foreground">No proof</span>;
+  return (
+    <a href={`#proof-${proof.id}`} className="inline-flex flex-wrap items-center gap-1">
+      <StatusBadge
+        family="Restore proof"
+        state={proof.outcome}
+        aria-label={`Restore ${proof.outcome}`}
+      />
+      <span className="text-sm">{formatTime(proof.performedAt)}</span>
+    </a>
   );
 }
 
