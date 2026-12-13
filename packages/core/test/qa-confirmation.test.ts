@@ -118,6 +118,7 @@ describe("the request", () => {
     expect(records.map((o) => o.id).sort()).toEqual([
       "backup_skip_remove",
       "backup_skip_set",
+      "clear_status_note",
       "expiry_windows_set",
       "forge_open_runbook_change",
       "gateway_upstream_disable",
@@ -161,6 +162,7 @@ describe("the request", () => {
       "schedule_resume",
       "schedule_run_now",
       "schedule_update",
+      "set_status_note",
       "start_investigation",
       "update_service",
       "vm_propose",

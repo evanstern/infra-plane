@@ -139,6 +139,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "iac.plan_failed": [502, false],
   "iac.apply_unsupported": [422, false],
   "credentials.unavailable": [503, true],
+  "household.note_invalid": [400, false],
 };
 
 describe("error registry", () => {

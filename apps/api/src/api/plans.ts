@@ -15,6 +15,7 @@
 
 import {
   type DeepReadonly,
+  isDiscoveryPlanAction,
   isHostCommandPlanAction,
   type PlanDetailView,
   type PlanLogEndFrame,
@@ -89,17 +90,22 @@ export const planRoutes = (): Hono<ApiEnv> => {
               params: b.params ?? {},
             },
           }
-        : b.action === "cert.renew"
+        : isDiscoveryPlanAction(String(b.action))
           ? {
-              target: { item: asRecord(b.params).item ?? null },
+              target: { key: asRecord(b.params).key ?? asRecord(b.params).subnet ?? null },
               args: { action: b.action, params: b.params ?? {} },
             }
-          : b.action === "drill.cleanup"
+          : b.action === "cert.renew"
             ? {
-                target: { drillTarget: asRecord(b.params).targetId ?? null },
+                target: { item: asRecord(b.params).item ?? null },
                 args: { action: b.action, params: b.params ?? {} },
               }
-            : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
+            : b.action === "drill.cleanup"
+              ? {
+                  target: { drillTarget: asRecord(b.params).targetId ?? null },
+                  args: { action: b.action, params: b.params ?? {} },
+                }
+              : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
       async (actor, produced) => {
         const input = parseInput(planChangeRequestSchema, raw);
         // A host command is planned only by a runbook run, never from a bare request (ADR-0075).
@@ -122,7 +128,8 @@ export const planRoutes = (): Hono<ApiEnv> => {
         );
         produced.planId = plan.id;
         // A workload plan's entry carries the plan's own target (stack included), as approve does.
-        if (workload || plan.action === "cert.renew") produced.target = { ...plan.target };
+        if (workload || plan.action === "cert.renew" || isDiscoveryPlanAction(plan.action))
+          produced.target = { ...plan.target };
         return c.json(planJson(plan) satisfies DeepReadonly<PlanView>, 201);
       },
     );

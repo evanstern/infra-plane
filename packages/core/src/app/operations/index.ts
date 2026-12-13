@@ -8,6 +8,7 @@ import { getCoverage, getService, listServices, updateService } from "./catalog.
 import { listCertRenewals } from "./cert-renewal.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
+import { listDiscoveredDevices } from "./discovery.js";
 import { docsOperations } from "./docs.js";
 import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
@@ -29,6 +30,7 @@ import {
   hostAccessReset,
   hostAccessSet,
 } from "./host-access.js";
+import { clearStatusNote, setStatusNote } from "./household.js";
 import { getHostHousekeeping } from "./housekeeping.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
@@ -188,8 +190,11 @@ export const operationRegistry = createRegistry([
   backupSkipList,
   backupSkipSet,
   backupSkipRemove,
+  setStatusNote,
+  clearStatusNote,
   listExpiry,
   listCertRenewals,
+  listDiscoveredDevices,
   expirySetWindows,
   gatewayUpstreamsList,
   gatewayUpstreamSet,

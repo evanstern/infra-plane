@@ -9,7 +9,7 @@
 //      only when the entity has something to show there. The frame hides ids that are missing.
 // Nothing in the shell, the header or the frame changes.
 
-export type EntityKind = "node" | "vm" | "stack" | "service" | "share" | "engine";
+export type EntityKind = "node" | "vm" | "stack" | "service" | "share" | "engine" | "device";
 
 export interface EntityTab {
   id: string;
@@ -80,6 +80,9 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
   ],
+  // Spec 129: a device discovery found. One tab for now: the Overview (identity, sources, Adopt and
+  // Ignore). History of a device is its Timeline rows, reached from the Timeline page.
+  device: [{ id: "overview", label: "Overview", path: "" }],
 };
 
 /** The tabs to show, in list order: those whose id the entity's loader reported as having content. */

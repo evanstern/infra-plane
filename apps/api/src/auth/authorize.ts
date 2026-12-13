@@ -7,6 +7,7 @@ import {
   type Allow,
   type AuthzAction,
   ESTATE_RESOURCE,
+  HOUSEHOLD_RESOURCE,
   planResourceKey,
   resourceKeyOfInput,
   SETTINGS_RESOURCE,
@@ -47,6 +48,7 @@ const LISTS = [
   /^\/runtime\/hosts$/,
   /^\/services$/,
   /^\/plans$/,
+  /^\/discovery\/devices$/,
 ];
 
 const stripApi = (path: string): string => path.replace(/^\/api(?=\/|$)/, "");
@@ -70,6 +72,8 @@ export const resourceOfPath = (path: string, query: URLSearchParams): string | n
   if (m?.[1] && m[2]) return `workload:${decode(m[1])}/${decode(m[2])}`;
   m = /^\/runtime\/hosts\/([^/]+)/.exec(path);
   if (m?.[1]) return `host:${decode(m[1])}`;
+  m = /^\/discovery\/devices\/([^/]+)/.exec(path);
+  if (m?.[1]) return `device:${decode(m[1])}`;
   m = /^\/services\/([^/]+)/.exec(path);
   if (m?.[1]) return `service:${decode(m[1])}`;
   m = /^\/health\/entities\/(.+)$/.exec(path);
@@ -104,7 +108,12 @@ export const requireAuthorization = (): MiddlewareHandler<ApiEnv> => async (c, n
   let action: AuthzAction;
   let resource: string;
   let listOnly = false;
-  if (
+  if (read && path === "/household/status") {
+    // The household status page (ADR-0126): the household role, or anyone who holds a binding.
+    if (await authz.canViewHousehold(actor)) return next();
+    action = "read";
+    resource = HOUSEHOLD_RESOURCE;
+  } else if (
     SETTINGS_ALL.some((re) => re.test(path)) ||
     (!read && SETTINGS_WRITES.some((re) => re.test(path)))
   ) {

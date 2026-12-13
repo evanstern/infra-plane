@@ -397,6 +397,18 @@ export const hypervisorContract = (
         for (const v of res.uncovered) expect(Number.isInteger(v)).toBe(true);
       });
 
+      it("guest NICs carry lower-case colon MACs and unique (vmid, mac) pairs when the capability is true", async (ctx) => {
+        if (h.hv.capabilities().guestNics !== true) ctx.skip();
+        const nics = (await h.hv.guestNics?.()) ?? [];
+        const keys = nics.map((n) => `${n.vmid}/${n.mac}`);
+        expect(new Set(keys).size).toBe(keys.length);
+        for (const n of nics) {
+          expect(n.mac).toMatch(/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/);
+          expect(Number.isInteger(n.vmid)).toBe(true);
+          for (const ip of n.ips) expect(ip).not.toContain("/");
+        }
+      });
+
       it("listBackupJobs with the capability false is absent or throws Invalid", async () => {
         if (h.hv.capabilities().backupJobs === true || h.hv.listBackupJobs === undefined) return;
         await expectPortError(h.hv.listBackupJobs(), "Invalid");

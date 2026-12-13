@@ -103,7 +103,7 @@ blocks:
 | B    | TASK-74  |      | To Do   |            |     |          |                                                                                             |
 | B    | TASK-75  |      | To Do   |            |     |          |                                                                                             |
 | C    | TASK-151 | 128  | merged  |            | 133 | f26d438b | housekeeping guide names the right right                                                    |
-| C    | TASK-79  |      | To Do   |            |     |          |                                                                                             |
+| C    | TASK-79  | 129  | merged  |            | 136 |          | network discovery, ADR-0120                                                                 |
 | C    | TASK-103 |      | To Do   |            |     |          |                                                                                             |
 | D    | TASK-80  | 132  | merged  |            | 138 | d28b279e | knowledge graph view, get_knowledge_graph                                                   |
 | D    | TASK-84  |      | To Do   |            |     |          |                                                                                             |

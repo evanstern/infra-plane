@@ -28,6 +28,7 @@ import {
   createConsoleSessions,
   createDocumentService,
   createGate,
+  createHouseholdStatusService,
   createImageBumpProposer,
   createInboxService,
   createInventoryService,
@@ -37,6 +38,7 @@ import {
   createQaConfirmations,
   createQaReview,
   createRunbookService,
+  createStatusNoteService,
   createVmProposer,
   createVmResourcesService,
   createVmTranscodes,
@@ -74,6 +76,7 @@ import { buildCertRenewal } from "./cert-renewal-wiring.js";
 import { type BuiltCredentials, buildCredentials } from "./credentials-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDeployWiring } from "./deploy-wiring.js";
+import { buildDiscoveryWiring, type DiscoveryWiring } from "./discovery-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
@@ -184,6 +187,8 @@ export const buildDomainServices = (
     readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     /** The certificate renewal port (spec 111); undefined builds it from the configuration. */
     readonly certRenewalPort?: import("@infra-plane/core").CertRenewalPort | null;
+    /** The discovery wiring (spec 129); undefined builds it from the configuration. */
+    readonly discoveryWiring?: DiscoveryWiring | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
@@ -226,6 +231,8 @@ export const buildDomainServices = (
   hostCommand: import("@infra-plane/core").HostCommandPort | null;
   /** The certificate renewal port (spec 111, ADR-0094); null when IP_CERT_RENEWAL is unset. */
   certRenewal: import("@infra-plane/core").CertRenewalPort | null;
+  /** Null when network discovery is not configured (spec 129). Start-up starts and stops its service. */
+  discovery: DiscoveryWiring | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
@@ -358,6 +365,18 @@ export const buildDomainServices = (
         ...(deps.iacRunners ? { runners: deps.iacRunners } : {}),
       });
   const provisioningService = deps.provisioning ?? provisioningWiring?.service;
+  const discovery =
+    deps.discoveryWiring === undefined
+      ? buildDiscoveryWiring(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          hypervisor: deps.hypervisor,
+          runtime,
+          hostAccess: hostPorts?.hostAccess,
+          network: networkWiring?.service ?? null,
+          catalog: () => holder?.current,
+        })
+      : deps.discoveryWiring;
   const backupSkip = deps.backupSkip ?? buildBackupSkip(deps);
   // Credential broker (spec 115): one service for the gate's applies, the forge ports and Settings.
   const builtCredentials = deps.credentials
@@ -396,6 +415,7 @@ export const buildDomainServices = (
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
     ...(certRenewal && expiry ? { cert: { port: certRenewal, expiry } } : {}),
+    ...(discovery ? { discovery: { discovery: discovery.service } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -423,6 +443,7 @@ export const buildDomainServices = (
     hostPorts,
     hostCommand,
     certRenewal,
+    discovery,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
     provisioning: provisioningWiring,
@@ -498,6 +519,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     hostPorts?: BuiltHostPorts | null;
     hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     certRenewal?: import("@infra-plane/core").CertRenewalPort | null;
+    discovery?: DiscoveryWiring | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
     provisioning?: ProvisioningWiring | null;
@@ -610,6 +632,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
   const runbookHostCommand = domain.hostCommand ?? deps.hostCommand ?? null;
   const certRenewal = deps.certRenewalPort ?? domain.certRenewal ?? null;
+  const discoveryWiring = deps.discoveryWiring ?? domain.discovery ?? null;
+  const discovery = deps.discovery ?? discoveryWiring?.service;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -725,6 +749,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
+      ...(discovery ? { discovery } : {}),
       incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
@@ -818,6 +843,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     provisioning,
     imageUpdates,
     qaPorts.engineService,
+    discovery !== undefined,
   );
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
   const vmResources =
@@ -869,6 +895,20 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     runtime,
     catalog: () => catalogRef,
   });
+  // The household status page (spec 133): notes the operators write, and the view over the marked
+  // catalog services, their health and the open incidents.
+  const statusNotes = createStatusNoteService({
+    store: deps.store,
+    clock: deps.clock,
+    ...(catalog ? { catalog } : {}),
+  });
+  const household = createHouseholdStatusService({
+    clock: deps.clock,
+    notes: statusNotes,
+    incidents,
+    ...(catalog ? { catalog } : {}),
+    ...(health ? { health } : {}),
+  });
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
@@ -890,6 +930,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(housekeeping ? { housekeeping } : {}),
     ...(expiry ? { expiry } : {}),
     ...(certRenewal ? { certRenewal } : {}),
+    ...(discovery ? { discovery } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
@@ -927,6 +968,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qaReview: createQaReview(deps.store),
     inbox,
     incidents,
+    statusNotes,
+    household,
     vmResources,
     consoleSessions,
     ...(transcodes ? { transcodes } : {}),

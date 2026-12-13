@@ -8,5 +8,10 @@
     "principal": { "kind": "user", "id": "fake-media" },
     "role": "operator",
     "scope": ["stack:docker-example-01/shop"]
+  },
+  {
+    "principal": { "kind": "user", "id": "fake-household" },
+    "role": "household",
+    "scope": "all"
   }
 ]

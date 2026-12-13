@@ -26,7 +26,7 @@ const entry = {
 
 describe("cert.renew on the wire", () => {
   it("is the last plan action", () => {
-    expect(PLAN_ACTIONS.at(-1)).toBe("cert.renew");
+    expect(PLAN_ACTIONS.at(-4)).toBe("cert.renew");
     expect(isCertRenewPlanAction("cert.renew")).toBe(true);
     expect(isCertRenewPlanAction("host.command")).toBe(false);
     expect(TIMELINE_KINDS).toContain("cert.renewed");

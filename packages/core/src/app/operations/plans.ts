@@ -81,6 +81,11 @@ export const planChange = defineOperation({
     "that list_cert_renewals shows a renewal entry for; the plan shows the exact renew and reload " +
     "commands and the host; only an operator approves and applies it, and it succeeds only when " +
     "the expiry watch then sees a later expiry). " +
+    "Network discovery, when IP_DISCOVERY_FILE is configured (devices from list_discovered_devices): " +
+    "network.scan ({subnet, probes?}; scans a subnet on the operator's allow list and sends probes onto " +
+    "the network, so only an operator approves and applies it), device.adopt ({key, name, purpose, " +
+    "placementHost?}; writes a catalog entry for an unknown device) and device.ignore ({key, reason?}; " +
+    "hides a device until its MAC or open ports change). " +
     "Stack actions, when deploy runners are configured (with host and stack from get_stack): " +
     "stack.deploy ({revision?}; deploys the declared revision of the stack through its runner; " +
     "the plan shows the previews the runner offers) and stack.rollback ({revision}; returns to a " +

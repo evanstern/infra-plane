@@ -3,15 +3,19 @@ import {
   Links,
   Meta,
   Outlet,
+  redirect,
   Scripts,
   ScrollRestoration,
+  useLocation,
   useRouteLoaderData,
 } from "react-router";
+import { HouseholdShell } from "~/components/household/household-shell";
 import { SignInCard } from "~/components/sign-in-card";
 import { webContext } from "~/context";
 import type { Route } from "./+types/root";
 import "./app.css";
 import { readAssistantModeCookie } from "./lib/assistant-mode";
+import { isHouseholdAddress, STATUS_ADDRESS } from "./lib/household";
 import { readThemeCookie, serverTheme, themeInitScript } from "./lib/theme";
 import { Shell } from "./shell";
 
@@ -22,6 +26,11 @@ export function links() {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const web = context.get(webContext);
   const [operator, csrf] = await Promise.all([web.identity(), web.csrfToken()]);
+  // A household-only person is sent to the status page before any route loader reads data they
+  // may not see (ADR-0126). Sign-in and sign-out addresses stay reachable.
+  if (operator && web.householdOnly && !isHouseholdAddress(new URL(request.url).pathname)) {
+    if (await web.householdOnly()) throw redirect(STATUS_ADDRESS);
+  }
   return {
     operator: operator ? { displayName: operator.displayName } : null,
     csrf,
@@ -62,12 +71,32 @@ export default function App({ loaderData }: Route.ComponentProps) {
       </main>
     );
   }
+  return <SignedIn displayName={loaderData.operator.displayName} data={loaderData} />;
+}
+
+function SignedIn({
+  displayName,
+  data,
+}: {
+  displayName: string;
+  data: Route.ComponentProps["loaderData"];
+}) {
+  const { pathname } = useLocation();
+  const onStatus = pathname === STATUS_ADDRESS;
+  if (onStatus) {
+    // The status page has its own minimal shell: no top bar, no tree, no assistant.
+    return (
+      <HouseholdShell displayName={displayName} csrf={data.csrf}>
+        <Outlet />
+      </HouseholdShell>
+    );
+  }
   return (
     <Shell
-      displayName={loaderData.operator.displayName}
-      csrf={loaderData.csrf}
-      theme={loaderData.theme}
-      assistantMode={loaderData.assistantMode}
+      displayName={displayName}
+      csrf={data.csrf}
+      theme={data.theme}
+      assistantMode={data.assistantMode}
     >
       <Outlet />
     </Shell>

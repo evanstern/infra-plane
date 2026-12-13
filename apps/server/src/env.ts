@@ -33,6 +33,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HouseholdStatusService,
   HousekeepingService,
   HygieneService,
   HypervisorPort,
@@ -61,6 +62,7 @@ import type {
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
+  StatusNoteService,
   StorageService,
   TimelineService,
   VmProposer,
@@ -127,6 +129,10 @@ export interface AppDeps {
   readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
   /** The certificate renewal port (spec 111); createApp takes the domain's when omitted. */
   readonly certRenewalPort?: import("@infra-plane/core").CertRenewalPort | null;
+  /** The discovery wiring (spec 129); createApp takes the domain's when omitted. */
+  readonly discoveryWiring?: import("./discovery-wiring.js").DiscoveryWiring | null;
+  /** Network discovery and source-of-truth sync (spec 129); absent when IP_DISCOVERY[_FILE] is unset. */
+  readonly discovery?: import("@infra-plane/core").DiscoveryService;
   /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
@@ -236,6 +242,10 @@ export interface AppServices extends AppDeps {
   readonly inbox: InboxService;
   /** Incidents and postmortem drafts (spec 066). */
   readonly incidents: IncidentService;
+  /** The notes operators write on services for the household status page (spec 133). */
+  readonly statusNotes: StatusNoteService;
+  /** The household status page's view over the catalog, health, incidents and notes (spec 133). */
+  readonly household: HouseholdStatusService;
   readonly vmResources: VmResourcesService;
   readonly consoleSessions: ConsoleSessions;
   /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */

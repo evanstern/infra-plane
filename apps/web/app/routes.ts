@@ -63,6 +63,11 @@ export default [
     route("dependencies", "routes/estate.shares.$instance.$share.dependencies.tsx"),
     route("changes", "routes/estate.shares.$instance.$share.changes.tsx"),
   ]),
+  // Discovered devices (spec 129): the list, and one device with its Overview.
+  route("estate/devices", "routes/estate.devices.tsx"),
+  route("estate/devices/:key", "routes/estate.devices.$key.tsx", [
+    index("routes/estate.devices.$key._index.tsx"),
+  ]),
   // Context engines (spec 082): the list, and one engine with its tabs. "new" is reserved for Add engine.
   route("estate/engines", "routes/estate.engines.tsx"),
   route("estate/engines/:engine", "routes/estate.engines.$engine.tsx", [
@@ -96,6 +101,9 @@ export default [
   route("agents/runbooks/:id", "routes/agents.runbooks.$id.tsx"),
 
   route("settings", "routes/settings.tsx"),
+
+  // The household status page (spec 133): its own address, in a minimal shell (see root.tsx).
+  route("status", "routes/status.tsx"),
 
   route("plans", "routes/plans.tsx"),
   route("plans/:id", "routes/plans.$id.tsx"),

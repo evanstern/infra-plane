@@ -8,6 +8,7 @@ import { LogsSettings } from "~/components/logs/logs-settings";
 import { AnswerQualitySection } from "~/components/settings/answer-quality-section";
 import { BackupSkipSection } from "~/components/settings/backup-skip-section";
 import { CredentialsSection } from "~/components/settings/credentials-section";
+import { DiscoverySection } from "~/components/settings/discovery-section";
 import { EnginesLinkSection } from "~/components/settings/engines-link-section";
 import { ExpiryWindowsSection } from "~/components/settings/expiry-windows-section";
 import { HostAccessSection } from "~/components/settings/host-access-section";
@@ -149,6 +150,7 @@ function SettingsForOwners({ csrf }: { csrf: string | null }) {
       <McpServersSection csrf={csrf} />
       <NotificationsSection csrf={csrf} />
       <ExpiryWindowsSection csrf={csrf} />
+      <DiscoverySection csrf={csrf} />
       <AgentRuntimesSettings />
       <LogsSettings />
       <StorageSettings />

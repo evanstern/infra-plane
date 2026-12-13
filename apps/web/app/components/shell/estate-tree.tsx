@@ -5,6 +5,7 @@ import {
   Boxes,
   ChevronDown,
   ChevronRight,
+  CircleHelp,
   Container,
   Globe,
   HardDrive,
@@ -28,6 +29,7 @@ const KIND_ICONS: Record<TreeKind, typeof Server> = {
   service: Boxes,
   share: HardDrive,
   engine: Library,
+  device: CircleHelp,
 };
 
 interface Row {

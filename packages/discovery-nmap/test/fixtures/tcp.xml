@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<nmaprun scanner="nmap" args="nmap -sT --open -p 22,80,443,8080 -oX - 198.51.100.0/24" version="7.94">
+<host><status state="up" reason="syn-ack"/>
+<address addr="198.51.100.21" addrtype="ipv4"/>
+<address addr="02:00:00:00:A0:01" addrtype="mac" vendor="Example Printers"/>
+<ports>
+<port protocol="tcp" portid="443"><state state="open" reason="syn-ack"/><service name="https"/></port>
+<port protocol="tcp" portid="22"><state state="open" reason="syn-ack"/><service name="ssh"/></port>
+<port protocol="tcp" portid="80"><state state="closed" reason="conn-refused"/></port>
+</ports>
+</host>
+<host><status state="up" reason="syn-ack"/>
+<address addr="198.51.100.40" addrtype="ipv4"/>
+<ports><port protocol="tcp" portid="8080"><state state="open"/></port></ports>
+</host>
+</nmaprun>

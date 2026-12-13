@@ -23,6 +23,9 @@ export const ACTION_TEXT: Record<string, string> = {
   "host.patch": "Install pending package updates on the VM",
   "host.command": "Run a shell command on the host",
   "cert.renew": "Renew the certificate by running its declared commands on the host",
+  "network.scan": "Scan a subnet for devices, sending probes onto the network",
+  "device.adopt": "Write a catalog entry for a discovered device and mark it adopted",
+  "device.ignore": "Hide a discovered device until its fingerprint changes",
   "stack.deploy": "Deploy the stack",
   "stack.rollback": "Roll the stack back to an earlier revision",
 };
@@ -734,6 +737,14 @@ export function PlanCard({
                 <span className="font-mono">{plan.target.account}</span>. The exact commands are
                 shown below. infra-plane cannot undo it.
               </span>
+            ) : plan.target.kind === "discovery" ? (
+              <span data-slot="discovery-target">
+                {plan.target.subject === "scan" ? "subnet " : "device "}
+                <span className="font-mono">{plan.target.name}</span>
+                {plan.target.subject === "scan"
+                  ? ", scanned from the server. The traffic it sends is shown below."
+                  : ". Nothing is changed on the device."}
+              </span>
             ) : plan.target.kind === "network" ? (
               <>
                 {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
@@ -952,6 +963,13 @@ export function PlanCard({
                 <dd className="font-mono">{plan.fingerprint.liveHash.slice(0, 12)}</dd>
                 <dt className="text-fg-muted">Desired</dt>
                 <dd className="font-mono">{plan.fingerprint.desiredHash.slice(0, 12)}</dd>
+              </>
+            ) : "discoveryHash" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">
+                  {plan.fingerprint.subject === "scan" ? "Scan" : "Device"}
+                </dt>
+                <dd className="font-mono">{plan.fingerprint.discoveryHash.slice(0, 12)}</dd>
               </>
             ) : (
               <>

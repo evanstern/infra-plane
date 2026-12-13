@@ -5,6 +5,7 @@ import { Button } from "@infra-plane/ui/components/ui/button";
 import { formatTime } from "@infra-plane/ui/lib/format";
 import { useState } from "react";
 import { Link, useOutletContext, useRevalidator } from "react-router";
+import { StatusNoteControl } from "~/components/household/status-note-control";
 import { ServiceForm } from "~/components/service-form";
 import { checkPill } from "~/lib/health";
 import { stackAddress } from "~/lib/runtime";
@@ -102,11 +103,25 @@ export default function ServiceOverview() {
         <h2 className="text-base font-semibold">Purpose</h2>
         <p className="text-sm">{entry.purpose || "No purpose has been written yet."}</p>
         {entry.notes ? <p className="text-sm text-muted-foreground">{entry.notes}</p> : null}
+        {entry.household?.show ? (
+          <p className="text-sm text-muted-foreground">
+            Shown on the{" "}
+            <Link
+              to="/status"
+              className="text-[var(--fg-accent)] underline-offset-2 hover:underline"
+            >
+              household status page
+            </Link>{" "}
+            as {entry.household.name ?? entry.displayName ?? entry.name}.
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground">
           Catalog entry, version {entry.version}, saved {formatTime(entry.updatedAt)}
           {entry.updatedBy ? ` by ${entry.updatedBy}` : ""}.
         </p>
       </section>
+
+      <StatusNoteControl service={name} />
 
       <Section title="Where it runs">
         <p className="text-sm">

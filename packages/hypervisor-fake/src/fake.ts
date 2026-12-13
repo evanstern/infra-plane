@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   type ConsoleHandle,
   type ConsoleStream,
+  type GuestNic,
   type HvBridge,
   type HvDevice,
   type HvDisk,
@@ -391,6 +392,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     backupJobs: seed.backupJobs !== undefined,
     load: true,
     nodeMetrics: true,
+    guestNics: true,
   };
 
   // ---- consoles (spec 062): an in-process duplex speaking a minimal RFB greeting ------------
@@ -808,6 +810,22 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         nextLine: Math.max(from, t.log.length),
       };
     },
+    // Spec 129: each visible VM has one NIC. Its MAC is locally administered and built from the VM
+    // id (so the demo discovery fake can mention one), its address is in the documentation range.
+    guestNics: async (): Promise<GuestNic[]> =>
+      [...vms.values()]
+        .filter((v) => !v.hidden && !v.template)
+        .sort((a, b) => a.seed.vmid - b.seed.vmid)
+        .map((v) => {
+          const id = v.seed.vmid;
+          const hex = (n: number): string => n.toString(16).padStart(2, "0");
+          return {
+            node: v.seed.node,
+            vmid: id,
+            mac: `02:00:00:00:${hex((id >> 8) & 255)}:${hex(id & 255)}`,
+            ips: v.status === "running" ? [`198.51.100.${100 + (id % 100)}`] : [],
+          };
+        }),
     listBackupJobs: async (): Promise<HypervisorBackupJobs> => {
       if (seed.backupJobs === undefined) {
         throw new PortError("Invalid", "this hypervisor does not report backup jobs");
