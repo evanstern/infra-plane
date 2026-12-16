@@ -2,7 +2,7 @@ import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { SectionTabs } from "@infra-plane/ui/components/ds/section-tabs";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ReportsSection } from "~/components/reports/reports-section";
 import { RunbooksSection } from "~/components/runbooks/runbooks-section";
@@ -242,6 +242,44 @@ function AgentsView({
     runbooks: 0,
     reports: 0,
   };
+  const contents: Record<AgentTab, ReactNode> = {
+    runs: (
+      <div id="runs" className="scroll-mt-4">
+        {loaderData.runs ? (
+          <RunsSection initial={loaderData.runs} />
+        ) : (
+          <Unavailable id="runs" title="Runs" />
+        )}
+      </div>
+    ),
+    schedules: (
+      <div id="schedules" className="scroll-mt-4">
+        {loaderData.schedules ? (
+          <SchedulesSection initial={loaderData.schedules} />
+        ) : (
+          <Unavailable id="schedules" title="Schedules" />
+        )}
+      </div>
+    ),
+    runbooks: (
+      <div id="runbooks" className="scroll-mt-4">
+        {loaderData.runbooks ? (
+          <RunbooksSection initial={loaderData.runbooks} />
+        ) : (
+          <Unavailable id="runbooks" title="Runbooks" />
+        )}
+      </div>
+    ),
+    reports: (
+      <div id="reports" className="scroll-mt-4">
+        {loaderData.reports ? (
+          <ReportsSection initial={loaderData.reports} />
+        ) : (
+          <Unavailable id="reports" title="Reports" />
+        )}
+      </div>
+    ),
+  };
   return (
     <section className="space-y-6">
       <div className="space-y-1">
@@ -253,47 +291,13 @@ function AgentsView({
       <NeedsYou {...needs} />
       <SectionTabs
         label="Automation sections"
-        tabs={AGENT_TABS.map((t) => ({ ...t, count: counts[t.id] }))}
+        tabs={AGENT_TABS.map((t) => ({
+          ...t,
+          count: counts[t.id],
+          content: contents[t.id],
+        }))}
         value={tab}
         onValueChange={setTab}
-        panels={{
-          runs: (
-            <div id="runs" className="scroll-mt-4">
-              {loaderData.runs ? (
-                <RunsSection initial={loaderData.runs} />
-              ) : (
-                <Unavailable id="runs" title="Runs" />
-              )}
-            </div>
-          ),
-          schedules: (
-            <div id="schedules" className="scroll-mt-4">
-              {loaderData.schedules ? (
-                <SchedulesSection initial={loaderData.schedules} />
-              ) : (
-                <Unavailable id="schedules" title="Schedules" />
-              )}
-            </div>
-          ),
-          runbooks: (
-            <div id="runbooks" className="scroll-mt-4">
-              {loaderData.runbooks ? (
-                <RunbooksSection initial={loaderData.runbooks} />
-              ) : (
-                <Unavailable id="runbooks" title="Runbooks" />
-              )}
-            </div>
-          ),
-          reports: (
-            <div id="reports" className="scroll-mt-4">
-              {loaderData.reports ? (
-                <ReportsSection initial={loaderData.reports} />
-              ) : (
-                <Unavailable id="reports" title="Reports" />
-              )}
-            </div>
-          ),
-        }}
       />
       <p data-slot="agents-foot" className="text-sm">
         <Link

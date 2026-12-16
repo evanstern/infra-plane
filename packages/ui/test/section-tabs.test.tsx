@@ -8,9 +8,9 @@ import { SectionTabs } from "../src/components/ds/section-tabs";
 afterEach(cleanup);
 
 const TABS = [
-  { id: "runs", label: "Runs", count: 2 },
-  { id: "schedules", label: "Schedules" },
-  { id: "reports", label: "Reports", count: 0 },
+  { id: "runs", label: "Runs", count: 2, content: <p>runs panel</p> },
+  { id: "schedules", label: "Schedules", content: <p>schedules panel</p> },
+  { id: "reports", label: "Reports", count: 0, content: <p>reports panel</p> },
 ];
 
 function Harness({ onChange }: { onChange?: (id: string) => void }) {
@@ -23,11 +23,6 @@ function Harness({ onChange }: { onChange?: (id: string) => void }) {
       onValueChange={(id) => {
         onChange?.(id);
         setValue(id);
-      }}
-      panels={{
-        runs: <p>runs panel</p>,
-        schedules: <p>schedules panel</p>,
-        reports: <p>reports panel</p>,
       }}
     />
   );
@@ -88,12 +83,31 @@ describe("SectionTabs", () => {
     expect(tab(/Runs/).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("renders panels from a render prop too", () => {
-    render(
-      <SectionTabs tabs={TABS} value="reports" label="Sections" onValueChange={() => {}}>
-        {(id) => <p>panel {id}</p>}
-      </SectionTabs>,
+  it("is uncontrolled with defaultValue, defaulting to the first tab", async () => {
+    const { unmount } = render(<SectionTabs tabs={TABS} label="Sections" />);
+    expect(screen.getByRole("tab", { name: /Runs/ }).getAttribute("aria-selected")).toBe("true");
+    await userEvent.click(screen.getByRole("tab", { name: "Schedules" }));
+    expect(screen.getByRole("tab", { name: "Schedules" }).getAttribute("aria-selected")).toBe(
+      "true",
     );
-    expect(screen.getByText("panel reports")).toBeTruthy();
+    unmount();
+    render(<SectionTabs tabs={TABS} label="Sections" defaultValue="reports" />);
+    expect(screen.getByRole("tab", { name: "Reports" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("hashSync selects from the hash and on hashchange, and replaces the hash on choose", async () => {
+    window.history.replaceState(null, "", "#schedules");
+    render(<SectionTabs tabs={TABS} label="Sections" hashSync />);
+    expect(screen.getByRole("tab", { name: "Schedules" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    window.history.replaceState(null, "", "#reports");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await screen.findByRole("tab", { name: "Reports", selected: true });
+    const len = window.history.length;
+    await userEvent.click(screen.getByRole("tab", { name: /Runs/ }));
+    expect(window.location.hash).toBe("#runs");
+    expect(window.history.length).toBe(len);
+    window.history.replaceState(null, "", "#");
   });
 });
