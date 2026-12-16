@@ -53,9 +53,9 @@ test.describe("restore drills", () => {
     const planChecks = page.getByRole("list", { name: "Drill checks" });
     await expect(planChecks.getByText(/as local user postgres/)).toBeVisible();
     await expect(planChecks.getByText(/advisory/)).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
 
@@ -111,9 +111,9 @@ test.describe("restore drills", () => {
     await expect(planChecks.getByText("the archive into the scratch folder")).toBeVisible();
     await expect(planChecks.getByText(/file \/data\/db\.sqlite/)).toBeVisible();
     await expect(planChecks.getByText(/run ls data/)).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
 
@@ -137,14 +137,14 @@ test.describe("restore drills", () => {
     await signIn(page);
     await page.goto("/estate/vms/9001/backups?plan=drill.run#drills");
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ })).toBeVisible();
   });
 
   test("the Inbox link for a service opens its drill plan on arrival", async ({ page }) => {
     await signIn(page);
     await page.goto("/estate/reports/backups/service:db?plan=drill.run#drills");
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ })).toBeVisible();
     await expect(
       page.locator("[data-slot=brief-facts]").getByText(/no service is started/i),
     ).toBeVisible();
