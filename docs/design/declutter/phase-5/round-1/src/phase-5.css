@@ -1,0 +1,55 @@
+/* Phase 5: a report page. Signal tokens only. */
+.rep-head h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+}
+.rep-head .brief-s {
+  max-width: 720px;
+}
+.rep-head .pb-more {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.rep-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.rep-nav [aria-current] {
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--fg);
+}
+.rrow {
+  grid-template-columns: 20px minmax(0, 1.4fr) minmax(0, 1fr) 170px;
+  align-items: center;
+}
+.rrow > .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--fg-muted);
+}
+.rrow .rr-last {
+  font-size: 12px;
+}
+.rrow .rr-proof {
+  justify-self: end;
+  font-size: 12px;
+}
+.rrow .warn-t {
+  color: var(--fg-warn);
+  font-weight: 600;
+}
+@container frame (max-width: 699px) {
+  .rrow {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .rrow .rr-last,
+  .rrow .rr-proof {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

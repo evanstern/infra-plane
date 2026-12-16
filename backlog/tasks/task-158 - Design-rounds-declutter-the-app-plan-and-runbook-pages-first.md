@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T06:08:19Z'
+updated_date: '2026-12-16T06:09:36Z'
 labels:
   - design
 dependencies: []
@@ -53,4 +53,6 @@ Phase 2 round 1 (2026-12-16): docs/design/declutter/phase-2/round-1/ draws the p
 2026-12-16 phase 4 round 2 drawn (the stack page, as proposed and as built): docs/design/declutter/phase-4/round-2/. Questions Q1..Q3 in its BRIEF.md; Q3 asks whether node, service and share keep their Overview. Awaiting the operator.
 
 2026-12-16 06:07Z phase 4 round 2 DECIDED by the operator (decision card): the stack page as drawn, Q1..Q3 as recommended; node, service and share keep their Overview. Recorded in docs/decisions/task-158-declutter-estate-pages.md. Build card TASK-189. Next: phase 5, Reports and the coverage matrix.
+
+2026-12-16 phase 5 round 1 drawn (the Backups report, as proposed and as built): docs/design/declutter/phase-5/round-1/. Questions Q1..Q3 in its BRIEF.md. Awaiting the operator.
 <!-- SECTION:NOTES:END -->
