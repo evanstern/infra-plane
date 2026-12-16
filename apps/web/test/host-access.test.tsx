@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostAccessSection } from "../app/components/settings/host-access-section";
 import { ApiError } from "../app/lib/api";
 import { fieldsFromForm, formFromHost, overrideNames } from "../app/lib/host-access";
+import { renderSection } from "./settings-harness";
 
 const getHostAccess = vi.fn();
 const putHostAccess = vi.fn();
@@ -115,8 +116,7 @@ const list = (over: Partial<HostAccessList> = {}): HostAccessList => ({
 
 async function show(l: HostAccessList) {
   getHostAccess.mockResolvedValue(l);
-  render(<HostAccessSection csrf="tok-1" />);
-  await screen.findByRole("heading", { name: "Host access" });
+  await renderSection("host-access", <HostAccessSection csrf="tok-1" />);
 }
 const rowOf = (entity: string) => screen.getByRole("row", { name: new RegExp(entity) });
 

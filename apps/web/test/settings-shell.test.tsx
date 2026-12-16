@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  SettingsShell,
   type SettingsSectionStatus,
+  SettingsShell,
   useReportSettingsSection,
 } from "../app/components/settings/settings-shell";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "../app/lib/settings-sections";

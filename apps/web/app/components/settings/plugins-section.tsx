@@ -5,7 +5,6 @@
 import type { PluginCheck, PluginsView, PluginView } from "@infra-plane/contracts";
 import { Badge } from "@infra-plane/ui/components/ui/badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import {
   Table,
   TableBody,
@@ -17,6 +16,8 @@ import {
 import { formatTime } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
 import { checkPlugin, getPlugins } from "~/lib/api";
+import { COULD_NOT_BE_READ, pluginsState } from "~/lib/settings-states";
+import { useReportSettingsSection } from "./settings-shell";
 
 const PORT_LABEL: Record<string, string> = {
   checks: "Health checks",
@@ -68,6 +69,9 @@ export function PluginsPanel({
     }
   }
 
+  const checked: Record<string, PluginCheck> = {};
+  for (const [name, r] of Object.entries(results)) if (typeof r === "object") checked[name] = r;
+  useReportSettingsSection(pluginsState(view, checked));
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
@@ -149,7 +153,18 @@ export function PluginsPanel({
   );
 }
 
-/** Loads the list and shows it in a Settings card; absent when no plugin is configured. */
+/** Says so, and reports it, when no plugin is configured. */
+function EmptyPlugins() {
+  useReportSettingsSection({ state: "No plugin is configured.", attention: false });
+  return (
+    <p className="text-sm text-muted-foreground">
+      No adapter plugin is configured. They are set in the realm manifest; setup is in
+      docs/plugins.md.
+    </p>
+  );
+}
+
+/** Loads the list and shows it; a deployment with no plugin says so. */
 export function PluginsSection({ csrf }: { csrf: string | null }) {
   const [view, setView] = useState<PluginsView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -167,23 +182,17 @@ export function PluginsSection({ csrf }: { csrf: string | null }) {
       live = false;
     };
   }, []);
-  if (view !== null && view.plugins.length === 0) return null;
+  useReportSettingsSection(failed && view === null ? COULD_NOT_BE_READ : null);
+  if (view !== null && view.plugins.length === 0) return <EmptyPlugins />;
   return (
-    <Card id="plugins" data-testid="plugins">
-      <CardHeader>
-        <CardTitle>
-          <h2>Adapter plugins</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {view !== null ? (
-          <PluginsPanel view={view} csrf={csrf} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {failed ? "The plugin list could not be loaded." : "Loading..."}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <div>
+      {view !== null ? (
+        <PluginsPanel view={view} csrf={csrf} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {failed ? "The plugin list could not be loaded." : "Loading..."}
+        </p>
+      )}
+    </div>
   );
 }

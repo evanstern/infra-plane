@@ -23,15 +23,10 @@ import {
   settingsBrief,
 } from "~/lib/settings-sections";
 
-export type SettingsSectionMark = "ok" | "fail" | "checked";
+import type { SettingsSectionMark, SettingsSectionStatus } from "~/lib/settings-states";
 
-export type SettingsSectionStatus = {
-  /** A sentence in words, built from data the section already loads. */
-  state: string;
-  /** True only where the data already says something is wrong. */
-  attention: boolean;
-  mark?: SettingsSectionMark;
-};
+export { COULD_NOT_BE_READ, countOf } from "~/lib/settings-states";
+export type { SettingsSectionMark, SettingsSectionStatus };
 
 type Store = {
   statuses: Partial<Record<SettingsSectionId, SettingsSectionStatus>>;
@@ -64,18 +59,6 @@ export function useReportSettingsSection(status: SettingsSectionStatus | null): 
     if (state === undefined || attention === undefined) return;
     set({ state, attention, ...(mark ? { mark } : {}) });
   }, [set, state, attention, mark]);
-}
-
-/** The status of a section that could not be read. */
-export const COULD_NOT_BE_READ: SettingsSectionStatus = {
-  state: "Could not be read.",
-  attention: true,
-  mark: "fail",
-};
-
-/** "1 host", "3 hosts". */
-export function countOf(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
 }
 
 // Existing hooks for tests and e2e: the wrapper carries what the card used to.
@@ -163,15 +146,14 @@ export function SettingsSection({
             </span>
           ) : null}
         </div>
-        <div
-          role="region"
+        <section
           id={bodyId}
           aria-labelledby={buttonId}
           hidden={!open}
           className="space-y-4 px-4 pb-4 pt-2"
         >
           {children}
-        </div>
+        </section>
       </li>
     </SectionContext.Provider>
   );
@@ -189,7 +171,10 @@ export function SettingsShell({
   const [, setParams] = useSearchParams();
   const location = useLocation();
   const [statuses, setStatuses] = useState<Store["statuses"]>({});
-  const [openIds, setOpenIds] = useState<ReadonlySet<SettingsSectionId>>(new Set());
+  const [openIds, setOpenIds] = useState<ReadonlySet<SettingsSectionId>>(() => {
+    const first = resolveSettingsLocation(location.search, location.hash).open;
+    return new Set(first ? [first] : []);
+  });
   const [defaultTab, setDefaultTab] = useState<SettingsTabId | null>(null);
   const tabRefs = useRef<Partial<Record<SettingsTabId, HTMLButtonElement | null>>>({});
 
@@ -226,6 +211,7 @@ export function SettingsShell({
 
   // A deep link opens its section and scrolls it into view.
   const wanted = resolved.open;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the address is a trigger, so a repeat link opens the section again
   useEffect(() => {
     if (!wanted) return;
     setOpenIds((all) => (all.has(wanted) ? all : new Set(all).add(wanted)));
