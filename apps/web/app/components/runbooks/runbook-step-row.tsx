@@ -3,6 +3,7 @@
 // note, the command text, the step's own controls (the existing preview, confirm and skip flow)
 // and, for a step that ran, its output behind an "Output" disclosure.
 import type {
+  PlanDetailView,
   RunbookCellView,
   RunbookRunView,
   RunbookStepPreview,
@@ -16,6 +17,7 @@ import { ChevronDown } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { isWriteCell, pillStateOf, planPathOf, prettyOutput, stepSeconds } from "~/lib/runbooks";
+import { StepPlan } from "./runbook-step-plan";
 
 const HUE_CLASS: Record<string, string> = {
   ok: "text-ic-ok",
@@ -90,6 +92,17 @@ export interface StepRowProps {
   /** True for the step that just ran: its output stays open. */
   justRan: boolean;
   preview: RunbookStepPreview | null;
+  /** The step's plan once it has one (spec 153). */
+  plan: PlanDetailView | null;
+  /** The proposed plan is not the one the preview showed. */
+  differs: boolean;
+  refusal: string | null;
+  /** Why the preview could not be fetched, if it could not. */
+  previewError: string | null;
+  nowMs: number;
+  onApproveAndRun: () => void;
+  onApproveOnly: () => void;
+  onRunNow: () => void;
   busy: boolean;
   skipping: string | null;
   onRun: () => void;
@@ -102,7 +115,7 @@ export interface StepRowProps {
 }
 
 export function StepRow(props: StepRowProps) {
-  const { cell, hostCommands, run, step, waiting, justRan, preview, busy, skipping } = props;
+  const { cell, hostCommands, run, step, waiting, justRan, preview, busy, skipping, plan } = props;
   const isCommand = cell.kind === "command";
   const label =
     cell.title ??
@@ -156,6 +169,27 @@ export function StepRow(props: StepRowProps) {
   const commandText = typeof input?.command === "string" ? input.command : "";
   const canSkip =
     step && !["succeeded", "skipped", "running"].includes(step.state) && run?.state === "open";
+  // Spec 153: a step that writes shows its plan in place. A record write has no plan to approve, so
+  // it keeps the plain Confirm preview.
+  const planPreview = preview && (preview.command !== null || preview.effect === "change");
+  const planShown =
+    cell.valid &&
+    run?.state === "open" &&
+    ((planPreview && step?.state === "pending") ||
+      (step?.state === "waiting-plan" && step.planId !== null && plan !== null));
+  const loadingPlan =
+    cell.valid &&
+    waiting &&
+    writes &&
+    step?.state === "pending" &&
+    preview === null &&
+    !props.previewError;
+  const skipControl =
+    canSkip && skipping === null ? (
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={props.onSkipStart}>
+        Skip this step
+      </Button>
+    ) : null;
   const buttonLabel =
     step?.state === "failed" ? "Retry this step" : writes ? "Review this step" : "Run this step";
 
@@ -190,13 +224,14 @@ export function StepRow(props: StepRowProps) {
             </p>
           ) : (
             <>
-              {effectNote ? <p className="m-0 text-fg-muted">{effectNote}</p> : null}
+              {effectNote && !planShown ? <p className="m-0 text-fg-muted">{effectNote}</p> : null}
               {isCommand ? (
                 <CommandBody
                   cell={cell}
                   step={step}
                   hostCommands={hostCommands}
-                  commandText={commandText}
+                  commandText={planShown ? "" : commandText}
+                  hideHost={planShown}
                 />
               ) : input ? (
                 <div className="space-y-1 text-fg-muted">
@@ -214,7 +249,7 @@ export function StepRow(props: StepRowProps) {
               {step.errorMessage ?? step.errorCode}
             </p>
           ) : null}
-          {step?.state === "waiting-plan" && step.planId ? (
+          {step?.state === "waiting-plan" && step.planId && !planShown ? (
             <p data-slot="waiting-plan" className="m-0">
               Waiting for the plan ({step.planState ?? "pending"}).{" "}
               <Link
@@ -238,26 +273,45 @@ export function StepRow(props: StepRowProps) {
             />
           ) : null}
 
-          {preview ? <Preview {...props} preview={preview} /> : null}
+          {planShown && step ? (
+            <StepPlan
+              step={step}
+              preview={step.state === "pending" ? preview : null}
+              plan={plan}
+              differs={props.differs}
+              refusal={props.refusal}
+              busy={busy}
+              nowMs={props.nowMs}
+              canAct={waiting && run?.state === "open"}
+              onApproveAndRun={props.onApproveAndRun}
+              onApproveOnly={props.onApproveOnly}
+              onRunNow={props.onRunNow}
+              skip={skipping === null ? skipControl : null}
+            />
+          ) : null}
+          {loadingPlan ? (
+            <p data-slot="plan-loading" className="m-0 text-fg-muted">
+              Getting the plan…
+            </p>
+          ) : null}
+          {props.previewError && waiting && step?.state === "pending" ? (
+            <p data-slot="preview-error" role="alert" className="m-0 text-destructive">
+              {props.previewError}
+            </p>
+          ) : null}
+          {preview && !planPreview ? <Preview {...props} preview={preview} /> : null}
 
           {run?.state === "open" && step && cell.valid ? (
             <div className="flex flex-wrap items-center gap-2">
-              {waiting && step.state !== "waiting-plan" && preview === null ? (
+              {waiting &&
+              step.state !== "waiting-plan" &&
+              preview === null &&
+              (!writes || step.state === "failed" || props.previewError) ? (
                 <Button type="button" size="sm" disabled={busy} onClick={props.onRun}>
                   {buttonLabel}
                 </Button>
               ) : null}
-              {canSkip && skipping === null ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={props.onSkipStart}
-                >
-                  Skip step
-                </Button>
-              ) : null}
+              {!planShown ? skipControl : null}
               {skipping !== null ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
@@ -298,28 +352,32 @@ function CommandBody({
   step,
   hostCommands,
   commandText,
+  hideHost = false,
 }: {
   cell: RunbookCellView;
   step: RunbookStepView | null;
   hostCommands: "on" | "off";
   commandText: string;
+  hideHost?: boolean;
 }) {
   const host = step?.host ?? cell.host;
   return (
     <div className="space-y-2">
-      <p className="m-0 text-fg-muted">
-        on{" "}
-        <span data-slot="command-host" className="mono">
-          {host}
-        </span>
-        {step?.account ? (
-          <>
-            {" "}
-            as <span className="mono">{step.account}</span>
-          </>
-        ) : null}
-        {cell.timeoutSec !== null ? <> · timeout {cell.timeoutSec} s</> : null}
-      </p>
+      {hideHost ? null : (
+        <p className="m-0 text-fg-muted">
+          on{" "}
+          <span data-slot="command-host" className="mono">
+            {host}
+          </span>
+          {step?.account ? (
+            <>
+              {" "}
+              as <span className="mono">{step.account}</span>
+            </>
+          ) : null}
+          {cell.timeoutSec !== null ? <> · timeout {cell.timeoutSec} s</> : null}
+        </p>
+      )}
       {commandText ? (
         <pre data-slot="command-text" className={pre}>
           {commandText}
