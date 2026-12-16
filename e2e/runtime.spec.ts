@@ -26,9 +26,13 @@ test.describe("workload runtime walk", () => {
   }) => {
     test.setTimeout(90_000);
     await signIn(page, "/estate/vms/9001");
-    const stacks = page.getByRole("link", { name: "shop", exact: true }).first();
+    // Spec 160: "What runs here" lists each stack as one line that links to its page.
+    await expect(page.getByRole("heading", { name: "What runs here" })).toBeVisible();
+    const rows = page.locator('[data-slot="stack-row"]');
+    const stacks = rows.filter({ hasText: "shop" }).first();
     await expect(stacks).toBeVisible();
-    await expect(page.getByRole("link", { name: "proxy", exact: true }).first()).toBeVisible();
+    await expect(stacks).toContainText(/\d+ of \d+ containers? running/);
+    await expect(rows.filter({ hasText: "proxy" }).first()).toBeVisible();
 
     await stacks.click();
     await expect(page).toHaveURL(

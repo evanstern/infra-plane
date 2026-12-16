@@ -15,20 +15,28 @@ test.describe("adapter plugins", () => {
     page,
   }) => {
     await signIn(page);
-    await page.goto("/settings");
-    const section = page.locator("#plugins");
+    await page.goto("/settings#plugins");
+    const section = page.getByTestId("plugins");
     await expect(section.getByRole("heading", { name: "Adapter plugins" })).toBeVisible();
 
     const row = section.getByTestId("plugin-row-example");
     await expect(row.getByText("out of process")).toBeVisible();
-    await expect(row.getByText("127.0.0.1:9513")).toBeVisible();
-    await expect(row.getByText("example-plugin")).toBeVisible();
+    await expect(row.getByText("Not checked yet.")).toBeVisible();
+
+    // The address and the sources that use the plugin are in its Details.
+    await row.getByRole("button", { name: "Details" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("127.0.0.1:9513")).toBeVisible();
+    await expect(dialog.getByText("example-plugin")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
 
     await row.getByRole("button", { name: "Check" }).click();
-    const result = row.locator('[data-slot="plugin-check-result"]');
+    await expect(row.locator('[data-slot="plugin-version"]')).toContainText("Reached, v1.0.0");
+    await row.getByRole("button", { name: "Details" }).click();
+    const result = page.getByRole("dialog").locator('[data-slot="plugin-check-result"]');
     await expect(result).toContainText("protocol 1");
     await expect(result).toContainText("Health checks");
-    await expect(row.locator('[data-slot="plugin-version"]')).toContainText("1.0.0");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
     // A URL's path and any token never reach the page.
     await expect(section.getByText("/mcp")).toHaveCount(0);

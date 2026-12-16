@@ -181,12 +181,13 @@ Five links, in this order: **Inbox**, **Estate**, **Plans**, **Timeline**, **Age
 
 ### 5.4 User menu
 
-Opens from the operator's actor tag. It holds **Audit**, **Policy**, **Secrets**, **Agent
-keys**, **Settings** and **Sign out**. A link whose page is not built yet is left out, not shown
+Opens from the operator's actor tag. It holds **Audit**, **Policy**, **Secrets**,
+**Settings** and **Sign out**. Agent keys are a section of Settings (spec 163). A link whose page is not built yet is left out, not shown
 disabled. (Spec.)
 
-Settings also holds the panel's docked or overlay choice (§11.2), runtimes, models,
-notification routing and the realm manifest as those cards land (§14). Context engines are not
+Settings is five tabs (General, Access, Sources, Assistant, Alerts and audit), where each section
+is one line that opens in place (spec 163). It also holds the panel's docked or overlay choice
+(§11.2), runtimes, models, notification routing and the realm manifest as those cards land (§14). Context engines are not
 in Settings: they are in the Estate (§7.4), and Settings links there (§12).
 
 ### 5.5 Estate tree
@@ -457,6 +458,13 @@ the rest, in the order of the table below.
   table to the danger or action hue. The dot has the title and screen-reader text "needs
   attention"; a More item with a dot puts a dot on the More button. No tab carries a pill.
 - Every tab keeps its address; a tab under More opens by deep link and Back returns to the tab before.
+- **VM Overview** (spec 160, TASK-187). The VM's Overview is "What runs here" (one line per stack on
+  the VM: state mark, name linking to the stack, the running count in words, its top flag; with none,
+  "Nothing is known to run on this VM.") and "Disk" (one line, "used of size", with the growth over
+  the disk history when there is enough; it opens to the capacity chart). The State card and the
+  "Check this VM" card are gone: the head's brief and Details hold every fact the State card showed.
+  The VM's Health tab takes a dot while one of its checks is down or flapping, and its Backups tab
+  while it has a backup flag in the action hue (no backup, restore failed, verification failed).
 
 | Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
 | ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
@@ -1169,7 +1177,7 @@ whose context bar says tools are not available.
 | Audit            | The hash-chained log as built; "via assistant" on rows; export as OpenTelemetry spans                                                                                                                                             | Built; TASK-86                 |
 | Policy           | Who or what may run which action on which resource; who may approve; later, rules for autonomy                                                                                                                                    | TASK-71; TASK-78               |
 | Secrets          | Every secret's name, where it is referenced, age and last rotation; the broker's state. No values                                                                                                                                 | TASK-44; TASK-72               |
-| Agent keys       | Keys as built; the tool set each key carries                                                                                                                                                                                      | Built; TASK-90                 |
+| Agent keys       | Keys as built; the tool set each key carries. A section of Settings, under Access (spec 163); `/agent-keys` leads there                                                                                                           | Built; TASK-90                 |
 | Settings         | Panel mode; a link to Context engines in the Estate (§7.4); answer quality; storage adapters and instances; agent runtimes; models; notification routing; MCP servers behind the gateway; adapters; the realm manifest, read-only | TASK-97, then each card in §14 |
 | Household status | A separate page in a minimal shell with no top bar: the services a person uses, each up or not, and why something is slow, in plain words                                                                                         | TASK-84                        |
 

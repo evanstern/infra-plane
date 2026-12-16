@@ -289,9 +289,9 @@ describe("run page of an investigation", () => {
 describe("Automation page", () => {
   it("shows each run's kind", async () => {
     mountRoutes("/agents", fakeFetch([RUN, CHECK_RUN]));
-    const table = await screen.findByRole("table", { name: "Runs" });
-    const kinds = [...table.querySelectorAll("[data-slot=run-kind]")].map((c) => c.textContent);
-    expect(kinds).toEqual(["Investigation", "Check"]);
+    const list = await screen.findByRole("list", { name: "Runs" });
+    const facts = [...list.querySelectorAll("[data-slot=run-fact]")].map((c) => c.textContent);
+    expect(facts.map((f) => f?.split(" · ")[0])).toEqual(["Investigation", "Check"]);
   });
 });
 
@@ -316,10 +316,16 @@ describe("Settings role choice", () => {
     const user = userEvent.setup();
     const api = fakeFetch([], [runtime("1", "general"), runtime("3", "investigator")]);
     mountSettings(api);
-    const table = await screen.findByRole("table", { name: "Agent runtimes" });
-    expect(
-      [...table.querySelectorAll("[data-slot=runtime-role]")].map((c) => c.textContent),
-    ).toEqual(["General", "Investigator"]);
+    const list = await screen.findByRole("list", { name: "Agent runtimes" });
+    const roles: (string | null)[] = [];
+    for (const r of [runtime("1", "general"), runtime("3", "investigator")]) {
+      await user.click(within(list).getByRole("button", { name: `Edit ${r.name}` }));
+      const dialog = await screen.findByRole("dialog");
+      roles.push(dialog.querySelector("[data-slot=runtime-role]")?.textContent ?? null);
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+    expect(roles).toEqual(["General", "Investigator"]);
     const role = screen.getByLabelText("Role") as HTMLSelectElement;
     expect(role.value).toBe("general");
     await user.type(screen.getByLabelText("Name"), "investigator-example");

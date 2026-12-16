@@ -9,6 +9,7 @@ import {
   NotificationsView,
 } from "../app/components/settings/notifications-section";
 import { PLAN_ITEM } from "./inbox-fixture";
+import { renderSection } from "./settings-harness";
 
 const getNotificationSettings = vi.fn();
 const getAlertGroup = vi.fn();
@@ -60,22 +61,47 @@ const settings: NotificationSettingsView = {
 describe("Settings Notifications", () => {
   it("lists notifiers, routes, senders and detectors", async () => {
     getNotificationSettings.mockResolvedValue(settings);
-    render(<NotificationsSection csrf="c" />);
-    const section = await screen.findByTestId("notifications");
+    await renderSection("notifications", <NotificationsSection csrf="c" />);
+    const section = screen.getByTestId("notifications");
     expect(within(section).getByRole("heading", { name: "Notifications" })).toBeTruthy();
-    expect(within(section).getAllByText("phone", { selector: "td" }).length).toBeGreaterThan(0);
-    expect(within(section).getByText("markdown", { exact: false })).toBeTruthy();
-    expect(within(section).getByText("critical", { selector: "td" })).toBeTruthy();
-    expect(within(section).getByText("uptime", { selector: "td" })).toBeTruthy();
+    expect(within(section).getByText("phone")).toBeTruthy();
+    expect(within(section).getByText("Last delivery sent, ", { exact: false })).toBeTruthy();
+    expect(within(section).getByText("critical")).toBeTruthy();
+    expect(within(section).getByText("Pushes to 1 notifier.")).toBeTruthy();
+    expect(within(section).getByText("uptime")).toBeTruthy();
     expect(within(section).getByText("cron-sync")).toBeTruthy();
     expect(within(section).getByText("No heartbeat since 10:00")).toBeTruthy();
+    // What moved is in Details, not on the row.
+    expect(within(section).queryByText("markdown", { exact: false })).toBeNull();
+    expect(within(section).queryByText("severity critical")).toBeNull();
   });
 
-  it("is hidden when the feature is absent", async () => {
-    getNotificationSettings.mockResolvedValue(null);
-    const { container } = render(<NotificationsSection csrf="c" />);
-    await waitFor(() => expect(getNotificationSettings).toHaveBeenCalled());
-    expect(container.textContent).toBe("");
+  it("keeps kind, abilities, matches and the detector's declaration in Details", async () => {
+    const user = userEvent.setup();
+    getNotificationSettings.mockResolvedValue(settings);
+    await renderSection("notifications", <NotificationsSection csrf="c" />);
+    await user.click(screen.getByRole("button", { name: "Details of notifier phone" }));
+    let dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("gotify")).toBeTruthy();
+    expect(dialog.getByText("priority, markdown", { exact: false })).toBeTruthy();
+    await user.click(dialog.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Details of route critical" }));
+    dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("severity critical")).toBeTruthy();
+    expect(dialog.getByText("4h")).toBeTruthy();
+    await user.click(dialog.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Details of detector cron-sync" }));
+    dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("every 1h")).toBeTruthy();
+  });
+
+  it("says it could not be read, and lists nothing, when the feature is absent", async () => {
+    getNotificationSettings.mockRejectedValue(new Error("absent"));
+    await renderSection("notifications", <NotificationsSection csrf="c" />);
+    expect(screen.getByText("Could not be read.")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Notifiers" })).toBeNull();
   });
 
   it("sends a test through the named notifier and says what happened", async () => {

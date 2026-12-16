@@ -1,16 +1,9 @@
 import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
+import { SectionTabs } from "@infra-plane/ui/components/ds/section-tabs";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
-import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ReportsSection } from "~/components/reports/reports-section";
 import { RunbooksSection } from "~/components/runbooks/runbooks-section";
 import { SchedulesSection } from "~/components/schedules/schedules-section";
@@ -32,6 +25,7 @@ import {
   type SignedOut,
 } from "~/lib/api";
 import { getRunbooks, type RunbookListView } from "~/lib/runbooks";
+import { scheduleDomId } from "~/lib/schedules";
 import { agentsView } from "~/lib/views";
 import type { Route } from "./+types/agents";
 
@@ -99,29 +93,71 @@ export function HydrateFallback() {
   );
 }
 
-/** The page's in-page sections, with the anchors the section nav and the command bar link to. */
-const AGENT_SECTIONS = [
+/** The page's tabs, in order. `#<id>` and `?new=schedule` select one (spec 100 D3, spec 151). */
+const AGENT_TABS = [
   { id: "runs", label: "Runs" },
   { id: "schedules", label: "Schedules" },
+  { id: "runbooks", label: "Runbooks" },
   { id: "reports", label: "Reports" },
 ] as const;
+type AgentTab = (typeof AGENT_TABS)[number]["id"];
+
+/** The tab a location names: `#runs`..`#reports`, a schedule anchor, or `?new=schedule`. */
+function tabFor(hash: string, search: string): AgentTab | null {
+  const named = AGENT_TABS.find((t) => `#${t.id}` === hash)?.id;
+  if (named) return named;
+  if (hash === "#schedules-heading" || hash.startsWith("#schedule-")) return "schedules";
+  if (new URLSearchParams(search).get("new") === "schedule") return "schedules";
+  return null;
+}
 
 /**
- * Deep links (spec 100 D3): `#runs`, `#schedules` and `#reports` scroll to the section and move
- * focus to its heading, after the load and on every later hash change. `?new=schedule` lands on
- * the Schedules section, whose form it opens.
+ * Deep links: the tab a hash or `?new=schedule` names is selected after the load and on every
+ * later hash change, and focus moves to its panel heading. The page opens on Runs. Choosing a tab
+ * replaces the hash (the link can be shared) and keeps focus on the tab, so the arrow keys go on.
  */
-function useSectionFocus() {
+function useAgentTab(): [AgentTab, (id: string) => void] {
   const { hash, search, key } = useLocation();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<AgentTab>(() => tabFor(hash, search) ?? "runs");
+  // A deep link asks for focus; it is given once the tab's panel is shown, not before.
+  const [focusAsk, setFocusAsk] = useState<{ id: AgentTab; anchor: string } | null>(null);
+  const chosen = useRef<AgentTab | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` re-runs this for a repeated link.
   useEffect(() => {
-    const fromHash = AGENT_SECTIONS.find((s) => `#${s.id}` === hash)?.id;
-    const id =
-      fromHash ?? (new URLSearchParams(search).get("new") === "schedule" ? "schedules" : null);
+    const id = tabFor(hash, search);
     if (!id) return;
-    document.getElementById(id)?.scrollIntoView?.({ block: "start" });
-    document.getElementById(`${id}-heading`)?.focus({ preventScroll: true });
+    setTab(id);
+    if (chosen.current === id) {
+      chosen.current = null;
+      return;
+    }
+    chosen.current = null;
+    setFocusAsk({ id, anchor: hash.length > 1 ? decodeURIComponent(hash.slice(1)) : id });
   }, [hash, search, key]);
+  useEffect(() => {
+    if (!focusAsk) return;
+    // A fragment navigation (a typed address, Back) scrolls to the target and clears focus after
+    // the location changed; a frame later the heading keeps it.
+    const t = window.setTimeout(() => {
+      (
+        document.getElementById(focusAsk.anchor) ?? document.getElementById(focusAsk.id)
+      )?.scrollIntoView?.({ block: "start" });
+      document.getElementById(`${focusAsk.id}-heading`)?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [focusAsk]);
+  const choose = useCallback(
+    (id: string) => {
+      const next = AGENT_TABS.find((t) => t.id === id)?.id;
+      if (!next) return;
+      chosen.current = next;
+      setTab(next);
+      void navigate({ hash: `#${next}` }, { replace: true });
+    },
+    [navigate],
+  );
+  return [tab, choose];
 }
 
 export default function AgentsPage({ loaderData }: Route.ComponentProps) {
@@ -129,98 +165,154 @@ export default function AgentsPage({ loaderData }: Route.ComponentProps) {
   return <AgentsView loaderData={loaderData} />;
 }
 
+/** What waits on the operator: runs held for input, and schedules whose last run failed. */
+function needsYou(loaderData: { runs: RunsData | null; schedules: ScheduleList | null }) {
+  return {
+    runs: (loaderData.runs?.page.runs ?? []).filter((r) => r.state === "input-required"),
+    schedules: (loaderData.schedules?.schedules ?? []).filter((s) => s.lastRun?.state === "failed"),
+  };
+}
+
+function NeedsYou({ runs, schedules }: ReturnType<typeof needsYou>) {
+  if (runs.length === 0 && schedules.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="needs-you-heading"
+      data-slot="needs-you"
+      className="space-y-2 rounded-md border bg-bg-sunken p-4"
+    >
+      <h2 id="needs-you-heading" className="text-sm font-semibold">
+        Needs you
+      </h2>
+      <ul className="space-y-1 text-sm">
+        {runs.map((r) => (
+          <li key={r.id} className="flex items-center gap-2">
+            <span className="shrink-0">
+              <StatusBadge family="Run" state={r.state} />
+            </span>
+            <Link
+              to={runPath(r.id)}
+              className="line-clamp-1 min-w-0 text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+            >
+              {`${r.task} waits for you`}
+            </Link>
+          </li>
+        ))}
+        {schedules.map((s) => (
+          <li key={s.id} className="flex items-center gap-2">
+            <span className="shrink-0">
+              <StatusBadge family="Run" state="failed" />
+            </span>
+            <Link
+              to={{ pathname: "/agents", hash: `#${scheduleDomId(s.id)}` }}
+              className="line-clamp-1 min-w-0 text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+            >
+              {`${s.title}: last run failed ${formatTime(s.lastRun?.finishedAt ?? s.lastRun?.scheduledFor ?? s.updatedAt)}`}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Unavailable({ id, title }: { id: string; title: string }) {
+  return (
+    <section aria-labelledby={`${id}-heading`} className="space-y-2">
+      <h2 id={`${id}-heading`} tabIndex={-1} className="text-lg font-semibold outline-none">
+        {title}
+      </h2>
+      <p data-slot={`${id}-unavailable`} className="text-sm text-fg-muted">
+        {title} could not be loaded. Reload the page to try again.
+      </p>
+    </section>
+  );
+}
+
 function AgentsView({
   loaderData,
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
-  useSectionFocus();
-  return (
-    <section className="space-y-8">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-2xl font-semibold">Automation</h1>
-          <Link
-            to="/agent-keys"
-            className="text-sm text-fg-accent underline-offset-2 hover:underline"
-          >
-            Agent keys
-          </Link>
-        </div>
-        <p data-slot="agents-subtitle" className="text-sm text-fg-muted">
-          Runs, schedules, runbooks and reports
-        </p>
-        <nav aria-label="Automation sections" data-slot="agents-section-nav" className="flex gap-4">
-          {AGENT_SECTIONS.map((s) => (
-            <Link
-              key={s.id}
-              to={{ hash: `#${s.id}` }}
-              className="text-sm font-medium text-fg-accent underline-offset-2 hover:underline"
-            >
-              {s.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
+  const [tab, setTab] = useAgentTab();
+  const needs = needsYou(loaderData);
+  const counts: Record<AgentTab, number> = {
+    runs: needs.runs.length,
+    schedules: needs.schedules.length,
+    runbooks: 0,
+    reports: 0,
+  };
+  const contents: Record<AgentTab, ReactNode> = {
+    runs: (
       <div id="runs" className="scroll-mt-4">
         {loaderData.runs ? (
           <RunsSection initial={loaderData.runs} />
         ) : (
-          <section aria-labelledby="runs-heading" className="space-y-2">
-            <h2 id="runs-heading" tabIndex={-1} className="text-lg font-semibold">
-              Runs
-            </h2>
-            <p data-slot="runs-unavailable" className="text-sm text-fg-muted">
-              Runs could not be loaded. Reload the page to try again.
-            </p>
-          </section>
+          <Unavailable id="runs" title="Runs" />
         )}
       </div>
+    ),
+    schedules: (
       <div id="schedules" className="scroll-mt-4">
         {loaderData.schedules ? (
           <SchedulesSection initial={loaderData.schedules} />
         ) : (
-          <section aria-labelledby="schedules-heading" className="space-y-2">
-            <h2 id="schedules-heading" tabIndex={-1} className="text-lg font-semibold">
-              Schedules
-            </h2>
-            <p data-slot="schedules-unavailable" className="text-sm text-fg-muted">
-              Schedules could not be loaded. Reload the page to try again.
-            </p>
-          </section>
+          <Unavailable id="schedules" title="Schedules" />
         )}
       </div>
-      {loaderData.runbooks ? (
-        <RunbooksSection initial={loaderData.runbooks} />
-      ) : (
-        <section aria-labelledby="runbooks-heading" className="space-y-2">
-          <h2 id="runbooks-heading" tabIndex={-1} className="text-lg font-semibold">
-            Runbooks
-          </h2>
-          <p data-slot="runbooks-unavailable" className="text-sm text-fg-muted">
-            Runbooks could not be loaded. Reload the page to try again.
-          </p>
-        </section>
-      )}
+    ),
+    runbooks: (
+      <div id="runbooks" className="scroll-mt-4">
+        {loaderData.runbooks ? (
+          <RunbooksSection initial={loaderData.runbooks} />
+        ) : (
+          <Unavailable id="runbooks" title="Runbooks" />
+        )}
+      </div>
+    ),
+    reports: (
       <div id="reports" className="scroll-mt-4">
         {loaderData.reports ? (
           <ReportsSection initial={loaderData.reports} />
         ) : (
-          <section aria-labelledby="reports-heading" className="space-y-2">
-            <h2 id="reports-heading" tabIndex={-1} className="text-lg font-semibold">
-              Reports
-            </h2>
-            <p data-slot="reports-unavailable" className="text-sm text-fg-muted">
-              Reports could not be loaded. Reload the page to try again.
-            </p>
-          </section>
+          <Unavailable id="reports" title="Reports" />
         )}
       </div>
+    ),
+  };
+  return (
+    <section className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold">Automation</h1>
+        <p data-slot="agents-subtitle" className="text-sm text-fg-muted">
+          Runs, schedules, runbooks and reports
+        </p>
+      </div>
+      <NeedsYou {...needs} />
+      <SectionTabs
+        label="Automation sections"
+        tabs={AGENT_TABS.map((t) => ({
+          ...t,
+          count: counts[t.id],
+          content: contents[t.id],
+        }))}
+        value={tab}
+        onValueChange={setTab}
+      />
     </section>
   );
 }
 
 const REFRESH_MS = 3000;
+
+/** The one fact of a run row, as the mock-up has it: its kind, then what it waits for or its tool calls. */
+function runFact(r: RunList["runs"][number]): string {
+  const kind = runKindLabel(r.kind);
+  if (r.state === "input-required") {
+    return `${kind} · ${r.waitingOnPlanId ? "waits for your approval" : "waits for input"}`;
+  }
+  return `${kind} · ${toolCallsText(r.toolCalls)}`;
+}
 
 function RunsSection({ initial }: { initial: RunsData }) {
   const [page, setPage] = useState<RunList>(initial.page);
@@ -266,7 +358,7 @@ function RunsSection({ initial }: { initial: RunsData }) {
 
   return (
     <section aria-labelledby="runs-heading" className="space-y-4">
-      <h2 id="runs-heading" tabIndex={-1} className="text-lg font-semibold">
+      <h2 id="runs-heading" tabIndex={-1} className="text-lg font-semibold outline-none">
         Runs
       </h2>
 
@@ -298,43 +390,32 @@ function RunsSection({ initial }: { initial: RunsData }) {
           )}
         </div>
       ) : (
-        <Table aria-label="Runs">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Run</TableHead>
-              <TableHead>Kind</TableHead>
-              <TableHead>Agent</TableHead>
-              <TableHead>Asked</TableHead>
-              <TableHead>Tool calls</TableHead>
-              <TableHead>Started</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {page.runs.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell>
-                  <StatusBadge family="Run" state={r.state} />
-                </TableCell>
-                <TableCell data-slot="run-kind">{runKindLabel(r.kind)}</TableCell>
-                <TableCell>
+        <ul aria-label="Runs" className="divide-y rounded-md border">
+          {page.runs.map((r) => (
+            <li key={r.id}>
+              <Link
+                to={runPath(r.id)}
+                data-slot="run-row"
+                className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-bg-sunken md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]"
+              >
+                <StatusBadge family="Run" state={r.state} />
+                <span className="truncate text-fg-accent">{r.task}</span>
+                <span
+                  data-slot="run-fact"
+                  className="col-start-2 text-sm text-fg-muted md:col-start-auto"
+                >
+                  {runFact(r)}
+                </span>
+                <span className="col-start-2 md:col-start-auto">
                   <ActorTag kind="agent" name={r.runtimeName} />
-                </TableCell>
-                <TableCell className="max-w-[28rem] whitespace-normal">
-                  <Link
-                    to={runPath(r.id)}
-                    className="line-clamp-2 text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
-                  >
-                    {r.task}
-                  </Link>
-                </TableCell>
-                <TableCell className="tabular-nums">{toolCallsText(r.toolCalls)}</TableCell>
-                <TableCell className="whitespace-nowrap text-fg-muted">
+                </span>
+                <span className="col-start-2 whitespace-nowrap text-sm text-fg-muted md:col-start-auto">
                   {formatTime(r.createdAt)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
       {page.nextCursor ? (
         <Button type="button" variant="outline" disabled={busy} onClick={() => void more()}>

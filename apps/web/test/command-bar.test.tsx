@@ -244,6 +244,7 @@ describe("Go to (D1, D4)", () => {
                     timeZone: "UTC",
                   },
                   counts: [],
+                  headline: null,
                   model: null,
                   note: null,
                   createdAt: "2026-12-11T07:00:05.000Z",
@@ -479,7 +480,7 @@ describe("VM Overview ?run= (D2)", () => {
 
   it("shows nothing without ?run=", async () => {
     overview("");
-    await screen.findByRole("heading", { name: "State" });
+    await screen.findByRole("heading", { name: "What runs here" });
     expect(screen.queryByText(/Plan a/)).toBeNull();
   });
 
