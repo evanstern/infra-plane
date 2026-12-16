@@ -337,13 +337,13 @@ describe("the call ring", () => {
 
 describe("citations in 7 days", () => {
   it("counts the citations whose handle came from the engine, and the share of answers", async () => {
-    const { service, docs, live, store, notes } = setup();
+    const { service, docs, live, store, notes, clock } = setup();
     const h = makeQa(
       { answer: () => ["Backups run nightly [S1]. ", "They are cited twice [S1]."] },
       {
         store,
         sources: [service.observe(docs), service.observe(notes), live],
-        clock: () => new Date(),
+        clock,
       },
     );
     const a = await ask(h, "when do backups run nightly?");
@@ -352,16 +352,7 @@ describe("citations in 7 days", () => {
     // the answer carries the source of each handle, so the engine of a citation is known
     expect(record.handles.map((x) => x.source)).toContain("docs");
     await flush();
-    const real = createContextEngineService({
-      store,
-      clock: () => new Date(),
-      engines: [
-        { name: "docs", adapter: "akashic", port: docs },
-        { name: "notes", adapter: "source-mcp", port: notes },
-      ],
-      searchDeadlineMs: 200,
-    });
-    const list = await real.list();
+    const list = await service.list();
     const docsRow = list.engines.find((e) => e.name === "docs");
     expect(docsRow?.citations.count).toBeGreaterThanOrEqual(1);
     expect(docsRow?.citations.answersCiting).toBe(1);
