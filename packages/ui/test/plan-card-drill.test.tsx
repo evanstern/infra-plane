@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { PlanCard } from "../src/components/ds/plan-card";
 import { drillCheckRowsOf, UNPACK_SUMMARY } from "../src/lib/drill-checks";
 import { planPatch } from "../src/lib/fixtures";
+import { openTab } from "./open-tab";
 
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 
@@ -76,7 +77,7 @@ describe("a service drill's unpack check (spec 082)", () => {
     expect(UNPACK_SUMMARY).toBe("the archive into the scratch folder");
   });
 
-  it("is listed first on the plan card, before the file check", () => {
+  it("is listed first on the plan card, before the file check", async () => {
     const plan = drillPlan();
     plan.steps = [
       {
@@ -89,6 +90,7 @@ describe("a service drill's unpack check (spec 082)", () => {
         <PlanCard plan={plan} nowMs={NOW} />
       </MemoryRouter>,
     );
+    await openTab("Checks");
     const items = within(screen.getByRole("list", { name: "Drill checks" })).getAllByRole(
       "listitem",
     );
@@ -98,12 +100,13 @@ describe("a service drill's unpack check (spec 082)", () => {
 });
 
 describe("PlanCard, drill.run", () => {
-  it("lists every check with its login and advisory marker, and never a secret value", () => {
+  it("lists every check with its login and advisory marker, and never a secret value", async () => {
     render(
       <MemoryRouter>
         <PlanCard plan={drillPlan()} nowMs={NOW} />
       </MemoryRouter>,
     );
+    await openTab("Checks");
     const section = screen.getByRole("heading", { name: "Checks" }).closest("section");
     const list = within(section as HTMLElement).getByRole("list", { name: "Drill checks" });
     const items = within(list).getAllByRole("listitem");
