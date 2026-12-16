@@ -98,7 +98,7 @@ test.describe("runbooks walk", () => {
       page.getByText("Finished a run of runbook Runbook: snapshot a VM").first(),
     ).toBeVisible();
 
-    // The Agents page lists the runbook with its last run.
+    // The Automation page lists the runbook with its last run.
     await page.goto("/agents");
     const table = page.getByRole("table", { name: "Runbooks" });
     await expect(table.getByRole("row", { name: new RegExp(TITLE) })).not.toContainText("never");

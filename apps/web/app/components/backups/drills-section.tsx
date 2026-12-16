@@ -154,7 +154,7 @@ export function DrillsSection({
       <p className="text-sm text-muted-foreground">
         To run drills on a schedule, add a schedule for Propose restore drills on{" "}
         <Link to="/agents" className="underline underline-offset-2">
-          Agents
+          Automation
         </Link>
         .
       </p>

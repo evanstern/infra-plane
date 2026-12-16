@@ -75,7 +75,7 @@ function ExpiryReport({ report }: { report: ExpiryReportView }) {
       {report.readAt === null ? (
         <p className="text-sm text-muted-foreground">
           Nothing has been read yet. The first reading comes with the next Collect expiry readings
-          run (Agents, Schedules).
+          run (Automation, Schedules).
         </p>
       ) : (
         <>

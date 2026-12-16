@@ -6,14 +6,14 @@ import { availableSections, landingPath, SECTIONS, sectionFor } from "../app/lib
 import { USER_MENU_ENTRIES, userMenuEntries } from "../app/lib/user-menu";
 
 describe("sections", () => {
-  it("lists Inbox, Estate, Plans, Timeline, Agents in that order", () => {
+  it("lists Inbox, Estate, Plans, Timeline, Automation in that order", () => {
     expect(SECTIONS.map((s) => s.id)).toEqual(["inbox", "estate", "plans", "timeline", "agents"]);
     expect(SECTIONS.map((s) => s.label)).toEqual([
       "Inbox",
       "Estate",
       "Plans",
       "Timeline",
-      "Agents",
+      "Automation",
     ]);
   });
 

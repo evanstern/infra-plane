@@ -59,7 +59,7 @@ export const runWaiting: InboxKind = {
               stale: false,
             },
           ],
-          report: { label: "Agents", href: "/agents" },
+          report: { label: "Automation", href: "/agents" },
           note: null,
         };
       }),

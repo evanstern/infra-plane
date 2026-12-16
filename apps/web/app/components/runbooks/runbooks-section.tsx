@@ -1,4 +1,4 @@
-// The Runbooks section of the Agents page (spec 118 D8): each runbook the document sources hold,
+// The Runbooks section of the Automation page (spec 118 D8): each runbook the document sources hold,
 // with its source, how many steps can run, and the last run.
 import type { RunbookListView } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";

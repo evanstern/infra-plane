@@ -1,7 +1,7 @@
 // The image-updates.read job kind (spec 075 FR-007, effect read): asks every source for findings,
 // stores the read, and leaves one line in the schedule's run history. It writes only infra-plane's
 // own records; the Inbox reads the same findings. No default schedule is made: the operator adds
-// one on Agents, as for the drift check.
+// one on Automation, as for the drift check.
 import { z } from "zod";
 import { defineJob, type JobKind } from "../scheduler/job-types.js";
 import type { ImageUpdatesService } from "./service.js";
