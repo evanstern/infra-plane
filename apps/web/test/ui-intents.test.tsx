@@ -170,7 +170,7 @@ describe("Backups report", () => {
     const BackupsPage = Backups as unknown as (p: { loaderData: unknown }) => React.ReactNode;
     render(
       <MemoryRouter initialEntries={["/estate/reports/backups?tab=all"]}>
-        <BackupsPage loaderData={backupState} />
+        <BackupsPage loaderData={{ state: backupState, services: {} }} />
         <Show k="k" />
       </MemoryRouter>,
     );
