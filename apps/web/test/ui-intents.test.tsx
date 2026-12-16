@@ -169,12 +169,13 @@ describe("Backups report", () => {
   it("filters the subjects and offers Clear filter", async () => {
     const BackupsPage = Backups as unknown as (p: { loaderData: unknown }) => React.ReactNode;
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/estate/reports/backups?tab=all"]}>
         <BackupsPage loaderData={backupState} />
         <Show k="k" />
       </MemoryRouter>,
     );
-    const before = screen.getAllByRole("row").length - 1;
+    const rowCount = () => document.querySelectorAll("[data-slot=backup-row]").length;
+    const before = rowCount();
     act(() =>
       applyUiIntent("k", {
         callId: "c",
@@ -182,11 +183,11 @@ describe("Backups report", () => {
         input: { field: "flagged", value: true },
       }),
     );
-    const after = screen.getAllByRole("row").length - 1;
+    const after = rowCount();
     expect(after).toBeLessThan(before);
     expect(document.querySelector("[data-slot=assist-line]")?.textContent).toContain("flagged");
     await userEvent.click(screen.getByRole("button", { name: "Clear filter" }));
-    expect(screen.getAllByRole("row").length - 1).toBe(before);
+    expect(rowCount()).toBe(before);
     act(() =>
       applyUiIntent("k3", {
         callId: "c",
