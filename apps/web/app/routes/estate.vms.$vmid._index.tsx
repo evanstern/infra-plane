@@ -9,7 +9,6 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { formatDuration } from "@infra-plane/ui/lib/format";
 import { Link, useOutletContext } from "react-router";
-import { CheckVmCard } from "~/components/agents/check-vm";
 import { RunRequest } from "~/components/command-bar/run-request";
 import { Pill } from "~/components/pill";
 import { CapacityChart } from "~/components/storage/capacity-chart";
@@ -23,8 +22,7 @@ export function meta() {
 }
 
 export default function VmOverview() {
-  const { vm, stacks, stale, canBackUp, hasAgentRuntime, diskForecast } =
-    useOutletContext<VmLayoutData>();
+  const { vm, stacks, stale, canBackUp, diskForecast } = useOutletContext<VmLayoutData>();
   const facts: [string, string][] = [
     ["Node", vm.node],
     ["State", vm.status],
@@ -74,7 +72,6 @@ export default function VmOverview() {
           </CardContent>
         </Card>
       ) : null}
-      <CheckVmCard vm={vm} hasRuntime={hasAgentRuntime === true} />
       {stacks.length > 0 ? (
         <Card>
           <CardHeader>

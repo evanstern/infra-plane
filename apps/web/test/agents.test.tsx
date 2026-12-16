@@ -7,7 +7,6 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLoaderData } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentRuntimesSettings } from "../app/components/agents/agent-runtimes";
-import { CheckVmCard } from "../app/components/agents/check-vm";
 import { RunWaitingEvidence } from "../app/components/inbox/run-waiting-evidence";
 import { checkVmTask, runTimeline, toolCallsText, waitingNotice } from "../app/lib/agents";
 import * as AgentsRoute from "../app/routes/agents";
@@ -391,61 +390,7 @@ describe("run page", () => {
   });
 });
 
-describe("Check this VM", () => {
-  const vm = { vmid: 9001, name: "vm-example-01" };
-
-  function mountCard(hasRuntime: boolean, api: ReturnType<typeof fakeApi>) {
-    vi.stubGlobal("fetch", api.fetch);
-    const router = createMemoryRouter(
-      [
-        {
-          id: "root",
-          path: "/",
-          loader: () => ({ csrf: "tok-1" }),
-          children: [
-            { index: true, element: <CheckVmCard vm={vm} hasRuntime={hasRuntime} /> },
-            { path: "agents/runs/:id", element: <p>Run page</p> },
-            { path: "settings", element: <p>Settings page</p> },
-          ],
-        },
-      ],
-      { initialEntries: ["/"] },
-    );
-    render(<RouterProvider router={router} />);
-    return router;
-  }
-
-  it("starts a run about the VM, marked 'starts a run', and opens its page", async () => {
-    const user = userEvent.setup();
-    const api = fakeApi();
-    const router = mountCard(true, api);
-    const button = await screen.findByRole("button", { name: "Check this VM" });
-    expect(
-      document.querySelector("[data-slot=effect-mark][data-effect=run]")?.textContent,
-    ).toContain("starts a run");
-    await user.click(button);
-    await waitFor(() => expect(router.state.location.pathname).toBe("/agents/runs/run-new"));
-    const post = api.calls.find((c) => c.method === "POST" && c.path === "/api/agents/runs");
-    expect(post?.body).toMatchObject({ contextIds: ["vm:9001"] });
-    const sent = post?.body as { task: string; idempotencyKey: string };
-    expect(sent.task).toBe(checkVmTask(vm));
-    expect(typeof sent.idempotencyKey).toBe("string");
-  });
-
-  it("is disabled with its reason and a link to Settings when no runtime is configured", async () => {
-    const api = fakeApi();
-    mountCard(false, api);
-    const button = (await screen.findByRole("button", {
-      name: "Check this VM",
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.getAttribute("aria-describedby")).toBe("check-vm-reason");
-    expect(document.getElementById("check-vm-reason")?.textContent).toMatch(/No agent runtime/);
-    expect(screen.getByRole("link", { name: "Add one in Settings" }).getAttribute("href")).toBe(
-      "/settings",
-    );
-  });
-});
+// "Check this VM" is an item of the VM head's Actions menu (spec 142); its tests are in vm-head.test.tsx.
 
 describe("Settings > Agent runtimes", () => {
   function mountSettings(api: ReturnType<typeof fakeApi>) {

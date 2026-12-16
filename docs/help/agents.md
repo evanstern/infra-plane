@@ -44,7 +44,7 @@ unverified and went unhealthy.
 
 The "Runs" tab lists agent runs, one line each: the state, what was asked, its kind and tool calls (or what it waits for),
 the agent and when it started.
-Open one to see what the agent did. To start a run, open a VM and choose "Check this VM"
+Open one to see what the agent did. To start a run, open a VM, open its "Actions" menu and choose "Check this VM"
 ([[vm-page]]), or choose "Investigate" on an Inbox item ([[investigate-an-inbox-item]]). If the
 page says no agent runtime is configured, use "Add one in Settings".
 
