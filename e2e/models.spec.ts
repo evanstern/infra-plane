@@ -23,8 +23,9 @@ test.describe("models", () => {
 
     await expect(page.getByRole("heading", { name: "Models", level: 2 })).toBeVisible();
 
-    // Answer quality is mounted too (hidden) and renders its own judge check, so every locator
-    // after sign-in is scoped to the Models section.
+    // Answer quality is mounted too (hidden) and holds the judge check, so every locator after
+    // sign-in is scoped to the Models section, except the judge-check step, which is scoped to
+    // Answer quality.
     const models = page.locator("#models");
     const providers = models.getByRole("table", { name: "Model providers", exact: true });
     const local = providers.locator("[data-slot=model-provider][data-provider=local-fake]");
@@ -43,12 +44,17 @@ test.describe("models", () => {
     await local.getByRole("button", { name: "Test", exact: true }).click();
     await expect(local).toContainText("Answered", { timeout: 30_000 });
 
+    // The judge check lives in Answer quality, a row in the same Assistant tab: open that row first.
+    const answerQuality = page.locator("#answer-quality");
+    await answerQuality.getByRole("button", { name: "Answer quality", exact: true }).click();
+
     // The scripted judge agrees with every built-in case.
-    await models.getByRole("button", { name: "Run judge check" }).first().click();
-    await expect(models.locator("[data-slot=judge-check-result]").first()).toContainText("100%", {
-      timeout: 60_000,
-    });
-    await expect(models.locator("[data-slot=judge-warning]")).toHaveCount(0);
+    await answerQuality.getByRole("button", { name: "Run judge check" }).first().click();
+    await expect(answerQuality.locator("[data-slot=judge-check-result]").first()).toContainText(
+      "100%",
+      { timeout: 60_000 },
+    );
+    await expect(answerQuality.locator("[data-slot=judge-warning]")).toHaveCount(0);
 
     // Local only is refused while the draft role points at the provider that is not local.
     await models.getByRole("checkbox", { name: "Local only" }).click();
