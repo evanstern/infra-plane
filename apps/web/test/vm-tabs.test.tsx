@@ -28,8 +28,17 @@ const vm = {
   uptimeSec: 3600,
 };
 
-function layoutData(tabs: string[], stacks: unknown[] = []) {
-  return { vm, stale: false, confirmedAt: null, vmid: "9001", canBackUp: false, tabs, stacks };
+function layoutData(tabs: string[], stacks: unknown[] = [], tabFlags: unknown = {}) {
+  return {
+    vm,
+    stale: false,
+    confirmedAt: null,
+    vmid: "9001",
+    canBackUp: false,
+    tabs,
+    stacks,
+    tabFlags,
+  };
 }
 
 function renderAt(
@@ -37,6 +46,7 @@ function renderAt(
   tabs: string[],
   loaders: { snapshots?: unknown; backups?: unknown },
   stacks: unknown[] = [],
+  tabFlags: unknown = {},
 ) {
   const router = createMemoryRouter(
     [
@@ -47,7 +57,7 @@ function renderAt(
         children: [
           {
             path: "estate/vms/:vmid",
-            element: <Layout loaderData={layoutData(tabs, stacks)} />,
+            element: <Layout loaderData={layoutData(tabs, stacks, tabFlags)} />,
             children: [
               { index: true, element: <VmOverview /> },
               {
@@ -86,6 +96,28 @@ describe("VM layout and tabs", () => {
     // Spec 142: the head has Console's place and an Actions menu, not a row of buttons.
     expect(screen.getByRole("button", { name: "Actions for vm-example-01" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Shut down/ })).toBeNull();
+  });
+
+  // Spec 160: the Health and Backups tabs show a dot when, and only when, the layout hands a flag.
+  it("puts a dot on the Health and Backups tabs for the flags the layout hands the frame", async () => {
+    renderAt("/estate/vms/9001", ["overview", "backups", "snapshots", "health"], {}, [], {
+      health: { family: "Check", state: "down" },
+      backups: { family: "Backup flag", state: "no-backup" },
+    });
+    await screen.findByRole("heading", { name: "vm-example-01", level: 1 });
+    const tab = (name: string) =>
+      within(screen.getByRole("navigation", { name: "Tabs" })).getByRole("link", {
+        name: new RegExp(`^${name}`),
+      });
+    expect(within(tab("Health")).getByTitle("needs attention")).toBeTruthy();
+    expect(within(tab("Backups")).getByTitle("needs attention")).toBeTruthy();
+    expect(within(tab("Snapshots")).queryByTitle("needs attention")).toBeNull();
+  });
+
+  it("draws no dot where the layout hands no flag", async () => {
+    renderAt("/estate/vms/9001", ["overview", "backups", "health"], {});
+    await screen.findByRole("heading", { name: "vm-example-01", level: 1 });
+    expect(screen.queryByTitle("needs attention")).toBeNull();
   });
 
   it("hides the Backups tab for a VM that is not a backup subject", async () => {

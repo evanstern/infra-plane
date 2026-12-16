@@ -1,11 +1,13 @@
 // Spec 160, T001: the words of the VM Overview's stack rows and disk line, and the tab flags.
+
 import { describe, expect, it } from "vitest";
 import { needsAttention } from "../app/lib/tree";
+import type { VmStackRow } from "../app/lib/vm-layout";
 import { diskLine, stackMark, stackRowWords, vmTabFlags } from "../app/lib/vm-overview";
 
 const DAY = 86_400_000;
 const GiB = 1024 ** 3;
-const stack = (over: Partial<Parameters<typeof stackRowWords>[0]> = {}) => ({
+const stack = (over: Partial<VmStackRow> = {}) => ({
   name: "demo-shop",
   host: "docker-example-01",
   workloads: 2,
