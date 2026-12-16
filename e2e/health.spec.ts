@@ -53,7 +53,8 @@ test.describe("unified health walk", () => {
   }) => {
     await signIn(page, "/estate/vms/9001");
     const tabs = page.getByRole("navigation", { name: "Tabs" });
-    await tabs.getByRole("link", { name: "Health", exact: true }).click();
+    // The failing ssh check puts a dot on the tab, read as "needs attention" (spec 160).
+    await tabs.getByRole("link", { name: /^Health( needs attention)?$/ }).click();
     await expect(page).toHaveURL(/\/estate\/vms\/9001\/health$/);
     const checks = page.getByRole("region", { name: "Checks", exact: true });
     await expect(checks.getByRole("row", { name: /ssh/ })).toBeVisible();
