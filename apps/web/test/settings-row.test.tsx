@@ -14,7 +14,12 @@ describe("SettingsRow", () => {
   it("shows the name, the state in words and its actions on one line", () => {
     render(
       <SettingsRows label="Things">
-        <SettingsRow name="vm:9001" mono state="Not tested yet." actions={<button>Edit</button>} />
+        <SettingsRow
+          name="vm:9001"
+          mono
+          state="Not tested yet."
+          actions={<button type="button">Edit</button>}
+        />
       </SettingsRows>,
     );
     const row = within(screen.getByRole("list", { name: "Things" })).getAllByRole("listitem")[0];

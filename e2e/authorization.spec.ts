@@ -128,7 +128,10 @@ test.describe("authorization", () => {
     expect(tools.length).toBeGreaterThan(0);
     // Revoke is in the key's Edit, not on its row.
     await page.getByRole("button", { name: `Edit ${name}` }).click();
-    await page.getByRole("dialog").getByRole("button", { name: `Revoke ${name}` }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: `Revoke ${name}` })
+      .click();
     await expect(page.getByRole("listitem").filter({ hasText: name })).toContainText("Revoked");
   });
 });

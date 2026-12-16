@@ -214,7 +214,10 @@ test.describe("quickstart walk", () => {
     await page.goto("/agent-keys");
     // Revoke is in the key's Edit, not on its row; the row then says Revoked.
     await page.getByRole("button", { name: `Edit ${keyName}` }).click();
-    await page.getByRole("dialog").getByRole("button", { name: `Revoke ${keyName}` }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: `Revoke ${keyName}` })
+      .click();
     await expect(page.getByRole("listitem").filter({ hasText: keyName })).toContainText("Revoked");
   });
 });

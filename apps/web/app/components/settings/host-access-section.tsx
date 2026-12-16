@@ -16,8 +16,8 @@ import {
 import { hostRowSentence, overrideNames, testAllTally } from "~/lib/host-access";
 import { COULD_NOT_BE_READ, hostAccessState } from "~/lib/settings-states";
 import { HostAccessForm } from "./host-access-form";
-import { useReportSettingsSection } from "./settings-shell";
 import { DetailList, SettingsRow, SettingsRows } from "./settings-row";
+import { useReportSettingsSection } from "./settings-shell";
 
 const SourceMark = ({ source }: { source: "file" | "app" | null }) =>
   source === null ? null : (

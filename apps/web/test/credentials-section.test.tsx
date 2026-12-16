@@ -2,9 +2,9 @@
 // names, ids and times only.
 import type { CredentialsView } from "@infra-plane/contracts";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import userEvent from "@testing-library/user-event";
 import {
   CredentialsSection,
   credentialRowState,
