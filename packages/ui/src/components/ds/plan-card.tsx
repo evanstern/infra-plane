@@ -11,8 +11,10 @@ import { ActorTag, toActorTag } from "./actor-tag";
 import { AuditRow } from "./audit-row";
 import { BlastRadiusList } from "./blast-radius-list";
 import { JsonBlock } from "./json-block";
+import type { LogLine } from "./log-stream";
 import { ApprovedBand, PlanActions } from "./plan-actions";
 import { PlanPreviews } from "./plan-previews";
+import { PlanProgress } from "./plan-progress";
 import { SectionTabs } from "./section-tabs";
 import { StatusBadge } from "./status-badge";
 
@@ -581,6 +583,8 @@ export interface PlanCardProps {
   onReject?: () => void;
   /** Rendered last inside the card, for example the Apply button. */
   actions?: React.ReactNode;
+  /** The task log so far, each line tagged with its step (spec 148). Drives the progress and each step's output. */
+  stepLogs?: readonly LogLine[];
   className?: string;
 }
 
@@ -1034,6 +1038,7 @@ export function PlanCard({
   runRefusal,
   onReject,
   actions,
+  stepLogs = [],
   className,
 }: PlanCardProps) {
   const timeFormat = useTimeFormat();
@@ -1284,6 +1289,8 @@ export function PlanCard({
             {hasPreviews ? <PlanPreviews previews={plan.previews ?? []} /> : null}
           </>
         ) : null}
+
+        <PlanProgress plan={plan} nowMs={nowMs} lines={stepLogs} />
 
         {plan.status === "pending" && onApprove ? (
           <>

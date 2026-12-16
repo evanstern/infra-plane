@@ -261,6 +261,7 @@ function PlanView({
         onApproveAndRun={(version, overrides) => void decide("approve", version, overrides, true)}
         onRun={() => void apply()}
         runRefusal={runRefusal}
+        stepLogs={lines}
         onReject={() => void decide("reject", plan.version)}
       />
 
