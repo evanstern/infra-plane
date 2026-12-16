@@ -65,8 +65,9 @@ test.describe("host hygiene", () => {
     // Clean up the schedule.
     await page.goto("/agents");
     await rowOf(page)
-      .getByRole("button", { name: /^Delete/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
     await expect(rowOf(page)).toHaveCount(0);
   });

@@ -13,7 +13,7 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
 test.describe("configured wikis", () => {
   test("Settings lists the file's wiki, adds one in the app, and removes it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=wikis");
     const section = page.getByTestId("wikis");
     await expect(section.getByRole("heading", { name: "Wikis" })).toBeVisible();
 

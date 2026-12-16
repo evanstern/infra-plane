@@ -66,7 +66,7 @@ test.describe("agent runs on Paperclip", () => {
     page,
   }) => {
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=agent-runtimes");
     test.skip(!(await onPaperclipStack(page)), "the stack's runtime is not Paperclip");
     const table = page.getByRole("table", { name: "Agent runtimes" });
     const row = table.getByRole("row", { name: /paperclip/ });

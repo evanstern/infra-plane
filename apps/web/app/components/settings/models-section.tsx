@@ -4,7 +4,6 @@
 // choice" drops it.
 import { MODEL_ROLES, type ModelRoleName } from "@infra-plane/contracts";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import {
@@ -35,6 +34,8 @@ import {
   testModelProvider,
   toolCallingText,
 } from "~/lib/models";
+import { COULD_NOT_BE_READ, modelsState } from "~/lib/settings-states";
+import { useReportSettingsSection } from "./settings-shell";
 
 const ROLE_HELP: Record<ModelRoleName, string> = {
   answer: "Writes the cited answers.",
@@ -427,237 +428,230 @@ export function ModelsCard({
   }
 
   return (
-    <Card data-testid="models">
-      <CardHeader>
-        <CardTitle>
-          <h2>Models</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <p className="text-sm text-muted-foreground">
-          Which model does each job. Settings made here sit over{" "}
-          {list.fromFile ? "the model file" : "the configured model"} and apply at once. A key is
-          named by variable or file, never stored here.
+    <div className="space-y-6">
+      <p className="text-sm text-muted-foreground">
+        Which model does each job. Settings made here sit over{" "}
+        {list.fromFile ? "the model file" : "the configured model"} and apply at once. A key is
+        named by variable or file, never stored here.
+      </p>
+      {failure ? (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
         </p>
-        {failure ? (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        ) : null}
+      ) : null}
 
-        <section className="space-y-2" aria-label="Providers">
-          <h3 className="text-base font-semibold">Providers</h3>
-          {list.providers.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No provider is set up yet.</p>
-          ) : (
-            <div className="relative overflow-x-auto">
-              <Table aria-label="Model providers">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Provider</TableHead>
-                    <TableHead>Address</TableHead>
-                    <TableHead>Key</TableHead>
-                    <TableHead>Tool calling</TableHead>
-                    <TableHead>Where</TableHead>
-                    <TableHead>
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {list.providers.map((p) => (
-                    <TableRow key={p.name} data-slot="model-provider" data-provider={p.name}>
-                      <TableCell className="whitespace-normal">
-                        <span className="mono font-medium">{p.name}</span>
-                        <SourceMark source={p.source} />
-                        {p.overridden ? (
-                          <span className="ml-1 text-xs text-muted-foreground">
-                            overrides the file
-                          </span>
-                        ) : null}
-                        <br />
-                        <span className="text-xs text-muted-foreground">{p.adapter}</span>
-                      </TableCell>
-                      <TableCell className="mono whitespace-normal text-xs">{p.url}</TableCell>
-                      <TableCell className="whitespace-normal text-xs">
-                        {p.key ? (
-                          <>
-                            <span className="mono">{p.key.name}</span>
-                            {p.keyAvailable === false ? (
-                              <span className="block text-destructive">
-                                key not available: {p.key.name}
-                              </span>
-                            ) : null}
-                          </>
-                        ) : (
-                          "no key"
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm">{p.toolCalling}</TableCell>
-                      <TableCell className="whitespace-normal text-sm" data-slot="provider-where">
-                        {p.local ? "On the local network" : "Off the local network"}
-                        <span className="block text-xs text-muted-foreground">{p.addressNote}</span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busy !== null}
-                            onClick={() => test(p)}
-                          >
-                            Test
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busy !== null}
-                            onClick={() => setEditing({ provider: p })}
-                          >
-                            Edit
-                          </Button>
-                          {p.version !== null ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={busy !== null}
-                              onClick={() =>
-                                run(p.name, () => removeModelProvider(p.name, p.version, csrf))
-                              }
-                            >
-                              {p.overridden ? "Use the file's entry" : "Remove"}
-                            </Button>
-                          ) : null}
-                        </div>
-                        {(results[p.name] ?? p.lastTest) ? (
-                          <p role="status" className="mt-1 text-xs">
-                            {results[p.name] ??
-                              (p.lastTest?.ok
-                                ? `Answered, ${formatTime(p.lastTest.at)}`
-                                : `Test failed: ${p.lastTest?.detail ?? "no answer"}`)}
-                          </p>
-                        ) : null}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          {editing === null ? (
-            <Button type="button" onClick={() => setEditing({ provider: null })}>
-              Add provider
-            </Button>
-          ) : (
-            <ProviderForm_
-              key={editing.provider?.name ?? "new"}
-              initial={editing.provider}
-              csrf={csrf}
-              onSaved={() => {
-                setEditing(null);
-                onChanged();
-              }}
-              onCancel={() => setEditing(null)}
-            />
-          )}
-        </section>
-
-        <section className="space-y-2" aria-label="Roles">
-          <h3 className="text-base font-semibold">Roles</h3>
+      <section className="space-y-2" aria-label="Providers">
+        <h3 className="text-base font-semibold">Providers</h3>
+        {list.providers.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No provider is set up yet.</p>
+        ) : (
           <div className="relative overflow-x-auto">
-            <Table aria-label="Model roles">
+            <Table aria-label="Model providers">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Role</TableHead>
                   <TableHead>Provider</TableHead>
-                  <TableHead>Model</TableHead>
+                  <TableHead>Address</TableHead>
+                  <TableHead>Key</TableHead>
                   <TableHead>Tool calling</TableHead>
-                  <TableHead>Judge check</TableHead>
+                  <TableHead>Where</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {MODEL_ROLES.map((r) => {
-                  const role = list.roles.find((x) => x.role === r);
-                  return role ? (
-                    <RoleRow key={r} role={role} list={list} csrf={csrf} onChanged={onChanged} />
-                  ) : null;
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </section>
-
-        <section className="space-y-2" aria-label="Local only">
-          <h3 className="text-base font-semibold">Local only</h3>
-          <div className="flex items-center gap-2">
-            <input
-              id="models-local-only"
-              type="checkbox"
-              checked={list.localOnly.value}
-              disabled={busy !== null}
-              onChange={(e) => {
-                setLocalError(null);
-                putModelLocalOnly(e.target.checked, csrf).then(onChanged, (err) =>
-                  setLocalError(messageOfError(err)),
-                );
-              }}
-            />
-            <Label htmlFor="models-local-only">Local only</Label>
-            <SourceMark source={list.localOnly.source === "app" ? "app" : "file"} />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            With this on, every model provider must be on a private address (this machine, a private
-            network, or a tailnet), and a call to anything else is refused. It covers model calls
-            only; the list below shows the rest.
-          </p>
-          {localError ? (
-            <p role="alert" className="text-sm text-destructive" data-slot="local-only-error">
-              {localError}
-            </p>
-          ) : null}
-        </section>
-
-        <section className="space-y-2" aria-label="Sends data off the local network">
-          <h3 className="text-base font-semibold">Sends data off the local network</h3>
-          {list.offLan.length === 0 ? (
-            <p className="text-sm" data-slot="off-lan-empty">
-              No configured integration sends data off the local network.
-            </p>
-          ) : (
-            <Table aria-label="Integrations that send data off the local network">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Integration</TableHead>
-                  <TableHead>Endpoint</TableHead>
-                  <TableHead>What it sends</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.offLan.map((i) => (
-                  <TableRow key={`${i.name}-${i.endpoint}`} data-slot="off-lan-item">
-                    <TableCell className="whitespace-normal font-medium">{i.name}</TableCell>
-                    <TableCell className="mono whitespace-normal text-xs">
-                      {i.endpoint}
-                      <span className="block text-muted-foreground">{i.note}</span>
+                {list.providers.map((p) => (
+                  <TableRow key={p.name} data-slot="model-provider" data-provider={p.name}>
+                    <TableCell className="whitespace-normal">
+                      <span className="mono font-medium">{p.name}</span>
+                      <SourceMark source={p.source} />
+                      {p.overridden ? (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          overrides the file
+                        </span>
+                      ) : null}
+                      <br />
+                      <span className="text-xs text-muted-foreground">{p.adapter}</span>
                     </TableCell>
-                    <TableCell className="whitespace-normal text-sm">{i.sends}</TableCell>
+                    <TableCell className="mono whitespace-normal text-xs">{p.url}</TableCell>
+                    <TableCell className="whitespace-normal text-xs">
+                      {p.key ? (
+                        <>
+                          <span className="mono">{p.key.name}</span>
+                          {p.keyAvailable === false ? (
+                            <span className="block text-destructive">
+                              key not available: {p.key.name}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        "no key"
+                      )}
+                    </TableCell>
+                    <TableCell className="text-sm">{p.toolCalling}</TableCell>
+                    <TableCell className="whitespace-normal text-sm" data-slot="provider-where">
+                      {p.local ? "On the local network" : "Off the local network"}
+                      <span className="block text-xs text-muted-foreground">{p.addressNote}</span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy !== null}
+                          onClick={() => test(p)}
+                        >
+                          Test
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy !== null}
+                          onClick={() => setEditing({ provider: p })}
+                        >
+                          Edit
+                        </Button>
+                        {p.version !== null ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy !== null}
+                            onClick={() =>
+                              run(p.name, () => removeModelProvider(p.name, p.version, csrf))
+                            }
+                          >
+                            {p.overridden ? "Use the file's entry" : "Remove"}
+                          </Button>
+                        ) : null}
+                      </div>
+                      {(results[p.name] ?? p.lastTest) ? (
+                        <p role="status" className="mt-1 text-xs">
+                          {results[p.name] ??
+                            (p.lastTest?.ok
+                              ? `Answered, ${formatTime(p.lastTest.at)}`
+                              : `Test failed: ${p.lastTest?.detail ?? "no answer"}`)}
+                        </p>
+                      ) : null}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          )}
-          <p className="text-xs text-muted-foreground">
-            Informational only: nothing here is blocked.
+          </div>
+        )}
+        {editing === null ? (
+          <Button type="button" onClick={() => setEditing({ provider: null })}>
+            Add provider
+          </Button>
+        ) : (
+          <ProviderForm_
+            key={editing.provider?.name ?? "new"}
+            initial={editing.provider}
+            csrf={csrf}
+            onSaved={() => {
+              setEditing(null);
+              onChanged();
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </section>
+
+      <section className="space-y-2" aria-label="Roles">
+        <h3 className="text-base font-semibold">Roles</h3>
+        <div className="relative overflow-x-auto">
+          <Table aria-label="Model roles">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Role</TableHead>
+                <TableHead>Provider</TableHead>
+                <TableHead>Model</TableHead>
+                <TableHead>Tool calling</TableHead>
+                <TableHead>Judge check</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {MODEL_ROLES.map((r) => {
+                const role = list.roles.find((x) => x.role === r);
+                return role ? (
+                  <RoleRow key={r} role={role} list={list} csrf={csrf} onChanged={onChanged} />
+                ) : null;
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </section>
+
+      <section className="space-y-2" aria-label="Local only">
+        <h3 className="text-base font-semibold">Local only</h3>
+        <div className="flex items-center gap-2">
+          <input
+            id="models-local-only"
+            type="checkbox"
+            checked={list.localOnly.value}
+            disabled={busy !== null}
+            onChange={(e) => {
+              setLocalError(null);
+              putModelLocalOnly(e.target.checked, csrf).then(onChanged, (err) =>
+                setLocalError(messageOfError(err)),
+              );
+            }}
+          />
+          <Label htmlFor="models-local-only">Local only</Label>
+          <SourceMark source={list.localOnly.source === "app" ? "app" : "file"} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          With this on, every model provider must be on a private address (this machine, a private
+          network, or a tailnet), and a call to anything else is refused. It covers model calls
+          only; the list below shows the rest.
+        </p>
+        {localError ? (
+          <p role="alert" className="text-sm text-destructive" data-slot="local-only-error">
+            {localError}
           </p>
-        </section>
-      </CardContent>
-    </Card>
+        ) : null}
+      </section>
+
+      <section className="space-y-2" aria-label="Sends data off the local network">
+        <h3 className="text-base font-semibold">Sends data off the local network</h3>
+        {list.offLan.length === 0 ? (
+          <p className="text-sm" data-slot="off-lan-empty">
+            No configured integration sends data off the local network.
+          </p>
+        ) : (
+          <Table aria-label="Integrations that send data off the local network">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Integration</TableHead>
+                <TableHead>Endpoint</TableHead>
+                <TableHead>What it sends</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.offLan.map((i) => (
+                <TableRow key={`${i.name}-${i.endpoint}`} data-slot="off-lan-item">
+                  <TableCell className="whitespace-normal font-medium">{i.name}</TableCell>
+                  <TableCell className="mono whitespace-normal text-xs">
+                    {i.endpoint}
+                    <span className="block text-muted-foreground">{i.note}</span>
+                  </TableCell>
+                  <TableCell className="whitespace-normal text-sm">{i.sends}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Informational only: nothing here is blocked.
+        </p>
+      </section>
+    </div>
   );
 }
 
@@ -675,20 +669,14 @@ export function ModelsSection({ csrf }: { csrf: string | null }) {
     );
   }, []);
   useEffect(load, [load]);
+  useReportSettingsSection(list ? modelsState(list) : failed ? COULD_NOT_BE_READ : null);
   if (list === null) {
     return failed ? (
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Models</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            No model is configured. Set IP_LLM_FILE or the IP_LLM_* variables to choose one.
-          </p>
-        </CardContent>
-      </Card>
+      <div>
+        <p className="text-sm text-muted-foreground">
+          No model is configured. Set IP_LLM_FILE or the IP_LLM_* variables to choose one.
+        </p>
+      </div>
     ) : null;
   }
   return <ModelsCard list={list} csrf={csrf} onChanged={load} />;

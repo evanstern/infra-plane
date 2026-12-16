@@ -1,6 +1,5 @@
 import type { EvalRunSummary, EvalRunView, EvalSetSummary } from "@infra-plane/contracts";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import {
   Table,
   TableBody,
@@ -37,7 +36,9 @@ import {
   trendPoints,
 } from "~/lib/evals";
 import { getJudgeCheck, type ModelJudgeCheckView } from "~/lib/models";
+import { answerQualityState, COULD_NOT_BE_READ } from "~/lib/settings-states";
 import { JudgeCheckPanel } from "./models-section";
+import { useReportSettingsSection } from "./settings-shell";
 
 const POLL_MS = 2500;
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
@@ -238,169 +239,165 @@ export function AnswerQualitySection() {
     }
   }
 
+  useReportSettingsSection(
+    sets ? answerQualityState(runs, sets) : error ? COULD_NOT_BE_READ : null,
+  );
   const trendSets = [...new Set(runs.filter((r) => r.state === "finished").map((r) => r.set))];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Answer quality</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <p className="max-w-prose text-sm text-fg-muted">
-          A run asks every question of a golden set through the same assistant you use, checks each
-          citation, and scores the answers. It uses the real model, so it takes a while and costs
-          model calls. One run goes at a time.
+    <div className="space-y-6">
+      <p className="max-w-prose text-sm text-fg-muted">
+        A run asks every question of a golden set through the same assistant you use, checks each
+        citation, and scores the answers. It uses the real model, so it takes a while and costs
+        model calls. One run goes at a time.
+      </p>
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          {error}
         </p>
+      ) : null}
 
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive p-3 text-sm text-destructive"
-          >
-            {error}
-          </p>
-        ) : null}
+      {judge ? (
+        <JudgeCheckPanel
+          check={judge.check}
+          minAgreement={judge.minAgreement}
+          csrf={csrf}
+          onRan={(check) => setJudge({ ...judge, check })}
+        />
+      ) : null}
 
-        {judge ? (
-          <JudgeCheckPanel
-            check={judge.check}
-            minAgreement={judge.minAgreement}
-            csrf={csrf}
-            onRan={(check) => setJudge({ ...judge, check })}
-          />
-        ) : null}
-
-        {sets !== null && sets.length === 0 ? (
-          <p data-slot="eval-sets-empty" className="text-sm text-fg-muted">
-            No golden set is configured. Point IP_EVAL_SETS at your set files to offer them here.
-          </p>
-        ) : null}
-        {sets !== null && sets.length > 0 ? (
-          <Table aria-label="Golden sets">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Set</TableHead>
-                <TableHead>Cases</TableHead>
-                <TableHead>About</TableHead>
-                <TableHead>
-                  <span className="sr-only">Run</span>
-                </TableHead>
+      {sets !== null && sets.length === 0 ? (
+        <p data-slot="eval-sets-empty" className="text-sm text-fg-muted">
+          No golden set is configured. Point IP_EVAL_SETS at your set files to offer them here.
+        </p>
+      ) : null}
+      {sets !== null && sets.length > 0 ? (
+        <Table aria-label="Golden sets">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Set</TableHead>
+              <TableHead>Cases</TableHead>
+              <TableHead>About</TableHead>
+              <TableHead>
+                <span className="sr-only">Run</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sets.map((s) => (
+              <TableRow key={s.name} data-slot="eval-set" data-set={s.name}>
+                <TableCell className="mono">{s.name}</TableCell>
+                <TableCell className="tabular-nums">{s.caseCount}</TableCell>
+                <TableCell className="whitespace-normal text-sm text-fg-muted">
+                  {s.description ?? "-"}
+                </TableCell>
+                <TableCell>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy || going}
+                    aria-label={`Run ${s.name}`}
+                    onClick={() => void onRun(s.name)}
+                  >
+                    Run
+                  </Button>
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sets.map((s) => (
-                <TableRow key={s.name} data-slot="eval-set" data-set={s.name}>
-                  <TableCell className="mono">{s.name}</TableCell>
-                  <TableCell className="tabular-nums">{s.caseCount}</TableCell>
-                  <TableCell className="whitespace-normal text-sm text-fg-muted">
-                    {s.description ?? "-"}
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={busy || going}
-                      aria-label={`Run ${s.name}`}
-                      onClick={() => void onRun(s.name)}
-                    >
-                      Run
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : null}
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
 
-        {runs.length > 0 ? (
-          <Table aria-label="Eval runs">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Started</TableHead>
-                <TableHead>Set</TableHead>
-                <TableHead>State</TableHead>
-                {RATES.map((r) => (
-                  <TableHead key={r.key}>{r.label}</TableHead>
+      {runs.length > 0 ? (
+        <Table aria-label="Eval runs">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Started</TableHead>
+              <TableHead>Set</TableHead>
+              <TableHead>State</TableHead>
+              {RATES.map((r) => (
+                <TableHead key={r.key}>{r.label}</TableHead>
+              ))}
+              <TableHead>Parse reasons</TableHead>
+              <TableHead>Mean latency (answer / judge)</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {runs.map((r) => (
+              <TableRow key={r.runId} data-slot="eval-run" data-state={r.state}>
+                <TableCell className="whitespace-nowrap text-fg-muted">
+                  {formatTime(r.startedAt)}
+                </TableCell>
+                <TableCell className="mono">{r.set}</TableCell>
+                <TableCell>{STATE_TEXT[r.state]}</TableCell>
+                {RATES.map((rate) => (
+                  <TableCell key={rate.key} className="tabular-nums">
+                    {r.totals ? pct(r.totals[rate.key as RateKey]) : "-"}
+                  </TableCell>
                 ))}
-                <TableHead>Parse reasons</TableHead>
-                <TableHead>Mean latency (answer / judge)</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {runs.map((r) => (
-                <TableRow key={r.runId} data-slot="eval-run" data-state={r.state}>
-                  <TableCell className="whitespace-nowrap text-fg-muted">
-                    {formatTime(r.startedAt)}
-                  </TableCell>
-                  <TableCell className="mono">{r.set}</TableCell>
-                  <TableCell>{STATE_TEXT[r.state]}</TableCell>
-                  {RATES.map((rate) => (
-                    <TableCell key={rate.key} className="tabular-nums">
-                      {r.totals ? pct(r.totals[rate.key as RateKey]) : "-"}
-                    </TableCell>
-                  ))}
-                  <TableCell className="tabular-nums">
-                    {r.totals ? parseReasons(r.totals) : "-"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
-                    {r.totals
-                      ? `${ms(r.totals.answerLatency?.meanMs)} / ${ms(r.totals.judgeLatency?.meanMs)}`
-                      : "-"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                <TableCell className="tabular-nums">
+                  {r.totals ? parseReasons(r.totals) : "-"}
+                </TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums">
+                  {r.totals
+                    ? `${ms(r.totals.answerLatency?.meanMs)} / ${ms(r.totals.judgeLatency?.meanMs)}`
+                    : "-"}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Cases of the run started ${formatTime(r.startedAt)}`}
+                    onClick={() => setSelected(r.runId)}
+                  >
+                    Cases
+                  </Button>
+                  {r.state === "running" ? (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      aria-label={`Cases of the run started ${formatTime(r.startedAt)}`}
-                      onClick={() => setSelected(r.runId)}
+                      disabled={busy}
+                      onClick={() => void onCancel(r.runId)}
                     >
-                      Cases
+                      Cancel
                     </Button>
-                    {r.state === "running" ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void onCancel(r.runId)}
-                      >
-                        Cancel
-                      </Button>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : sets !== null && sets.length > 0 ? (
-          <p data-slot="eval-runs-empty" className="text-sm text-fg-muted">
-            No run yet. Choose Run on a set to score its answers.
-          </p>
-        ) : null}
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : sets !== null && sets.length > 0 ? (
+        <p data-slot="eval-runs-empty" className="text-sm text-fg-muted">
+          No run yet. Choose Run on a set to score its answers.
+        </p>
+      ) : null}
 
-        {trendSets.map((set) => (
-          <section key={set} data-slot="eval-trend" aria-label={`Trend of ${set}`}>
-            <h3 className="mb-2 text-base font-semibold">Trend of {set}</h3>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {RATES.map((rate) => (
-                <RateTrend
-                  key={rate.key}
-                  label={rate.label}
-                  points={trendPoints(runs, set, rate.key)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
+      {trendSets.map((set) => (
+        <section key={set} data-slot="eval-trend" aria-label={`Trend of ${set}`}>
+          <h3 className="mb-2 text-base font-semibold">Trend of {set}</h3>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {RATES.map((rate) => (
+              <RateTrend
+                key={rate.key}
+                label={rate.label}
+                points={trendPoints(runs, set, rate.key)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
 
-        {detail ? <RunDetail run={detail} /> : null}
-      </CardContent>
-    </Card>
+      {detail ? <RunDetail run={detail} /> : null}
+    </div>
   );
 }

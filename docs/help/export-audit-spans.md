@@ -24,7 +24,7 @@ exported and the limit, and the newest rows are kept.
 
 ## Push to a collector
 
-1. Open [[settings]] and find "Audit export".
+1. Open [[settings]], choose the "Alerts and audit" tab and open "Audit export".
 2. Choose "Set up audit export".
 3. Fill in "Endpoint" with your collector's address.
 4. Choose "Add header" for a token. Give the "Header name", the "Variable name" that holds the
