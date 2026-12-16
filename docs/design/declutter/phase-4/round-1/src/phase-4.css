@@ -1,0 +1,212 @@
+/* Phase 4: an Estate entity page. Signal tokens only. */
+.e-brief .brief-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.e-brief .brief-top h1 {
+  margin: 0;
+}
+.e-brief .eh-kind .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--fg-muted);
+}
+.e-brief .pb-more {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.meter {
+  display: inline-block;
+  width: 72px;
+  height: 6px;
+  margin-right: 10px;
+  border-radius: 3px;
+  background: var(--border);
+  vertical-align: middle;
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--fg-muted);
+}
+.meter.warn > span {
+  background: var(--fg-warn);
+}
+.etabs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  margin-top: 18px;
+}
+.etabs-row .tabs {
+  flex: 1 1 auto;
+  border-bottom: 0;
+  margin: 0;
+}
+.etabs-row .row-menu {
+  margin-bottom: 6px;
+}
+.etabs-row .row-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+}
+.etabs a[role="tab"] {
+  text-decoration: none;
+}
+.tab-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--fg-warn);
+}
+.tab-body {
+  padding-top: 6px;
+}
+.tab-body .sec-h {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tab-body .sec-h .muted {
+  font-weight: 400;
+}
+.e-row {
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+}
+.stp.solo {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+.b-brief {
+  margin-top: 12px;
+}
+.b-brief .brief-s {
+  max-width: 720px;
+}
+.foot-more {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 12px;
+}
+.cap-chart {
+  width: 100%;
+  max-width: 600px;
+  height: 120px;
+}
+.cap-line {
+  fill: none;
+  stroke: var(--fg-accent);
+  stroke-width: 2;
+}
+.cap-max {
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 4;
+}
+
+/* ---- "As it is today" ---- */
+.t-ehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.btn.is-off {
+  opacity: 0.5;
+}
+.pill-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.pill-plain .ic {
+  width: 12px;
+  height: 12px;
+}
+.t-dl {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 6px 0;
+  max-width: 32rem;
+  margin: 0;
+}
+.t-dl dt {
+  color: var(--fg-muted);
+}
+.t-dl dd {
+  margin: 0;
+}
+.t-jobs li span.muted {
+  display: block;
+}
+.t-form {
+  display: grid;
+  gap: 10px;
+  max-width: 34rem;
+}
+.t-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.t-form fieldset label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 12px;
+  font-weight: 400;
+}
+.t-form input[type="text"],
+.t-form select,
+.t-form textarea {
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.t-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+}
+.t-list {
+  display: grid;
+  gap: 2px;
+}
+.t-h3 {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.today p.t-head {
+  align-items: center;
+}
+
+@container frame (max-width: 699px) {
+  .e-row {
+    grid-template-columns: 1fr auto;
+  }
+  .etabs-row .etabs {
+    display: flex;
+    overflow-x: auto;
+  }
+}
