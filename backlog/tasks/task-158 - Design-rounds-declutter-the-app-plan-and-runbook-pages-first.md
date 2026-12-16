@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T05:03:47Z'
+updated_date: '2026-12-16T05:06:53Z'
 labels:
   - design
 dependencies: []
@@ -20,7 +20,7 @@ Operator (2026-12-16, live testing): pages are too busy. Rule: hide as much as p
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Phase 1 round 1 brief and comparable mock-up options for the plan page and the runbook flow are in docs/design/declutter/round-1/
-- [ ] #2 The operator has picked for phase 1 and docs/decisions/ holds the decision record
+- [x] #2 The operator has picked for phase 1 and docs/decisions/ holds the decision record
 - [ ] #3 The full-app run-through is phased, each phase with mock-ups and an operator pick
 - [ ] #4 Build work from each pick is carded as sweepable tasks; this card builds nothing
 <!-- AC:END -->
@@ -35,4 +35,6 @@ Round 1 (2026-12-16): docs/design/declutter/round-1/ holds BRIEF.md, three optio
 Round 1 answer (operator, 2026-12-16 05:00Z): A Drawers is the base, but the stacked closed sections read as more steps, not as sections with different purposes; he suggested tabs. Round 2 (docs/design/declutter/round-2/): A with the sections as tabs (Steps selected; only steps open in place), plan and runbook pages. Q1 to Q4 of round 1 still open.
 
 Round 2 answer (operator, 2026-12-16 05:03Z): 'I like it.' One change: every JSON view is pretty-printed, two-space indents, braces on their own lines. Drawn in the mock-up; recorded in round-2/BRIEF.md.
+
+Phase 1 decided (operator, 2026-12-16 05:05Z decision card and 05:06Z message): A with tabs, proposals P1 to P8 accepted, Q1 to Q4 as recommended. Record: docs/decisions/task-158-declutter-plan-runbook.md. Build carded as TASK-159 to TASK-166. Next: phase 2 round (plans outside the plan page).
 <!-- SECTION:NOTES:END -->
