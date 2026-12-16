@@ -119,6 +119,17 @@ export const runbookViewSchema = z.object({
 });
 export type RunbookView = z.infer<typeof runbookViewSchema>;
 
+/** A command step as it would run: where, as whom, the exact text and its hash (spec 119 D6, ADR-0131). */
+export const runbookCommandPreviewSchema = z.object({
+  host: z.string(),
+  account: z.string().nullable(),
+  timeoutSec: z.number().int(),
+  text: z.string(),
+  /** SHA-256 of the exact text; a run approval echoes it back (ADR-0131 decision 2). */
+  commandSha256: z.string().nullable().default(null),
+});
+export type RunbookCommandPreview = z.infer<typeof runbookCommandPreviewSchema>;
+
 /** What a confirmation would show for a step that writes (D2); never stored. */
 export const runbookStepPreviewSchema = z.object({
   operation: z.string(),
@@ -127,17 +138,7 @@ export const runbookStepPreviewSchema = z.object({
   records: z.array(z.object({ kind: z.string(), id: z.string(), label: z.string() })),
   reasonRequired: z.boolean(),
   /** A command step's preview: where it would run, as whom, and the exact text (spec 119 D6). */
-  command: z
-    .object({
-      host: z.string(),
-      account: z.string().nullable(),
-      timeoutSec: z.number().int(),
-      text: z.string(),
-      /** SHA-256 of the exact text; a run approval echoes it back (ADR-0131 decision 2). */
-      commandSha256: z.string().nullable().default(null),
-    })
-    .nullable()
-    .default(null),
+  command: runbookCommandPreviewSchema.nullable().default(null),
 });
 export type RunbookStepPreview = z.infer<typeof runbookStepPreviewSchema>;
 
@@ -178,6 +179,8 @@ export const runbookStepSchema = z.object({
   blocked: z.string().nullable().default(null),
   /** When the run's one approval covered this step's plan (ADR-0131); null for an ordinary approval. */
   approvedWithRun: z.string().nullable().default(null),
+  /** A command step still to run, as it would run, so the start can show every command (ADR-0131 decision 1). */
+  command: runbookCommandPreviewSchema.nullable().default(null),
 });
 export type RunbookStepView = z.infer<typeof runbookStepSchema>;
 
