@@ -12,6 +12,7 @@ const ST = {
   "plan:approved": ["approved, not run yet", "Hourglass", "action", "solid"],
   "plan:running": ["running", "HalfCircle", "action", "solid"],
   "plan:done": ["done", "CircleCheck:filled", "ok", "mid"],
+  "plan:rejected": ["rejected", "Ban", "neutral", "pale"],
   "proof:passed": ["drill passed", "CircleCheck:filled", "ok", "mid"],
   "step:todo": ["to do", "CircleDashed", "neutral", "pale"],
   "step:running": ["running", "HalfCircle", "action", "solid"],

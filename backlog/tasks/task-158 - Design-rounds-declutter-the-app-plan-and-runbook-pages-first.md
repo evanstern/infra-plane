@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T05:06:53Z'
+updated_date: '2026-12-16T05:10:32Z'
 labels:
   - design
 dependencies: []
@@ -37,4 +37,6 @@ Round 1 answer (operator, 2026-12-16 05:00Z): A Drawers is the base, but the sta
 Round 2 answer (operator, 2026-12-16 05:03Z): 'I like it.' One change: every JSON view is pretty-printed, two-space indents, braces on their own lines. Drawn in the mock-up; recorded in round-2/BRIEF.md.
 
 Phase 1 decided (operator, 2026-12-16 05:05Z decision card and 05:06Z message): A with tabs, proposals P1 to P8 accepted, Q1 to Q4 as recommended. Record: docs/decisions/task-158-declutter-plan-runbook.md. Build carded as TASK-159 to TASK-166. Next: phase 2 round (plans outside the plan page).
+
+Phase 2 round 1 (2026-12-16): docs/design/declutter/phase-2/round-1/ draws the plan block in chat, the Inbox item, the plans list and the Timeline row, one design with Q1 drawn both ways. Questions Q1 to Q4 in its BRIEF.md. Awaiting the operator. PR 149 is open for phase 1 and held unmerged on his word until the live test ends.
 <!-- SECTION:NOTES:END -->
