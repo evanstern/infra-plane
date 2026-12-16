@@ -1,9 +1,10 @@
 ---
 id: TASK-185
 title: 'Entity head: a brief, a Needs you list, and Console plus an Actions menu'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T05:49:46Z'
+updated_date: '2026-12-16T15:44:18Z'
 labels:
   - declutter
 dependencies: []
@@ -22,3 +23,9 @@ The shared entity frame's head becomes a brief: the name and state, one sentence
 - [ ] #2 The Needs you list shows the entity's open Inbox items and is absent when there are none
 - [ ] #3 Every action of the old buttons is reachable from the Actions menu
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 142 (specs/142-entity-head). Shared frame head as a brief; Needs you; Console + Actions. Dispatch sonnet-implementer.
+<!-- SECTION:PLAN:END -->

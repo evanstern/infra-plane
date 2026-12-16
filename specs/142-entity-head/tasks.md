@@ -1,0 +1,9 @@
+# Tasks: Entity head
+
+## Phase 1
+- [ ] T001 Frame: brief (sentence, facts with bars), Details disclosure, lock pill (SC1)
+- [ ] T002 Needs you: entity filter on the Inbox list, component, absent when empty (SC2)
+- [ ] T003 VM: Console + Actions menu with every old action (SC3)
+## Phase 2
+- [ ] T004 Node, stack, service, share, engine, device heads use the brief; buttons beyond the first in Actions
+- [ ] T005 Tests, e2e updates, screenshots, `pnpm check` (SC4)
