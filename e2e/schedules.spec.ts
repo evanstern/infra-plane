@@ -51,8 +51,9 @@ test.describe("schedules", () => {
 
     // Pause shows Paused; resume brings the next run back.
     await rowOf(page)
-      .getByRole("button", { name: /^Pause/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Pause" }).click();
     await expect(rowOf(page).getByText("Paused", { exact: true })).toBeVisible();
     await rowOf(page)
       .getByRole("button", { name: /^Resume/ })
@@ -61,14 +62,16 @@ test.describe("schedules", () => {
 
     // Delete asks first.
     await rowOf(page)
-      .getByRole("button", { name: /^Delete/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(rowOf(page)).toBeVisible();
     await rowOf(page)
-      .getByRole("button", { name: /^Delete/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
     await expect(rowOf(page)).toHaveCount(0);
   });

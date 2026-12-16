@@ -20,8 +20,9 @@ To make a job repeat, see [[create-a-schedule]].
 
 ## Edit, pause or delete a schedule
 
-Each schedule row offers "Pause" (and then "Resume"), "Run now", "Edit schedule" and "Delete". An
-edit ends with "Save changes". "Run now" starts the job at once; it is not started if the previous
+Each schedule row is one line; choose the line to open its last runs. The row shows one button,
+"Run now" (or "Resume" when the schedule is paused). The "More actions" menu holds "Edit", "Pause"
+(only while the schedule runs) and "Delete", which still asks before it deletes. An edit ends with "Save changes". "Run now" starts the job at once; it is not started if the previous
 run is still running.
 
 ## Read a report
