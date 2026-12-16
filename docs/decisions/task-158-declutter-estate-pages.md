@@ -66,6 +66,24 @@ Each card is specified at sweep time against the phase 4 mock-up.
 | TASK-187 | The VM Overview: what runs here, the disk in one line                         | TASK-185    |
 | TASK-188 | The Backups tab: one sentence, one list of backups with their proofs (Q3, Q4) | —           |
 
+## Round 2: the stack page, and the other entity pages
+
+From phase 4, design round 2 ([brief](../design/declutter/phase-4/round-2/BRIEF.md),
+[mock-up](../design/declutter/phase-4/round-2/index.html)) the operator confirmed the stack page as
+drawn, with all three questions as recommended (decision card, 2026-12-16).
+
+- **Q1.** A container is one line that opens to its image, restarts, storage and its Restart and
+  Stop buttons. The six-column Workloads table goes. The cost, accepted: one more click before a
+  restart.
+- **Q2.** Volumes and networks are one line that opens. Reconcile is one line that says whether it
+  is on; its explanation and switch open on click.
+- **Q3.** The node, service and share pages take the new head and tabs (TASK-185, TASK-186). Their
+  Overviews stay as built.
+
+The stack's head keeps Deploy as a button. Its tabs are Overview, Changes, Health, Logs, with
+Dependencies and Secrets under More. Built by TASK-189, after TASK-185 and TASK-186.
+
 ## Next
 
-Round 2 of phase 4: the node, stack, service and share pages in the same shape.
+Phase 5 of the run-through ([PHASES.md](../design/declutter/PHASES.md)): the Reports pages and the
+coverage matrix.
