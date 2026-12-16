@@ -301,7 +301,7 @@ describe("Reconcile switch on the stack page", () => {
 
   it("is absent where drift checks are not configured", async () => {
     renderAt(BASE, withReconcile(null) as never);
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.queryByRole("switch", { name: "Reconcile" })).toBeNull();
   });
 

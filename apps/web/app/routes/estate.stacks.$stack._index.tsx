@@ -7,14 +7,12 @@ import {
   TableHeader,
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
-import { formatDuration, formatTime } from "@infra-plane/ui/lib/format";
+import { formatTime } from "@infra-plane/ui/lib/format";
 import { useOutletContext } from "react-router";
 import { DeployHint } from "~/components/deploy/deploy-hint";
 import { ReconcileSwitch } from "~/components/drift/reconcile-switch";
 import { StackUpdatesSection } from "~/components/image-updates/stack-updates-section";
-import { Pill } from "~/components/pill";
-import { WorkloadActions } from "~/components/workload-actions";
-import { uptimeSec, workloadHealthPill, workloadStatePill } from "~/lib/runtime";
+import { StackContainers } from "~/components/stack-containers";
 import type { StackLayoutData } from "~/lib/stack-layout";
 
 // The stack's Overview tab: its workloads, then the volumes and networks the host declares.
@@ -32,9 +30,6 @@ export default function StackOverview() {
   } = useOutletContext<StackLayoutData>();
   const names = new Map(detail.workloads.map((w) => [w.id, w.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
-  // A single-workload stack's actions sit in the page header only (spec 044, US3; D40), so the
-  // row carries no actions cell.
-  const single = detail.workloads.length === 1;
   return (
     <div className="space-y-6">
       {detail.reachable ? null : (
@@ -59,55 +54,12 @@ export default function StackOverview() {
 
       {updates ? <StackUpdatesSection updates={updates} /> : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Workloads</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {detail.workloads.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No workloads in this stack.</p>
-          ) : (
-            <Table aria-label="Workloads">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Image</TableHead>
-                  <TableHead>State</TableHead>
-                  <TableHead>Health</TableHead>
-                  <TableHead>Uptime</TableHead>
-                  <TableHead>Restarts</TableHead>
-                  {single ? null : <TableHead />}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {detail.workloads.map((w) => {
-                  const health = workloadHealthPill(w.health);
-                  const up = uptimeSec(w);
-                  return (
-                    <TableRow key={w.id}>
-                      <TableCell className="mono font-medium">{w.name}</TableCell>
-                      <TableCell className="mono">{w.image?.ref ?? "-"}</TableCell>
-                      <TableCell>
-                        <Pill spec={workloadStatePill(w.state)} />
-                      </TableCell>
-                      <TableCell>{health ? <Pill spec={health} /> : "-"}</TableCell>
-                      <TableCell>{up === null ? "-" : formatDuration(up)}</TableCell>
-                      <TableCell>{w.restartCount ?? "-"}</TableCell>
-                      {single ? null : (
-                        <TableCell className="text-right">
-                          <WorkloadActions host={host} workload={w} />
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <section aria-labelledby="containers-heading" className="space-y-2">
+        <h2 id="containers-heading" className="text-base font-semibold">
+          Containers
+        </h2>
+        <StackContainers host={host} detail={detail} />
+      </section>
 
       {detail.volumes ? (
         <Card>

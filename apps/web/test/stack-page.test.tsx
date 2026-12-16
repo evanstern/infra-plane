@@ -37,20 +37,48 @@ describe("Stack page header and tabs", () => {
 });
 
 describe("Stack overview", () => {
-  it("lists each workload with image, state, health, uptime and restarts", async () => {
+  it("lists each container as one line with state, health and uptime", async () => {
     renderAt(BASE);
-    const table = await screen.findByRole("table", { name: "Workloads" });
-    const rows = within(table).getAllByRole("row");
+    const list = await screen.findByRole("list", { name: "Containers" });
+    expect(screen.queryByRole("table", { name: "Workloads" })).toBeNull();
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
     const web = rows.find((r) => within(r).queryByText("demo-shop-web"));
     expect(web).toBeTruthy();
     if (!web) return;
-    expect(within(web).getByText("registry.example.internal/web:1.2")).toBeTruthy();
-    expect(web.querySelector('[data-slot="status-badge"][data-state="running"]')).toBeTruthy();
-    expect(web.textContent).toContain("unhealthy");
-    expect(web.textContent).toContain("1h");
+    const line = web.querySelector("summary");
+    expect(line?.querySelector('[data-slot="status-badge"][data-state="running"]')).toBeTruthy();
+    expect(line?.textContent).toContain("unhealthy");
+    expect(line?.textContent).toContain("up 1h");
+    // The image and restarts are not on the line; they open under it.
+    expect(line?.textContent).not.toContain("registry.example.internal");
     const db = rows.find((r) => within(r).queryByText("demo-shop-db"));
-    expect(db?.querySelector('[data-state="stopped"]')).toBeTruthy();
-    expect(db?.textContent).toContain("exited");
+    expect(db?.querySelector("summary [data-state='stopped']")).toBeTruthy();
+    expect(db?.querySelector("summary")?.textContent).toContain("exited");
+  });
+
+  it("opens a container in place to its image, restarts and storage", async () => {
+    renderAt(BASE);
+    const user = userEvent.setup();
+    const list = await screen.findByRole("list", { name: "Containers" });
+    const web = within(list)
+      .getAllByRole("listitem")
+      .find((r) => within(r).queryByText("demo-shop-web"));
+    const details = web?.querySelector("details");
+    expect(details?.open).toBe(false);
+    const summary = details?.querySelector("summary");
+    if (!summary) throw new Error("no summary");
+    await user.click(summary);
+    expect(details?.open).toBe(true);
+    expect(details?.textContent).toContain("registry.example.internal/web:1.2");
+    expect(details?.textContent).toContain("2 since it started");
+    const db = within(list)
+      .getAllByRole("listitem")
+      .find((r) => within(r).queryByText("demo-shop-db"));
+    expect(db?.textContent).toContain("shop-data");
+    expect(db?.textContent).toContain("/var/lib/data");
+    // Only containers open to act: nothing else on the Overview is a row-level disclosure of one.
+    expect(document.querySelectorAll('[data-slot="container"]')).toHaveLength(2);
   });
 
   it("lists volumes and networks as rows, naming the workloads that use them", async () => {
@@ -66,7 +94,7 @@ describe("Stack overview", () => {
 
   it("omits the volumes and networks sections when the host does not declare them", async () => {
     renderAt(BASE, layoutData({ detail: detail({ volumes: undefined, networks: undefined }) }));
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.queryByRole("table", { name: "Volumes" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Networks" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Volumes" })).toBeNull();
@@ -152,7 +180,7 @@ describe("Workload actions make a plan", () => {
 
   it("offers Stop only for a running workload on a host that can stop", async () => {
     renderAt(BASE);
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.getByRole("button", { name: "Stop demo-shop-web" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Stop demo-shop-db" })).toBeNull();
     cleanup();
@@ -160,7 +188,7 @@ describe("Workload actions make a plan", () => {
       BASE,
       layoutData({ host: host({ capabilities: { ...host().capabilities, stop: false } }) }),
     );
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Restart demo-shop-web" })).toBeTruthy();
   });

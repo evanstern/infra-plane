@@ -354,7 +354,7 @@ describe("stack page with image updates", () => {
 
   it("leaves the section out where no source is configured", async () => {
     renderAt(BASE, { ...layoutData(), updates: null } as ReturnType<typeof layoutData>);
-    await screen.findByRole("heading", { name: "Workloads", level: 2 });
+    await screen.findByRole("heading", { name: "Containers", level: 2 });
     expect(screen.queryByRole("heading", { name: "Updates", level: 2 })).toBeNull();
   });
 });
