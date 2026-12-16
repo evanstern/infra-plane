@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import {
   planRemount,
   planRollback,
 } from "../src/lib/fixtures";
+import { openTab } from "./open-tab";
 
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 const renderCard = (props: Partial<React.ComponentProps<typeof PlanCard>> & { plan: never }) =>
@@ -55,14 +56,19 @@ describe("PlanCard, storage.remount", () => {
 });
 
 describe("PlanCard", () => {
-  it("shows an amber band, the raw action, the loss list and the steps for a destructive plan", () => {
+  it("shows an amber band, the raw action, the loss list and the steps for a destructive plan", async () => {
     renderCard({ plan: planRollback as never });
     expect(screen.getByRole("heading", { name: "Destructive action" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "What will be lost" })).toBeTruthy();
     expect(screen.getByText("Raw action:")).toBeTruthy();
-    expect(screen.getByText(/^Step 1:/)).toBeTruthy();
-    expect(screen.getByText(/^Step 2:/)).toBeTruthy();
+    // The raw change stays open in view on a destructive plan; it is not a tab there.
+    expect(screen.getByRole("heading", { name: "The raw change" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Exactly what will run" })).toBeNull();
+    const steps = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+    expect(steps).toHaveLength(2);
+    expect(steps[0]?.textContent).toContain("Take a snapshot");
     expect(screen.getByLabelText("Plan status: pending")).toBeTruthy();
+    await openTab("Checks");
     expect(screen.getByText("Drift fingerprint")).toBeTruthy();
     expect(screen.getAllByText("10m 00s left", { exact: false }).length).toBe(2);
   });
@@ -116,8 +122,9 @@ describe("PlanCard", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
   });
 
-  it("shows the approver identity and the outcome once decided and applied", () => {
+  it("shows the approver identity and the outcome once decided and applied", async () => {
     renderCard({ plan: planApplied as never });
+    await openTab("History");
     expect(screen.getByText("Approved by")).toBeTruthy();
     expect(screen.getAllByText("demo-operator").length).toBeGreaterThan(0);
     // Playwright matches this text on the span's full text content; the e2e walk relies on it.
@@ -127,8 +134,9 @@ describe("PlanCard", () => {
 });
 
 describe("PlanCard blast radius", () => {
-  it("shows the blast radius when the plan carries one", () => {
+  it("shows the blast radius when the plan carries one", async () => {
     renderCard({ plan: { ...planReboot, blastRadius: blastRadiusSix } as never });
+    await openTab("What it touches");
     expect(screen.getByRole("heading", { name: "Blast radius: 6" })).toBeTruthy();
   });
 
@@ -161,8 +169,9 @@ describe("PlanCard, backup warnings and disks (spec 081)", () => {
     },
   };
 
-  it("shows included and skipped disks and the estimate basis, and no device path", () => {
+  it("shows included and skipped disks and the estimate basis, and no device path", async () => {
     renderCard({ plan: warned as never });
+    await openTab("What it touches");
     expect(screen.getByLabelText("Included disks").textContent).toContain("scsi0: included");
     expect(screen.getByLabelText("Skipped disks").textContent).toContain("not on the list");
     expect(
@@ -171,9 +180,42 @@ describe("PlanCard, backup warnings and disks (spec 081)", () => {
     expect(document.body.textContent).not.toContain("/dev/");
   });
 
+  it("approves and runs from the main button, and shows the band for an approved plan (ADR-0130)", async () => {
+    const onApprove = vi.fn();
+    const onApproveAndRun = vi.fn();
+    const onRun = vi.fn();
+    const { unmount } = renderCard({ plan: planReboot as never, onApprove, onApproveAndRun });
+    await userEvent.click(screen.getByRole("button", { name: /^Approve and run/ }));
+    expect(onApproveAndRun).toHaveBeenCalledExactlyOnceWith(3);
+    await userEvent.click(screen.getByRole("button", { name: "Approve only" }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(3);
+    unmount();
+    renderCard({
+      plan: { ...planReboot, status: "approved" } as never,
+      onApprove,
+      onRun,
+      runRefusal: "Reason.",
+    });
+    expect(screen.getByText("Approved. Nothing has run yet.")).toBeTruthy();
+    expect(screen.getByText(/It was not run: Reason\./)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Run now" }));
+    expect(onRun).toHaveBeenCalledOnce();
+  });
+
+  it("never offers Approve and run on a destructive plan, even when the screen can run", () => {
+    renderCard({
+      plan: planRollback as never,
+      onApprove: vi.fn(),
+      onApproveAndRun: vi.fn(),
+    });
+    expect(screen.queryByRole("button", { name: /Approve and run/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve rollback" })).toBeTruthy();
+  });
+
   it("keeps Approve disabled until the warning box is checked, then sends the code", async () => {
     const onApprove = vi.fn();
     renderCard({ plan: warned as never, onApprove });
+    await openTab(/^Checks/);
     const box = screen.getByRole("checkbox") as HTMLInputElement;
     expect(box.checked).toBe(false);
     const approve = screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement;

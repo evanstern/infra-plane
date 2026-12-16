@@ -1,12 +1,8 @@
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
-import { ExplainButton } from "~/components/explain-button";
-import { nodePath } from "~/components/node-vms";
-import { EntityFrame } from "~/components/shell/entity-frame";
+import { NeedsYou } from "~/components/needs-you";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
-import { VmActions } from "~/components/vm-actions";
-import { ConsoleAction } from "~/components/vm-console";
+import { VmHead } from "~/components/vm-head";
 import {
   getBackupCapabilities,
   getBackups,
@@ -20,10 +16,12 @@ import {
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
+import { loadNeedsYou } from "~/lib/needs-you";
 import { getRunbooks } from "~/lib/runbooks";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
+import { vmTabFlags } from "~/lib/vm-overview";
 import { getVmCapabilities } from "~/lib/vm-resources";
 import type { Route } from "./+types/estate.vms.$vmid";
 
@@ -49,6 +47,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       logStore,
       caps,
       runbooks,
+      needsYou,
     ] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
@@ -57,8 +56,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       ),
       // A VM is a backup subject once the backups list names it; a failed read hides the tab.
       getBackups().then(
-        (b) => b.subjects.map((s) => s.subject.key),
-        () => [] as string[],
+        (b) => b.subjects.map((s) => ({ key: s.subject.key, flags: s.flags })),
+        () => [] as { key: string; flags: readonly string[] }[],
       ),
       // Without a runtime (none configured, or a failed read) the VM simply has no stacks.
       getRuntimeHosts().catch(() => []),
@@ -83,6 +82,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         (l) => l.runbooks.length > 0,
         () => false,
       ),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`vm:${params.vmid}`),
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
@@ -94,9 +95,17 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
           "changes",
           ...(logStore ? ["logs"] : []),
           ...(runbooks ? ["docs"] : []),
-          ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
+          ...(subjects.some((s) => s.key === `vm:${vm.vmid}`) ? ["backups"] : []),
         ]
       : [];
+    // The dots on the Health and Backups tabs (spec 160): the VM's own checks and backup flags, from
+    // the reads above; a flag shows only where `needsAttention` says so.
+    const tabFlags = vm
+      ? vmTabFlags({
+          checkStates: health?.checks.map((c) => c.state) ?? [],
+          backupFlags: subjects.find((s) => s.key === `vm:${vm.vmid}`)?.flags ?? [],
+        })
+      : {};
     const stacks: VmStackRow[] = vm
       ? hosts
           .filter((h) => h.vmid === vm.vmid)
@@ -120,6 +129,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       hasAgentRuntime,
       canConsole: caps?.console === true,
       diskForecast,
+      needsYou,
+      tabFlags,
     };
   });
 }
@@ -143,10 +154,12 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     vmid,
     canBackUp,
     tabs,
-    stacks,
+    stacks = [],
     hasAgentRuntime,
     canConsole,
     diskForecast,
+    needsYou = [],
+    tabFlags,
   } = loaderData;
 
   if (!vm) {
@@ -174,39 +187,18 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
   };
   return (
     <div className="space-y-6">
-      <EntityFrame
-        kind="vm"
-        mapKey={`vm:${vm.vmid}`}
-        base={`/estate/vms/${vm.vmid}`}
-        shown={tabs}
-        breadcrumb={[
-          { label: "Estate", to: "/estate" },
-          { label: vm.node, to: nodePath(vm.node) },
-          { label: vm.name, to: `/estate/vms/${vm.vmid}` },
-        ]}
-        name={vm.name}
-        pills={
-          <>
-            <span className="mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
-            <StatusBadge
-              family="VM"
-              state={vm.status}
-              stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
-            />
-            {vm.lock ? (
-              <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
-            ) : (
-              <StatusBadge family="VM lock" state="unlocked" />
-            )}
-          </>
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <ExplainButton kind="VM" name={vm.name} />
-            <ConsoleAction vm={vm} canConsole={canConsole} />
-            <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
-          </div>
-        }
+      <VmHead
+        vm={vm}
+        stale={stale}
+        confirmedAt={confirmedAt}
+        tabs={tabs}
+        flags={tabFlags}
+        stackCount={stacks.length}
+        canBackUp={canBackUp}
+        canConsole={canConsole}
+        hasAgentRuntime={hasAgentRuntime}
+        diskForecast={diskForecast}
+        needsYou={<NeedsYou items={needsYou} />}
       >
         {stale ? (
           <p
@@ -216,7 +208,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
             Hypervisor unreachable. Changes are disabled until it responds.
           </p>
         ) : null}
-      </EntityFrame>
+      </VmHead>
       <Outlet context={context} />
     </div>
   );

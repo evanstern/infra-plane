@@ -22,20 +22,28 @@ test.describe("short-lived credentials", () => {
     await page.getByLabel("Name", { exact: true }).fill(snap);
     await page.getByRole("button", { name: "Take snapshot" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
     const planUrl = page.url();
 
-    await page.goto("/settings");
+    await page.goto("/settings?open=credentials");
     const section = page.locator("#credentials");
     await expect(section.getByRole("heading", { name: "Credentials" })).toBeVisible();
-    const adapters = section.getByRole("table", { name: "Credential adapters" });
-    await expect(adapters.getByRole("row")).not.toHaveCount(1);
+    const adapters = section.getByRole("list", { name: "Credential adapters" });
+    await expect(adapters.getByRole("listitem")).not.toHaveCount(0);
 
-    const recent = section.getByRole("table", { name: "Recently issued credentials" });
+    // The issued credentials are in the target's Details (the plan's change ran on Proxmox).
+    await adapters
+      .getByRole("listitem")
+      .filter({ hasText: "Proxmox" })
+      .getByRole("button", { name: "Details" })
+      .click();
+    const recent = page.getByRole("dialog").getByRole("table", {
+      name: "Recently issued credentials",
+    });
     await expect(recent).toBeVisible();
     const row = recent
       .getByRole("row")

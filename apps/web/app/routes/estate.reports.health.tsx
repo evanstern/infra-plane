@@ -1,16 +1,12 @@
-import { CHECK_STATES, type CheckState } from "@infra-plane/contracts";
-import { Label } from "@infra-plane/ui/components/ui/label";
-import { useState } from "react";
-import {
-  ChecksSection,
-  FindingsSection,
-  HostsSection,
-  SourcesLine,
-} from "~/components/health/health-sections";
-import { TreeButton } from "~/components/shell/tree-drawer";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { HostsSection } from "~/components/health/health-sections";
+import { ReportFrame, ReportRows } from "~/components/reports/report-frame";
+import { ReportRow } from "~/components/reports/report-row";
 import { SignInCard } from "~/components/sign-in-card";
 import { getHealthReport, type HealthReport, isSignedOut, loadSignedIn } from "~/lib/api";
-import { filterChecks } from "~/lib/health";
+import { checkPill, entityLabel } from "~/lib/health";
+import { checkRowHref, checkWords, healthNeeds, healthSentence } from "~/lib/health-words";
+import { latestRead } from "~/lib/report-shape";
 import { useNowMs } from "~/lib/use-now";
 import { healthReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.health";
@@ -42,64 +38,71 @@ export default function HealthReportPage({ loaderData }: Route.ComponentProps) {
 
 function HealthReportView({ report }: { report: HealthReport }) {
   const nowMs = useNowMs() || Date.now();
-  const [state, setState] = useState<CheckState | "">("");
-  const [source, setSource] = useState("");
-  const checks = filterChecks(report.checks, { state, source });
+  const needs = healthNeeds(report, nowMs);
   const monitored = report.sources.length > 0 || report.checks.length > 0;
-  // A finding is a problem with the checks themselves, so it stays whatever the filters say.
   return (
-    <section className="space-y-6">
-      <TreeButton />
-      <h1 className="text-2xl font-semibold">Health</h1>
-      <SourcesLine sources={report.sources} nowMs={nowMs} />
-      {monitored ? null : (
-        <p className="text-sm text-muted-foreground">
-          Nothing is monitored. Add a health source or a runtime host (see docs/deploy.md).
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="health-state">State</Label>
-          <select
-            id="health-state"
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-            value={state}
-            onChange={(e) => setState(e.target.value as CheckState | "")}
-          >
-            <option value="">All states</option>
-            {CHECK_STATES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+    <ReportFrame
+      title="Health"
+      sentence={monitored ? healthSentence(report, needs.length) : "Nothing is monitored."}
+      readAt={latestRead(report.sources.map((s) => s.readAt))}
+      sources={report.sources.map((s) => ({
+        name: s.name,
+        reachable: s.reachable,
+        lastReadAt: s.readAt,
+        detail: s.reachable ? undefined : (s.error ?? undefined),
+      }))}
+      nowMs={nowMs}
+      needsCount={needs.length}
+      allCount={report.checks.length}
+      sourcesTestId="health-sources"
+      needs={
+        <ReportRows>
+          {needs.map((n) => (
+            <ReportRow
+              key={n.key}
+              id={n.key}
+              subject={n.key}
+              href={n.href}
+              name={n.name}
+              note={n.entity}
+              why={n.why}
+              flagged
+            />
+          ))}
+        </ReportRows>
+      }
+      all={
+        <div className="space-y-6">
+          <ReportRows>
+            {report.checks.map((c) => {
+              const pill = checkPill(c.state);
+              return (
+                <ReportRow
+                  key={c.id}
+                  id={c.id}
+                  subject={c.id}
+                  href={checkRowHref(c.entity)}
+                  name={c.name}
+                  note={entityLabel(c.entity)}
+                  flagged={c.state !== "up"}
+                  trailing={
+                    <span className="inline-flex items-center gap-2">
+                      <StatusBadge family={pill.family} state={pill.state} />
+                      {checkWords(c, nowMs)}
+                    </span>
+                  }
+                />
+              );
+            })}
+          </ReportRows>
+          <HostsSection metrics={report.metrics} />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="health-source">Source</Label>
-          <select
-            id="health-source"
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-          >
-            <option value="">All sources</option>
-            {Array.from(new Set(report.checks.map((c) => c.source))).map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <ChecksSection checks={checks} nowMs={nowMs} empty="No checks match." />
-      <FindingsSection
-        findings={report.findings}
-        heading="Checks that need attention"
-        empty="Nothing needs attention: every check runs, can fail, and is placed."
-      />
-      <HostsSection metrics={report.metrics} />
-    </section>
+      }
+      emptyAll={
+        monitored
+          ? "No checks yet."
+          : "Nothing is monitored. Add a health source or a runtime host (see docs/deploy.md)."
+      }
+    />
   );
 }

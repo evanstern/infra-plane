@@ -21,9 +21,8 @@ test.describe("audit log without polling rows", () => {
     await page.getByRole("button", { name: "Take snapshot" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     const planId = decodeURIComponent(page.url().split("/plans/")[1] ?? "");
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    // One press makes the two gate calls (ADR-0130); the other walks use Approve only, then Run now.
+    await page.getByRole("button", { name: "Approve and run" }).click();
     // The page reloads the plan every 2 seconds while the change applies; stay for a few reloads.
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
     await page.waitForTimeout(6_000);

@@ -6,14 +6,14 @@ import { availableSections, landingPath, SECTIONS, sectionFor } from "../app/lib
 import { USER_MENU_ENTRIES, userMenuEntries } from "../app/lib/user-menu";
 
 describe("sections", () => {
-  it("lists Inbox, Estate, Plans, Timeline, Agents in that order", () => {
+  it("lists Inbox, Estate, Plans, Timeline, Automation in that order", () => {
     expect(SECTIONS.map((s) => s.id)).toEqual(["inbox", "estate", "plans", "timeline", "agents"]);
     expect(SECTIONS.map((s) => s.label)).toEqual([
       "Inbox",
       "Estate",
       "Plans",
       "Timeline",
-      "Agents",
+      "Automation",
     ]);
   });
 
@@ -66,18 +66,16 @@ describe("sections", () => {
 });
 
 describe("user menu", () => {
-  it("holds Audit, Secrets, Agent keys, Household status and Settings, with no link to an unbuilt page", () => {
+  it("holds Audit, Secrets, Household status and Settings (Agent keys moved into Settings, spec 163), with no link to an unbuilt page", () => {
     expect(userMenuEntries().map((e) => e.label)).toEqual([
       "Audit",
       "Secrets",
-      "Agent keys",
       "Household status",
       "Settings",
     ]);
     expect(userMenuEntries().map((e) => e.to)).toEqual([
       "/audit",
       "/secrets",
-      "/agent-keys",
       "/status",
       "/settings",
     ]);
@@ -88,7 +86,6 @@ describe("user menu", () => {
       "audit",
       "policy",
       "secrets",
-      "agent-keys",
       "household-status",
       "settings",
     ]);

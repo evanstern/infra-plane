@@ -4,6 +4,7 @@
 // Step 5 (asking the assistant) needs the model; the same answer is covered by the MCP tool tests.
 // Step 3 edits the in-memory demo catalog, so the walk is serial.
 import { expect, type Page, test } from "@playwright/test";
+import { clickMoreTab } from "./entity-more";
 
 const HOST = "docker-example-01";
 const stackPath = (stack: string) => `/estate/stacks/${encodeURIComponent(`${HOST}/${stack}`)}`;
@@ -22,6 +23,7 @@ test.describe("dependency map and blast radius", () => {
     await signIn(page, "/estate");
     await page.getByRole("button", { name: "Reboot demo-web" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
+    await page.getByRole("tab", { name: "What it touches" }).click();
     await expect(page.getByRole("heading", { name: /^Blast radius: [1-9]/ })).toBeVisible();
     const list = page.locator('[data-slot="blast-radius"]');
     await expect(list.getByText(HOST, { exact: true })).toBeVisible();
@@ -38,10 +40,7 @@ test.describe("dependency map and blast radius", () => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, stackPath("shop"));
-    await page
-      .getByRole("navigation", { name: "Tabs" })
-      .getByRole("link", { name: "Dependencies" })
-      .click();
+    await clickMoreTab(page, "Dependencies");
     const needs = page.getByRole("table", { name: "Needs" });
     const row = needs
       .getByRole("row")
@@ -61,10 +60,7 @@ test.describe("dependency map and blast radius", () => {
     await page.getByLabel("Depends on service 1").fill("shop");
     await page.getByLabel("Depends on label 1").fill("reads");
     await page.getByRole("button", { name: "Save" }).click();
-    await page
-      .getByRole("navigation", { name: "Tabs" })
-      .getByRole("link", { name: "Dependencies" })
-      .click();
+    await clickMoreTab(page, "Dependencies");
     const needs = page.getByRole("table", { name: "Needs" });
     const row = needs.getByRole("row").filter({ hasText: "Service shop" });
     await expect(row).toContainText("depends on reads");

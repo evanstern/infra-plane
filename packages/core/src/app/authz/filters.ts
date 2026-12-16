@@ -121,6 +121,30 @@ export const filterInboxList = async <I extends InboxItemLike, L extends InboxLi
   return { ...list, groups, counts, hidden: { ...list.hidden, snoozed, dismissed } };
 };
 
+/**
+ * The Inbox list cut to the items shown for one entity (spec 142, "Needs you"). `entity` is the
+ * entity key, `<kind>:<id>` (for example `vm:9001`). Only shown items stay: hidden ones (snoozed,
+ * dismissed) are emptied, since "Needs you" lists what is open. Counts are recomputed.
+ */
+export const filterInboxListToEntity = <I extends InboxItemLike, L extends InboxListLike<I>>(
+  list: L,
+  entity: string,
+): L => {
+  const counts: Record<string, number> = { ...list.counts, total: 0 };
+  const groups = list.groups.map((g) => {
+    const items = g.items.filter((i) => `${i.entity.kind}:${i.entity.id}` === entity);
+    counts[g.group] = items.length;
+    counts.total = (counts.total ?? 0) + items.length;
+    return { ...g, items };
+  });
+  return {
+    ...list,
+    groups,
+    counts,
+    hidden: { snoozed: [], dismissed: [], dismissedThisWeek: 0 },
+  };
+};
+
 /** A runbook run is readable when every entity its steps name is, and it names at least one. */
 export const filterRunbookRuns = <
   T extends {

@@ -4,11 +4,20 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { DisplayBlock } from "../src/components/ds/display-blocks";
-import { PlanBlock, PlanBlockCompact, PlanRow } from "../src/components/ds/plan-block";
+import {
+  elapsedOf,
+  PlanBlock,
+  PlanBlockCompact,
+  type PlanBlockCurrent,
+  PlanRow,
+  progressOf,
+} from "../src/components/ds/plan-block";
 import { PlanCard, RawChangeSection, rawChangeLines } from "../src/components/ds/plan-card";
 import {
-  blastRadiusSix,
+  chatDrillBrief,
+  chatDrillSteps,
   chatPlanCompact,
+  chatPlanDrill,
   chatPlanFull,
   chatPlanRow,
   planReboot,
@@ -17,55 +26,94 @@ import {
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 const noop = () => undefined;
 
+const approval = (overrides: Partial<ApprovalView> = {}): ApprovalView =>
+  ({
+    id: "approval-1",
+    version: 1,
+    createdAt: "2026-12-09T12:04:00Z",
+    planId: "plan-demo-0051",
+    decision: "approve",
+    operator: { subject: "demo-operator", issuer: "x", displayName: "demo-operator" },
+    planVersion: 1,
+    decidedAt: "2026-12-09T12:04:00Z",
+    via: "chat",
+    ...overrides,
+  }) as ApprovalView;
+
+const drill = chatPlanDrill;
+const cur = (
+  c: Partial<PlanBlockCurrent> & Pick<PlanBlockCurrent, "status">,
+): PlanBlockCurrent => ({
+  version: 1,
+  approval: null,
+  ...c,
+});
+
 describe("PlanBlock", () => {
-  it("enables Approve without opening the raw change, which stays closed by default (ADR-0080)", () => {
+  it("opens on the brief: title, state, sentence, three facts and the rest behind a click (SC1)", async () => {
+    render(<PlanBlock plan={drill} nowMs={NOW} onApprove={noop} onReject={noop} />);
+    const block = document.querySelector("[data-slot=plan-block]") as HTMLElement;
+    expect(screen.getByText("Restore drill: demo-web")).toBeTruthy();
+    expect(screen.getByLabelText("Plan status: pending")).toBeTruthy();
+    expect(within(block).getByText(/Restores last night's backup/)).toBeTruthy();
+    const facts = within(block).getByText("Backup").closest("dl") as HTMLElement;
+    expect(
+      within(facts)
+        .getAllByRole("term")
+        .map((t) => t.textContent),
+    ).toEqual(["Backup", "Into", "Touches"]);
+    const more = document.querySelector("[data-slot=more-facts]") as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    await userEvent.click(screen.getByText("2 more facts"));
+    expect(more.open).toBe(true);
+    expect(screen.getByText("Takes")).toBeTruthy();
+    expect(screen.getByText("Leaves")).toBeTruthy();
+  });
+
+  it("falls back to the target and the expected result without a brief", () => {
+    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={noop} onReject={noop} />);
+    expect(document.querySelector("[data-slot=brief-sentence]")).toBeNull();
+    expect(screen.getByText(/demo-web \(VMID 9001\) on node node-a/)).toBeTruthy();
+    expect(screen.getByText(/Expected result: The VM restarts/)).toBeTruthy();
+  });
+
+  it("takes the brief from the plan as read when the payload had none", () => {
+    render(
+      <PlanBlock
+        plan={chatPlanFull}
+        current={cur({ status: "pending", brief: chatDrillBrief })}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText("Restore drill: demo-web")).toBeTruthy();
+  });
+
+  it("foots with links to the plan page's tabs, and holds no raw change itself", () => {
+    render(<PlanBlock plan={drill} nowMs={NOW} onApprove={noop} onReject={noop} />);
+    const foot = document.querySelector("[data-slot=plan-foot]") as HTMLElement;
+    const href = (name: RegExp) => within(foot).getByRole("link", { name }).getAttribute("href");
+    expect(href(/5 steps/)).toBe("/plans/plan-demo-0041#steps");
+    expect(href(/Exactly what will run/)).toBe("/plans/plan-demo-0041#raw");
+    expect(href(/What it touches/)).toBe("/plans/plan-demo-0041#touches");
+    expect(href(/Open the plan/)).toBe("/plans/plan-demo-0041");
+    expect(within(foot).queryByRole("link", { name: "History" })).toBeNull();
+    expect(document.querySelector("[data-slot=raw-change]")).toBeNull();
+  });
+
+  it("enables Approve without opening anything (ADR-0080)", async () => {
     const onApprove = vi.fn();
-    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
+    render(<PlanBlock plan={drill} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
     const approve = screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement;
     expect(approve.disabled).toBe(false);
-    expect(screen.queryByText(/Open the raw change to enable Approve/)).toBeNull();
-    // The raw change is closed, and its section shows the first lines of the change.
-    const section = document.querySelector('[data-slot="raw-change"]') as HTMLElement;
-    expect(section.getAttribute("data-open")).toBe("false");
-    expect(screen.getByText(/\$ qm reboot 9001/)).toBeTruthy();
+    await userEvent.click(approve);
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(drill.version);
   });
 
-  it("approves from a click on Approve alone", async () => {
-    const onApprove = vi.fn();
-    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
-    await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
-    expect(onApprove).toHaveBeenCalledExactlyOnceWith(chatPlanFull.version);
-  });
-
-  it("opens the raw change on a click and shows labelled params", async () => {
-    const withParams = {
-      ...chatPlanFull,
-      rawChange: {
-        action: "snapshot.create" as const,
-        params: { name: "before-change", keepMemory: false },
-        steps: [
-          {
-            index: 0,
-            kind: "snapshot.create" as const,
-            params: { name: "before-change", keepMemory: false },
-          },
-        ],
-      },
-    };
-    render(<PlanBlock plan={withParams} nowMs={NOW} onApprove={vi.fn()} onReject={noop} />);
-    await userEvent.click(screen.getByText("The raw change"));
-    const section = document.querySelector('[data-slot="raw-change"]') as HTMLElement;
-    expect(section.getAttribute("data-open")).toBe("true");
-    const dts = within(section)
-      .getAllByRole("term")
-      .map((t) => t.textContent);
-    expect(dts).toContain("keepMemory");
-    expect(within(section).getAllByText("false").length).toBeGreaterThan(0);
-  });
-
-  it("keeps Approve disabled for a plan with a warning, and points to the plan page (spec 081 D11)", async () => {
+  it("keeps Approve disabled for a plan with a warning, and points to the plan page (spec 081 D11)", () => {
     const warned = {
-      ...chatPlanFull,
+      ...drill,
       warnings: [{ code: "backup.too-big", message: "The backup is estimated at 250.0 GB." }],
     };
     render(<PlanBlock plan={warned} nowMs={NOW} onApprove={vi.fn()} onReject={noop} />);
@@ -80,8 +128,8 @@ describe("PlanBlock", () => {
     const onReject = vi.fn();
     render(
       <PlanBlock
-        plan={chatPlanFull}
-        current={{ status: "pending", version: 2, approval: null }}
+        plan={drill}
+        current={cur({ status: "pending", version: 2 })}
         nowMs={NOW}
         onApprove={onApprove}
         onReject={onReject}
@@ -95,37 +143,236 @@ describe("PlanBlock", () => {
 
   it("binds no global shortcut: cmd+Enter approves nothing", async () => {
     const onApprove = vi.fn();
-    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
+    render(<PlanBlock plan={drill} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
     expect(onApprove).not.toHaveBeenCalled();
   });
 
-  it("settles to one line naming who approved which version, where and when", () => {
-    const approval: ApprovalView = {
-      id: "approval-1",
-      version: 1,
-      createdAt: "2026-12-09T12:04:00Z",
-      planId: "plan-demo-0041",
-      decision: "approve",
-      operator: { subject: "demo-operator", issuer: "x", displayName: "demo-operator" },
-      planVersion: 1,
-      decidedAt: "2026-12-09T12:04:00Z",
-      via: "chat",
-    } as ApprovalView;
+  it("offers Approve and run, Approve only and Reject on a pending plan (ADR-0130)", async () => {
+    const onApprove = vi.fn();
+    const onApproveAndRun = vi.fn();
     render(
       <PlanBlock
-        plan={chatPlanFull}
-        current={{ status: "approved", version: 1, approval }}
+        plan={drill}
+        nowMs={NOW}
+        onApprove={onApprove}
+        onApproveAndRun={onApproveAndRun}
+        onReject={noop}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Approve and run" }));
+    expect(onApproveAndRun).toHaveBeenCalledExactlyOnceWith(drill.version);
+    await userEvent.click(screen.getByRole("button", { name: "Approve only" }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(drill.version);
+  });
+
+  it("approved: says nothing has run, who approved, and runs from the block (SC2)", async () => {
+    const onRun = vi.fn();
+    render(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "approved", approval: approval() })}
+        nowMs={NOW}
+        onApprove={noop}
+        onRun={onRun}
+        runRefusal="The VM changed after this plan was made."
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText("Approved. Nothing has run yet.")).toBeTruthy();
+    expect(screen.getByText(/approved version 1 in chat, at /)).toBeTruthy();
+    expect(screen.getByText(/It was not run: The VM changed/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Run now" }));
+    expect(onRun).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "History" })).toBeTruthy();
+  });
+
+  it("shows the progress of a running plan: step n of m, its label, the steps done (SC2)", () => {
+    render(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "applying", steps: chatDrillSteps(2, true) })}
+        nowMs={NOW}
+        onApprove={noop}
+        onRun={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText("Step 3 of 5: Run the checks")).toBeTruthy();
+    const bar = screen.getByRole("progressbar", { name: "Steps done" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("2");
+    expect(bar.getAttribute("aria-valuemax")).toBe("5");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(/keeps running if you leave/)).toBeTruthy();
+  });
+
+  it("shows progress, not the band, while Run now is in flight", () => {
+    render(
+      <PlanBlock
+        plan={drill}
+        busy
+        current={cur({ status: "approved", approval: approval(), steps: chatDrillSteps(0) })}
+        nowMs={NOW}
+        onApprove={noop}
+        onRun={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText("Step 1 of 5: Restore the backup into a temporary VM")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+  });
+
+  it("finished: the outcome in words and the time it took", () => {
+    render(
+      <PlanBlock
+        plan={drill}
+        current={cur({
+          status: "applied",
+          outcome: "succeeded",
+          outcomeMessage: "The backup restores and boots.",
+          steps: chatDrillSteps(5).map((s, i) => ({
+            ...s,
+            startedAt: i === 0 ? "2026-12-09T12:00:00Z" : s.startedAt,
+            endedAt: i === 4 ? "2026-12-09T12:11:42Z" : s.endedAt,
+          })),
+        })}
         nowMs={NOW}
         onApprove={noop}
         onReject={noop}
       />,
     );
-    const line = screen.getByText(/approved plan-demo-0041 version 1 in chat/);
-    expect(line.textContent).toContain("at ");
-    expect(screen.getByText(/Not applied yet/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Apply on the plan page" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+    const done = document.querySelector("[data-slot=plan-finished]") as HTMLElement;
+    expect(done.textContent).toBe("Done. The backup restores and boots. Took 11m.");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("finished badly: says it failed, with the message", () => {
+    render(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "applied", outcome: "failed", outcomeMessage: "No space left." })}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText("It failed.")).toBeTruthy();
+    expect(screen.getByText(/No space left\./)).toBeTruthy();
+  });
+
+  it("rejected: who and when, and that nothing ran", () => {
+    render(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "rejected", approval: approval({ decision: "reject" }) })}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    const line = document.querySelector("[data-slot=plan-settled]") as HTMLElement;
+    expect(line.getAttribute("data-decision")).toBe("reject");
+    expect(line.textContent).toMatch(/demo-operator.*rejected it at .*Nothing ran\./);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("lapsed and no longer valid read in words, with the reason and no button", () => {
+    const { rerender } = render(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "expired" })}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText("Lapsed.")).toBeTruthy();
+    expect(screen.getByText(/Nobody approved it in time/)).toBeTruthy();
+    rerender(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "expired", approval: approval() })}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText(/approval ran out before the plan was run/)).toBeTruthy();
+    rerender(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "invalid" })}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText("No longer valid.")).toBeTruthy();
+    expect(screen.getByText(/Ask for a new plan/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("offers a destructive plan no approve or run control in any state (SC3)", () => {
+    const destructive = { ...drill, destructive: true };
+    const { rerender } = render(
+      <PlanBlock plan={destructive} nowMs={NOW} onApprove={noop} onRun={noop} onReject={noop} />,
+    );
+    expect(screen.getByText(/Review and approve on the plan page/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(
+      <PlanBlock
+        plan={destructive}
+        current={cur({ status: "approved", approval: approval() })}
+        busy
+        nowMs={NOW}
+        onApprove={noop}
+        onRun={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("link", { name: "Run it on the plan page" })).toBeTruthy();
+  });
+
+  it("sends an approved plan with no run callback to its plan page to run", () => {
+    render(
+      <PlanBlock
+        plan={drill}
+        current={cur({ status: "approved", approval: approval() })}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Run it on the plan page" })).toBeTruthy();
+  });
+});
+
+describe("progressOf and elapsedOf", () => {
+  it("counts done steps and finds the running one", () => {
+    const p = progressOf(chatDrillSteps(2, true));
+    expect(p.done).toBe(2);
+    expect(p.total).toBe(5);
+    expect(p.current?.index).toBe(2);
+  });
+  it("is null without times, and under a second", () => {
+    expect(elapsedOf(chatDrillSteps(0))).toBeNull();
+    const quick = chatDrillSteps(1).map((s) => ({
+      ...s,
+      startedAt: "2026-12-09T12:00:00Z",
+      endedAt: "2026-12-09T12:00:00Z",
+    }));
+    expect(elapsedOf(quick)).toBeNull();
+  });
+  it("says a minute and a half as 1m", () => {
+    const steps = chatDrillSteps(1).map((s) => ({
+      ...s,
+      startedAt: "2026-12-09T12:00:00Z",
+      endedAt: "2026-12-09T12:01:30Z",
+    }));
+    expect(elapsedOf(steps)).toBe("1m");
   });
 });
 
@@ -195,18 +442,19 @@ describe("PlanCard raw change", () => {
     params: {},
     steps: [{ index: 0, kind: "vm.reboot" as const, params: {} }],
   };
-  it("shows the raw change in view on the plan page", () => {
+  it("shows the raw change in the Exactly what will run tab on the plan page", async () => {
     render(
       <MemoryRouter>
         <PlanCard plan={{ ...planReboot, rawChange: raw }} nowMs={NOW} />
       </MemoryRouter>,
     );
+    await userEvent.click(screen.getByRole("tab", { name: "Exactly what will run" }));
     const section = screen.getByRole("heading", { name: "The raw change" }).closest("section");
     expect(section).toBeTruthy();
     expect(within(section as HTMLElement).getByText(/Raw action:/)).toBeTruthy();
   });
 
-  it("says approved in chat when the approval came from chat", () => {
+  it("says approved in chat when the approval came from chat", async () => {
     const approval = {
       id: "a",
       version: 1,
@@ -223,29 +471,8 @@ describe("PlanCard raw change", () => {
         <PlanCard plan={{ ...planReboot, status: "approved", approval }} nowMs={NOW} />
       </MemoryRouter>,
     );
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(screen.getByText(/approved in chat/)).toBeTruthy();
-  });
-});
-
-describe("PlanBlock blast radius", () => {
-  it("collapses the list after five rows", async () => {
-    render(
-      <PlanBlock
-        plan={{ ...chatPlanFull, blastRadius: blastRadiusSix }}
-        nowMs={NOW}
-        onApprove={noop}
-        onReject={noop}
-      />,
-    );
-    expect(screen.getByRole("heading", { name: "Blast radius: 6" })).toBeTruthy();
-    expect(screen.queryByText("Proxy")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Show all 6" }));
-    expect(screen.getByText("Proxy")).toBeTruthy();
-  });
-
-  it("shows no section when the payload has none", () => {
-    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={noop} onReject={noop} />);
-    expect(screen.queryByText(/Blast radius/)).toBeNull();
   });
 });
 

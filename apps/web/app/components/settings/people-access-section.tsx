@@ -12,17 +12,8 @@ import {
   type CheckAccessResult,
 } from "@infra-plane/contracts";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
   checkAuthzAccess,
@@ -31,6 +22,9 @@ import {
   getAuthz,
   updateAuthzBinding,
 } from "~/lib/api";
+import { COULD_NOT_BE_READ, peopleState } from "~/lib/settings-states";
+import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
+import { useReportSettingsSection } from "./settings-shell";
 
 type Kind = AuthzBindingInput["principal"]["kind"];
 
@@ -46,6 +40,13 @@ export function parseScope(text: string): AuthzBindingInput["scope"] | null {
 
 export const scopeText = (scope: AuthzBindingInput["scope"]): string =>
   scope === "all" ? "all" : scope.join(", ");
+
+/** "Owner of all", "Operator of stack:host/name" (a long scope is counted; Edit lists it). */
+function roleInWords(b: AuthzBindingView): string {
+  const role = b.role.charAt(0).toUpperCase() + b.role.slice(1);
+  if (b.scope === "all") return `${role} of all`;
+  return b.scope.length === 1 ? `${role} of ${b.scope[0]}` : `${role} of ${b.scope.length} things`;
+}
 
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
@@ -281,6 +282,8 @@ export function PeopleAccessCard({
         ? `${b.principal.id} (group)`
         : personName(b.principal.id);
 
+  const editingBinding = overview.bindings.find((b) => b.id === editing) ?? null;
+
   async function remove(b: AuthzBindingView) {
     setError(null);
     try {
@@ -301,7 +304,7 @@ export function PeopleAccessCard({
           : ""}
         {status.policiesValid ? "" : " The policy set does not validate."}
       </p>
-      {error ? (
+      {error && editing === null ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
@@ -311,61 +314,76 @@ export function PeopleAccessCard({
         {overview.bindings.length === 0 ? (
           <p className="text-sm text-muted-foreground">No bindings yet.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Who</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Scope</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {overview.bindings.map((b) => (
-                <TableRow key={b.id}>
-                  {editing === b.id ? (
-                    <TableCell colSpan={4}>
-                      <BindingForm
-                        csrf={csrf}
-                        existing={b}
-                        onDone={() => {
-                          setEditing(null);
-                          onChanged();
-                        }}
-                        onCancel={() => setEditing(null)}
-                      />
-                    </TableCell>
-                  ) : (
-                    <>
-                      <TableCell>{who(b)}</TableCell>
-                      <TableCell>{b.role}</TableCell>
-                      <TableCell className="mono text-sm">{scopeText(b.scope)}</TableCell>
-                      <TableCell className="space-x-2 text-right">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditing(b.id)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Remove binding for ${who(b)}`}
-                          onClick={() => remove(b)}
-                        >
-                          Remove
-                        </Button>
-                      </TableCell>
-                    </>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <SettingsRows label="Role bindings">
+            {overview.bindings.map((b) => (
+              <SettingsRow
+                key={b.id}
+                name={who(b)}
+                state={roleInWords(b)}
+                actions={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Edit binding for ${who(b)}`}
+                    onClick={() => {
+                      setError(null);
+                      setEditing(b.id);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                }
+              />
+            ))}
+          </SettingsRows>
         )}
+        <RowDialog
+          open={editingBinding !== null}
+          onClose={() => setEditing(null)}
+          title={editingBinding ? `Edit binding for ${who(editingBinding)}` : "Edit binding"}
+        >
+          {editingBinding ? (
+            <>
+              <DetailList
+                items={[
+                  ["Role", editingBinding.role],
+                  [
+                    "Scope",
+                    <span key="s" className="mono">
+                      {scopeText(editingBinding.scope)}
+                    </span>,
+                  ],
+                ]}
+              />
+              <BindingForm
+                csrf={csrf}
+                existing={editingBinding}
+                onDone={() => {
+                  setEditing(null);
+                  onChanged();
+                }}
+                onCancel={() => setEditing(null)}
+              />
+              {error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Remove binding for ${who(editingBinding)}`}
+                  onClick={() => remove(editingBinding)}
+                >
+                  Remove
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </RowDialog>
         <BindingForm csrf={csrf} existing={null} onDone={onChanged} />
       </div>
       <div className="space-y-2">
@@ -408,24 +426,18 @@ export function PeopleAccessSection({ csrf }: { csrf: string | null }) {
   useEffect(() => {
     void load();
   }, [load]);
+  useReportSettingsSection(overview ? peopleState(overview) : error ? COULD_NOT_BE_READ : null);
   return (
-    <Card data-slot="people-access">
-      <CardHeader>
-        <CardTitle>
-          <h2>People and access</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : overview === null ? (
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        ) : (
-          <PeopleAccessCard overview={overview} csrf={csrf} onChanged={() => void load()} />
-        )}
-      </CardContent>
-    </Card>
+    <div data-slot="people-access">
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : overview === null ? (
+        <p className="text-sm text-muted-foreground">Loading...</p>
+      ) : (
+        <PeopleAccessCard overview={overview} csrf={csrf} onChanged={() => void load()} />
+      )}
+    </div>
   );
 }

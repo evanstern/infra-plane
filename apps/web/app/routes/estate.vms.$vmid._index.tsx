@@ -1,39 +1,21 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
-import { formatDuration } from "@infra-plane/ui/lib/format";
+import { ChevronRight } from "lucide-react";
 import { Link, useOutletContext } from "react-router";
-import { CheckVmCard } from "~/components/agents/check-vm";
 import { RunRequest } from "~/components/command-bar/run-request";
 import { Pill } from "~/components/pill";
 import { CapacityChart } from "~/components/storage/capacity-chart";
-import { cpuText, formatBytes } from "~/lib/resources";
 import { stackAddress } from "~/lib/runtime";
 import type { VmLayoutData } from "~/lib/vm-layout";
+import { diskLine, stackMark, stackRowWords } from "~/lib/vm-overview";
 
-// The VM's Overview tab: its state and the actions in the frame above it.
+// The VM's Overview tab (spec 160): what runs here, one line a stack, and the disk in one line that
+// opens to its chart. The state itself is the head's brief, so there is no State card.
 export function meta() {
   return [{ title: "VM overview - infra-plane" }];
 }
 
 export default function VmOverview() {
-  const { vm, stacks, stale, canBackUp, hasAgentRuntime, diskForecast } =
-    useOutletContext<VmLayoutData>();
-  const facts: [string, string][] = [
-    ["Node", vm.node],
-    ["State", vm.status],
-    ["Lock", vm.lock ?? "none"],
-    ["CPU", cpuText(vm)],
-    ["Memory", `${formatBytes(vm.memory.used)} / ${formatBytes(vm.memory.max)}`],
-    ["Disk", formatBytes(vm.disk.max)],
-    ["Uptime", vm.status === "running" ? formatDuration(vm.uptimeSec) : "-"],
-  ];
+  const { vm, stacks, stale, canBackUp, diskForecast } = useOutletContext<VmLayoutData>();
+  const disk = diskLine(vm, diskForecast);
   return (
     <div className="space-y-6">
       <RunRequest
@@ -45,75 +27,73 @@ export default function VmOverview() {
         }}
         ids={["start", "shutdown", "reboot", "backup"]}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>State</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid max-w-lg grid-cols-[8rem_1fr] gap-y-2 text-sm">
-            {facts.map(([term, value]) => (
-              <div key={term} className="contents">
-                <dt className="text-muted-foreground">{term}</dt>
-                <dd>{value}</dd>
+      <section aria-labelledby="vm-runs-here" className="space-y-2">
+        <h2 id="vm-runs-here" className="text-base font-semibold">
+          What runs here
+        </h2>
+        {stacks.length > 0 ? (
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {stacks.map((stack) => {
+              const mark = stackMark(stack);
+              const flag =
+                stack.flag &&
+                !(stack.flag.family === mark.family && stack.flag.state === mark.state)
+                  ? stack.flag
+                  : null;
+              return (
+                <li key={`${stack.host}/${stack.name}`}>
+                  <Link
+                    to={stackAddress(stack.host, stack.name)}
+                    data-slot="stack-row"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-accent"
+                  >
+                    <Pill spec={mark} />
+                    <span className="mono font-medium">{stack.name}</span>
+                    <span className="text-muted-foreground">{stackRowWords(stack)}</span>
+                    {flag ? (
+                      <span className="ml-auto">
+                        <Pill spec={flag} />
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">Nothing is known to run on this VM.</p>
+        )}
+      </section>
+      {disk ? (
+        <section aria-labelledby="vm-disk" className="space-y-2">
+          <h2 id="vm-disk" className="text-base font-semibold">
+            Disk
+          </h2>
+          {disk.chart && diskForecast ? (
+            <details data-slot="disk-line" className="group rounded-md border border-border">
+              <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                <span>
+                  {disk.text}
+                  {disk.growth ? (
+                    <span className="text-muted-foreground"> · {disk.growth}</span>
+                  ) : null}
+                </span>
+                <span className="ml-auto text-muted-foreground">Show the chart</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground transition-transform group-open:rotate-90"
+                />
+              </summary>
+              <div className="border-t border-border p-3">
+                <CapacityChart forecast={diskForecast} />
               </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
-      {diskForecast && diskForecast.points.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Disk use</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CapacityChart forecast={diskForecast} />
-          </CardContent>
-        </Card>
-      ) : null}
-      <CheckVmCard vm={vm} hasRuntime={hasAgentRuntime === true} />
-      {stacks.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Stacks</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table aria-label="Stacks">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Host</TableHead>
-                  <TableHead>Workloads</TableHead>
-                  <TableHead>Flag</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {stacks.map((stack) => (
-                  <TableRow key={`${stack.host}/${stack.name}`}>
-                    <TableCell className="mono font-medium">
-                      <Link
-                        to={stackAddress(stack.host, stack.name)}
-                        className="underline-offset-2 hover:underline"
-                      >
-                        {stack.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="mono">{stack.host}</TableCell>
-                    <TableCell>
-                      {stack.running} of {stack.workloads} running
-                    </TableCell>
-                    <TableCell>{stack.flag ? <Pill spec={stack.flag} /> : "-"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+            </details>
+          ) : (
+            <p data-slot="disk-line" className="text-sm">
+              {disk.text}
+            </p>
+          )}
+        </section>
       ) : null}
     </div>
   );

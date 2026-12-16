@@ -15,9 +15,9 @@ async function rebootDemoWeb(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Reboot demo-web" }).click();
   await page.waitForURL(/\/plans\/[^/]+$/);
   const planId = page.url().split("/plans/")[1] ?? "";
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
   return planId;
 }
@@ -143,9 +143,9 @@ test.describe("unified timeline", () => {
     await page.getByRole("button", { name: "Take snapshot" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     const planId = page.url().split("/plans/")[1] ?? "";
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
     // The search rides the address and matches the parameter; only this snapshot's plan remains,

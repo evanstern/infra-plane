@@ -26,9 +26,13 @@ test.describe("workload runtime walk", () => {
   }) => {
     test.setTimeout(90_000);
     await signIn(page, "/estate/vms/9001");
-    const stacks = page.getByRole("link", { name: "shop", exact: true }).first();
+    // Spec 160: "What runs here" lists each stack as one line that links to its page.
+    await expect(page.getByRole("heading", { name: "What runs here" })).toBeVisible();
+    const rows = page.locator('[data-slot="stack-row"]');
+    const stacks = rows.filter({ hasText: "shop" }).first();
     await expect(stacks).toBeVisible();
-    await expect(page.getByRole("link", { name: "proxy", exact: true }).first()).toBeVisible();
+    await expect(stacks).toContainText(/\d+ of \d+ containers? running/);
+    await expect(rows.filter({ hasText: "proxy" }).first()).toBeVisible();
 
     await stacks.click();
     await expect(page).toHaveURL(
@@ -82,15 +86,16 @@ test.describe("workload runtime walk", () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    // The proxy stack has one workload, so its actions sit in the page header.
+    // The proxy stack has one workload, so its actions sit in the head's Actions menu (spec 142).
     await signIn(page, stackPath("proxy"));
-    await page.getByRole("button", { name: "Restart proxy-edge-1" }).click();
+    await page.getByRole("button", { name: "Actions for proxy" }).click();
+    await page.getByRole("menuitem", { name: /^Restart proxy-edge-1/ }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByLabel("Plan status: pending")).toBeVisible();
 
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
 

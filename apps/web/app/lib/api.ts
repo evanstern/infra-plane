@@ -211,6 +211,7 @@ import {
   type ProvisioningProfileView,
   patternReportSchema,
   planDetailSchema,
+  planOutputViewSchema,
   planPageSchema,
   planSchema,
   pluginCheckSchema,
@@ -341,6 +342,12 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+/** A refused call as the reason a person reads: the envelope's own message, else the error's. */
+export function gateRefusalText(e: unknown): string {
+  if (e instanceof ApiError) return e.detail ?? e.message;
+  return e instanceof Error ? e.message : "Unexpected error";
 }
 
 /**
@@ -522,8 +529,13 @@ export type InboxQuiet = InboxQuietView;
 /** Item ids carry colons and may carry slashes: always encode them into one path segment. */
 const inboxItemPath = (id: string): string => `/api/inbox/${encodeURIComponent(id)}`;
 
-export function getInbox(): Promise<InboxList> {
-  return request("/api/inbox", null, inboxListSchema);
+/**
+ * The Inbox list; with `entity` (`<kind>:<id>`, for example `vm:9001`) only that entity's open
+ * items (spec 142, "Needs you").
+ */
+export function getInbox(entity?: string): Promise<InboxList> {
+  const query = entity ? `?entity=${encodeURIComponent(entity)}` : "";
+  return request(`/api/inbox${query}`, null, inboxListSchema);
 }
 
 export function getInboxQuiet(): Promise<InboxQuiet> {
@@ -641,6 +653,11 @@ export function createPlan(
 
 export function getPlan(id: string): Promise<PlanDetail> {
   return request(`/api/plans/${encodeURIComponent(id)}`, null, planDetailSchema);
+}
+
+/** What a host.command plan's command wrote, for the operator's plan page; `run` is null until it ran. */
+export function getPlanOutput(id: string) {
+  return request(`/api/plans/${encodeURIComponent(id)}/output`, null, planOutputViewSchema);
 }
 
 export function decidePlan(

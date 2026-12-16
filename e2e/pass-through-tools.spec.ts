@@ -46,13 +46,14 @@ async function createKey(
   ext: string,
 ): Promise<string> {
   await page.goto("/agent-keys");
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  if (upstreams) await page.getByLabel("MCP servers (optional)").fill(upstreams);
-  if (ext) await page.getByLabel("Pass-through tools (optional)").fill(ext);
-  await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
+  const keys = page.locator("#agent-keys");
+  await keys.getByLabel("Name", { exact: true }).fill(name);
+  if (upstreams) await keys.getByLabel("MCP servers (optional)").fill(upstreams);
+  if (ext) await keys.getByLabel("Pass-through tools (optional)").fill(ext);
+  await keys.getByLabel("Tier", { exact: true }).selectOption("destructive");
   await page.getByRole("button", { name: "Create key" }).click();
   await expect(page.getByText(`Key created: ${name}`)).toBeVisible();
-  const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+  const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
   expect(key.length).toBeGreaterThan(16);
   return key;
 }
@@ -88,9 +89,9 @@ async function pendingExtPlans(page: Page): Promise<PendingPlan[]> {
 }
 
 async function approveAndApply(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 }
 
@@ -146,10 +147,16 @@ test.describe("pass-through MCP tools", () => {
     await expect(block).toBeVisible();
     await expect(block).toContainText("restart_thing");
     expect(await toolCalls("restart_thing")).toBe(0);
-    // Approve is enabled without opening the raw change (ADR-0080); opening it shows labelled params.
-    await expect(block.getByRole("button", { name: "Approve" })).toBeEnabled();
-    await block.getByText("The raw change", { exact: true }).click();
-    await expect(block.locator("[data-slot=raw-params] dt").first()).toBeVisible();
+    // Approve is enabled without opening anything (ADR-0080); the raw change is one link away, on
+    // the plan page's tab (spec 147), not inside the block.
+    await expect(
+      block.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }),
+    ).toBeEnabled();
+    await expect(block.locator("[data-slot=raw-change]")).toHaveCount(0);
+    // The links sit in the block's foot, beside the plan-block body (ADR-0130), so look in the turn.
+    await expect(
+      turn(page, 0).getByRole("link", { name: "Exactly what will run" }),
+    ).toHaveAttribute("href", /\/plans\/[^#]+#raw$/);
 
     const plans = await pendingExtPlans(page);
     expect(plans.length).toBe(before + 1);
@@ -208,12 +215,15 @@ test.describe("pass-through MCP tools", () => {
   });
 
   test("Settings shows the Offer toggles and the read warning", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?open=mcp-servers");
     const row = page.getByTestId("mcp-servers").getByTestId("mcp-row-demo");
     await row.getByRole("button", { name: "Check" }).click();
-    await expect(row.getByLabel("Offer stats to the assistant")).toBeChecked();
-    await expect(row.getByLabel("Effect of restart_thing")).toHaveValue("change");
-    await expect(row.getByLabel("Effect of stats")).toHaveValue("read");
-    await expect(row.getByTestId("read-warning-stats")).toBeVisible();
+    // The tools and their Offer toggles are in the server's Edit.
+    await row.getByRole("button", { name: "Edit" }).click();
+    const edit = page.getByRole("dialog");
+    await expect(edit.getByLabel("Offer stats to the assistant")).toBeChecked();
+    await expect(edit.getByLabel("Effect of restart_thing")).toHaveValue("change");
+    await expect(edit.getByLabel("Effect of stats")).toHaveValue("read");
+    await expect(edit.getByTestId("read-warning-stats")).toBeVisible();
   });
 });

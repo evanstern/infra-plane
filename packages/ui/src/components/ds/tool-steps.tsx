@@ -2,6 +2,7 @@ import type { ToolStepView } from "@infra-plane/contracts";
 import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { formatClock, useTimeFormat } from "../../lib/format";
+import { formatJson } from "../../lib/format-json";
 import { cn } from "../../lib/utils";
 import { StatusBadge } from "./status-badge";
 
@@ -19,6 +20,16 @@ const argumentsText = (value: unknown): string => {
   if (value === undefined || value === null) return "{}";
   try {
     return JSON.stringify(value) ?? "{}";
+  } catch {
+    return "{}";
+  }
+};
+
+/** The same arguments, formatted, for the row's title (the full text on hover). */
+const argumentsTitle = (value: unknown): string => {
+  if (value === undefined || value === null) return "{}";
+  try {
+    return formatJson(value) || "{}";
   } catch {
     return "{}";
   }
@@ -76,7 +87,7 @@ export function ToolRow({
       </div>
       <p
         data-slot="tool-row-arguments"
-        title={args}
+        title={argumentsTitle(step.arguments)}
         className="mono m-0 min-w-0 truncate text-fg-muted"
       >
         {args}

@@ -5,6 +5,7 @@ import {
   filterAgentRuns,
   filterAuditEntries,
   filterInboxList,
+  filterInboxListToEntity,
   filterNodes,
   filterPlans,
   filterRunbookRuns,
@@ -87,6 +88,25 @@ describe("list filters by scope", () => {
     expect(cut.hidden.snoozed).toHaveLength(1);
     const all = await filterInboxList(list, allowing(["vm:1", "vm:2"], true));
     expect(all.counts.total).toBe(3);
+  });
+
+  it("the Inbox narrowed to one entity keeps its shown items, drops hidden ones, recounts", () => {
+    const item = (kind: string, id: string) => ({ entity: { kind, id } });
+    const list = {
+      groups: [
+        { group: "cannot-wait", items: [item("vm", "1"), item("vm", "2")] },
+        { group: "this-week", items: [item("vm", "1"), item("stack", "h/web")] },
+        { group: "when-you-can", items: [] },
+      ],
+      counts: { total: 4, "cannot-wait": 2, "this-week": 2, "when-you-can": 0 },
+      hidden: { snoozed: [{ item: item("vm", "1") }], dismissed: [], dismissedThisWeek: 2 },
+    };
+    const cut = filterInboxListToEntity(list, "vm:1");
+    expect(cut.groups.map((g) => g.items.length)).toEqual([1, 1, 0]);
+    expect(cut.counts).toMatchObject({ total: 2, "cannot-wait": 1, "this-week": 1 });
+    expect(cut.hidden).toEqual({ snoozed: [], dismissed: [], dismissedThisWeek: 0 });
+    expect(filterInboxListToEntity(list, "stack:h/web").counts.total).toBe(1);
+    expect(filterInboxListToEntity(list, "vm:9").counts.total).toBe(0);
   });
 
   it("runbook runs by the entities their steps name, and agent runs by subject", async () => {

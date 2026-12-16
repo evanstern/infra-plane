@@ -5,6 +5,7 @@
 // payment-gateway errors, a connection-refused pattern that is new today, and a slow-query pattern
 // that rose sixteenfold. The demo model drafts a query from a question without any real model.
 import { expect, type Page, test } from "@playwright/test";
+import { clickMoreTab } from "./entity-more";
 
 const SHOP = "stack:docker-example-01/shop";
 
@@ -71,9 +72,12 @@ test.describe("log store walk", () => {
     page,
   }) => {
     await signIn(page, "/estate/vms/9001");
-    const tabs = page.getByRole("navigation", { name: "Tabs" });
-    await tabs.getByRole("link", { name: "Logs", exact: true }).click();
+    // Logs is a VM tab under More (spec 156): the More button then reads "More: Logs".
+    await clickMoreTab(page, "Logs");
     await expect(page).toHaveURL(/\/estate\/vms\/9001\/logs$/);
+    await expect(
+      page.getByRole("navigation", { name: "Tabs" }).getByRole("button", { name: "More: Logs" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("log", { name: "Logs of vm:9001" })).toBeVisible();
 
     await page.goto(`/estate/stacks/${encodeURIComponent("docker-example-01/shop")}/logs`);
@@ -83,12 +87,11 @@ test.describe("log store walk", () => {
   });
 
   test("quickstart 6: Settings shows the Logs row with the fake adapter", async ({ page }) => {
-    await signIn(page, "/settings");
-    const card = page.locator("section", {
-      has: page.getByRole("heading", { name: "Logs", level: 2 }),
-    });
-    await expect(card.last()).toContainText("fake");
-    await expect(card.last()).toContainText("FakeQL");
-    await expect(card.last()).toContainText("30 days");
+    await signIn(page, "/settings?open=logs");
+    const card = page.locator("#logs");
+    await expect(card.getByRole("heading", { name: "Logs", level: 2 })).toBeVisible();
+    await expect(card).toContainText("fake");
+    await expect(card).toContainText("FakeQL");
+    await expect(card).toContainText("30 days");
   });
 });

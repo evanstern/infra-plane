@@ -39,7 +39,7 @@ test.describe
       page,
     }) => {
       test.setTimeout(120_000);
-      await signIn(page, "/agents");
+      await signIn(page, "/agents#schedules");
       await page.getByRole("button", { name: "New schedule" }).click();
       const form = page.getByRole("form", { name: "New schedule" });
       await form.getByLabel("Title").fill(TITLE);
