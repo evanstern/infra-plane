@@ -1,6 +1,7 @@
 // Spec 130 R7: the baseline chart of a learned detector, in Settings and in the Health report.
 import type { DetectorBaselineView, NotificationSettingsView } from "@infra-plane/contracts";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LearnedBaseline } from "../app/components/learned-baseline";
 import { NotificationsView } from "../app/components/settings/notifications-section";
@@ -116,9 +117,17 @@ describe("Settings detector row", () => {
       wait: false,
     });
     const section = screen.getByTestId("notifications");
-    expect(within(section).getByText("History from demo-history")).toBeTruthy();
+    // The row is one line; the serving source and the chart are in the detector's Details.
+    expect(within(section).queryByRole("region", { name: /^Baseline of / })).toBeNull();
+    const buttons = within(section).getAllByRole("button", { name: /^Details of detector / });
+    const learned = buttons.find((b) =>
+      /demo-learned-quiet/.test(b.getAttribute("aria-label") ?? ""),
+    );
+    await userEvent.click((learned ?? buttons[0]) as HTMLElement);
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("demo-history")).toBeTruthy();
     await waitFor(() =>
-      expect(within(section).getAllByRole("region", { name: /^Baseline of / })).toHaveLength(1),
+      expect(dialog.getAllByRole("region", { name: /^Baseline of / })).toHaveLength(1),
     );
     expect(getDetectorBaseline).toHaveBeenCalledTimes(1);
   });

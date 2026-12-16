@@ -3,15 +3,13 @@ import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
+import {
+  DetailList,
+  RowDialog,
+  SettingsRow,
+  SettingsRows,
+} from "~/components/settings/settings-row";
 import { useReportSettingsSection } from "~/components/settings/settings-shell";
 import { useCsrf } from "~/components/vm-actions";
 import {
@@ -71,6 +69,7 @@ export function AgentRuntimesSettings() {
     null,
   );
   const [copied, setCopied] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, CheckState>>({});
 
   const refresh = useCallback(async () => {
@@ -157,6 +156,7 @@ export function AgentRuntimesSettings() {
     }
   }
 
+  const editing = runtimes?.find((r) => r.id === editingId) ?? null;
   useReportSettingsSection(
     runtimes ? agentRuntimesState(runtimes, checks) : error ? COULD_NOT_BE_READ : null,
   );
@@ -168,7 +168,7 @@ export function AgentRuntimesSettings() {
         them.
       </p>
 
-      {error ? (
+      {error && editing === null ? (
         <p
           role="alert"
           className="rounded-md border border-destructive p-3 text-sm text-destructive"
@@ -288,69 +288,130 @@ export function AgentRuntimesSettings() {
       ) : runtimes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No runtimes yet.</p>
       ) : (
-        <Table aria-label="Agent runtimes">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Kind</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Capabilities</TableHead>
-              <TableHead>Base URL</TableHead>
-              <TableHead>Key variable</TableHead>
-              <TableHead>Agent key</TableHead>
-              <TableHead>Added</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {runtimes.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell className="font-medium">{r.name}</TableCell>
-                <TableCell className="mono">{r.kind}</TableCell>
-                <TableCell data-slot="runtime-role">{roleLabel(r.role)}</TableCell>
-                <TableCell data-slot="runtime-capabilities" className="text-sm">
-                  {r.capabilities ? capabilityWords(r.capabilities).join(", ") : "-"}
-                </TableCell>
-                <TableCell className="mono">{r.baseUrl ?? "-"}</TableCell>
-                <TableCell className="mono">{r.apiKeyEnv ?? "-"}</TableCell>
-                <TableCell className="mono">{r.keyPrefix}</TableCell>
-                <TableCell>{formatTime(r.createdAt)}</TableCell>
-                <TableCell>
-                  <StatusBadge family="Agent key" state={r.revokedAt ? "revoked" : "active"} />
-                </TableCell>
-                <TableCell className="text-right">
+        <SettingsRows label="Agent runtimes">
+          {runtimes.map((r) => (
+            <SettingsRow
+              key={r.id}
+              name={r.name}
+              state={
+                r.revokedAt ? (
+                  "Revoked"
+                ) : checks[r.id] ? (
+                  <CheckResult state={checks[r.id]} name={r.name} />
+                ) : (
+                  "Not checked yet."
+                )
+              }
+              actions={
+                <>
                   {r.revokedAt ? null : (
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <CheckResult state={checks[r.id]} name={r.name} />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy || checks[r.id]?.pending === true}
-                        aria-label={`Check ${r.name}`}
-                        onClick={() => void onCheck(r.id)}
-                      >
-                        Check
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        aria-label={`Revoke ${r.name}`}
-                        onClick={() => void onRevoke(r.id)}
-                      >
-                        Revoke
-                      </Button>
-                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy || checks[r.id]?.pending === true}
+                      aria-label={`Check ${r.name}`}
+                      onClick={() => void onCheck(r.id)}
+                    >
+                      Check
+                    </Button>
                   )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Edit ${r.name}`}
+                    onClick={() => setEditingId(r.id)}
+                  >
+                    Edit
+                  </Button>
+                </>
+              }
+            />
+          ))}
+        </SettingsRows>
       )}
+      <RowDialog
+        open={editing !== null}
+        onClose={() => setEditingId(null)}
+        title={editing ? `Edit ${editing.name}` : "Edit runtime"}
+      >
+        {editing ? (
+          <>
+            <DetailList
+              items={[
+                [
+                  "Kind",
+                  <span key="k" className="mono">
+                    {editing.kind}
+                  </span>,
+                ],
+                [
+                  "Role",
+                  <span key="r" data-slot="runtime-role">
+                    {roleLabel(editing.role)}
+                  </span>,
+                ],
+                [
+                  "Capabilities",
+                  <span key="c" data-slot="runtime-capabilities">
+                    {editing.capabilities ? capabilityWords(editing.capabilities).join(", ") : "-"}
+                  </span>,
+                ],
+                [
+                  "Base URL",
+                  <span key="u" className="mono">
+                    {editing.baseUrl ?? "-"}
+                  </span>,
+                ],
+                [
+                  "Key variable",
+                  <span key="e" className="mono">
+                    {editing.apiKeyEnv ?? "-"}
+                  </span>,
+                ],
+                [
+                  "Agent key",
+                  <span key="p" className="mono">
+                    {editing.keyPrefix}
+                  </span>,
+                ],
+                ["Added", formatTime(editing.createdAt)],
+                [
+                  "Status",
+                  <StatusBadge
+                    key="s"
+                    family="Agent key"
+                    state={editing.revokedAt ? "revoked" : "active"}
+                  />,
+                ],
+              ]}
+            />
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
+            {editing.revokedAt ? null : (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Revoke ${editing.name}`}
+                  onClick={async () => {
+                    await onRevoke(editing.id);
+                    setEditingId(null);
+                  }}
+                >
+                  Revoke
+                </Button>
+              </div>
+            )}
+          </>
+        ) : null}
+      </RowDialog>
     </div>
   );
 }

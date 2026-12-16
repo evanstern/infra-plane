@@ -33,9 +33,14 @@ test.describe("learned baselines walk", () => {
   }) => {
     await signIn(page, "/settings?open=notifications");
     const section = page.getByTestId("notifications");
-    await expect(section.getByRole("cell", { name: DETECTOR, exact: true })).toBeVisible();
-    await expect(section.getByText("History from demo-history", { exact: true })).toBeVisible();
-    const baseline = section.getByRole("region", { name: `Baseline of ${DETECTOR}` });
+    await expect(
+      section.getByRole("list", { name: "Detectors" }).getByText(DETECTOR, { exact: true }),
+    ).toBeVisible();
+    // The history source and the chart are in the detector's Details.
+    await section.getByRole("button", { name: `Details of detector ${DETECTOR}` }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("demo-history");
+    const baseline = dialog.getByRole("region", { name: `Baseline of ${DETECTOR}` });
     await expect(baseline).toBeVisible();
     await expect(baseline.locator('[data-slot="chart-block"]')).toBeVisible();
     await expect(baseline.getByText("Last 24 hours", { exact: true }).first()).toBeVisible();

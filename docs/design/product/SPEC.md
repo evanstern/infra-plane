@@ -440,10 +440,24 @@ The frame is built by TASK-97; service pages by TASK-46; each tab's content by t
 the entity's top pills, and its actions. An action that changes something is marked "makes a
 plan" and opens the plan; an action is never a write on click.
 
-**Tabs.** A tab appears only when the entity has something to show on it. The order is fixed. A
-tab can carry a compact flag pill. No entity shows more than eight tabs; a ninth concern becomes
-a section of an existing tab. (Spec: the cap answers option C's risk that entity pages accrete
-tabs.)
+**Tabs.** A tab appears only when the entity has something to show on it. The order is fixed. No
+entity shows more than eight tabs; a ninth concern becomes a section of an existing tab. (Spec: the
+cap answers option C's risk that entity pages accrete tabs.) Amended by spec 156 (TASK-186, the
+declutter decision of 2026-12-16): the row shows the kind's most used tabs and a **More** menu holds
+the rest, in the order of the table below.
+
+- Primary tabs: a VM shows Overview, Backups, Snapshots, Changes, Health (More: Resources, Logs,
+  Docs); a stack Overview, Changes, Health, Logs (More: Dependencies, Secrets); a service
+  Overview, Backups, Health, Changes, Logs (More: Dependencies, Secrets, Routes, DNS records,
+  Docs). A node, share, engine or device has five tabs or fewer and no More.
+- A hidden primary tab is not replaced from More. With nothing under More, no More control shows.
+- When the current tab is under More, the button reads "More: <tab>", carries the active underline
+  and `aria-current="page"`. Roving focus (arrows, Home, End) covers the tab links and the More
+  button.
+- **Attention dot.** A tab carries a small dot, not a pill, only when its flag resolves in the state
+  table to the danger or action hue. The dot has the title and screen-reader text "needs
+  attention"; a More item with a dot puts a dot on the More button. No tab carries a pill.
+- Every tab keeps its address; a tab under More opens by deep link and Back returns to the tab before.
 
 | Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
 | ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
@@ -462,7 +476,7 @@ tabs.)
   Changes, Settings), given in §7.4. The cap and the fixed order hold for it too.
 - The VM console (TASK-65) is a header action that opens the console at full size, not a tab.
 - **Narrow.** Tabs become a menu button that shows the current tab ("Section: Backups"); the
-  menu lists every tab with its flag.
+  menu lists the primary tabs, a separator, then the More tabs, each with its dot.
 - **"Explain this"** (TASK-46, A7) is not a panel of its own. It is the suggestion "Explain
   <name>" in the assistant panel on the entity's view. Until the panel exists, the Overview tab
   links to Ask with the entity as scope. (Spec.)

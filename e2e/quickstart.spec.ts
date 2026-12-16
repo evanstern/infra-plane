@@ -217,10 +217,15 @@ test.describe("quickstart walk", () => {
     expect(again.ok).toBe(false);
 
     await page.goto("/agent-keys");
-    await row(page, keyName).getByRole("button", { name: "Revoke" }).click();
+    // Revoke is in the key's Edit, not on its row; the row then says Revoked.
+    await page.getByRole("button", { name: `Edit ${keyName}` }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: `Revoke ${keyName}` })
+      .click();
     await expect(
-      row(page, keyName).locator('[data-slot=status-badge][data-family="Agent key"]'),
-    ).toHaveAttribute("data-state", "revoked");
+      page.locator("#agent-keys [data-slot=settings-row]").filter({ hasText: keyName }),
+    ).toContainText("Revoked");
   });
 });
 

@@ -212,9 +212,12 @@ test.describe("pass-through MCP tools", () => {
     await page.goto("/settings?open=mcp-servers");
     const row = page.getByTestId("mcp-servers").getByTestId("mcp-row-demo");
     await row.getByRole("button", { name: "Check" }).click();
-    await expect(row.getByLabel("Offer stats to the assistant")).toBeChecked();
-    await expect(row.getByLabel("Effect of restart_thing")).toHaveValue("change");
-    await expect(row.getByLabel("Effect of stats")).toHaveValue("read");
-    await expect(row.getByTestId("read-warning-stats")).toBeVisible();
+    // The tools and their Offer toggles are in the server's Edit.
+    await row.getByRole("button", { name: "Edit" }).click();
+    const edit = page.getByRole("dialog");
+    await expect(edit.getByLabel("Offer stats to the assistant")).toBeChecked();
+    await expect(edit.getByLabel("Effect of restart_thing")).toHaveValue("change");
+    await expect(edit.getByLabel("Effect of stats")).toHaveValue("read");
+    await expect(edit.getByTestId("read-warning-stats")).toBeVisible();
   });
 });

@@ -67,9 +67,15 @@ test.describe("agent fix pull requests", () => {
     await expect(page.getByText(`Key created: fix-pr-e2e-${stamp}`)).toBeVisible();
     const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
     expect(key.length).toBeGreaterThan(16);
-    await expect(page.getByRole("row", { name: new RegExp(`fix-pr-e2e-${stamp}`) })).toContainText(
-      REPO,
-    );
+    // The key's row says its state; its pull request repositories are in its Edit dialog.
+    const keyRow = page
+      .locator("#agent-keys [data-slot=settings-row]")
+      .filter({ hasText: `fix-pr-e2e-${stamp}` });
+    await keyRow.getByRole("button", { name: `Edit fix-pr-e2e-${stamp}` }).click();
+    const editDialog = page.getByRole("dialog");
+    await expect(editDialog).toContainText(REPO);
+    await editDialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(editDialog).toBeHidden();
 
     // The tool is refused outside the key's repositories and for a CI path, and opens a draft otherwise.
     const files = [{ path: `docs/e2e-${stamp}.md`, content: "Relay runs image 1.2.3.\n" }];
