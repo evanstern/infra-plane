@@ -144,7 +144,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     vmid,
     canBackUp,
     tabs,
-    stacks,
+    stacks = [],
     hasAgentRuntime,
     canConsole,
     diskForecast,

@@ -18,34 +18,37 @@ export function PlanMark() {
   );
 }
 
-/**
- * Restart and Stop for one workload. Each click plans the change and opens the plan; nothing runs
- * until the plan is approved. A button shows only when the host has the capability (Stop also only
- * for a workload that is up) and the host answered its last read.
- */
-export function WorkloadActions({
-  host,
-  workload,
-}: {
-  host: Pick<RuntimeHostState, "capabilities" | "reachable">;
-  workload: Pick<WorkloadView, "host" | "id" | "name" | "state">;
-}) {
-  const csrf = useCsrf();
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+type WorkloadRef = Pick<WorkloadView, "host" | "id" | "name" | "state">;
+type HostRef = Pick<RuntimeHostState, "capabilities" | "reachable">;
 
-  if (!host.reachable) return null;
+/**
+ * The actions a workload offers now: Restart where the host can, Stop where it can and the
+ * workload is up. None while the host does not answer. Shared by the buttons here and by the
+ * stack head's Actions menu.
+ */
+export function workloadActionList(
+  host: HostRef,
+  workload: Pick<WorkloadView, "state">,
+): { action: WorkloadAction; label: string }[] {
+  if (!host.reachable) return [];
   const up = workload.state !== "stopped" && workload.state !== "exited";
-  const actions: { action: WorkloadAction; label: string }[] = [
+  return [
     ...(host.capabilities.restart
       ? [{ action: "workload.restart" as const, label: "Restart" }]
       : []),
     ...(host.capabilities.stop && up ? [{ action: "workload.stop" as const, label: "Stop" }] : []),
   ];
-  if (actions.length === 0) return null;
+}
+
+/** Plans a workload change and opens the plan; nothing runs until the plan is approved. */
+export function useWorkloadPlanner(workload: WorkloadRef | undefined) {
+  const csrf = useCsrf();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function plan(action: WorkloadAction) {
+    if (!workload) return;
     setBusy(true);
     setError(null);
     try {
@@ -56,6 +59,19 @@ export function WorkloadActions({
       setBusy(false);
     }
   }
+
+  return { busy, error, plan };
+}
+
+/**
+ * Restart and Stop for one workload. Each click plans the change and opens the plan; nothing runs
+ * until the plan is approved. A button shows only when the host has the capability (Stop also only
+ * for a workload that is up) and the host answered its last read.
+ */
+export function WorkloadActions({ host, workload }: { host: HostRef; workload: WorkloadRef }) {
+  const { busy, error, plan } = useWorkloadPlanner(workload);
+  const actions = workloadActionList(host, workload);
+  if (actions.length === 0) return null;
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">

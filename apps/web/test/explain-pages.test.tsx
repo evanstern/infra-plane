@@ -28,7 +28,9 @@ describe("Explain on entity pages", () => {
 
   it("is on the stack page", async () => {
     renderAt(STACK_BASE);
-    await userEvent.click(await screen.findByRole("button", { name: "Explain demo-shop" }));
+    // Spec 142: on a stack, Explain is an item of the Actions menu.
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for demo-shop" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Explain this stack" }));
     expect(askText).toHaveBeenCalledWith(explainPrompt("stack", "demo-shop"), expect.anything());
   });
 

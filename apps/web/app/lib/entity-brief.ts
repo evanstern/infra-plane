@@ -213,12 +213,12 @@ export function shareBrief(detail: Pick<ShareDetail, "share" | "forecast">): Bri
             bar: { value: used, max: total, warn: pct(used, total) >= WARN_AT },
           }
         : { label: "Used", value: used === null ? "not reported" : formatBytes(used) },
-      { label: "Capacity", value: s.capacity },
+      { label: "Volume", value: s.volume?.name ?? "none" },
       { label: "Mounts", value: String(s.mounts.length) },
     ],
     details: [
       { label: "Share", value: s.key },
-      ...(s.volume ? [{ label: "Volume", value: s.volume.name }] : []),
+      ...(s.fillDate ? [{ label: "Forecast full", value: s.fillDate }] : []),
     ],
   };
 }
@@ -231,13 +231,16 @@ const ENGINE_STATE_WORDS = {
 } as const;
 
 /** The context engine's brief: its adapter and state, and how much it was cited this week. */
-export function engineBrief(detail: Pick<EngineDetail, "engine" | "runsOn">): Brief {
+export function engineBrief(detail: Pick<EngineDetail, "engine" | "runsOn" | "latency">): Brief {
   const e = detail.engine;
   return {
     sentence: `A ${e.personal ? "personal " : ""}${e.kind} context engine on the ${e.adapter} adapter, ${ENGINE_STATE_WORDS[e.state]}.`,
     facts: [
-      { label: "State", value: ENGINE_STATE_WORDS[e.state] },
       { label: "Adapter", value: e.adapter },
+      {
+        label: "Median search",
+        value: detail.latency.medianMs === null ? "none yet" : `${detail.latency.medianMs} ms`,
+      },
       {
         label: "Cited, 7 days",
         value: String(e.citations.count),

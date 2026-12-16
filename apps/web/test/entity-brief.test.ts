@@ -153,7 +153,7 @@ describe("the other kinds", () => {
     expect(b.sentence).toBe("A smb and nfs share on nas-example; it has room.");
     expect(b.facts.map((f) => `${f.label}:${f.value}`)).toEqual([
       "Used:20.0 GiB of 100.0 GiB",
-      "Capacity:ok",
+      "Volume:none",
       "Mounts:2",
     ]);
   });
@@ -169,11 +169,12 @@ describe("the other kinds", () => {
         citations: { count: 5, answersCiting: 3, answers: 9 },
       },
       runsOn: null,
+      latency: { medianMs: 120, p95Ms: 300, searches: 4 },
     } as never);
     expect(b.sentence).toBe(
       "A personal document context engine on the akashic adapter, answering slowly.",
     );
-    expect(b.facts.map((f) => f.label)).toEqual(["State", "Adapter", "Cited, 7 days"]);
+    expect(b.facts.map((f) => f.label)).toEqual(["Adapter", "Median search", "Cited, 7 days"]);
   });
 
   it("device: state, who saw it, address, vendor, ports", () => {
