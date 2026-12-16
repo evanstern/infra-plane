@@ -43,8 +43,9 @@ On the Access tab open "Host access" and choose "Add host". See [[set-up-host-ac
 
 ## Agent keys
 
-On the Access tab open "Agent keys" to create a key for an agent, choose the most it may do, and
-revoke it. The old Agent keys page now leads here.
+On the Access tab open "Agent keys" to create a key for an agent and choose the most it may do. Each
+key is one line with its tier and when it was last used; "Edit" on the line shows its prefix, servers
+and repositories, changes its tier and holds "Revoke". The old Agent keys page now leads here.
 
 ## Choose the models
 
@@ -65,13 +66,16 @@ log to a collector as spans. See [[export-audit-spans]].
 ## Skip a disk in backups
 
 On the Sources tab open "Skipped disks", choose "Add skipped disk", give the VMID, the disk (for
-example scsi1) and a reason, and choose "Save".
+example scsi1) and a reason, and choose "Save". Each skipped disk is one line with its reason; "Edit"
+on it shows its state and the command, changes the reason, and holds "Disable" and "Remove" (or
+"Reset" for a disk from the skip file).
 
 ## Check answer quality
 
 On the Assistant tab open "Answer quality" and choose "Run" on a golden set. A run asks every
-question of the set through the same [[assistant]] you use and scores the answers. "Cases" shows each
-question with its outcome. If no golden set is configured, the section says so.
+question of the set through the same [[assistant]] you use and scores the answers. The set's
+"Details" open with the run and show its rates, the trend and "Cases", each question with its
+outcome. If no golden set is configured, the section says so.
 
 ## Set expiry windows
 
@@ -81,12 +85,14 @@ On the "Alerts and audit" tab open "Expiry windows", change the notice days and 
 ## Notifications
 
 On the "Alerts and audit" tab open "Notifications" to see the configured notifiers, routes, senders
-and detectors. Choose "Send a test" to test a notifier.
+and detectors, each as one line. Choose "Send a test" to test a notifier; "Details" on a line shows
+what a notifier can do, what a route matches and what a detector declares.
 
 ## Add an MCP server
 
 On the Sources tab open "MCP servers" and choose "Add server". Agents reach it only through
-infra-plane. Use "Check" to test it.
+infra-plane. Each server is one line with its status and how many of its tools are offered. Use
+"Check" to test it; its address, tool policy, tools, "Disable" and "Reset" are in "Edit".
 
 ## Context engines
 

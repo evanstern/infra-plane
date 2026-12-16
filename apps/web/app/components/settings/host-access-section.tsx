@@ -1,20 +1,10 @@
-// Settings → Host access (spec 064 D7): how infra-plane logs in to each host. One row per host,
-// with each value's source (the hosts file or the app), the status at use, and the actions that
-// edit the app's record. Keys are shown by NAME only. Under the demo or without hygiene the
+// Settings → Host access (spec 064 D7): how infra-plane logs in to each host. One line per host
+// (name, a sentence, a mark, Test, Edit); its address, accounts with their sources, Disable and
+// Reset are in Edit (spec 164 D2). Keys are shown by NAME only. Under the demo or without hygiene the
 // section is read-only, with a note.
 import type { HostAccessList, HostAccessTestResult, HostAccessView } from "@infra-plane/contracts";
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Dialog, DialogContent } from "@infra-plane/ui/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
-import { formatTime } from "@infra-plane/ui/lib/format";
 import { useCallback, useEffect, useState } from "react";
 import {
   disableHostAccess,
@@ -23,9 +13,10 @@ import {
   resetHostAccess,
   testHostAccess,
 } from "~/lib/api";
-import { overrideNames, parseHostStatus } from "~/lib/host-access";
+import { hostRowSentence, overrideNames, testAllTally } from "~/lib/host-access";
 import { COULD_NOT_BE_READ, hostAccessState } from "~/lib/settings-states";
 import { HostAccessForm } from "./host-access-form";
+import { DetailList, SettingsRow, SettingsRows } from "./settings-row";
 import { useReportSettingsSection } from "./settings-shell";
 
 const SourceMark = ({ source }: { source: "file" | "app" | null }) =>
@@ -35,19 +26,56 @@ const SourceMark = ({ source }: { source: "file" | "app" | null }) =>
     </span>
   );
 
-/** The status word as a badge from the existing state table; no new tokens. */
-function HostStatus({ status }: { status: string }) {
-  const { kind, name } = parseHostStatus(status);
-  switch (kind) {
-    case "key-not-available":
-      return <StatusBadge family="Check" state="down" detail={`key not available: ${name}`} />;
-    case "host-key-unknown":
-      return <StatusBadge family="Verification" state="unverified" detail="host key unknown" />;
-    case "disabled":
-      return <StatusBadge family="Coverage" state="not-applicable" detail="disabled" />;
-    default:
-      return <StatusBadge family="Check" state="up" aria-label="ok" />;
-  }
+function account(
+  a: { user: string | null; keyRef: { name: string } | null } | null | undefined,
+  none: string,
+) {
+  return a ? `${a.user ?? "-"} (${a.keyRef?.name ?? "no key"})` : none;
+}
+
+/** What the host has now, with where each value comes from (the hosts file or the app). */
+function HostSources({ host: h }: { host: HostAccessView }) {
+  return (
+    <DetailList
+      items={[
+        [
+          "Address",
+          <span key="a" className="mono">
+            {h.address ? `${h.address}:${h.port}` : `-:${h.port}`}
+            <SourceMark source={h.sources.address} />
+          </span>,
+        ],
+        [
+          "Hygiene account",
+          <span key="h">
+            {account(h.hygiene, "none")}
+            <SourceMark source={h.sources.hygieneUser} />
+          </span>,
+        ],
+        [
+          "Patch account",
+          <span key="p">
+            {account(h.patch, "no patching")}
+            <SourceMark source={h.sources.patchUser} />
+          </span>,
+        ],
+        [
+          "Drill account",
+          <span key="d">
+            {account(h.drill, "no archive drills")}
+            <SourceMark source={h.sources.drillUser} />
+          </span>,
+        ],
+        [
+          "Runbook account",
+          <span key="r">
+            {account(h.runbook, "no host commands")}
+            <SourceMark source={h.sources.runbookUser} />
+          </span>,
+        ],
+      ]}
+    />
+  );
 }
 
 type Editing = { host: HostAccessView | null } | null;
@@ -66,6 +94,8 @@ export function HostAccessCard({
   const [busy, setBusy] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, HostAccessTestResult | string>>({});
   const [failure, setFailure] = useState<string | null>(null);
+  const [testingAll, setTestingAll] = useState(false);
+  const [tally, setTally] = useState<string | null>(null);
   const writable = !list.readOnly;
 
   async function run(entity: string, action: () => Promise<unknown>) {
@@ -81,16 +111,32 @@ export function HostAccessCard({
     }
   }
 
-  async function test(entity: string) {
+  async function test(entity: string): Promise<boolean> {
     setBusy(entity);
     try {
       const r = await testHostAccess(entity, csrf);
       setResults((all) => ({ ...all, [entity]: r }));
+      return r.result === "ok";
     } catch (e) {
       setResults((all) => ({ ...all, [entity]: e instanceof Error ? e.message : "error" }));
+      return false;
     } finally {
       setBusy(null);
     }
+  }
+
+  // Test all: every enabled host, one after another (the adapter opens SSH sessions; no burst).
+  async function testAll() {
+    setTally(null);
+    setTestingAll(true);
+    let passed = 0;
+    let failed = 0;
+    for (const h of list.hosts.filter((x) => x.enabled)) {
+      if (await test(h.entity)) passed += 1;
+      else failed += 1;
+    }
+    setTestingAll(false);
+    setTally(testAllTally(passed, failed));
   }
 
   useReportSettingsSection(hostAccessState(list, results));
@@ -119,169 +165,142 @@ export function HostAccessCard({
         </p>
       ) : null}
       {list.hosts.length > 0 ? (
-        <div className="relative overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Entity</TableHead>
-                <TableHead>Address</TableHead>
-                <TableHead>Hygiene account</TableHead>
-                <TableHead>Patch account</TableHead>
-                <TableHead>Drill account</TableHead>
-                <TableHead>Runbook account</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.hosts.map((h) => {
-                const result = results[h.entity];
-                return (
-                  <TableRow key={h.entity}>
-                    <TableCell className="mono font-medium">{h.entity}</TableCell>
-                    <TableCell className="mono whitespace-normal">
-                      {h.address ? `${h.address}:${h.port}` : `-:${h.port}`}
-                      <SourceMark source={h.sources.address} />
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      <span>{h.hygiene.user ?? "-"}</span>
-                      <SourceMark source={h.sources.hygieneUser} />
-                      <br />
-                      <span className="mono text-xs">{h.hygiene.keyRef?.name ?? "no key"}</span>
-                      <SourceMark source={h.sources.hygieneKey} />
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      {h.patch ? (
-                        <>
-                          <span>{h.patch.user ?? "-"}</span>
-                          <SourceMark source={h.sources.patchUser} />
-                          <br />
-                          <span className="mono text-xs">{h.patch.keyRef?.name ?? "no key"}</span>
-                          <SourceMark source={h.sources.patchKey} />
-                        </>
-                      ) : (
-                        "no patching"
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      {h.drill ? (
-                        <>
-                          <span>{h.drill.user ?? "-"}</span>
-                          <SourceMark source={h.sources.drillUser} />
-                          <br />
-                          <span className="mono text-xs">{h.drill.keyRef?.name ?? "no key"}</span>
-                          <SourceMark source={h.sources.drillKey} />
-                        </>
-                      ) : (
-                        "no archive drills"
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      {h.runbook ? (
-                        <>
-                          <span>{h.runbook.user ?? "-"}</span>
-                          <SourceMark source={h.sources.runbookUser} />
-                          <br />
-                          <span className="mono text-xs">{h.runbook.keyRef?.name ?? "no key"}</span>
-                          <SourceMark source={h.sources.runbookKey} />
-                        </>
-                      ) : (
-                        "no host commands"
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <HostStatus status={h.status} />
-                    </TableCell>
-                    <TableCell>
-                      {writable ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() => setEditing({ host: h })}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() => void test(h.entity)}
-                          >
-                            Test connection
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() =>
-                              void run(h.entity, () =>
-                                h.enabled
-                                  ? disableHostAccess(h.entity, h.version, csrf)
-                                  : enableHostAccess(h.entity, h.version, csrf),
-                              )
-                            }
-                          >
-                            {h.enabled ? "Disable" : "Enable"}
-                          </Button>
-                          {h.version !== null ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={busy !== null}
-                              onClick={() => setResetting(h)}
-                            >
-                              Reset
-                            </Button>
-                          ) : null}
-                        </div>
-                      ) : null}
-                      {result !== undefined ? (
-                        <p role="status" className="mt-1 text-xs">
-                          {typeof result === "string"
-                            ? `Test failed: ${result}`
-                            : `${result.result}${result.detail ? ` (${result.detail})` : ""}, ${formatTime(result.at)}`}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <SettingsRows label="Hosts">
+          {list.hosts.map((h) => {
+            const { text, mark } = hostRowSentence(h, results[h.entity]);
+            return (
+              <SettingsRow
+                key={h.entity}
+                ariaLabel={h.entity}
+                name={h.entity}
+                mono
+                state={text}
+                mark={mark}
+                actions={
+                  writable ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy !== null}
+                        onClick={() => void test(h.entity)}
+                      >
+                        Test
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy !== null}
+                        onClick={() => setEditing({ host: h })}
+                      >
+                        Edit
+                      </Button>
+                    </>
+                  ) : null
+                }
+              />
+            );
+          })}
+        </SettingsRows>
       ) : list.mode === "ssh" ? (
         <p className="text-sm text-muted-foreground">No host is set up yet.</p>
       ) : null}
+      <p role="status" className="text-sm">
+        {tally}
+      </p>
 
-      {writable && editing === null ? (
-        <Button type="button" onClick={() => setEditing({ host: null })}>
-          Add host
-        </Button>
+      {writable ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" onClick={() => setEditing({ host: null })}>
+            Add host
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={testingAll || busy !== null || !list.hosts.some((h) => h.enabled)}
+            onClick={() => void testAll()}
+          >
+            Test all
+          </Button>
+        </div>
       ) : null}
-      {writable && editing !== null ? (
-        <HostAccessForm
-          key={editing.host?.entity ?? "new"}
-          initial={editing.host}
-          csrf={csrf}
-          onSaved={() => {
-            setEditing(null);
-            onChanged();
-          }}
-          onCancel={() => setEditing(null)}
-          onReload={() => {
-            setEditing(null);
-            onChanged();
-          }}
-        />
+      {list.hosts.length > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          A host's address, its four accounts and Reset are in Edit.
+        </p>
       ) : null}
+
+      <Dialog
+        open={writable && editing !== null}
+        onOpenChange={(o) => (o ? undefined : setEditing(null))}
+      >
+        <DialogContent
+          title={editing?.host ? `Edit ${editing.host.entity}` : "Add host"}
+          description="Host access settings"
+          className="top-[6vh] max-h-[88vh]"
+        >
+          {writable && editing !== null ? (
+            <div className="grid gap-4 overflow-y-auto p-4">
+              <h3 className="text-lg font-semibold">
+                {editing.host ? `Edit ${editing.host.entity}` : "Add host"}
+              </h3>
+              {editing.host ? <HostSources host={editing.host} /> : null}
+              <HostAccessForm
+                key={editing.host?.entity ?? "new"}
+                initial={editing.host}
+                csrf={csrf}
+                onSaved={() => {
+                  setEditing(null);
+                  onChanged();
+                }}
+                onCancel={() => setEditing(null)}
+                onReload={() => {
+                  setEditing(null);
+                  onChanged();
+                }}
+              />
+              {editing.host ? (
+                <div className="flex flex-wrap gap-2 border-t pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      const h = editing.host as HostAccessView;
+                      setEditing(null);
+                      void run(h.entity, () =>
+                        h.enabled
+                          ? disableHostAccess(h.entity, h.version, csrf)
+                          : enableHostAccess(h.entity, h.version, csrf),
+                      );
+                    }}
+                  >
+                    {editing.host.enabled ? "Disable" : "Enable"}
+                  </Button>
+                  {editing.host.version !== null ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy !== null}
+                      onClick={() => {
+                        const h = editing.host as HostAccessView;
+                        setEditing(null);
+                        setResetting(h);
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={resetting !== null} onOpenChange={(o) => (o ? undefined : setResetting(null))}>
         <DialogContent
