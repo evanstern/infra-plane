@@ -1,6 +1,7 @@
 // Executable runbooks in the web app (spec 118): the API calls, the paths, and the small pure
 // helpers the pages share.
 import {
+  type RunbookCellView,
   type RunbookListView,
   type RunbookRunView,
   type RunbookStepRequest,
@@ -123,4 +124,88 @@ export function proseBlocks(text: string): ProseBlock[] {
   }
   flush();
   return out;
+}
+
+// The page's plain-words helpers (spec 152) ------------------------------------------------------------
+
+/** A cell or step that writes: a host command, or a tool that records or proposes a change. */
+export const isWriteCell = (c: {
+  kind: "tool" | "command";
+  effect: "read" | "ui" | "record" | "change" | null;
+}): boolean => c.kind === "command" || c.effect === "record" || c.effect === "change";
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The brief's counts, from the runbook's cells. */
+export function stepCounts(cells: readonly RunbookCellView[]) {
+  const invalid = cells.filter((c) => !c.valid).length;
+  const valid = cells.filter((c) => c.valid);
+  const commands = valid.filter((c) => c.kind === "command").length;
+  const changes = valid.filter((c) => c.kind !== "command" && isWriteCell(c)).length;
+  const reads = valid.length - commands - changes;
+  return { total: cells.length, reads, commands, changes, invalid };
+}
+
+/** "3 steps: 1 read, 1 run a command · 1 step cannot run". */
+export function briefLine(cells: readonly RunbookCellView[]): string {
+  const c = stepCounts(cells);
+  const parts = [
+    c.reads > 0 ? `${c.reads} read` : "",
+    c.commands > 0 ? `${c.commands} run a command` : "",
+    c.changes > 0 ? `${c.changes} change something` : "",
+  ].filter((p) => p !== "");
+  const head = `${plural(c.total, "step", "steps")}${parts.length > 0 ? `: ${parts.join(", ")}` : ""}`;
+  return c.invalid > 0 ? `${head} · ${plural(c.invalid, "step", "steps")} cannot run` : head;
+}
+
+/** What starting does: reads run on their own, and the run stops at each write for approval. */
+export function startSentence(cells: readonly RunbookCellView[]): string {
+  const c = stepCounts(cells);
+  const stops = c.commands + c.changes;
+  const reads = c.reads === 1 ? "reads once" : `reads ${c.reads} times`;
+  const what =
+    c.changes === 0
+      ? plural(stops, "command", "commands")
+      : plural(stops, "step that changes something", "steps that change something");
+  if (c.reads > 0 && stops > 0) {
+    return `This run ${reads} on its own and stops at ${what} for your approval.`;
+  }
+  if (stops > 0) return `This run stops at ${what} for your approval.`;
+  return `This run ${reads} on its own.`;
+}
+
+/** The step a run waits on: the next to run, else one that waits for its plan; null when none. */
+export function waitingIndex(run: RunbookRunView): number | null {
+  if (run.state !== "open") return null;
+  if (run.nextStep !== null) return run.nextStep;
+  const waiting = run.steps.find((s) => s.state === "waiting-plan");
+  return waiting ? waiting.index : null;
+}
+
+/** One line for the Earlier runs tab. */
+export function runLine(run: RunbookRunView): string {
+  if (run.state === "open") {
+    const at = waitingIndex(run);
+    return at === null ? "open" : `open, step ${at + 1} waits`;
+  }
+  const skipped = run.steps.filter((s) => s.state === "skipped" && !s.invalid);
+  const done = run.steps.filter((s) => s.state === "succeeded").length + skipped.length;
+  const named = skipped.map(
+    (s) => `step ${s.index + 1} skipped${s.skipReason ? `: ${s.skipReason}` : ""}`,
+  );
+  return [`finished, ${done} of ${run.steps.length} steps`, ...named].join(", ");
+}
+
+/** A step's time, "0.8 s" or "6.4 s"; null when it has none. */
+export function stepSeconds(ms: number | null): string | null {
+  return ms === null ? null : `${(ms / 1000).toFixed(1)} s`;
+}
+
+/** A result as indented JSON when it parses, else as written. */
+export function prettyOutput(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
 }

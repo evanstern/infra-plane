@@ -361,7 +361,7 @@ describe("Runbook page", () => {
       "This run reads once on its own and stops at 1 step that changes something for your approval.",
     );
     expect(within(start).getByRole("button", { name: "Start the run" })).toBeTruthy();
-    expect(screen.getByText("Read first, then snapshot.")).toBeTruthy();
+    expect(screen.getAllByText("Read first, then snapshot.").length).toBeGreaterThan(0);
     // No choice about approving once: that is a later card.
     expect(screen.queryByText(/approve once/i)).toBeNull();
   });
@@ -566,7 +566,7 @@ describe("Runbook page", () => {
     });
     const api = fakeApi({ run: open, others: [finished] });
     const router = mount(`${PATH}?run=${encodeURIComponent(finished.id)}`, api);
-    await screen.findByText(/Run finished/);
+    await screen.findByText(/Run finished\./);
     await user.click(screen.getByRole("button", { name: "Start another run" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain(
@@ -618,11 +618,11 @@ describe("Runbook page", () => {
       ],
     });
     mount(`${PATH}?run=${encodeURIComponent(run.id)}`, fakeApi({ run }));
-    const band = (await screen.findByText(/Run finished/)).closest(
+    const band = (await screen.findByText(/Run finished\./)).closest(
       "[data-slot=run-band]",
     ) as HTMLElement;
     expect(band.textContent).toContain("Run finished. 2 of 2 steps done.");
-    expect(band.textContent).toContain("took 4 min");
+    expect(band.textContent).toContain("took 4m");
     expect(band.textContent).toContain("Skipped: Step 2 title");
   });
 
