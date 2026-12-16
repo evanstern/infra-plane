@@ -221,17 +221,29 @@ test.describe("storage health walk", () => {
   test("quickstart 6: the Storage report lists every share, volume and VM disk", async ({
     page,
   }) => {
-    await signIn(page, "/estate/reports/storage");
+    // The report opens on Needs you; every store is under All (spec 159).
+    await signIn(page, "/estate/reports/storage?tab=all");
     await expect(page.getByRole("heading", { name: "Storage", level: 1 })).toBeVisible();
-    const table = page.getByRole("table", { name: "Storage subjects" });
-    await expect(table.locator('[data-subject^="share:"]')).toHaveCount(5);
-    await expect(table.locator('[data-subject^="volume:"]')).toHaveCount(2);
-    await expect(table.locator('[data-subject^="vm:"]').first()).toBeVisible();
+    await expect(page.getByTestId("report-sentence")).toContainText(/stores? (has|have) room/);
+    const rows = page.locator('[data-slot="report-row"]');
+    await expect(rows.locator("xpath=self::*[starts-with(@data-subject, 'share:')]")).toHaveCount(
+      5,
+    );
+    await expect(rows.locator("xpath=self::*[starts-with(@data-subject, 'volume:')]")).toHaveCount(
+      2,
+    );
     await expect(
-      table.locator('[data-subject="share:nas-a/media"] [data-state="filling"]'),
+      rows.locator("xpath=self::*[starts-with(@data-subject, 'vm:')]").first(),
     ).toBeVisible();
+    await expect(
+      page.locator('[data-subject="share:nas-a/media"] [data-state="filling"]'),
+    ).toBeVisible();
+    await expect(
+      rows.locator("xpath=self::*[starts-with(@data-subject, 'share:nas-b/')]"),
+    ).toHaveCount(3);
 
-    await page.getByLabel("Instance").selectOption("nas-b");
-    await expect(table.locator('[data-subject^="share:"]')).toHaveCount(3);
+    // A store that fills is on Needs you, with its fill date in words.
+    await page.getByRole("tab", { name: /Needs you/ }).click();
+    await expect(page.locator('[data-subject="share:nas-a/media"]')).toContainText("Fills around");
   });
 });

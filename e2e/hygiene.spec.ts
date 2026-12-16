@@ -53,12 +53,18 @@ test.describe("host hygiene", () => {
     // Story 2: the report lists every host, the unreachable one as not collected, and the key table.
     await page.goto("/estate/reports/hygiene");
     await expect(page.getByRole("heading", { name: "Hygiene", level: 1 })).toBeVisible();
-    const hosts = page.getByRole("table", { name: "Hosts", exact: true });
-    await expect(hosts.getByRole("row", { name: /demo-web/ })).toBeVisible();
-    await expect(hosts.getByRole("row", { name: /demo-db/ })).toBeVisible();
-    await expect(
-      hosts.getByRole("row", { name: /demo-off/ }).locator('[data-family="Hygiene"]'),
-    ).toHaveAttribute("data-state", "unknown");
+    // Needs you: the host with security updates says so, the unreachable one says why.
+    const hostRow = (name: RegExp) => page.locator('[data-slot="report-row"]', { hasText: name });
+    await expect(hostRow(/demo-web/)).toContainText("security update");
+    await expect(hostRow(/demo-off/)).toContainText("Not collected");
+    // All: every host with its pill, then the key table.
+    await page.getByRole("tab", { name: /All/ }).click();
+    await expect(hostRow(/demo-web/)).toBeVisible();
+    await expect(hostRow(/demo-db/)).toBeVisible();
+    await expect(hostRow(/demo-off/).locator('[data-family="Hygiene"]')).toHaveAttribute(
+      "data-state",
+      "unknown",
+    );
     const keys = page.getByRole("table", { name: "SSH keys across hosts" });
     await expect(keys.getByRole("row")).not.toHaveCount(1);
 
