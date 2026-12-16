@@ -51,3 +51,12 @@ export function joinWhatIsWrong(parts: readonly string[]): string {
   const clean = parts.map((p) => p.trim().replace(/\.+$/, "")).filter((p) => p.length > 0);
   return clean.length === 0 ? "" : `${clean.join(". ")}.`;
 }
+
+/** The newest of several ISO times, ignoring nulls; null when none is given. */
+export function latestRead(times: readonly (string | null | undefined)[]): string | null {
+  let best: string | null = null;
+  for (const t of times) {
+    if (t && (best === null || Date.parse(t) > Date.parse(best))) best = t;
+  }
+  return best;
+}

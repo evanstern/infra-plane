@@ -1,6 +1,6 @@
 # Tasks: the five reports
 
-- [ ] T001 Health: words (tests first), route on the frame, tests and help note
+- [x] T001 Health: words (tests first), route on the frame, tests and help note
 - [ ] T002 Storage: same
 - [ ] T003 Drift: same
 - [ ] T004 Hygiene: same, SSH keys list under All

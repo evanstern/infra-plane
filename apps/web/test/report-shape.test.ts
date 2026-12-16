@@ -1,6 +1,12 @@
 // Spec 158: the report sentence, the Needs you / All tab from `?tab=`, and the words joiner.
 import { describe, expect, it } from "vitest";
-import { joinWhatIsWrong, nextTabSearch, reportSentence, reportTab } from "../app/lib/report-shape";
+import {
+  joinWhatIsWrong,
+  latestRead,
+  nextTabSearch,
+  reportSentence,
+  reportTab,
+} from "../app/lib/report-shape";
 
 const backed = "backed up with a restore proved";
 
@@ -63,5 +69,14 @@ describe("joinWhatIsWrong", () => {
   it("does not double a full stop and gives nothing for nothing", () => {
     expect(joinWhatIsWrong(["Not on a schedule."])).toBe("Not on a schedule.");
     expect(joinWhatIsWrong([])).toBe("");
+  });
+});
+
+describe("latestRead", () => {
+  it("picks the newest time and ignores nulls", () => {
+    expect(latestRead(["2026-12-09T12:00:00Z", null, "2026-12-09T12:05:00Z"])).toBe(
+      "2026-12-09T12:05:00Z",
+    );
+    expect(latestRead([null, undefined])).toBeNull();
   });
 });

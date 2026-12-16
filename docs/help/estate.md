@@ -37,6 +37,17 @@ Choose "Dependency map" on the Estate page.
 The Estate reports are Storage, Expiry, Backups, Health, Drift, Hygiene and Logs. Each is a page
 under the Estate section. The Backups report is described in [[backups-report]].
 
+Every report has the same shape: one sentence with the count that matters, a line saying when the
+sources were read (open it to see each source; a source that cannot be reached shows as an alert
+above the sentence), and two tabs, "Needs you" and "All". The report opens on "Needs you". When
+nothing needs you it opens on "All" and "Needs you" says "Nothing needs you." A row says what is
+wrong in words and opens the subject's own page.
+
+- **Health.** "2 of 5 checks are up. 4 need you." "Needs you" holds the checks that are down, going
+  up and down or silent, and the findings about the checks themselves (a check that never runs,
+  disk pressure, logs that are not capped). A row opens the Health tab of the VM, node, stack or
+  service the check is about. "All" lists every check, then the hosts' CPU, memory and disk.
+
 ## Context engines
 
 The context engines (the systems the assistant reads your knowledge from) are listed under Estate.
