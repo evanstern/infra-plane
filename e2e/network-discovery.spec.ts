@@ -151,7 +151,11 @@ test.describe("network discovery", () => {
       .click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     // The brief's "Sends" fact states the traffic the scan puts on the network.
-    await expect(page.getByText("Traffic onto the network", { exact: false })).toBeVisible();
+    await expect(
+      page
+        .locator("[data-slot=brief-facts]")
+        .getByText("Traffic onto the network", { exact: false }),
+    ).toBeVisible();
     await approveAndApply(page);
     await page.goto("/inbox");
     await expect(page.getByText(/Unknown device found: media-box-example/).first()).toBeVisible();
