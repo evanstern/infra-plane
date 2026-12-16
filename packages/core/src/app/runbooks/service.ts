@@ -4,12 +4,16 @@
 // Reads run at once; a record or change step only previews until the operator confirms, and a step
 // that makes a plan waits (`waiting-plan`) until the plan settles. Only an operator starts or
 // steps a run (D7); agents read.
+import { createHash } from "node:crypto";
 import {
   HOST_COMMAND_OUTPUT_MAX,
   type HostCommandRunView,
   RUNBOOK_RAW_MAX,
   type RunbookCellView,
+  type RunbookCommandFingerprint,
+  type RunbookCommandPreview,
   type RunbookListView,
+  type RunbookRunApprovalView,
   type RunbookRunView,
   type RunbookStepPreview,
   type RunbookStepResult,
@@ -21,6 +25,11 @@ import type { Actor, AuditSurface } from "../../domain/audit.js";
 import { newId } from "../../domain/ids.js";
 import { effectiveStatus, GateError, type PlanRecord } from "../../domain/plan.js";
 import { redact, redactSecrets } from "../../domain/redact.js";
+import {
+  approvalIsLive,
+  coverFingerprint,
+  type RunApprovalRecord,
+} from "../../domain/run-approval.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import type { DocumentRead, DocumentService } from "../documents.js";
@@ -75,6 +84,8 @@ export interface RunbookStepRecord {
   readonly stdout?: string | null;
   readonly stderr?: string | null;
   readonly outputTruncated?: boolean;
+  /** When the run's one approval covered this step's plan (ADR-0131); absent for an ordinary approval. */
+  readonly approvedWithRun?: string | null;
 }
 
 export interface RunbookRunRecord extends StoredRecord {
@@ -89,6 +100,8 @@ export interface RunbookRunRecord extends StoredRecord {
   readonly state: "open" | "finished";
   readonly steps: readonly RunbookStepRecord[];
   readonly updatedAt: string;
+  /** The one approval of the run's commands (ADR-0131); absent until the operator gives it. */
+  readonly approval?: RunApprovalRecord;
 }
 
 export interface RunbookCallContext {
@@ -119,8 +132,19 @@ export interface RunbookService {
       toNextWrite?: boolean | undefined;
       confirm?: boolean | undefined;
       reason?: string | undefined;
+      useRunApproval?: boolean | undefined;
     },
   ): Promise<RunbookStepResult>;
+  /**
+   * ADR-0131: records the one approval of the run's commands. `shown` is every command still to
+   * run as the operator saw it; any difference from what would run is refused. Throws GateError
+   * not-operator, not-found, precheck-failed, unsupported.
+   */
+  approveRun(
+    ctx: RunbookCallContext,
+    runId: string,
+    shown: readonly RunbookCommandFingerprint[],
+  ): Promise<RunbookRunView>;
   /** Throws GateError not-operator, not-found, precheck-failed. */
   skipStep(
     ctx: RunbookCallContext,
@@ -146,6 +170,8 @@ export interface RunbookServiceOptions {
   readonly registry: OperationRegistry;
   readonly services: () => OperationServices;
   readonly clock: () => Date;
+  /** Minutes a run approval lasts: the gate's plan expiry window. Default 15. */
+  readonly approvalWindowMinutes?: number;
 }
 
 const allowedTools: ReadonlySet<string> = new Set(
@@ -154,6 +180,32 @@ const allowedTools: ReadonlySet<string> = new Set(
 
 export const createRunbookService = (opts: RunbookServiceOptions): RunbookService => {
   const { store, documents, registry, clock } = opts;
+  const windowMs = (opts.approvalWindowMinutes ?? 15) * 60_000;
+
+  const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+  /** The approval as it stands now: live only while its run is open and its window has not passed. */
+  const effectiveApproval = (r: RunbookRunRecord): RunApprovalRecord | null => {
+    const a = r.approval;
+    if (!a) return null;
+    if (a.state === "live" && (r.state === "finished" || !approvalIsLive(a, clock()))) {
+      return { ...a, state: "lapsed" };
+    }
+    return a;
+  };
+
+  const approvalView = (a: RunApprovalRecord | null): RunbookRunApprovalView | null =>
+    a === null
+      ? null
+      : {
+          id: a.id,
+          by: { ...a.by },
+          at: a.at,
+          expiresAt: a.expiresAt,
+          covers: a.covers.map((c) => ({ ...c })),
+          state: a.state,
+          endedReason: a.endedReason ?? null,
+        };
 
   const toolReason = (tool: string): string | null => {
     const op = registry.get(tool);
@@ -396,6 +448,16 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
         );
       }
     }
+    // ADR-0131 decision 6: a covered command that failed ends the run's approval.
+    const failed = cur.steps.find((x) => x.state === "failed" && x.approvedWithRun != null);
+    if (failed && cur.approval?.state === "live") {
+      const reason = `Step ${failed.index + 1} failed, so the approval for the rest of the commands has ended. The next commands ask you again.`;
+      const approval = cur.approval;
+      cur = await save(cur, (x) => ({
+        ...x,
+        approval: { ...approval, state: "ended", endedReason: reason },
+      }));
+    }
     return withFinish(null, cur);
   };
 
@@ -410,8 +472,31 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
     return account === null ? NO_ACCOUNT : null;
   };
 
+  /** A command step still to run, as it would run (null when it is not one or cannot run). */
+  const commandOf = async (s: RunbookStepRecord): Promise<RunbookCommandPreview | null> => {
+    if (s.kind !== "command" || s.invalid || (s.state !== "pending" && s.state !== "failed")) {
+      return null;
+    }
+    const input = s.input ?? {};
+    const text = String(input.command ?? "");
+    const host = s.host ?? "";
+    const account =
+      opts.hostCommands?.on && host !== ""
+        ? await opts.hostCommands.account(host).catch(() => null)
+        : null;
+    return {
+      host,
+      account,
+      timeoutSec: Number(input.timeoutSec ?? 60),
+      text,
+      commandSha256: sha256(text),
+    };
+  };
+
   const stepView = async (s: RunbookStepRecord): Promise<RunbookStepView> => ({
     ...s,
+    approvedWithRun: s.approvedWithRun ?? null,
+    command: await commandOf(s),
     kind: s.kind ?? "tool",
     host: s.host ?? null,
     account: s.account ?? null,
@@ -445,6 +530,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       documentChanged: currentVersion !== null && currentVersion !== r.docVersion,
       currentVersion,
       nextStep: nextOf(r),
+      approval: approvalView(effectiveApproval(r)),
     };
   };
 
@@ -518,7 +604,13 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
         effect: "change",
         records: [],
         reasonRequired: false,
-        command: { host, account, timeoutSec, text: String(input.command ?? "") },
+        command: {
+          host,
+          account,
+          timeoutSec,
+          text: String(input.command ?? ""),
+          commandSha256: sha256(String(input.command ?? "")),
+        },
       };
     }
     const op = registry.get(step.tool ?? "");
@@ -713,6 +805,106 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
     return withFinish(ctx, r);
   };
 
+  /** What a step's plan would be covered by: the live approval of this run that lists the step. */
+  const coveringApproval = (r: RunbookRunRecord, step: number): RunApprovalRecord | null => {
+    const a = effectiveApproval(r);
+    return a && a.state === "live" && a.covers.some((c) => c.step === step) ? a : null;
+  };
+
+  const callerOf = (ctx: RunbookCallContext) => ({
+    actor: ctx.actor,
+    surface: ctx.surface === "gateway" ? ("mcp" as const) : ctx.surface,
+  });
+
+  /**
+   * ADR-0131 decision 4: the step's plan was just made. If its fingerprint is the covered one, the
+   * gate approves it with via `runbook-run` and applies it: two gate calls, two audit entries.
+   * Anything that does not match, or that the gate refuses, is left as an ordinary ask.
+   */
+  const approveCovered = async (
+    ctx: RunbookCallContext,
+    r0: RunbookRunRecord,
+    index: number,
+    approval: RunApprovalRecord,
+  ): Promise<RunbookRunRecord> => {
+    let r = r0;
+    const step = r.steps.find((x) => x.index === index) as RunbookStepRecord;
+    if (step.state !== "waiting-plan" || step.planId === null) return r;
+    const services = opts.services();
+    let plan = await services.gate.getPlan(step.planId);
+    const target = plan.target as { entity?: string; account?: string };
+    const planned = plan.fingerprint as { commandSha256?: string };
+    const covered = approval.covers.find((c) => c.step === index);
+    if (
+      !covered ||
+      plan.action !== "host.command" ||
+      plan.destructive ||
+      typeof planned.commandSha256 !== "string" ||
+      covered.fingerprint !==
+        coverFingerprint(target.entity ?? "", target.account ?? "", planned.commandSha256)
+    ) {
+      return r;
+    }
+    const name = ctx.actor.kind === "operator" ? (ctx.actor.name ?? ctx.actor.subject) : "";
+    const auditBase = {
+      kind: "change" as const,
+      actor: ctx.actor,
+      surface: ctx.surface,
+      target: { ...targetOf(r), entity: step.host ?? "", stepIndex: index },
+      planId: plan.id,
+    };
+    const planVersion = plan.version;
+    try {
+      plan = await services.gate.approve(ctx.actor, name, plan.id, planVersion, {
+        via: "runbook-run",
+        runApproval: { runId: r.id, approvalId: approval.id },
+      });
+    } catch (e) {
+      await services.audit
+        .record({
+          ...auditBase,
+          tool: "approve",
+          args: { planVersion, via: "runbook-run", runApprovalId: approval.id },
+          outcome: "refused",
+          reason: e instanceof Error ? e.message : "refused",
+        })
+        .catch(() => undefined);
+      return r;
+    }
+    await services.audit.record({
+      ...auditBase,
+      tool: "approve",
+      args: { planVersion, via: "runbook-run", runApprovalId: approval.id },
+      outcome: "succeeded",
+    });
+    r = await save(r, (x) =>
+      patchStep(x, index, { approvedWithRun: approval.at, planState: "approved" }),
+    );
+    const timeoutSec = Number(step.input?.timeoutSec ?? 60);
+    const waitSec = Math.min(timeoutSec + 10, 60);
+    try {
+      await services.gate.applyChange(callerOf(ctx), plan.id, { waitSec });
+      await services.audit.record({
+        ...auditBase,
+        tool: "apply_change",
+        args: { waitSec },
+        outcome: "succeeded",
+      });
+    } catch (e) {
+      await services.audit
+        .record({
+          ...auditBase,
+          tool: "apply_change",
+          args: { waitSec },
+          outcome: "refused",
+          reason: e instanceof Error ? e.message : "refused",
+        })
+        .catch(() => undefined);
+    }
+    // Reads the plan and the command's result back; a failure ends the approval.
+    return settlePlans(r);
+  };
+
   const missingStepError = (): GateError =>
     new GateError("precheck-failed", "there is no step to run: the run is finished or waiting");
 
@@ -883,7 +1075,11 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
         }
         const step = r.steps[idx] as RunbookStepRecord;
         const writes = step.effect === "record" || step.effect === "change";
-        if (writes && req.confirm !== true) {
+        // ADR-0131: the operator's own press runs a command its run approval covers; a tool
+        // cell and a destructive plan are never in `covers`.
+        const approval =
+          req.useRunApproval === true && step.kind === "command" ? coveringApproval(r, idx) : null;
+        if (writes && req.confirm !== true && approval === null) {
           preview = await previewOf(ctx, step).catch((e: unknown) => {
             if (e instanceof OperationRefusal) {
               throw new GateError("precheck-failed", e.detail);
@@ -894,15 +1090,103 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
         }
         if (step.kind === "command") await commandReady(step);
         r = await execute(ctx, r, step, writes ? req.reason : undefined);
+        if (approval !== null) r = await approveCovered(ctx, r, idx, approval);
         const after = r.steps[idx] as RunbookStepRecord;
         if (req.toNextWrite !== true || after.state !== "succeeded") break;
-        // Consecutive reads run on; a write is previewed by the next turn of the loop.
+        // Consecutive reads run on; a write is previewed by the next turn of the loop, unless
+        // the run's approval covers it.
         const nxt = nextOf(r);
         if (nxt === null) break;
         const nextStep = r.steps[nxt] as RunbookStepRecord;
-        if (nextStep.effect === "record" || nextStep.effect === "change") break;
+        const nextCovered =
+          req.useRunApproval === true &&
+          nextStep.kind === "command" &&
+          coveringApproval(r, nxt) !== null;
+        if ((nextStep.effect === "record" || nextStep.effect === "change") && !nextCovered) break;
       }
       return { run: await runView(r), preview };
+    },
+
+    async approveRun(ctx, runId, shown) {
+      requireOperator(ctx.actor);
+      const r = await settlePlans(await loadRecord(runId));
+      if (r.state === "finished") throw new GateError("precheck-failed", "the run is finished");
+      if (effectiveApproval(r)?.state === "live") {
+        throw new GateError("precheck-failed", "this run's commands are already approved");
+      }
+      const commands = r.steps.filter(
+        (s) =>
+          s.kind === "command" && !s.invalid && (s.state === "pending" || s.state === "failed"),
+      );
+      if (commands.length === 0) {
+        throw new GateError("precheck-failed", "this run has no command left to approve");
+      }
+      const fingerprints = new Map<number, string>();
+      for (const s of commands) {
+        const { host, account } = await commandReady(s);
+        const text = String(s.input?.command ?? "");
+        const echoed = shown.find((f) => f.step === s.index);
+        if (
+          !echoed ||
+          echoed.commandSha256 !== sha256(text) ||
+          echoed.host !== host ||
+          echoed.account !== account
+        ) {
+          throw new GateError(
+            "precheck-failed",
+            `command ${s.index + 1} is not what was shown; reload the run and look again`,
+          );
+        }
+        fingerprints.set(s.index, coverFingerprint(host, account, sha256(text)));
+      }
+      if (
+        shown.length !== commands.length ||
+        new Set(shown.map((f) => f.step)).size !== shown.length
+      ) {
+        throw new GateError(
+          "precheck-failed",
+          "the approval must list exactly the commands still to run",
+        );
+      }
+      const at = clock();
+      const operatorActor = ctx.actor as Extract<Actor, { kind: "operator" }>;
+      const approval: RunApprovalRecord = {
+        id: newId("run-approval"),
+        by: {
+          subject: operatorActor.subject,
+          issuer: operatorActor.issuer,
+          displayName: operatorActor.name ?? operatorActor.subject,
+        },
+        at: at.toISOString(),
+        expiresAt: new Date(at.getTime() + windowMs).toISOString(),
+        covers: commands.map((s) => ({
+          step: s.index,
+          fingerprint: fingerprints.get(s.index) as string,
+        })),
+        state: "live",
+        endedReason: null,
+      };
+      const done = await save(r, (x) => ({ ...x, approval }));
+      await opts.services().audit.record({
+        kind: "change",
+        actor: ctx.actor,
+        surface: ctx.surface,
+        tool: "runbook.run.approved",
+        target: targetOf(done),
+        args: {
+          runbookTitle: done.runbookTitle,
+          approvalId: approval.id,
+          expiresAt: approval.expiresAt,
+          fingerprints: shown.map((f) => ({
+            step: f.step,
+            commandSha256: f.commandSha256,
+            host: f.host,
+            account: f.account,
+          })),
+        },
+        outcome: "succeeded",
+      });
+      return runView(done);
     },
 
     async skipStep(ctx, runId, step, reason) {

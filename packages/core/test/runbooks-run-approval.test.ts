@@ -10,6 +10,7 @@ import { createRegistry } from "../src/app/operations/registry.js";
 import type { OperationServices } from "../src/app/operations/types.js";
 import { createRunbookService, type RunbookRunRecord } from "../src/app/runbooks/service.js";
 import { GateError } from "../src/domain/plan.js";
+import type { StoredRecord } from "../src/ports/record-store.js";
 import { agent, makeHarness, operator } from "./support/harness.js";
 import { createStubHostCommand } from "./support/stub-host-command.js";
 
@@ -102,7 +103,13 @@ describe("approving a run's commands (ADR-0131 decision 2)", () => {
         text: "echo one",
         commandSha256: sha("echo one"),
       },
-      { host: "vm:101", account: "ip-runbook", timeoutSec: 60, text: "id", commandSha256: sha("id") },
+      {
+        host: "vm:101",
+        account: "ip-runbook",
+        timeoutSec: 60,
+        text: "id",
+        commandSha256: sha("id"),
+      },
     ]);
   });
 
@@ -170,7 +177,7 @@ describe("approve once, run to the end (SC3)", () => {
     expect(new Set(ids).size).toBe(2);
     for (const id of ids) {
       const plan = await h.gate.getPlan(id);
-      const approval = await h.store.get<{ via?: string; runApprovalId?: string }>(
+      const approval = await h.store.get<StoredRecord & { via?: string; runApprovalId?: string }>(
         "approval",
         plan.approvalId ?? "",
       );
@@ -255,10 +262,10 @@ describe("a fingerprint that does not match is not covered (SC4)", () => {
   it("the gate itself refuses a runbook-run approval of a plan the run did not cover", async () => {
     const { h, approveAll } = setup();
     const { run } = await approveAll();
-    // A destructive VM plan, and a command plan of a different run, are never covered.
+    // A plan that is not a command plan of this run is never covered.
     const vm = await h.gate.planChange(
       { actor: operator, surface: "ui" },
-      { action: "vm.stop", vmid: 101 },
+      { action: "vm.shutdown", vmid: 101 },
     );
     await expect(
       h.gate.approve(operator, "Op", vm.id, vm.version, {
@@ -276,7 +283,10 @@ describe("a fingerprint that does not match is not covered (SC4)", () => {
     const { svc, ctx, start, shown } = setup();
     const run = await start();
     await expect(
-      svc.approveRun(ctx, run.id, [...shown(run), { ...(shown(run)[0] as object), step: 7 } as never]),
+      svc.approveRun(ctx, run.id, [
+        ...shown(run),
+        { ...(shown(run)[0] as object), step: 7 } as never,
+      ]),
     ).rejects.toMatchObject({ code: "precheck-failed" });
   });
 });

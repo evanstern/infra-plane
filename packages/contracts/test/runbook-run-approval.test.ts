@@ -17,9 +17,9 @@ describe("run approval contracts", () => {
 
   it("a client cannot send runbook-run as the via of a plan decision", () => {
     expect(planDecisionRequestSchema.safeParse({ planVersion: 1, via: "chat" }).success).toBe(true);
-    expect(planDecisionRequestSchema.safeParse({ planVersion: 1, via: "runbook-run" }).success).toBe(
-      false,
-    );
+    expect(
+      planDecisionRequestSchema.safeParse({ planVersion: 1, via: "runbook-run" }).success,
+    ).toBe(false);
   });
 
   it("the approve request echoes each command as shown, and needs at least one", () => {
