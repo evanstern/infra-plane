@@ -754,4 +754,17 @@ describe("Docs tab", () => {
     const form = await screen.findByRole("form", { name: "Run runbook" });
     expect((within(form).getByLabelText("entity") as HTMLInputElement).value).toBe("vm:9004");
   });
+
+  it("runs the leading reads of a run started from the Docs tab, too", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    mount("/docs-tab", api);
+    const list = await screen.findByRole("list", { name: "Runbooks" });
+    await user.click(within(list).getByRole("button", { name: `Run ${RUNBOOK.title}` }));
+    const form = await screen.findByRole("form", { name: "Run runbook" });
+    await user.click(within(form).getByRole("button", { name: "Start run" }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.path.endsWith("/step"))?.body).toEqual({ toNextWrite: true }),
+    );
+  });
 });

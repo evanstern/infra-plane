@@ -209,3 +209,26 @@ export function prettyOutput(raw: string): string {
     return raw;
   }
 }
+
+/**
+ * Reads run on their own: when the run's next step only reads, ask the step API to run on to the
+ * next write (`toNextWrite`). A step that writes, or a failed read, is left for the operator.
+ */
+export async function runReadsOn(
+  run: RunbookRunView,
+  csrf: string | null,
+): Promise<RunbookRunView> {
+  const next = run.state === "open" && run.nextStep !== null ? run.steps[run.nextStep] : undefined;
+  if (next?.state !== "pending" || next.kind === "command") return run;
+  if (next.effect === "record" || next.effect === "change") return run;
+  return (await stepRunbookRun(run.id, { toNextWrite: true }, csrf)).run;
+}
+
+/** Start a run, then run its leading reads on their own. A failure of the reads leaves the run started. */
+export async function startRunWithReads(
+  body: { runbookId: string; params?: Record<string, string> },
+  csrf: string | null,
+): Promise<RunbookRunView> {
+  const started = await startRunbookRun(body, csrf);
+  return runReadsOn(started, csrf).catch(() => started);
+}

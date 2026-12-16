@@ -23,8 +23,9 @@ import {
   proseBlocks,
   runbookPath,
   runLine,
+  runReadsOn,
   skipRunbookStep,
-  startRunbookRun,
+  startRunWithReads,
   stepRunbookRun,
   waitingIndex,
 } from "~/lib/runbooks";
@@ -89,16 +90,7 @@ export function RunbookPage({
     );
   }, []);
 
-  /** Reads run on their own: when the next step only reads, ask the API to run on to the next write. */
-  const readsOn = useCallback(
-    async (r: RunbookRunView): Promise<RunbookRunView> => {
-      const next = r.state === "open" && r.nextStep !== null ? r.steps[r.nextStep] : undefined;
-      if (next?.state !== "pending" || next.kind === "command") return r;
-      if (next.effect === "record" || next.effect === "change") return r;
-      return (await stepRunbookRun(r.id, { toNextWrite: true }, csrf)).run;
-    },
-    [csrf],
-  );
+  const readsOn = useCallback((r: RunbookRunView) => runReadsOn(r, csrf), [csrf]);
 
   // A step waiting on its plan settles when the plan is decided: poll the run until it does, and
   // when the step succeeds, run the reads that follow.
@@ -160,8 +152,7 @@ export function RunbookPage({
 
   // Start: the guard first (P7), then the parameters dialog when the runbook has any.
   const begin = async (params: Record<string, string>) => {
-    const started = await startRunbookRun({ runbookId: runbook.id, params }, csrf);
-    await readsOn(started).catch(() => undefined);
+    const started = await startRunWithReads({ runbookId: runbook.id, params }, csrf);
     setDialog(false);
     setGuard(null);
     await refreshRuns();
