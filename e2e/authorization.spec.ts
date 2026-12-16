@@ -132,6 +132,8 @@ test.describe("authorization", () => {
       .getByRole("dialog")
       .getByRole("button", { name: `Revoke ${name}` })
       .click();
-    await expect(page.getByRole("listitem").filter({ hasText: name })).toContainText("Revoked");
+    await expect(
+      page.locator("#agent-keys [data-slot=settings-row]").filter({ hasText: name }),
+    ).toContainText("Revoked");
   });
 });

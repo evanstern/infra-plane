@@ -218,7 +218,9 @@ test.describe("quickstart walk", () => {
       .getByRole("dialog")
       .getByRole("button", { name: `Revoke ${keyName}` })
       .click();
-    await expect(page.getByRole("listitem").filter({ hasText: keyName })).toContainText("Revoked");
+    await expect(
+      page.locator("#agent-keys [data-slot=settings-row]").filter({ hasText: keyName }),
+    ).toContainText("Revoked");
   });
 });
 
