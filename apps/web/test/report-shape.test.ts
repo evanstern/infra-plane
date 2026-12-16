@@ -72,6 +72,18 @@ describe("joinWhatIsWrong", () => {
   });
 });
 
+describe("reportSentence verbs", () => {
+  it("takes the verb of the report", () => {
+    const input = { inOrder: 1, total: 1, needs: 0, noun: "store", state: "room" };
+    expect(reportSentence({ ...input, verbs: ["has", "have"] })).toBe(
+      "1 of 1 store has room. Nothing needs you.",
+    );
+    expect(reportSentence({ ...input, total: 3, verbs: ["has", "have"] })).toBe(
+      "1 of 3 stores have room. Nothing needs you.",
+    );
+  });
+});
+
 describe("latestRead", () => {
   it("picks the newest time and ignores nulls", () => {
     expect(latestRead(["2026-12-09T12:00:00Z", null, "2026-12-09T12:05:00Z"])).toBe(

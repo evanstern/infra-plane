@@ -1,27 +1,18 @@
-import { CAPACITY_STATES, type CapacityState } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
-import { Label } from "@infra-plane/ui/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
-import { formatAgo } from "@infra-plane/ui/lib/format";
-import { useState } from "react";
-import { Link } from "react-router";
+import { HardDrive, Server, Share2 } from "lucide-react";
+import { ReportFrame, ReportRows } from "~/components/reports/report-frame";
+import { ReportRow } from "~/components/reports/report-row";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getStorageReport, isSignedOut, loadSignedIn, type StorageReportView } from "~/lib/api";
 import {
-  filterSubjects,
   SUBJECT_TYPE_LABEL,
+  type SubjectView,
   sortSubjects,
   subjectView,
   usageText,
 } from "~/lib/storage";
+import { storageNeeds, storageSentence, storageWords } from "~/lib/storage-words";
 import { useNowMs } from "~/lib/use-now";
 import { storageReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.storage";
@@ -51,10 +42,10 @@ export default function StorageReportPage({ loaderData }: Route.ComponentProps) 
   return <StorageReport report={loaderData.report} />;
 }
 
+const TYPE_ICON = { share: Share2, volume: HardDrive, "vm-disk": Server } as const;
+
 function StorageReport({ report }: { report: StorageReportView | null }) {
   const nowMs = useNowMs() || Date.now();
-  const [instance, setInstance] = useState("");
-  const [state, setState] = useState<CapacityState | "">("");
   if (report === null) {
     return (
       <section className="space-y-4">
@@ -67,100 +58,49 @@ function StorageReport({ report }: { report: StorageReportView | null }) {
       </section>
     );
   }
-  const all = report.subjects.map(subjectView);
-  const rows = sortSubjects(filterSubjects(all, { instance, state }));
-  const down = report.instances.filter((i) => !i.reachable);
-  return (
-    <section className="space-y-6">
-      <TreeButton />
-      <h1 className="text-2xl font-semibold">Storage</h1>
-      {down.map((i) => (
-        <p
-          key={i.name}
-          role="alert"
-          className="rounded-md border border-destructive p-3 text-sm text-destructive"
-        >
-          Storage instance {i.name} is unreachable{i.error ? ` (${i.error})` : ""}. Showing its last
-          read
-          {i.lastReadAt ? `, ${formatAgo(i.lastReadAt, nowMs)}` : ", which never succeeded"}.
-        </p>
+  const all = sortSubjects(report.subjects.map(subjectView));
+  const down = new Set(report.instances.filter((i) => !i.reachable).map((i) => i.name));
+  const needs = storageNeeds(all, down);
+  const list = (items: readonly SubjectView[], showWhy: boolean) => (
+    <ReportRows>
+      {items.map((r) => (
+        <ReportRow
+          key={r.key}
+          subject={r.key}
+          href={r.href}
+          icon={TYPE_ICON[r.type]}
+          iconLabel={SUBJECT_TYPE_LABEL[r.type]}
+          name={r.name}
+          why={showWhy ? storageWords(r, down) : undefined}
+          flagged={needs.includes(r)}
+          trailing={
+            <span className="inline-flex items-center gap-2">
+              <span className="tabular-nums">{usageText(r.usedBytes, r.totalBytes)}</span>
+              {showWhy ? null : <StatusBadge family="Capacity" state={r.capacity} />}
+            </span>
+          }
+        />
       ))}
-
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="storage-instance">Instance</Label>
-          <select
-            id="storage-instance"
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-            value={instance}
-            onChange={(e) => setInstance(e.target.value)}
-          >
-            <option value="">All instances</option>
-            {report.instances.map((i) => (
-              <option key={i.name} value={i.name}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="storage-state">State</Label>
-          <select
-            id="storage-state"
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-            value={state}
-            onChange={(e) => setState(e.target.value as CapacityState | "")}
-          >
-            <option value="">All states</option>
-            {CAPACITY_STATES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No storage subject matches.</p>
-      ) : (
-        <div className="relative overflow-x-auto">
-          <Table aria-label="Storage subjects">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Subject</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Use</TableHead>
-                <TableHead>State</TableHead>
-                <TableHead>Fill date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.key} data-subject={r.key}>
-                  <TableCell className="mono font-medium">
-                    {r.href ? (
-                      <Link to={r.href} className="underline-offset-2 hover:underline">
-                        {r.name}
-                      </Link>
-                    ) : (
-                      r.name
-                    )}
-                  </TableCell>
-                  <TableCell>{SUBJECT_TYPE_LABEL[r.type]}</TableCell>
-                  <TableCell className="tabular-nums">
-                    {usageText(r.usedBytes, r.totalBytes)}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge family="Capacity" state={r.capacity} />
-                  </TableCell>
-                  <TableCell className="tabular-nums">{r.fillDate?.slice(0, 10) ?? "-"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </section>
+    </ReportRows>
+  );
+  return (
+    <ReportFrame
+      title="Storage"
+      sentence={storageSentence(all, needs.length)}
+      readAt={report.readAt}
+      sources={report.instances.map((i) => ({
+        name: i.name,
+        reachable: i.reachable,
+        lastReadAt: i.lastReadAt,
+        detail: i.reachable ? undefined : (i.error ?? undefined),
+      }))}
+      nowMs={nowMs}
+      needsCount={needs.length}
+      allCount={all.length}
+      needs={list(needs, true)}
+      all={list(all, false)}
+      emptyAll="No storage subject yet. Shares, volumes and VM disks appear here."
+      sourcesTestId="storage-sources"
+    />
   );
 }

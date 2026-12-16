@@ -15,10 +15,12 @@ export function reportSentence(input: {
   needs: number;
   noun: string;
   state: string;
+  /** The verb before `state`, for one and for many; "is" and "are" when not given. */
+  verbs?: readonly [string, string];
 }): string {
-  const { inOrder, total, needs, noun, state } = input;
+  const { inOrder, total, needs, noun, state, verbs = ["is", "are"] } = input;
   if (total === 0) return `No ${noun}s yet.`;
-  const verb = plural(total, "is", "are");
+  const verb = plural(total, verbs[0], verbs[1]);
   const first = `${inOrder} of ${total} ${noun}${total === 1 ? "" : "s"} ${verb} ${state}.`;
   const second =
     needs === 0 ? "Nothing needs you." : `${needs} ${plural(needs, "needs", "need")} you.`;

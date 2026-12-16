@@ -47,6 +47,10 @@ wrong in words and opens the subject's own page.
   up and down or silent, and the findings about the checks themselves (a check that never runs,
   disk pressure, logs that are not capped). A row opens the Health tab of the VM, node, stack or
   service the check is about. "All" lists every check, then the hosts' CPU, memory and disk.
+- **Storage.** "1 of 4 stores have room. 3 need you." "Needs you" holds the stores that are full,
+  the ones that will fill (with the date, such as "Fills around 2026-12-21") and the ones read from
+  a storage instance that cannot be reached. A row is a share, volume or VM disk, shown by an icon,
+  with its use. A share opens its page and a VM disk opens its VM.
 
 ## Context engines
 

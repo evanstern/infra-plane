@@ -173,35 +173,44 @@ function renderReport(loaderData: unknown) {
 }
 
 describe("Storage report", () => {
-  it("lists every subject, the worst first, with state and fill date", async () => {
+  it("opens on Needs you with the sentence and the worst store first, in words", async () => {
     renderReport({ report: report() });
     await screen.findByRole("heading", { name: "Storage", level: 1 });
-    const table = screen.getByRole("table", { name: "Storage subjects" });
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => r.getAttribute("data-subject"))).toEqual([
-      "volume:nas-a/volume_1",
-      "share:nas-a/media",
-      "vm:9001/disk",
-      "share:nas-b/scratch",
-    ]);
-    expect(within(rows[1] as HTMLElement).getByText("2026-12-21")).toBeTruthy();
-    expect(within(table).getByRole("link", { name: "nas-a/media" }).getAttribute("href")).toBe(
-      "/estate/shares/nas-a/media",
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "1 of 4 stores have room. 3 need you.",
     );
-    expect(within(table).getByRole("link", { name: "demo-web" }).getAttribute("href")).toBe(
-      "/estate/vms/9001",
+    const keys = Array.from(document.querySelectorAll('[data-slot="report-row"]')).map((r) =>
+      r.getAttribute("data-subject"),
     );
+    expect(keys).toEqual(["volume:nas-a/volume_1", "share:nas-a/media", "share:nas-b/scratch"]);
+    const media = document.querySelector('[data-subject="share:nas-a/media"]') as HTMLElement;
+    expect(media.textContent).toContain("Fills around 2026-12-21.");
+    expect(media.getAttribute("href")).toBe("/estate/shares/nas-a/media");
+    const volume = document.querySelector('[data-subject="volume:nas-a/volume_1"]') as HTMLElement;
+    expect(volume.textContent).toContain("Full: use is at or over the limit.");
+    expect(volume.getAttribute("href")).toBeNull();
   });
 
-  it("names an unreachable instance and filters by instance and state", async () => {
+  it("names an unreachable instance in an alert and on its stores", async () => {
     renderReport({ report: report() });
     await screen.findByRole("alert");
-    expect(screen.getByRole("alert").textContent).toContain("nas-b is unreachable (Unreachable)");
-    await userEvent.selectOptions(screen.getByLabelText("Instance"), "nas-b");
-    const table = screen.getByRole("table", { name: "Storage subjects" });
-    expect(within(table).getAllByRole("row")).toHaveLength(2);
-    await userEvent.selectOptions(screen.getByLabelText("State"), "full");
-    expect(screen.getByText("No storage subject matches.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Source nas-b is unreachable");
+    const scratch = document.querySelector('[data-subject="share:nas-b/scratch"]') as HTMLElement;
+    expect(scratch.textContent).toContain("Its storage instance nas-b cannot be reached.");
+  });
+
+  it("lists every store under All, with its use and state", async () => {
+    renderReport({ report: report() });
+    await screen.findByRole("heading", { name: "Storage", level: 1 });
+    await userEvent.click(screen.getByRole("tab", { name: /All/ }));
+    const rows = Array.from(document.querySelectorAll('[data-slot="report-row"]'));
+    expect(rows).toHaveLength(4);
+    const disk = document.querySelector('[data-subject="vm:9001/disk"]') as HTMLElement;
+    expect(disk.getAttribute("href")).toBe("/estate/vms/9001");
+    expect(disk.textContent).toContain("8 GB of 20 GB (40%)");
+    expect(disk.querySelector('[data-slot="status-badge"]')?.getAttribute("data-state")).toBe(
+      "unknown",
+    );
   });
 
   it("says when no storage is configured", async () => {
