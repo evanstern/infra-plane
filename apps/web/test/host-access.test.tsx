@@ -118,27 +118,32 @@ async function show(l: HostAccessList) {
   getHostAccess.mockResolvedValue(l);
   await renderSection("host-access", <HostAccessSection csrf="tok-1" />);
 }
-const rowOf = (entity: string) => screen.getByRole("row", { name: new RegExp(entity) });
+const rowOf = (entity: string) => screen.getByRole("listitem", { name: entity });
+async function openEdit(user: ReturnType<typeof userEvent.setup>, entity: string) {
+  await user.click(within(rowOf(entity)).getByRole("button", { name: "Edit" }));
+  return screen.findByRole("dialog");
+}
 
-describe("the table", () => {
-  it("shows one row per host with address, accounts, source marks and status", async () => {
+describe("the rows", () => {
+  it("shows one line per host: name, a sentence, Test and Edit; the rest is in Edit", async () => {
+    const user = userEvent.setup();
     await show(list());
     const r1 = within(rowOf("vm:9001"));
-    expect(r1.getByText("vm-1.example.internal:22")).toBeTruthy();
-    expect(r1.getByText(/ip-hygiene/)).toBeTruthy();
-    expect(r1.getByText(/IP_KEY_HYGIENE/)).toBeTruthy();
-    expect(r1.getByText("no patching")).toBeTruthy();
-    expect(r1.getByText("no archive drills")).toBeTruthy();
-    expect(r1.getAllByText("file").length).toBeGreaterThan(0);
+    expect(r1.getByText("Not tested yet.")).toBeTruthy();
+    expect(r1.getByRole("button", { name: "Test" })).toBeTruthy();
+    expect(r1.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(r1.queryByText(/vm-1\.example\.internal/)).toBeNull();
+    expect(r1.queryByRole("button", { name: /Reset|Disable/ })).toBeNull();
 
     const r2 = within(rowOf("vm:9005"));
-    expect(r2.getByText("vm-5.example.internal:2222")).toBeTruthy();
-    expect(r2.getByText(/ip-patch/)).toBeTruthy();
-    expect(r2.getByText("IP_KEY_PATCH")).toBeTruthy();
-    expect(r2.getByText("ip-drill")).toBeTruthy();
-    expect(r2.getByText("IP_KEY_DRILL")).toBeTruthy();
-    expect(r2.getAllByText("app").length).toBeGreaterThan(0);
-    expect(r2.getByText(/key not available: IP_KEY_PATCH/)).toBeTruthy();
+    expect(r2.getByText("Key not available: IP_KEY_PATCH.")).toBeTruthy();
+    expect(r2.getByText("Fails")).toBeTruthy();
+
+    const dialog = await openEdit(user, "vm:9005");
+    expect(within(dialog).getByText("vm-5.example.internal:2222")).toBeTruthy();
+    expect(within(dialog).getByText(/ip-patch \(IP_KEY_PATCH\)/)).toBeTruthy();
+    expect(within(dialog).getByText("no host commands")).toBeTruthy();
+    expect(within(dialog).getAllByText("app").length).toBeGreaterThan(0);
   });
 
   it("words each status", async () => {
@@ -150,8 +155,8 @@ describe("the table", () => {
         ],
       }),
     );
-    expect(within(rowOf("vm:9001")).getByText(/host key unknown/)).toBeTruthy();
-    expect(within(rowOf("vm:9005")).getByText(/disabled/)).toBeTruthy();
+    expect(within(rowOf("vm:9001")).getByText("Host key not yet trusted.")).toBeTruthy();
+    expect(within(rowOf("vm:9005")).getByText("Disabled.")).toBeTruthy();
   });
 });
 
@@ -168,35 +173,78 @@ describe("read-only", () => {
     expect(screen.queryByRole("button", { name: /Add host/ })).toBeNull();
   });
 
-  it("keeps the table but drops the actions when hosts are listed read-only", async () => {
+  it("keeps the rows but drops the actions when hosts are listed read-only", async () => {
     await show(list({ mode: "fake", readOnly: true }));
     expect(rowOf("vm:9001")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Test connection/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Disable/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Test all" })).toBeNull();
   });
 });
 
 describe("row actions", () => {
-  it("tests a connection and shows the word and the time inline", async () => {
+  it("tests a connection and says in words that it signs in", async () => {
     const user = userEvent.setup();
     await show(list());
     testHostAccess.mockResolvedValue({
-      entity: "vm:9005",
+      entity: "vm:9001",
       result: "ok",
       detail: null,
       at: "2026-12-12T10:00:00Z",
     });
-    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Test connection/ }));
-    expect(testHostAccess).toHaveBeenCalledWith("vm:9005", "tok-1");
-    const status = await within(rowOf("vm:9005")).findByRole("status");
-    expect(status.textContent).toMatch(/ok/);
+    await user.click(within(rowOf("vm:9001")).getByRole("button", { name: "Test" }));
+    expect(testHostAccess).toHaveBeenCalledWith("vm:9001", "tok-1");
+    expect(await within(rowOf("vm:9001")).findByText("Signs in.")).toBeTruthy();
+    expect(within(rowOf("vm:9001")).getByText("Passes")).toBeTruthy();
+  });
+
+  it("says a failed test with its detail and a fail mark", async () => {
+    const user = userEvent.setup();
+    await show(list({ hosts: [fileHost] }));
+    testHostAccess.mockResolvedValue({
+      entity: "vm:9001",
+      result: "permission-denied",
+      detail: "the runbook account is refused",
+      at: "2026-12-12T10:00:00Z",
+    });
+    await user.click(within(rowOf("vm:9001")).getByRole("button", { name: "Test" }));
+    expect(
+      await within(rowOf("vm:9001")).findByText("Fails: the runbook account is refused."),
+    ).toBeTruthy();
+    expect(within(rowOf("vm:9001")).getByText("Fails")).toBeTruthy();
+  });
+
+  it("Test all tests every enabled host one after another and announces the tally", async () => {
+    const user = userEvent.setup();
+    await show(
+      list({
+        hosts: [
+          fileHost,
+          appHost,
+          { ...appHost, entity: "vm:9007", enabled: false, status: "disabled" },
+        ],
+      }),
+    );
+    testHostAccess.mockImplementation(async (entity: string) => ({
+      entity,
+      result: entity === "vm:9001" ? "ok" : "permission-denied",
+      detail: null,
+      at: "2026-12-12T10:00:00Z",
+    }));
+    await user.click(screen.getByRole("button", { name: "Test all" }));
+    await waitFor(() => expect(testHostAccess).toHaveBeenCalledTimes(2));
+    expect(testHostAccess.mock.calls.map((c) => c[0])).toEqual(["vm:9001", "vm:9005"]);
+    const live = await screen.findByText("Tested 2 hosts: 1 pass, 1 fails.");
+    expect(live.getAttribute("role")).toBe("status");
+    expect(within(rowOf("vm:9001")).getByText("Signs in.")).toBeTruthy();
   });
 
   it("disables with the record's version and reloads", async () => {
     const user = userEvent.setup();
     await show(list());
     disableHostAccess.mockResolvedValue({ ...appHost, enabled: false });
-    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Disable/ }));
+    const dialog = await openEdit(user, "vm:9005");
+    await user.click(within(dialog).getByRole("button", { name: "Disable" }));
     await waitFor(() => expect(disableHostAccess).toHaveBeenCalledWith("vm:9005", 2, "tok-1"));
     await waitFor(() => expect(getHostAccess).toHaveBeenCalledTimes(2));
   });
@@ -205,7 +253,8 @@ describe("row actions", () => {
     const user = userEvent.setup();
     await show(list({ hosts: [{ ...appHost, enabled: false, status: "disabled" }] }));
     enableHostAccess.mockResolvedValue(appHost);
-    await user.click(screen.getByRole("button", { name: /Enable/ }));
+    const dialog = await openEdit(user, "vm:9005");
+    await user.click(within(dialog).getByRole("button", { name: "Enable" }));
     await waitFor(() => expect(enableHostAccess).toHaveBeenCalledWith("vm:9005", 2, "tok-1"));
   });
 
@@ -213,7 +262,8 @@ describe("row actions", () => {
     const user = userEvent.setup();
     await show(list());
     resetHostAccess.mockResolvedValue({ entity: "vm:9005", removed: {}, host: null });
-    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Reset/ }));
+    const edit = await openEdit(user, "vm:9005");
+    await user.click(within(edit).getByRole("button", { name: "Reset" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toMatch(/only in the app/);
     expect(dialog.textContent).toMatch(/removed/);
@@ -231,15 +281,18 @@ describe("row actions", () => {
       overrides: { patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } } },
     };
     await show(list({ hosts: [overridden] }));
-    await user.click(screen.getByRole("button", { name: /Reset/ }));
+    const edit = await openEdit(user, "vm:9001");
+    await user.click(within(edit).getByRole("button", { name: "Reset" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toMatch(/the patch account/);
     expect(dialog.textContent).toMatch(/hosts file/);
   });
 
   it("offers no Reset for a file host the app holds no record for", async () => {
+    const user = userEvent.setup();
     await show(list());
-    expect(within(rowOf("vm:9001")).queryByRole("button", { name: /Reset/ })).toBeNull();
+    const dialog = await openEdit(user, "vm:9001");
+    expect(within(dialog).queryByRole("button", { name: "Reset" })).toBeNull();
   });
 });
 
