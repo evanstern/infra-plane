@@ -5,4 +5,4 @@
 - [x] T003 Brief, bands and the one main button; the guard dialog (SC1, SC2)
 - [x] T004 Tabs and one-line step rows with output in place (SC1)
 - [x] T005 Update e2e walks and help notes (SC4)
-- [ ] T006 `pnpm check` green; screenshots (SC5)
+- [x] T006 `pnpm check` green; screenshots (SC5)
