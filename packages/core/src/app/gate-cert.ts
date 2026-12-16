@@ -37,6 +37,7 @@ import type {
   PlannedChange,
   TargetCounterRef,
 } from "./gate-family.js";
+import { wordsTime } from "./brief-words.js";
 import { storeResultLine } from "./gate-family.js";
 
 /** What the family needs: the renewal port and the expiry service it re-checks through. */
@@ -161,6 +162,22 @@ export const createCertFamily = (kit: GateKit, opts: CertGateOptions): ActionFam
         ],
         fingerprint,
         destructive: false,
+        brief: {
+          title: `Renew the certificate ${item.subject}`,
+          sentence: `Runs the renew${entry.reload ? " and reload" : ""} command${entry.reload ? "s" : ""} on ${entry.host}, then checks that the certificate now expires later.`,
+          facts: [
+            { label: "Certificate", value: item.subject },
+            { label: "Expires now", value: wordsTime(new Date(item.notAfter), kit.timeZone) },
+            { label: "Runs on", value: entry.host, detail: `As the account ${entry.account}` },
+            {
+              label: "Commands",
+              value: entry.reload ? "Renew, then reload" : "Renew",
+              detail: "The exact text is under Exactly what will run",
+            },
+            { label: "Done when", value: "The expiry watch sees a later expiry" },
+            { label: "Cannot be undone", value: "No snapshot is taken first" },
+          ],
+        },
         expectedResult:
           `The renew command${entry.reload ? " and then the reload command" : ""} shown run on ${entry.host} as the account ${entry.account}, ` +
           `then the expiry watch reads ${item.subject} again; the renewal counts as done only when it expires after ${day(item.notAfter)}. ` +

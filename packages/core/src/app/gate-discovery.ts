@@ -161,6 +161,22 @@ export const createDiscoveryFamily = (kit: GateKit, opts: DiscoveryGateOptions):
         targetCounter: counter,
       },
       destructive: false,
+      brief: {
+        title: `Scan ${subnet}`,
+        sentence: `Probes the addresses of ${subnet} and merges what answers into the device list.`,
+        facts: [
+          { label: "Network", value: subnet, detail: `${hosts} addresses` },
+          {
+            label: "Probes",
+            value: probes
+              .map((x) => (x === "ping" ? "A ping to each address" : "A TCP attempt on the configured ports"))
+              .join("; "),
+          },
+          { label: "Scanner", value: target.subnet.instance, detail: target.port.kind },
+          { label: "Sends", value: "Traffic onto the network; others' security tools may notice it" },
+          { label: "Changes", value: "Nothing on any host" },
+        ],
+      },
       expectedResult: `The ${target.port.kind} scan instance probes ${subnet} with ${probes.join(" and ")} and merges what answers into the device list. It sends traffic onto the network; nothing is changed on any host.`,
       previews: [preview],
     };
@@ -209,6 +225,29 @@ export const createDiscoveryFamily = (kit: GateKit, opts: DiscoveryGateOptions):
       steps: [newStep(0, adopt ? "device.adopt" : "device.ignore", { key: params.key })],
       fingerprint: { discoveryHash: hash, subject: "device", targetCounter: counter },
       destructive: false,
+      brief: adopt
+        ? {
+            title: `Adopt ${label} as ${params.name}`,
+            sentence: `Writes a catalog entry named ${params.name} for ${label}, so it becomes a known device.`,
+            facts: [
+              { label: "Device", value: label, detail: device.mac ?? params.key },
+              { label: "Catalog name", value: params.name },
+              { label: "Purpose", value: params.purpose },
+              { label: "Placed on", value: params.placementHost ?? params.name },
+              { label: "Changes", value: "Nothing on the device" },
+            ],
+          }
+        : {
+            title: `Ignore ${label}`,
+            sentence: `Hides ${label} from the Inbox until its fingerprint changes.`,
+            facts: [
+              { label: "Device", value: label, detail: device.mac ?? params.key },
+              { label: "Hidden from", value: "The Inbox and the Unadopted group" },
+              { label: "Comes back when", value: "Its MAC or open ports change" },
+              ...(params.reason ? [{ label: "Reason", value: params.reason }] : []),
+              { label: "Changes", value: "Nothing on the device" },
+            ],
+          },
       expectedResult: adopt
         ? `A catalog entry named ${params.name} is written (placed on host ${params.placementHost ?? params.name}) and ${label} becomes a known device. Nothing is changed on the device.`
         : `${label} is hidden from the Inbox and the Unadopted group until its fingerprint (its MAC and, once scanned, its open ports) changes.`,

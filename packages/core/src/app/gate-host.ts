@@ -292,6 +292,21 @@ export const createHostFamily = (
       ],
       fingerprint: { pendingHash: pending.hash, pending: pending.count, targetCounter: counter },
       destructive: false,
+      brief: {
+        title: `${scope === "security" ? "Install security updates on" : "Update packages on"} ${vm.name}`,
+        sentence: `Installs the pending ${what}s on ${vm.name} through the fixed patch script, then collects the host's facts again.`,
+        facts: [
+          { label: "Host", value: vm.name, detail: `VM ${vmid}` },
+          {
+            label: "Installs",
+            value: `${pending.count} ${what}${pending.count === 1 ? "" : "s"}`,
+            ...(listed > 0 ? { detail: pending.packages.slice(0, 20).map((p) => p.name).join(", ") } : {}),
+          },
+          { label: "Scope", value: scope === "security" ? "Security updates only" : "All updates" },
+          { label: "Safety", value: "A snapshot of the VM is taken first" },
+          { label: "Restart", value: `${vm.name} is not restarted by this plan` },
+        ],
+      },
       expectedResult:
         `${pending.count} ${what}${pending.count === 1 ? "" : "s"} on ${vm.name} (VM ${vmid}) ` +
         `${pending.count === 1 ? "is" : "are"} installed by the fixed patch script, with the package manager ` +

@@ -104,6 +104,23 @@ export const createExtFamily = (kit: GateKit, opts: ExtGateOptions): ActionFamil
         steps: [newStep(0, "ext.call", { server, tool, argsSha256: sha(args), surface })],
         fingerprint: { server, tool, argsSha256: sha(args), offered: true, targetCounter: counter },
         destructive: false,
+        brief: {
+          title: `Call ${tool} on ${server}`,
+          sentence: `Calls the tool ${tool} of the MCP server ${server} once, through the gateway.`,
+          facts: [
+            { label: "Tool", value: tool },
+            { label: "Server", value: server },
+            {
+              label: "Arguments",
+              value:
+                Object.keys(safeArgs).length === 0
+                  ? "None"
+                  : `${Object.keys(safeArgs).length} given`,
+              ...(Object.keys(safeArgs).length > 0 ? { detail: Object.keys(safeArgs).join(", ") } : {}),
+            },
+            { label: "Cannot be undone", value: "infra-plane cannot undo what that server does" },
+          ],
+        },
         expectedResult:
           `The tool ${tool} of the MCP server ${server} is called once through the gateway with the arguments shown. ` +
           "infra-plane cannot undo what that server then does, and takes no snapshot first.",

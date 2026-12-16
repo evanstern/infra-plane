@@ -204,6 +204,21 @@ export const createHostCommandFamily = (
           targetCounter: counter,
         },
         destructive: false,
+        brief: {
+          title: `Run a command on ${entity}`,
+          sentence: `Runs one command on ${entity} as the account ${account}, as a step of a runbook.`,
+          facts: [
+            { label: "Host", value: entity },
+            { label: "Runs as", value: account },
+            {
+              label: "Command",
+              value: "The text under Exactly what will run",
+              detail: redactSecrets(p.command.split("\n")[0] ?? "").slice(0, 120),
+            },
+            { label: "Time limit", value: `${p.timeoutSec} s` },
+            { label: "Cannot be undone", value: "No snapshot is taken first" },
+          ],
+        },
         expectedResult:
           `The command shown runs once on ${entity} as the account ${account}, with a timeout of ${p.timeoutSec} seconds. ` +
           "Its exit code and output are recorded on the runbook run. infra-plane cannot undo what the command does, and takes no snapshot first.",
