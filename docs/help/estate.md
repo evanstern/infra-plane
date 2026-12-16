@@ -56,6 +56,11 @@ wrong in words and opens the subject's own page.
   or failed. A row says what differs in words, for example "web: declared image 1.4, running
   image 1.5", and opens the stack's Changes tab, which has the findings and the config diff.
   "All" lists every stack, then the Infrastructure workspaces and when the last check ran.
+- **Hygiene.** "3 of 5 hosts are tidy. 2 need you." "Needs you" holds the hosts with security
+  updates waiting, a reboot needed, or no good collection (the row says why, for example "Not
+  collected: the host could not be reached"). Plain updates are on the row under "All" but do not
+  need you. A row opens the host's Health tab. "All" lists every host, then the SSH keys across
+  hosts and the hosts that hold each one.
 
 ## Context engines
 
