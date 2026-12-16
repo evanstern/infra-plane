@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:21:24Z'
-updated_date: '2026-12-16T18:39:59Z'
+updated_date: '2026-12-16T19:00:16Z'
 labels:
   - declutter
 dependencies:
@@ -40,6 +40,9 @@ Spec 164 (specs/164-settings-rows), built on TASK-192 (spec 163). Phases: host a
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (served= from the implementer's report; the subagent transcript is not readable on this host.)
 T001-T007 built. pnpm check: only store-postgres (Docker) fails; web 1355 tests pass. Add forms stay inline; Details (read-only dialog) where a row had no Edit. No screenshots: the app needs the compose stack.
+
+CI e2e fix (key rows by row slot; PR repos read in Edit):
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
