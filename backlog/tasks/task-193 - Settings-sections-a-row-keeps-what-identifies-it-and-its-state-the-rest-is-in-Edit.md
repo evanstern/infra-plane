@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:21:24Z'
-updated_date: '2026-12-16T17:31:10Z'
+updated_date: '2026-12-16T17:46:49Z'
 labels:
   - declutter
 dependencies:
@@ -33,3 +33,11 @@ Inside a Settings section a row shows only what identifies the thing and its sta
 <!-- SECTION:PLAN:BEGIN -->
 Spec 164 (specs/164-settings-rows), built on TASK-192 (spec 163). Phases: host access (drawn); other sections one subtask each; e2e and docs. One sonnet-implementer dispatch.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(served= from the implementer's report; the subagent transcript is not readable on this host.)
+T001-T007 built. pnpm check: only store-postgres (Docker) fails; web 1355 tests pass. Add forms stay inline; Details (read-only dialog) where a row had no Edit. No screenshots: the app needs the compose stack.
+<!-- SECTION:NOTES:END -->
