@@ -127,7 +127,7 @@ test.describe
 
       await page.getByRole("button", { name: "Approve" }).click();
       await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-      await page.getByRole("button", { name: "Apply" }).click();
+      await page.getByRole("button", { name: "Apply", exact: true }).click();
       await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
       await expect.poll(async () => (await proposalOf(page))?.state).toBe("provisioned");

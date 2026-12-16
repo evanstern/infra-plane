@@ -71,7 +71,9 @@ test.describe("network discovery", () => {
 
     // The plan names the catalog entry; nothing has been written yet.
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByText("Write a catalog entry for a discovered device")).toBeVisible();
+    await expect(
+      page.getByText(`Writes a catalog entry named ${PRINTER} for ${PRINTER}`),
+    ).toBeVisible();
     const before = await page.request.get(`/api/services/${PRINTER}`);
     expect(before.status()).toBe(404);
     await approveAndApply(page);
@@ -148,7 +150,12 @@ test.describe("network discovery", () => {
       .getByRole("button", { name: /^Scan 198\.51\.100\.0\/24 now$/ })
       .click();
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByText("expected traffic")).toBeVisible();
+    // The brief's "Sends" fact states the traffic the scan puts on the network.
+    await expect(
+      page
+        .locator("[data-slot=brief-facts]")
+        .getByText("Traffic onto the network", { exact: false }),
+    ).toBeVisible();
     await approveAndApply(page);
     await page.goto("/inbox");
     await expect(page.getByText(/Unknown device found: media-box-example/).first()).toBeVisible();

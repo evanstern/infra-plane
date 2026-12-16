@@ -192,7 +192,7 @@ test.describe
         .click();
       await page.waitForURL(/\/plans\/[^/]+$/);
       await expect(
-        page.getByRole("heading", { name: "Plan: Deploy the stack", level: 1 }),
+        page.getByRole("heading", { name: "Deploy shop on docker-example-01", level: 1 }),
       ).toBeVisible();
       await expect(page.locator('[data-slot="requester"]')).toHaveText("via drift.check");
       await expect(page.getByLabel("Plan status: pending")).toBeVisible();

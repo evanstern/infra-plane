@@ -37,16 +37,18 @@ test.describe
       await deploy.click();
       await page.waitForURL(/\/plans\/[^/]+$/);
       await expect(
-        page.getByRole("heading", { name: "Plan: Deploy the stack", level: 1 }),
+        page.getByRole("heading", { name: "Deploy shop on docker-example-01", level: 1 }),
       ).toBeVisible();
       await expect(page.getByLabel("Plan status: pending")).toBeVisible();
 
-      // The revision pair, deployed then target.
+      // The revision pair, deployed then target, is under What it touches.
+      await page.getByRole("tab", { name: "What it touches" }).click();
       await expect(page.locator('[data-slot="revision-pair"]')).toHaveText(
         "shop-rev-1 → shop-rev-2",
       );
 
-      // Both previews the demo runner offers.
+      // Both previews the demo runner offers are in the tab of the exact change.
+      await page.getByRole("tab", { name: "Exactly what will run" }).click();
       const compose = page.getByRole("region", { name: "Compose diff", exact: true });
       await expect(compose).toContainText("registry.example.internal/shop/web:4.1.0");
       await expect(compose).toContainText("registry.example.internal/shop/web:4.2.0");
@@ -57,6 +59,7 @@ test.describe
       await expect(page.locator('[data-slot="raw-command"]')).toContainText(
         "demo-runner deploy docker-example-01/shop at shop-rev-2",
       );
+      await page.getByRole("tab", { name: "What it touches" }).click();
       await expect(page.locator('[data-slot="blast-radius"]')).toBeVisible();
     });
 
@@ -110,10 +113,11 @@ test.describe
       await page.waitForURL(/\/plans\/[^/]+$/);
       await expect(
         page.getByRole("heading", {
-          name: "Plan: Roll the stack back to an earlier revision",
+          name: "Roll shop back on docker-example-01",
           level: 1,
         }),
       ).toBeVisible();
+      await page.getByRole("tab", { name: "What it touches" }).click();
       await expect(page.locator('[data-slot="revision-pair"]')).toHaveText(
         "shop-rev-2 → shop-rev-1",
       );
