@@ -1,10 +1,10 @@
 ---
 id: TASK-185
 title: 'Entity head: a brief, a Needs you list, and Console plus an Actions menu'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-16T05:49:46Z'
-updated_date: '2026-12-16T15:44:18Z'
+updated_date: '2026-12-16T16:53:19Z'
 labels:
   - declutter
 dependencies: []
@@ -19,9 +19,9 @@ The shared entity frame's head becomes a brief: the name and state, one sentence
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The VM head shows the brief and two controls, as the mock-up has them
-- [ ] #2 The Needs you list shows the entity's open Inbox items and is absent when there are none
-- [ ] #3 Every action of the old buttons is reachable from the Actions menu
+- [x] #1 The VM head shows the brief and two controls, as the mock-up has them
+- [x] #2 The Needs you list shows the entity's open Inbox items and is absent when there are none
+- [x] #3 Every action of the old buttons is reachable from the Actions menu
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -29,3 +29,17 @@ The shared entity frame's head becomes a brief: the name and state, one sentence
 <!-- SECTION:PLAN:BEGIN -->
 Spec 142 (specs/142-entity-head). Shared frame head as a brief; Needs you; Console + Actions. Dispatch sonnet-implementer.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+served= is from the implementer's report (subagent transcript not readable on this host).
+Calls made by the implementer: a high bar (90% or more) is drawn heavier, not amber, because amber is reserved for destructive (token check). The Check this VM card left the VM Overview, since it is now in the menu (overlaps TASK-187). The stack keeps Deploy as its button (TASK-189 reworks it). New: GET /api/inbox?entity=<kind>:<id>. Screenshots: /mnt/project-files/declutter-build/task-185/.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The shared entity frame's head is a brief (sentence and up to three facts, VM facts with bars), with identifiers behind Details, a lock pill only when locked, a Needs you list of the entity's open Inbox items, and Console plus an Actions menu on the VM holding every old action (spec 142).
+<!-- SECTION:FINAL_SUMMARY:END -->
