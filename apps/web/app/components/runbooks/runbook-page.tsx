@@ -62,7 +62,6 @@ export function RunbookPage({
   const [guard, setGuard] = useState<RunbookRunView | null>(null);
   const [skipping, setSkipping] = useState<{ step: number; reason: string } | null>(null);
   const [justRan, setJustRan] = useState<number | null>(null);
-  const [tab, setTab] = useState("steps");
 
   useEffect(() => {
     setRuns(initialRuns);
@@ -334,14 +333,16 @@ export function RunbookPage({
 
       <SectionTabs
         label="Runbook detail"
-        value={tab}
-        onValueChange={setTab}
+        defaultValue="steps"
         tabs={[
-          { id: "steps", label: "Steps", count: cells.length },
-          { id: "about", label: "About this runbook" },
-          { id: "runs", label: "Earlier runs", count: runs.length },
+          { id: "steps", label: <TabLabel text="Steps" count={cells.length} />, content: stepList },
+          { id: "about", label: "About this runbook", content: about },
+          {
+            id: "runs",
+            label: <TabLabel text="Earlier runs" count={runs.length} />,
+            content: earlier,
+          },
         ]}
-        panels={{ steps: stepList, about, runs: earlier }}
       />
 
       <RunDialog
@@ -366,6 +367,19 @@ export function RunbookPage({
         onStartNew={startNew}
       />
     </section>
+  );
+}
+
+/**
+ * A tab label with a plain count (steps, runs). The shared tab's own `count` is an "N need you"
+ * badge hidden at zero, which is not what these numbers mean, so the number rides in the label.
+ */
+function TabLabel({ text, count }: { text: string; count: number }) {
+  return (
+    <>
+      {text}
+      <span className="font-mono text-xs tabular-nums text-fg-muted">{count}</span>
+    </>
   );
 }
 

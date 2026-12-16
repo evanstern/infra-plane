@@ -232,3 +232,12 @@ export async function startRunWithReads(
   const started = await startRunbookRun(body, csrf);
   return runReadsOn(started, csrf).catch(() => started);
 }
+
+/** What a Runbooks row says about running from here, in words (spec 151). */
+export function runbookRunnableText(r: { runnableSteps: number; invalidSteps: number }): string {
+  const cannot = `${r.invalidSteps} ${r.invalidSteps === 1 ? "step cannot" : "steps cannot"} run`;
+  if (r.runnableSteps === 0) {
+    return r.invalidSteps > 0 ? cannot : "Read only, no steps run from here";
+  }
+  return r.invalidSteps > 0 ? `Can be run from here, ${cannot}` : "Can be run from here";
+}

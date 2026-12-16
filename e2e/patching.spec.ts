@@ -21,7 +21,7 @@ const rowOf = (page: Page) =>
 
 /** Collect host hygiene once through a schedule, so the Health tabs have facts, then remove it. */
 async function collectOnce(page: Page): Promise<void> {
-  await page.goto("/agents");
+  await page.goto("/agents#schedules");
   await page.getByRole("button", { name: "New schedule" }).click();
   const form = page.getByRole("form", { name: "New schedule" });
   await form.getByLabel("Title").fill(TITLE);

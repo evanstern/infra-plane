@@ -1,52 +1,83 @@
-import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 
 export interface SectionTab {
   id: string;
-  label: string;
-  /** A small mono number after the label, for example how many steps or runs. */
+  label: ReactNode;
+  /** Shown only when something in the tab needs the operator; omit (or 0) for no count. */
   count?: number;
+  /** The tab's panel. */
+  content: ReactNode;
 }
 
 /**
- * The tabs of a page's sections (a brief, then tabs). One selected panel shows; the others stay
- * mounted and hidden so their state survives a switch. WAI-ARIA tablist: Left and Right move
- * between tabs, Home and End jump to the first and last, and only the selected tab is in the tab
- * order. Colours are Signal tokens.
+ * Sections of one page as a WAI-ARIA tablist: one panel shows at a time. Left/Right/Home/End move
+ * and select; only the selected tab is in the tab order. A count is a small mono number with an
+ * accessible phrase ("3 need you"). Every panel stays mounted and the unselected ones are hidden,
+ * so a section keeps its state while another tab is open. Controlled via `value`, or uncontrolled
+ * via `defaultValue` (first tab by default). With `hashSync`, the tab matching `location.hash`
+ * (`#<id>`) is selected on mount and on `hashchange`, and choosing a tab replaces the hash.
  */
 export function SectionTabs({
   tabs,
-  value,
-  onValueChange,
   label,
-  panels,
+  value,
+  defaultValue,
+  onValueChange,
+  hashSync = false,
   className,
 }: {
   tabs: readonly SectionTab[];
-  value: string;
-  onValueChange: (id: string) => void;
-  /** The tablist's accessible name, for example "Runbook detail". */
+  /** The aria-label of the tablist. */
   label: string;
-  /** The content of each tab, by tab id. */
-  panels: Record<string, ReactNode>;
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (id: string) => void;
+  hashSync?: boolean;
   className?: string;
 }) {
-  const uid = useId();
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const tabId = (id: string) => `${uid}-tab-${id}`;
-  const panelId = (id: string) => `${uid}-panel-${id}`;
+  const [inner, setInner] = useState(defaultValue ?? tabs[0]?.id ?? "");
+  const current = value ?? inner;
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const at = tabs.findIndex((t) => t.id === value);
+  function select(id: string) {
+    if (value === undefined) setInner(id);
+    onValueChange?.(id);
+    if (hashSync && typeof window !== "undefined" && window.location.hash !== `#${id}`) {
+      const url = `${window.location.pathname}${window.location.search}#${id}`;
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-reads the hash only when hashSync flips or the tab set changes
+  useEffect(() => {
+    if (!hashSync) return;
+    const sync = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!tabs.some((t) => t.id === id)) return;
+      if (value === undefined) setInner(id);
+      onValueChange?.(id);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [hashSync, tabs.map((t) => t.id).join("|")]);
+
+  const base = useId();
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tabId = (id: string) => `${base}-tab-${id}`;
+  const panelId = (id: string) => `${base}-panel-${id}`;
+
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next = -1;
-    if (event.key === "ArrowRight") next = (at + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") next = (at - 1 + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
+    if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
     if (next < 0) return;
-    event.preventDefault();
-    const target = tabs[next] as SectionTab;
-    onValueChange(target.id);
+    e.preventDefault();
+    const target = tabs[next];
+    if (!target) return;
+    select(target.id);
     refs.current[target.id]?.focus();
   }
 
@@ -55,11 +86,10 @@ export function SectionTabs({
       <div
         role="tablist"
         aria-label={label}
-        onKeyDown={onKeyDown}
-        className="flex gap-1 overflow-x-auto border-b border-border"
+        className="mb-4 flex gap-0.5 overflow-x-auto border-b border-[var(--border-strong)]"
       >
-        {tabs.map((t) => {
-          const selected = t.id === value;
+        {tabs.map((t, i) => {
+          const selected = t.id === current;
           return (
             <button
               key={t.id}
@@ -72,17 +102,27 @@ export function SectionTabs({
               aria-selected={selected}
               aria-controls={panelId(t.id)}
               tabIndex={selected ? 0 : -1}
-              onClick={() => onValueChange(t.id)}
+              onClick={() => select(t.id)}
+              onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
-                "-mb-px flex flex-none items-center gap-1.5 border-b-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "-mb-px inline-flex h-9 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap border-0 border-b-2 bg-transparent px-3 text-[13px] font-medium text-[var(--fg-muted)] hover:text-[var(--fg)] focus-visible:outline-offset-[-2px]",
                 selected
-                  ? "border-ic-accent font-medium text-fg"
-                  : "border-transparent text-fg-muted hover:text-fg",
+                  ? "border-b-[var(--ring)] font-semibold text-[var(--fg)]"
+                  : "border-b-transparent",
               )}
             >
               {t.label}
-              {t.count !== undefined ? (
-                <span className="mono text-xs text-fg-muted">{t.count}</span>
+              {t.count ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    data-slot="section-tab-count"
+                    className="font-mono text-xs tabular-nums text-[var(--fg-muted)]"
+                  >
+                    {t.count}
+                  </span>
+                  <span className="sr-only">{`${t.count} need you`}</span>
+                </>
               ) : null}
             </button>
           );
@@ -94,10 +134,10 @@ export function SectionTabs({
           role="tabpanel"
           id={panelId(t.id)}
           aria-labelledby={tabId(t.id)}
-          hidden={t.id !== value}
-          className="pt-4"
+          hidden={t.id !== current}
+          data-slot="section-tab-panel"
         >
-          {panels[t.id]}
+          {t.content}
         </div>
       ))}
     </div>
