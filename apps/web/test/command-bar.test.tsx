@@ -244,6 +244,7 @@ describe("Go to (D1, D4)", () => {
                     timeZone: "UTC",
                   },
                   counts: [],
+                  headline: null,
                   model: null,
                   note: null,
                   createdAt: "2026-12-11T07:00:05.000Z",
