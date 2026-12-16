@@ -22,7 +22,7 @@ with a link. Choose a line to open the run, or to jump to the schedule. A tab sh
 needs you: Runs counts the runs that wait, Schedules counts the schedules whose last run failed. When nothing needs you,
 the list and the numbers are not there.
 
-The "Agent keys" link, for the keys agents use, is at the foot of the page.
+The keys agents use are in [[settings]], on the Access tab, under "Agent keys".
 
 ## Schedules
 

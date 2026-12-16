@@ -96,13 +96,13 @@ test.describe("investigator", () => {
     page,
   }) => {
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=agent-runtimes");
     const table = page.getByRole("table", { name: "Agent runtimes" });
     await expect(table.getByRole("row", { name: /demo-agent/ })).toContainText("General");
     await expect(table.getByRole("row", { name: /demo-investigator/ })).toContainText(
       "Investigator",
     );
-    const role = page.getByLabel("Role", { exact: true });
+    const role = page.locator("#agent-runtimes").getByLabel("Role", { exact: true });
     await expect(role.locator("option")).toHaveText(["General", "Investigator"]);
   });
 });

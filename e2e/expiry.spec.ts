@@ -162,7 +162,7 @@ test.describe("expiry watch", () => {
   });
 
   test("editing a window in Settings changes the state on the report", async ({ page }) => {
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=expiry-windows");
     const form = page.getByRole("form", { name: "Expiry windows" });
     await expect(form).toBeVisible();
     // The file value is shown as the baseline beside the field.
@@ -173,7 +173,7 @@ test.describe("expiry watch", () => {
     await page.goto("/estate/reports/expiry");
     await expect(page.locator(www)).toHaveAttribute("data-state", "valid");
 
-    await page.goto("/settings");
+    await page.goto("/settings?open=expiry-windows");
     await form.getByLabel("Certificate notice days").fill("100");
     await form.getByRole("button", { name: "Save windows" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
@@ -182,7 +182,7 @@ test.describe("expiry watch", () => {
     await expect(page.locator(www)).toHaveAttribute("data-state", "expiring");
 
     // Reload keeps it; clearing the override puts the baseline back.
-    await page.goto("/settings");
+    await page.goto("/settings?open=expiry-windows");
     await expect(form.getByLabel("Certificate notice days")).toHaveValue("100");
     await form.getByRole("button", { name: "Clear overrides" }).click();
     await expect(form.getByLabel("Certificate notice days")).toHaveValue("");

@@ -299,14 +299,6 @@ function AgentsView({
         value={tab}
         onValueChange={setTab}
       />
-      <p data-slot="agents-foot" className="text-sm">
-        <Link
-          to="/agent-keys"
-          className="text-fg-muted underline-offset-2 hover:text-fg-accent hover:underline"
-        >
-          Agent keys
-        </Link>
-      </p>
     </section>
   );
 }

@@ -83,7 +83,7 @@ test.describe("agent runs", () => {
 
   test("Settings lists the demo runtime with its key prefix and no secret", async ({ page }) => {
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=agent-runtimes");
     const table = page.getByRole("table", { name: "Agent runtimes" });
     await expect(table.getByRole("row", { name: /demo-agent/ })).toContainText("fake");
     await expect(page.getByLabel("API key variable name")).toBeVisible();

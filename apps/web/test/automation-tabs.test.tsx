@@ -230,15 +230,10 @@ describe("Automation page tabs (spec 151)", () => {
     await waitFor(() => expect(selected()).toEqual(["Runbooks"]));
   });
 
-  it("leaves Agent keys as a quiet link at the foot of the page, not in the head (SC4)", async () => {
+  it("has no Agent keys link: agent keys live in Settings, on the Access tab (TASK-192)", async () => {
     mount("/agents");
     await tab("Runs");
-    const link = screen.getByRole("link", { name: "Agent keys" });
-    expect(link.getAttribute("href")).toBe("/agent-keys");
-    const h1 = screen.getByRole("heading", { level: 1, name: "Automation" });
-    expect(h1.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(link.closest("[role=tabpanel]")).toBeNull();
-    expect(link.closest("[data-slot=agents-foot]")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Agent keys" })).toBeNull();
   });
 
   it("shows a run as one line: pill, what was asked, one fact, the agent and when (SC4)", async () => {

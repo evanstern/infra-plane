@@ -40,7 +40,7 @@ test.describe("personal sources", () => {
 
   test("Settings no longer lists sources: it links to the context engines", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=context-engines");
     await expect(page.getByText("Context engines are now in the Estate.")).toBeVisible();
     await expect(page.getByRole("table", { name: "Configured sources" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /add source|edit source/i })).toHaveCount(0);

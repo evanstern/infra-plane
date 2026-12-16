@@ -36,8 +36,7 @@ page"). Mock-up: `docs/design/declutter/phase-3/round-1/index.html` (sources `sr
      in `packages/contracts` with a zod schema and fill it from the report's first fact) in place of
      the count of facts, and when it was written.
    - Schedule rows are TASK-182's and are not changed here.
-5. **Agent keys.** The "Agent keys" link leaves the page head and stays as a quiet link at the foot of
-   the page (Q4: until Settings' Access tab lands in TASK-192).
+5. **Agent keys.** The "Agent keys" link leaves the page (TASK-192 moved agent keys to Settings, Access tab, before this card merged).
 6. **SectionTabs.** Add `packages/ui/src/components/ds/section-tabs.tsx` exporting `SectionTabs`:
    props `tabs: { id: string; label: string; count?: number }[]`, `value`, `onValueChange`,
    `label` (aria-label of the tablist), and children panels via a render prop or `panels` record.
@@ -56,7 +55,7 @@ page"). Mock-up: `docs/design/declutter/phase-3/round-1/index.html` (sources `sr
   tabs, and is absent when there are none. (AC2)
 - SC3. `#runs`, `#schedules`, `#runbooks`, `#reports` and `?new=schedule` select the matching tab; the
   Inbox links still land. (AC3)
-- SC4. Rows are one line as above; Agent keys is at the foot.
+- SC4. Rows are one line as above; no Agent keys link on the page.
 - SC5. Web tests and e2e walks (`e2e/agents.spec.ts`, `schedules`, `runbooks`, `reports`,
   `investigator`, `paperclip`, `hygiene` and any other spec that scrolls to a section of `/agents`)
   updated so they select the tab first; no test skipped. `docs/help/agents.md` describes the tabs and

@@ -1,10 +1,10 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import { useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
 import { LogsSettings } from "~/components/logs/logs-settings";
+import { AgentKeysSection } from "~/components/settings/agent-keys-section";
 import { AnswerQualitySection } from "~/components/settings/answer-quality-section";
 import { AuditExportSection } from "~/components/settings/audit-export-section";
 import { BackupSkipSection } from "~/components/settings/backup-skip-section";
@@ -19,10 +19,12 @@ import { NotificationsSection } from "~/components/settings/notifications-sectio
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
 import { PluginsSection } from "~/components/settings/plugins-section";
 import { RealmSection } from "~/components/settings/realm-section";
+import { SettingsShell, useReportSettingsSection } from "~/components/settings/settings-shell";
 import { WikisSection } from "~/components/settings/wikis-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
 import { getAuthzMe } from "~/lib/api";
 import { type AssistantMode, applyAssistantMode } from "~/lib/assistant-mode";
+import { appearanceState } from "~/lib/settings-states";
 import { applyThemeChoice, type ThemeChoice } from "~/lib/theme";
 import { settingsView } from "~/lib/views";
 import type { loader as rootLoader } from "../root";
@@ -40,7 +42,13 @@ const CHOICES: { value: ThemeChoice; label: string }[] = [
 ];
 
 /** The theme choice, as a group of radios. The header toggle cycles the same three values. */
-export function ThemeChoiceSetting({ initial }: { initial: ThemeChoice }) {
+export function ThemeChoiceSetting({
+  initial,
+  onChange,
+}: {
+  initial: ThemeChoice;
+  onChange?: (choice: ThemeChoice) => void;
+}) {
   const [choice, setChoice] = useState<ThemeChoice>(initial);
   return (
     <fieldset className="space-y-2">
@@ -56,6 +64,7 @@ export function ThemeChoiceSetting({ initial }: { initial: ThemeChoice }) {
             onChange={() => {
               applyThemeChoice(c.value);
               setChoice(c.value);
+              onChange?.(c.value);
             }}
           />
           <Label htmlFor={`theme-${c.value}`}>{c.label}</Label>
@@ -75,7 +84,13 @@ const MODES: { value: AssistantMode; label: string }[] = [
  * The assistant panel's mode (spec 033 D5), kept per operator like the theme. Inside the shell it
  * goes through the provider so an open panel follows; alone it just stores the choice.
  */
-export function AssistantModeSetting({ initial }: { initial: AssistantMode }) {
+export function AssistantModeSetting({
+  initial,
+  onChange,
+}: {
+  initial: AssistantMode;
+  onChange?: (mode: AssistantMode) => void;
+}) {
   const assistant = useOptionalAssistant();
   const [own, setOwn] = useState<AssistantMode>(initial);
   const choice = assistant?.mode ?? own;
@@ -94,6 +109,7 @@ export function AssistantModeSetting({ initial }: { initial: AssistantMode }) {
               if (assistant) assistant.setMode(m.value);
               else applyAssistantMode(m.value);
               setOwn(m.value);
+              onChange?.(m.value);
             }}
           />
           <Label htmlFor={`assistant-mode-${m.value}`}>{m.label}</Label>
@@ -107,7 +123,27 @@ export function AssistantModeSetting({ initial }: { initial: AssistantMode }) {
   );
 }
 
-// Later cards add their sections here (sources, models, routing).
+/** The body of Appearance: the theme and the assistant panel mode, and the row's sentence. */
+function AppearanceBody({
+  theme: initialTheme,
+  mode: initialMode,
+  report,
+}: {
+  theme: ThemeChoice;
+  mode: AssistantMode;
+  report: boolean;
+}) {
+  const [theme, setTheme] = useState<ThemeChoice>(initialTheme);
+  const [mode, setMode] = useState<AssistantMode>(initialMode);
+  useReportSettingsSection(report ? appearanceState(theme, mode) : null);
+  return (
+    <div className="space-y-6">
+      <ThemeChoiceSetting initial={initialTheme} onChange={setTheme} />
+      <AssistantModeSetting initial={initialMode} onChange={setMode} />
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const root = useRouteLoaderData<typeof rootLoader>("root");
   // Settings belong to owners (ADR-0100 D6): everyone else sees why, and only Appearance.
@@ -118,51 +154,67 @@ export default function SettingsPage() {
       () => setOwner(true),
     );
   }, []);
+  const theme = root?.theme ?? "system";
+  const mode = root?.assistantMode ?? "docked";
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Appearance</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <ThemeChoiceSetting initial={root?.theme ?? "system"} />
-          <AssistantModeSetting initial={root?.assistantMode ?? "docked"} />
-        </CardContent>
-      </Card>
-      {owner === false ? (
-        <p role="status" className="text-sm text-muted-foreground" data-slot="settings-owner-only">
-          The other settings are managed by owners. Ask an owner if something needs changing.
-        </p>
-      ) : null}
-      {owner === true ? <SettingsForOwners csrf={root?.csrf ?? null} /> : null}
+      {owner === true ? (
+        <SettingsForOwners csrf={root?.csrf ?? null} theme={theme} mode={mode} />
+      ) : (
+        <>
+          <section className="space-y-4 rounded-lg border p-4">
+            <h2 className="text-sm font-medium">Appearance</h2>
+            <AppearanceBody theme={theme} mode={mode} report={false} />
+          </section>
+          {owner === false ? (
+            <p
+              role="status"
+              className="text-sm text-muted-foreground"
+              data-slot="settings-owner-only"
+            >
+              The other settings are managed by owners. Ask an owner if something needs changing.
+            </p>
+          ) : null}
+        </>
+      )}
     </section>
   );
 }
 
-function SettingsForOwners({ csrf }: { csrf: string | null }) {
+function SettingsForOwners({
+  csrf,
+  theme,
+  mode,
+}: {
+  csrf: string | null;
+  theme: ThemeChoice;
+  mode: AssistantMode;
+}) {
   return (
-    <>
-      <PeopleAccessSection csrf={csrf} />
-      <HostAccessSection csrf={csrf} />
-      <CredentialsSection />
-      <BackupSkipSection csrf={csrf} />
-      <McpServersSection csrf={csrf} />
-      <NotificationsSection csrf={csrf} />
-      <ExpiryWindowsSection csrf={csrf} />
-      <DiscoverySection csrf={csrf} />
-      <AgentRuntimesSettings />
-      <LogsSettings />
-      <StorageSettings />
-      <PluginsSection csrf={csrf} />
-      <EnginesLinkSection />
-      <ModelsSection csrf={csrf} />
-      <WikisSection csrf={csrf} />
-      <AuditExportSection csrf={csrf} />
-      <AnswerQualitySection />
-      <RealmSection />
-    </>
+    <SettingsShell
+      bodies={{
+        appearance: <AppearanceBody theme={theme} mode={mode} report />,
+        realm: <RealmSection />,
+        people: <PeopleAccessSection csrf={csrf} />,
+        "host-access": <HostAccessSection csrf={csrf} />,
+        credentials: <CredentialsSection />,
+        "agent-keys": <AgentKeysSection />,
+        "agent-runtimes": <AgentRuntimesSettings />,
+        "source-of-truth": <DiscoverySection csrf={csrf} />,
+        "skipped-disks": <BackupSkipSection csrf={csrf} />,
+        wikis: <WikisSection csrf={csrf} />,
+        "context-engines": <EnginesLinkSection />,
+        "adapter-plugins": <PluginsSection csrf={csrf} />,
+        "mcp-servers": <McpServersSection csrf={csrf} />,
+        logs: <LogsSettings />,
+        storage: <StorageSettings />,
+        models: <ModelsSection csrf={csrf} />,
+        "answer-quality": <AnswerQualitySection />,
+        notifications: <NotificationsSection csrf={csrf} />,
+        "expiry-windows": <ExpiryWindowsSection csrf={csrf} />,
+        "audit-export": <AuditExportSection csrf={csrf} />,
+      }}
+    />
   );
 }

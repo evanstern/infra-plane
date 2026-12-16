@@ -12,7 +12,7 @@ related: [settings, run-a-restore-drill]
 
 ## Steps
 
-1. Open [[settings]] and find "Host access".
+1. Open [[settings]], choose the Access tab and open "Host access".
 2. Choose "Add host".
 3. Fill in "Entity" (for example vm:9005), "Address", "Port" and a "Hygiene user" with its "Key
    variable name".

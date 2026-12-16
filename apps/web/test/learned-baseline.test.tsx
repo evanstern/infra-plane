@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LearnedBaseline } from "../app/components/learned-baseline";
 import { NotificationsView } from "../app/components/settings/notifications-section";
 import { baselineCaption, baselineChart } from "../app/lib/detector-baseline";
+import { renderSection } from "./settings-harness";
 
 const getDetectorBaseline = vi.fn();
 vi.mock("../app/lib/detector-baseline", async (orig) => ({
@@ -111,7 +112,9 @@ describe("Settings detector row", () => {
 
   it("shows the serving source and the chart for a learned detector only", async () => {
     getDetectorBaseline.mockResolvedValue(view());
-    render(<NotificationsView settings={settings} csrf="c" />);
+    await renderSection("notifications", <NotificationsView settings={settings} csrf="c" />, {
+      wait: false,
+    });
     const section = screen.getByTestId("notifications");
     expect(within(section).getByText("History from demo-history")).toBeTruthy();
     await waitFor(() =>

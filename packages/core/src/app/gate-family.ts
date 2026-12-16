@@ -7,6 +7,7 @@ import type {
   BackupEstimateView,
   BackupPlanDisks,
   DeployPreview,
+  PlanBrief,
   PlanWarning,
 } from "@infra-plane/contracts";
 import type { PlanFingerprint } from "../domain/fingerprint.js";
@@ -37,6 +38,8 @@ export interface PlannedChange {
   readonly fingerprint: PlanFingerprint;
   readonly destructive: boolean;
   readonly expectedResult: string;
+  /** Spec 140: what a person reads before approving, built from the plan's own data. */
+  readonly brief: PlanBrief;
   /** Stack plans (spec 058): the previews the plan shows, stored on the plan record. */
   readonly previews?: readonly DeployPreview[];
   /** Network plans (spec 074): catalog entity keys (`service:<name>`) whose blast radius the plan carries. */
@@ -94,6 +97,8 @@ export interface GateKit {
   readonly clock: () => Date;
   readonly iso: () => string;
   readonly stepDeadlineMs: number;
+  /** IANA zone the briefs write times in. */
+  readonly timeZone: string;
   readonly readCounter: (ref: TargetCounterRef) => Promise<number>;
   readonly ensureCounter: (ref: TargetCounterRef) => Promise<number>;
   readonly setStep: (planId: string, index: number, change: Partial<PlanStep>) => Promise<unknown>;
