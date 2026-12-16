@@ -80,3 +80,59 @@ describe("step output (spec 148)", () => {
     expect(outputText("plain  text")).toBe("plain  text");
   });
 });
+
+describe("host command output (spec 148)", () => {
+  const hostPlan = () => {
+    const [first] = planReboot.steps;
+    return {
+      ...planApplied,
+      action: "host.command",
+      steps: [
+        { ...first, kind: "host.command", status: "failed", message: "the command exited with 2" },
+      ],
+    } as never;
+  };
+  const run = {
+    planId: "plan-demo-0003",
+    entity: "vm:9004",
+    account: "ip-runbook",
+    exitCode: 2,
+    durationMs: 1500,
+    stdout: "up 3 days",
+    stderr: "warning: demo",
+    truncated: false,
+    error: null,
+    errorMessage: null,
+  };
+
+  it("shows stdout and stderr labelled, with the exit code, when the step opens", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <PlanCard plan={hostPlan()} nowMs={NOW} hostRun={run} />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: /Run the command on the host/ }));
+    const out = screen.getByRole("region", { name: "Command output" });
+    expect(out.querySelector("[data-slot=exit-code]")?.textContent).toBe("exit code 2");
+    expect(out.querySelector("[data-stream=stdout]")?.textContent).toContain("up 3 days");
+    expect(out.querySelector("[data-stream=stderr]")?.textContent).toContain("warning: demo");
+    expect(within(out).getByText("Standard error (stderr)")).toBeTruthy();
+  });
+
+  it("says when a stream is empty and when no result came back", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <PlanCard
+          plan={hostPlan()}
+          nowMs={NOW}
+          hostRun={{ ...run, exitCode: null, stdout: "", stderr: "", error: "timeout" } as never}
+        />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: /Run the command on the host/ }));
+    expect(screen.getByText("no result: timeout")).toBeTruthy();
+    expect(screen.getAllByText("Nothing was written.")).toHaveLength(2);
+  });
+});

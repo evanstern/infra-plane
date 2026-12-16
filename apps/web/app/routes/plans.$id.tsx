@@ -1,4 +1,9 @@
-import { planLogLineFrameSchema, planLogTruncatedFrameSchema } from "@infra-plane/contracts";
+import {
+  type HostCommandRunView,
+  isHostCommandPlanAction,
+  planLogLineFrameSchema,
+  planLogTruncatedFrameSchema,
+} from "@infra-plane/contracts";
 import { type LogLine, LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { ACTION_TEXT, PlanCard, patchOutcomeOf } from "@infra-plane/ui/components/ds/plan-card";
 import { Button } from "@infra-plane/ui/components/ui/button";
@@ -14,6 +19,7 @@ import {
   decidePlan,
   gateRefusalText,
   getPlan,
+  getPlanOutput,
   isSignedOut,
   loadSignedIn,
   type PlanDetail,
@@ -87,6 +93,20 @@ function PlanView({
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  // A host command's output sits on its own record: read it once the command has settled.
+  const [hostRun, setHostRun] = useState<HostCommandRunView | null>(null);
+  const hostSettled = isHostCommandPlanAction(plan.action) && plan.status === "applied";
+  useEffect(() => {
+    if (!hostSettled) return;
+    let current = true;
+    getPlanOutput(planId)
+      .then((v) => current && setHostRun(v.run))
+      .catch(() => current && setHostRun(null));
+    return () => {
+      current = false;
+    };
+  }, [hostSettled, planId]);
 
   const patched = patchOutcomeOf(plan);
   const title = plan.brief?.title ?? `Plan: ${ACTION_TEXT[plan.action] ?? plan.action}`;
@@ -262,6 +282,7 @@ function PlanView({
         onRun={() => void apply()}
         runRefusal={runRefusal}
         stepLogs={lines}
+        hostRun={hostRun}
         onReject={() => void decide("reject", plan.version)}
       />
 

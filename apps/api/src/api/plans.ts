@@ -8,6 +8,7 @@
 // POST /api/plans/:id/approve     { planVersion }            → PlanJson
 // POST /api/plans/:id/reject      { planVersion }            → PlanJson
 // POST /api/plans/:id/apply       { waitSec? }               → PlanJson         (apply_change)
+// GET  /api/plans/:id/output      → { run }  a host.command plan's stored, redacted output (operator only)
 // GET  /api/plans/:id/log         SSE `line` events, then `end` when the plan is final
 //
 // Every call is audited once by `audited` (./audited.ts): succeeded, refused (a GateError, with its
@@ -21,6 +22,7 @@ import {
   type PlanLogEndFrame,
   type PlanLogLineFrame,
   type PlanLogTruncatedFrame,
+  type PlanOutputView,
   type PlanPage,
   type PlanView,
   planApplyRequestSchema,
@@ -36,6 +38,7 @@ import {
   auditEntryJson,
   filterPlans,
   GateError,
+  type HostCommandRunRecord,
   isFinal,
   planJson,
   planRawChange,
@@ -248,6 +251,42 @@ export const planRoutes = (): Hono<ApiEnv> => {
           .get("services")
           .gate.applyChange({ actor, surface: "ui" }, id, waitSec === undefined ? {} : { waitSec });
         return c.json(planJson(plan) satisfies DeepReadonly<PlanView>);
+      },
+    );
+  });
+
+  // A host.command plan's output (ADR-0075 decision 7): read from its own record for the operator's
+  // plan page. The plan and the audit entry never hold it, so the entry here names the plan only.
+  r.get("/:id/output", async (c) => {
+    const id = c.req.param("id");
+    return audited(
+      c,
+      "get_plan_output",
+      { planId: id, target: await targetOf(c, id) },
+      async () => {
+        parseInput(planIdParamSchema, c.req.param());
+        const { gate, store } = c.get("services");
+        const plan = await gate.getPlan(id);
+        const run = isHostCommandPlanAction(plan.action)
+          ? await store.get<HostCommandRunRecord>("host-command-run", id)
+          : null;
+        return c.json({
+          run:
+            run === null
+              ? null
+              : {
+                  planId: run.planId,
+                  entity: run.entity,
+                  account: run.account,
+                  exitCode: run.exitCode,
+                  durationMs: run.durationMs,
+                  stdout: run.stdout,
+                  stderr: run.stderr,
+                  truncated: run.truncated,
+                  error: run.error,
+                  errorMessage: run.errorMessage,
+                },
+        } satisfies DeepReadonly<PlanOutputView>);
       },
     );
   });

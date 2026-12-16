@@ -211,6 +211,7 @@ import {
   type ProvisioningProfileView,
   patternReportSchema,
   planDetailSchema,
+  planOutputViewSchema,
   planPageSchema,
   planSchema,
   pluginCheckSchema,
@@ -652,6 +653,11 @@ export function createPlan(
 
 export function getPlan(id: string): Promise<PlanDetail> {
   return request(`/api/plans/${encodeURIComponent(id)}`, null, planDetailSchema);
+}
+
+/** What a host.command plan's command wrote, for the operator's plan page; `run` is null until it ran. */
+export function getPlanOutput(id: string) {
+  return request(`/api/plans/${encodeURIComponent(id)}/output`, null, planOutputViewSchema);
 }
 
 export function decidePlan(
