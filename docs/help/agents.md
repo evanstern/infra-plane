@@ -1,17 +1,18 @@
 ---
 
 name: agents
-title: Agents page
-description: The Agents page: Runs, Schedules, Runbooks and Reports, and how to follow a run, read a report or run a runbook.
+title: Automation page
+description: The Automation page: Runs, Schedules, Runbooks and Reports, and how to follow a run, read a report or run a runbook.
 kind: page
 page: /agents
 related: [create-a-schedule, schedules-vs-agents, investigate-an-inbox-item]
 ---
 
-# Agents page
+# Automation page
 
-The Agents page has four sections: Runs, Schedules, Runbooks and Reports. The keys agents use are
-in [[settings]], on the Access tab, under "Agent keys". How the four differ: [[schedules-vs-agents]].
+The Automation page (called Agents before 2026-12-16) has four sections: Runs, Schedules, Runbooks
+and Reports. The keys agents use are in [[settings]], on the Access tab, under "Agent keys". How
+the four differ: [[schedules-vs-agents]].
 
 ## Schedules
 

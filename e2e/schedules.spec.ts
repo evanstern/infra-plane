@@ -7,7 +7,7 @@ const TITLE = "E2E check sources";
 
 async function signIn(page: Page): Promise<void> {
   await page.goto("/auth/sign-in?returnTo=/agents");
-  await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
 }
 
 const rowOf = (page: Page) =>
@@ -22,7 +22,7 @@ test.describe("schedules", () => {
   test("create, run now, pause, resume and delete a schedule", async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page);
-    await expect(page.getByRole("link", { name: "Agents", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Automation", exact: true }).first()).toBeVisible();
 
     // Create an every-5-minutes sources.check schedule.
     await page.getByRole("button", { name: "New schedule" }).click();

@@ -2,7 +2,7 @@
 
 name: create-a-schedule
 title: Create a schedule
-description: How to make a job run again and again on a schedule, from the Agents page: title, job, how often it repeats.
+description: How to make a job run again and again on a schedule, from the Automation page: title, job, how often it repeats.
 kind: task
 page: /agents
 related: [agents, schedules-vs-agents]
@@ -14,7 +14,7 @@ A schedule runs a job on a repeat. It is made on the [[agents]] page.
 
 ## Steps
 
-1. Open the Agents page and find the "Schedules" section.
+1. Open the Automation page and find the "Schedules" section.
 2. Choose "New schedule".
 3. Fill in "Title".
 4. Choose a "Job", for example checking every source.
