@@ -84,13 +84,18 @@ function urgency(flag: TreeFlag): [number, number, number] | null {
 }
 
 /**
- * Whether a tab's flag needs attention (spec 156): its state resolves, through the state table, to
- * the danger or action hue. Any other flag, or a state the table does not know, is no reason for a dot.
+ * The hue that makes a tab's flag need attention (spec 156): its state resolves, through the state
+ * table, to danger or action. Null for any other flag, or a state the table does not know.
  */
-export function needsAttention(flag: TreeFlag | undefined | null): boolean {
-  if (!flag) return false;
+export function attentionHue(flag: TreeFlag | undefined | null): "danger" | "action" | null {
+  if (!flag) return null;
   const hue = findState(flag.family, flag.state)?.hue;
-  return hue === "danger" || hue === "action";
+  return hue === "danger" || hue === "action" ? hue : null;
+}
+
+/** Whether a tab's flag needs attention: a dot, not a pill, is drawn for it. */
+export function needsAttention(flag: TreeFlag | undefined | null): boolean {
+  return attentionHue(flag) !== null;
 }
 
 /**

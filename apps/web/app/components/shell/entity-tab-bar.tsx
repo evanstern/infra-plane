@@ -13,20 +13,23 @@ import { ChevronDown } from "lucide-react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { type EntityKind, type EntityTab, splitTabs } from "~/lib/entity-tabs";
-import { needsAttention, type TreeFlag } from "~/lib/tree";
+import { attentionHue, type TreeFlag } from "~/lib/tree";
 
 function tabHref(base: string, tab: EntityTab): string {
   return tab.path ? `${base}/${tab.path}` : base;
 }
 
 /** A small dot, not a pill: drawn only for a flag that needs attention (spec 156). */
-function AttentionDot({ show }: { show: boolean }) {
-  if (!show) return null;
+function AttentionDot({ hue }: { hue: "danger" | "action" | null }) {
+  if (!hue) return null;
   return (
     <span
       data-slot="attention-dot"
       title="needs attention"
-      className="inline-block size-[7px] shrink-0 rounded-full bg-[var(--fg-warn)]"
+      className={cn(
+        "inline-block size-[7px] shrink-0 rounded-full",
+        hue === "danger" ? "bg-[var(--ic-danger)]" : "bg-[var(--ic-accent)]",
+      )}
     >
       <span className="sr-only">needs attention</span>
     </span>
@@ -67,7 +70,12 @@ export function EntityTabBar({
     tabs.find((t) => t.path === "") ??
     null;
   const moreCurrent = more.find((t) => t.id === currentTab?.id) ?? null;
-  const moreDot = more.some((t) => needsAttention(flags?.[t.id]));
+  const moreHues = more.map((t) => attentionHue(flags?.[t.id]));
+  const moreHue = moreHues.includes("danger")
+    ? "danger"
+    : moreHues.includes("action")
+      ? "action"
+      : null;
 
   function onKeyDown(event: React.KeyboardEvent<HTMLUListElement>) {
     // The More menu's own keys (arrows inside the open menu) are not ours.
@@ -113,7 +121,7 @@ export function EntityTabBar({
                   className={cn(TAB_CLASS, active && ACTIVE_CLASS)}
                 >
                   {tab.label}
-                  <AttentionDot show={needsAttention(flags?.[tab.id])} />
+                  <AttentionDot hue={attentionHue(flags?.[tab.id])} />
                 </Link>
               </li>
             );
@@ -130,7 +138,7 @@ export function EntityTabBar({
                     className={cn(TAB_CLASS, moreCurrent && ACTIVE_CLASS)}
                   >
                     {moreCurrent ? `More: ${moreCurrent.label}` : "More"}
-                    <AttentionDot show={moreDot} />
+                    <AttentionDot hue={moreHue} />
                     <ChevronDown aria-hidden className="size-4" />
                   </button>
                 </DropdownMenuTrigger>
@@ -142,7 +150,7 @@ export function EntityTabBar({
                         aria-current={tab.id === currentTab?.id ? "page" : undefined}
                       >
                         {tab.label}
-                        <AttentionDot show={needsAttention(flags?.[tab.id])} />
+                        <AttentionDot hue={attentionHue(flags?.[tab.id])} />
                       </Link>
                     </DropdownMenuItem>
                   ))}
@@ -171,14 +179,14 @@ export function EntityTabBar({
               {primary.map((tab) => (
                 <DropdownMenuRadioItem key={tab.id} value={tab.id}>
                   {tab.label}
-                  <AttentionDot show={needsAttention(flags?.[tab.id])} />
+                  <AttentionDot hue={attentionHue(flags?.[tab.id])} />
                 </DropdownMenuRadioItem>
               ))}
               {more.length > 0 ? <DropdownMenuSeparator /> : null}
               {more.map((tab) => (
                 <DropdownMenuRadioItem key={tab.id} value={tab.id}>
                   {tab.label}
-                  <AttentionDot show={needsAttention(flags?.[tab.id])} />
+                  <AttentionDot hue={attentionHue(flags?.[tab.id])} />
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>

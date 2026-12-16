@@ -1,7 +1,7 @@
 // Spec 156 (TASK-186): the primary tabs per kind, the More list, and the attention test.
 import { describe, expect, it } from "vitest";
 import { ENTITY_TABS, type EntityKind, splitTabs } from "../app/lib/entity-tabs";
-import { needsAttention } from "../app/lib/tree";
+import { attentionHue, needsAttention } from "../app/lib/tree";
 
 const all = (kind: EntityKind) => ENTITY_TABS[kind].map((t) => t.id);
 const ids = (tabs: { id: string }[]) => tabs.map((t) => t.id);
@@ -52,5 +52,13 @@ describe("needsAttention", () => {
     expect(needsAttention({ family: "Node", state: "online" })).toBe(false);
     expect(needsAttention({ family: "Node", state: "not-a-state" })).toBe(false);
     expect(needsAttention(undefined)).toBe(false);
+  });
+});
+
+describe("attentionHue", () => {
+  it("names the hue that earns a dot", () => {
+    expect(attentionHue({ family: "Node", state: "offline" })).toBe("danger");
+    expect(attentionHue({ family: "Backup flag", state: "no-backup" })).toBe("action");
+    expect(attentionHue({ family: "Node", state: "online" })).toBeNull();
   });
 });
