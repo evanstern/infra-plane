@@ -42,7 +42,7 @@ async function notAfterOf(page: Page): Promise<number> {
 /** Runs the seeded `expiry.collect` schedule now and waits for the newer reading. */
 async function collectNow(page: Page): Promise<void> {
   const before = await readAt(page);
-  await page.goto("/agents");
+  await page.goto("/agents#schedules");
   const row = page
     .getByRole("list", { name: "Schedules" })
     .getByRole("listitem")
@@ -80,21 +80,28 @@ test.describe("renew a certificate through an approved plan", () => {
     // Renew plans once and opens the plan, which shows the exact commands. Nothing has run.
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(
-      page.getByText("Renew the certificate by running its declared commands"),
+      page.getByRole("heading", {
+        name: "Renew the certificate wiki.example.internal:443",
+        level: 1,
+      }),
     ).toBeVisible();
+    await expect(page.getByText("Runs the renew and reload commands on")).toBeVisible();
+    await page.getByRole("tab", { name: "Exactly what will run" }).click();
     await expect(page.getByText("'certbot' 'renew'")).toBeVisible();
     await expect(page.getByText("'systemctl' 'reload' 'nginx'")).toBeVisible();
     expect(await notAfterOf(page)).toBeLessThan(Date.now() + 10 * DAY);
 
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
+    // The step's result is the page's Outcome line and the task log (step rows show state and time).
     await expect(
-      page
-        .getByRole("list", { name: "Steps" })
-        .getByText(/renewed: wiki\.example\.internal:443 now expires/),
+      page.getByText(/^succeeded: renewed: wiki\.example\.internal:443 now expires/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("log", { name: "Task log" }).getByText(/\[step 1\] renewed: wiki\.example/),
     ).toBeVisible();
 
     // The item left the Inbox, and the Expiry report shows a date about 90 days out.
