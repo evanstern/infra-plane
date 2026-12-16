@@ -19,7 +19,8 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { useState } from "react";
-import { Link, useNavigate, useRevalidator } from "react-router";
+import { Link, useLocation, useNavigate, useRevalidator } from "react-router";
+import { BackupList } from "~/components/backups/backup-list";
 import { useDrillPlan } from "~/components/backups/drill-links";
 import {
   DRILLS_NOT_CONFIGURED,
@@ -89,6 +90,7 @@ function LoadedSubject({
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const nowMs = useNowMs() || Date.now();
+  const { hash } = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
@@ -233,115 +235,12 @@ function LoadedSubject({
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Recent backups</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {recent.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No backup has been seen for this subject.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Taken</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Outcome</TableHead>
-                  <TableHead>Size</TableHead>
-                  <SourceCheckHead />
-                  <TableHead>Restore proof</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recent.map((b) => (
-                  <TableRow key={`${b.sourceName}:${b.id}`}>
-                    <TableCell>{formatTime(b.at)}</TableCell>
-                    <TableCell className="mono">{b.sourceName}</TableCell>
-                    <TableCell>{b.outcome}</TableCell>
-                    <TableCell>{formatBytes(b.sizeBytes)}</TableCell>
-                    <TableCell>
-                      <SourceCheckBadge verification={b.verification} />
-                    </TableCell>
-                    <TableCell>
-                      <BackupProofCell proof={newestProofFor(proofs, b)} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Restore proofs</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {proofs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No restore has been proven for this subject.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Restored</TableHead>
-                  <TableHead>Outcome</TableHead>
-                  <TableHead>Backup</TableHead>
-                  <TableHead>Restored to</TableHead>
-                  <TableHead>Checks</TableHead>
-                  <TableHead>By</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {proofs.map((p) => (
-                  <TableRow key={p.id} id={`proof-${p.id}`} className="scroll-mt-20">
-                    <TableCell>{formatTime(p.performedAt)}</TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        family="Restore proof"
-                        state={p.outcome}
-                        aria-label={`Restore ${p.outcome}`}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <span className="mono">{p.backupId}</span>{" "}
-                      <span className="text-sm text-muted-foreground">
-                        taken {formatTime(p.backupAt)}
-                      </span>
-                      {p.backupGone ? (
-                        <p className="text-sm text-muted-foreground">
-                          This backup no longer exists at its source.
-                        </p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>{p.restoredTo}</TableCell>
-                    <TableCell>
-                      <ProofChecks checks={p.checks} evidence={p.evidence} />
-                    </TableCell>
-                    <TableCell>
-                      {p.author.kind === "drill" ? (
-                        <Link to={planPath(p.author.planId)} className="underline">
-                          by drill
-                        </Link>
-                      ) : (
-                        p.author.actor
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <section aria-label="Backups" className="space-y-2">
+        <h2 className="text-lg font-semibold">
+          Backups <span className="text-sm font-normal text-muted-foreground">newest first</span>
+        </h2>
+        <BackupList recent={recent} proofs={proofs} nowMs={nowMs} hash={hash} />
+      </section>
 
       <Card id="restore-proof" className="scroll-mt-20">
         <CardHeader>
@@ -364,56 +263,5 @@ function LoadedSubject({
         </CardContent>
       </Card>
     </section>
-  );
-}
-
-/** The newest proof recorded against one backup, matched by source name and backup id. */
-function newestProofFor(proofs: RestoreProofView[], b: { sourceName: string; id: string }) {
-  let newest: RestoreProofView | null = null;
-  for (const p of proofs) {
-    if (p.backupSourceName !== b.sourceName || p.backupId !== b.id) continue;
-    if (newest === null || Date.parse(p.performedAt) > Date.parse(newest.performedAt)) newest = p;
-  }
-  return newest;
-}
-
-/** The restore proof cell of a backup row: the outcome pill and date, linked to the proof's row. */
-function BackupProofCell({ proof }: { proof: RestoreProofView | null }) {
-  if (!proof) return <span className="text-sm text-muted-foreground">No proof</span>;
-  return (
-    <a href={`#proof-${proof.id}`} className="inline-flex flex-wrap items-center gap-1">
-      <StatusBadge
-        family="Restore proof"
-        state={proof.outcome}
-        aria-label={`Restore ${proof.outcome}`}
-      />
-      <span className="text-sm">{formatTime(proof.performedAt)}</span>
-    </a>
-  );
-}
-
-/**
- * A proof's checks, one per line ("database postgres: passed", "command x: failed (advisory)"),
- * and, for a drill's proof, the detail each check recorded behind a disclosure (spec 067 D9).
- */
-function ProofChecks({ checks, evidence }: { checks: string; evidence: string }) {
-  const lines = checks.split("\n").filter((l) => l !== "");
-  if (lines.length < 2 && evidence === "")
-    return <span className="whitespace-pre-wrap">{checks}</span>;
-  return (
-    <div className="space-y-1">
-      <ul aria-label="Proof checks">
-        {lines.map((l, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list of lines
-          <li key={`${i}-${l}`}>{l}</li>
-        ))}
-      </ul>
-      {evidence === "" ? null : (
-        <details className="text-sm text-muted-foreground">
-          <summary className="cursor-pointer">Check detail</summary>
-          <pre className="whitespace-pre-wrap">{evidence}</pre>
-        </details>
-      )}
-    </div>
   );
 }

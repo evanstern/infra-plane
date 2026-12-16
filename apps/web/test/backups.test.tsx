@@ -103,6 +103,33 @@ describe("Backup subject page", () => {
     recent: backupRecent,
     proofs: [],
   };
+  const pageWith = (d: unknown, canBackUp = false) => {
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok-1" }),
+          children: [
+            {
+              path: "estate/reports/backups/:key",
+              element: (
+                <BackupSubjectPage
+                  loaderData={{ key: "vm:9001", detail: d, canBackUp, missing: false }}
+                />
+              ),
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
+    );
+    return render(<RouterProvider router={router} />);
+  };
+  const proofOf = (over: Record<string, unknown>) => ({
+    ...(backupSubjects[2]?.proof.newestPassed as object),
+    ...over,
+  });
   const page = (canBackUp: boolean) => {
     const router = createMemoryRouter(
       [
@@ -153,99 +180,6 @@ describe("Backup subject page", () => {
     expect(document.querySelector("[data-slot=backup-jobs]")?.textContent).toContain(
       "keep-daily=7, keep-weekly=4",
     );
-  });
-
-  it("words proof outcomes in the table as passed or failed (T049)", async () => {
-    const proof = (outcome: "passed" | "failed", id: string) => ({
-      ...(backupSubjects[2]?.proof.newestPassed as object),
-      id,
-      outcome,
-    });
-    const router = createMemoryRouter(
-      [
-        {
-          id: "root",
-          path: "/",
-          loader: () => ({ csrf: "tok-1" }),
-          children: [
-            {
-              path: "estate/reports/backups/:key",
-              element: (
-                <BackupSubjectPage
-                  loaderData={{
-                    key: "vm:9001",
-                    detail: { ...detail, proofs: [proof("passed", "a"), proof("failed", "b")] },
-                    canBackUp: false,
-                    missing: false,
-                  }}
-                />
-              ),
-            },
-          ],
-        },
-      ],
-      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
-    );
-    render(<RouterProvider router={router} />);
-    await screen.findAllByLabelText("Restore passed");
-    const badges = [...document.querySelectorAll("[data-slot=status-badge]")].map(
-      (b) => b.textContent,
-    );
-    expect(badges).toContain("passed");
-    expect(badges).toContain("failed");
-    expect(badges).not.toContain("succeeded");
-  });
-
-  it("shows the restore proof on the backup it covers and No proof on the others", async () => {
-    const covered = backupRecent[2];
-    const proof = {
-      ...(backupSubjects[2]?.proof.newestPassed as object),
-      id: "p-covered",
-      backupSourceName: covered?.sourceName,
-      backupId: covered?.id,
-      outcome: "passed",
-    };
-    const router = createMemoryRouter(
-      [
-        {
-          id: "root",
-          path: "/",
-          loader: () => ({ csrf: "tok-1" }),
-          children: [
-            {
-              path: "estate/reports/backups/:key",
-              element: (
-                <BackupSubjectPage
-                  loaderData={{
-                    key: "vm:9001",
-                    detail: { ...detail, proofs: [proof] },
-                    canBackUp: false,
-                    missing: false,
-                  }}
-                />
-              ),
-            },
-          ],
-        },
-      ],
-      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
-    );
-    render(<RouterProvider router={router} />);
-    const head = await screen.findByRole("columnheader", { name: "Source check" });
-    expect(head.getAttribute("title")).toBe(
-      "The backup source's own integrity check. A restore proof is separate.",
-    );
-    expect(head.getAttribute("aria-describedby")).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Restore proof" })).toBeTruthy();
-    const recentTable = screen.getAllByRole("table")[0] as HTMLElement;
-    const rows = within(recentTable)
-      .getAllByRole("row")
-      .filter((r) => r.querySelector("td"));
-    const withProof = rows[2]?.querySelectorAll("td")[5];
-    expect(withProof?.textContent).toContain("passed");
-    expect(withProof?.querySelector("a")?.getAttribute("href")).toBe("#proof-p-covered");
-    expect(document.getElementById("proof-p-covered")).toBeTruthy();
-    expect(rows.filter((r) => r.textContent?.includes("No proof")).length).toBe(2);
   });
 
   it("posts the proof body with the CSRF token to the encoded proofs path", async () => {
@@ -322,5 +256,134 @@ describe("Backup subject page", () => {
     const buttons = within(brief).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["Back up now"]);
     expect(buttons[0]?.getAttribute("class")).toContain("bg-primary");
+  });
+
+  it("lists the backups newest first as one-line rows, a restore proved mark on the one with a proof (spec 157 SC2)", async () => {
+    const covered = backupRecent[2];
+    const proof = proofOf({
+      id: "p-covered",
+      backupSourceName: covered?.sourceName,
+      backupId: covered?.id,
+      outcome: "passed",
+    });
+    pageWith({ ...detail, proofs: [proof] });
+    await waitFor(() =>
+      expect(document.querySelectorAll("[data-slot=backup-item]").length).toBe(3),
+    );
+    const items = [...document.querySelectorAll("[data-slot=backup-item]")];
+    expect(items.map((i) => i.querySelector("summary time")?.getAttribute("datetime"))).toEqual(
+      backupRecent.map((b) => b.at),
+    );
+    expect(items[0]?.querySelector("summary time")?.getAttribute("title")).toBeTruthy();
+    expect(items[0]?.querySelector("summary")?.textContent).toContain("12.4");
+    expect(items[2]?.querySelector("summary [data-slot=proof-mark]")?.textContent).toBe(
+      "restore proved",
+    );
+    expect(items[0]?.querySelector("[data-slot=proof-mark]")).toBeNull();
+    // No table is left on the tab: neither the recent backups nor the proofs.
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Restore proofs" })).toBeNull();
+  });
+
+  it("opens a backup in place to where it is stored, its file name, the store's check and its proof (spec 157 SC2)", async () => {
+    const [newest, , oldest] = backupRecent;
+    const proof = proofOf({
+      id: "p-covered",
+      backupSourceName: oldest?.sourceName,
+      backupId: oldest?.id,
+      outcome: "passed",
+      checks: "boot: passed\nhttp: passed",
+      restoredTo: "scratch-host",
+      author: { kind: "drill", planId: "urn:example:plan:d1" },
+    });
+    pageWith({ ...detail, proofs: [proof] });
+    const items = await waitFor(() => {
+      const els = [...document.querySelectorAll("[data-slot=backup-item]")];
+      if (els.length === 0) throw new Error("no list");
+      return els as HTMLElement[];
+    });
+    const first = items[0] as HTMLElement;
+    expect(first.tagName).toBe("DETAILS");
+    expect(first.hasAttribute("open")).toBe(false);
+    expect(first.textContent).toContain(newest?.sourceName);
+    expect(first.textContent).toContain(newest?.id);
+    expect(within(first).getByText("No restore proved from this backup")).toBeTruthy();
+    const last = items[2] as HTMLElement;
+    expect(within(last).getByRole("list", { name: "Proof checks" })).toBeTruthy();
+    expect(last.textContent).toContain("scratch-host");
+    expect(within(last).getByRole("link", { name: "by drill" }).getAttribute("href")).toBe(
+      "/plans/urn%3Aexample%3Aplan%3Ad1",
+    );
+    expect(last.querySelector("[id=proof-p-covered]")).toBeTruthy();
+    expect(within(last).getByText(/checked/i)).toBeTruthy();
+  });
+
+  it("words proof outcomes inside the backup as passed or failed (T049)", async () => {
+    const [a, b] = backupRecent;
+    pageWith({
+      ...detail,
+      proofs: [
+        proofOf({ id: "a", outcome: "passed", backupSourceName: a?.sourceName, backupId: a?.id }),
+        proofOf({ id: "b", outcome: "failed", backupSourceName: b?.sourceName, backupId: b?.id }),
+      ],
+    });
+    await screen.findAllByLabelText("Restore passed");
+    const badges = [...document.querySelectorAll("[data-slot=status-badge]")].map(
+      (el) => el.textContent,
+    );
+    expect(badges).toContain("passed");
+    expect(badges).toContain("failed");
+    expect(badges).not.toContain("succeeded");
+    expect(
+      [...document.querySelectorAll("summary [data-slot=proof-mark]")].map((m) => m.textContent),
+    ).toEqual(["restore proved", "restore failed"]);
+  });
+
+  it("shows the newest 10 backups and reveals the rest on Show older backups (spec 157 SC2)", async () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({
+      ...(backupRecent[0] as object),
+      id: `many-${i}`,
+      at: new Date(Date.parse("2026-12-09T03:00:00Z") - i * 86400000).toISOString(),
+    }));
+    pageWith({ ...detail, recent: many });
+    await waitFor(() =>
+      expect(document.querySelectorAll("[data-slot=backup-item]").length).toBe(10),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Show older backups" }));
+    expect(document.querySelectorAll("[data-slot=backup-item]").length).toBe(14);
+    expect(screen.queryByRole("button", { name: "Show older backups" })).toBeNull();
+  });
+
+  it("offers no Show older backups button for 10 backups or fewer", async () => {
+    pageWith(detail);
+    await waitFor(() =>
+      expect(document.querySelectorAll("[data-slot=backup-item]").length).toBe(3),
+    );
+    expect(screen.queryByRole("button", { name: "Show older backups" })).toBeNull();
+  });
+
+  it("says plainly when no backup has been seen", async () => {
+    pageWith({ ...detail, recent: [] });
+    expect(await screen.findByText("No backup has been seen for this subject.")).toBeTruthy();
+  });
+
+  it("shows a proof that matches no listed backup as a line under the list (spec 157 SC2)", async () => {
+    pageWith({
+      ...detail,
+      proofs: [
+        proofOf({
+          id: "orphan",
+          backupSourceName: "hypervisor",
+          backupId: "gone-backup",
+          backupAt: "2026-11-01T03:00:00Z",
+          backupGone: true,
+        }),
+      ],
+    });
+    const line = await screen.findByText(
+      /A restore was proved from a backup that is no longer listed/,
+    );
+    expect(line.textContent).toContain("gone-backup");
+    expect(line.closest("[id=proof-orphan]")).toBeTruthy();
   });
 });
