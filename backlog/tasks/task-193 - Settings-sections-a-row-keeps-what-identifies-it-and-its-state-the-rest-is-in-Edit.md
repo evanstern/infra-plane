@@ -3,10 +3,11 @@ id: TASK-193
 title: >-
   Settings sections: a row keeps what identifies it and its state, the rest is
   in Edit
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T06:21:24Z'
-updated_date: '2026-12-16T06:21:46Z'
+updated_date: '2026-12-16T17:31:10Z'
 labels:
   - declutter
 dependencies:
@@ -26,3 +27,9 @@ Inside a Settings section a row shows only what identifies the thing and its sta
 - [ ] #2 Each section's rows are cut to identity and state, with the rest in Edit
 - [ ] #3 The Audit and Secrets pages are unchanged
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 164 (specs/164-settings-rows), built on TASK-192 (spec 163). Phases: host access (drawn); other sections one subtask each; e2e and docs. One sonnet-implementer dispatch.
+<!-- SECTION:PLAN:END -->
