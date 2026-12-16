@@ -3,9 +3,11 @@ id: TASK-181
 title: >-
   Automation page: a Needs you list, then Runs, Schedules, Runbooks and Reports
   as tabs
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T05:44:38Z'
+updated_date: '2026-12-16T16:55:23Z'
 labels:
   - declutter
 dependencies:
@@ -25,3 +27,9 @@ The four stacked sections of the Automation page become tabs and the page opens 
 - [ ] #2 A Needs you list names waiting runs and schedules whose last run failed, and is absent when there are none
 - [ ] #3 The existing deep links select the matching tab
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/151-automation-tabs (spec, plan, tasks). Lane B of the declutter build sweep. Built by sonnet-implementer in .worktrees/task-181, one PR.
+<!-- SECTION:PLAN:END -->
