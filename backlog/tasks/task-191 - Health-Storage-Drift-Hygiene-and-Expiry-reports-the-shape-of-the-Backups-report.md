@@ -3,10 +3,11 @@ id: TASK-191
 title: >-
   Health, Storage, Drift, Hygiene and Expiry reports: the shape of the Backups
   report
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T06:18:58Z'
-updated_date: '2026-12-16T06:19:03Z'
+updated_date: '2026-12-16T17:12:06Z'
 labels:
   - declutter
 dependencies:
@@ -25,3 +26,9 @@ Each of the other Estate reports takes the shape settled on the Backups report (
 - [ ] #1 Each of the five reports opens on Needs you with a sentence on top
 - [ ] #2 The coverage matrix is unchanged
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 159 (specs/159-reports-report-shape), on TASK-190's ReportFrame; branch cut from task-190-wip, main merged in after 190 merges. One subtask-phase per report, dispatched to sonnet-implementer.
+<!-- SECTION:PLAN:END -->
