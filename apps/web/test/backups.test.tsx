@@ -35,62 +35,121 @@ class FakeEventSource {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Backups page", () => {
-  it("renders subjects in the given order with flags, and names an unreachable source", () => {
+  const renderPage = (
+    data: unknown = backupState,
+    entry = "/estate/reports/backups",
+    services: Record<string, string> = {},
+  ) => {
     vi.stubGlobal("EventSource", FakeEventSource);
-    render(
-      <MemoryRouter>
-        <BackupsPage loaderData={backupState} />
+    return render(
+      <MemoryRouter initialEntries={[entry]}>
+        <BackupsPage loaderData={{ state: data, services }} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("columnheader", { name: "Source check" })).toBeTruthy();
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(rows.map((r) => r.getAttribute("data-subject"))).toEqual(
-      backupSubjects.map((s) => s.subject.key),
+  };
+  const subjectKeys = () =>
+    [...document.querySelectorAll("[data-slot=backup-row]")].map((r) =>
+      r.getAttribute("data-subject"),
     );
+
+  it("opens on Needs you, in the given order, and names an unreachable source", () => {
+    renderPage();
+    const flagged = backupSubjects.filter((s) => s.flags.length > 0).map((s) => s.subject.key);
+    expect(subjectKeys()).toEqual(flagged);
     expect(screen.getByRole("alert").textContent).toContain("Source archive is unreachable");
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "1 of 3 subjects are backed up with a restore proved. 2 need you.",
+    );
     expect(FakeEventSource.last?.url).toBe("/api/backups/events");
   });
 
-  it("shows the schedule of a covered VM and Not scheduled for the one no job covers (spec 109)", () => {
-    vi.stubGlobal("EventSource", FakeEventSource);
-    render(
-      <MemoryRouter>
-        <BackupsPage loaderData={backupState} />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("columnheader", { name: "Schedule" })).toBeTruthy();
-    const row = (key: string) => document.querySelector(`[data-subject="${key}"]`);
-    const covered = row("vm:9001");
-    expect(covered?.querySelector("[data-slot=backup-schedule]")?.textContent).toContain(
-      "demo-nightly",
-    );
-    expect(covered?.querySelector("[data-slot=backup-schedule]")?.textContent).toContain("02:00");
-    expect(row("vm:9004")?.textContent).toContain("Not scheduled");
-    expect(screen.queryByTestId("schedules-unknown")).toBeNull();
+  it("says what is wrong in words on Needs you", () => {
+    renderPage();
+    const words = (key: string) =>
+      document.querySelector(`[data-subject="${key}"] [data-slot=backup-why]`)?.textContent;
+    expect(words("vm:9004")).toBe("No backup yet. Not on a schedule.");
+    expect(words("vm:9002")).toContain("The store's check failed.");
   });
 
-  it("says schedules are not known when no source reports jobs (spec 109)", () => {
-    vi.stubGlobal("EventSource", FakeEventSource);
-    const sources = backupState.sources.map((s) => ({ ...s, schedules: false }));
-    render(
-      <MemoryRouter>
-        <BackupsPage loaderData={{ ...backupState, sources }} />
-      </MemoryRouter>,
+  it("shows every subject on All, with the subject, last backup, proof and a link to its Backups tab", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /All/ }));
+    expect(subjectKeys()).toEqual(backupSubjects.map((s) => s.subject.key));
+    expect(document.querySelector("[data-slot=backup-why]")).toBeNull();
+    const web = document.querySelector('[data-subject="vm:9001"]');
+    expect(web?.getAttribute("href")).toBe("/estate/vms/9001/backups");
+    expect(web?.textContent).toContain("demo-web");
+    expect(web?.textContent).toContain("Backed up");
+    expect(web?.textContent).toContain("passed 4d ago");
+    expect(web?.textContent).not.toContain("passed passed");
+    expect(web?.querySelector('[role="img"][aria-label="VM"]')).toBeTruthy();
+    // The store's check and the schedule are on the subject's own tab, not on the report.
+    expect(screen.queryByRole("columnheader")).toBeNull();
+    expect(screen.queryByText("Not scheduled")).toBeNull();
+  });
+
+  it("opens on All, and says so on Needs you, when nothing needs the operator", async () => {
+    const calm = {
+      ...backupState,
+      subjects: backupSubjects.filter((s) => s.flags.length === 0),
+    };
+    renderPage(calm);
+    expect(subjectKeys()).toEqual(["vm:9001"]);
+    expect(screen.getByTestId("report-sentence").textContent).toContain("Nothing needs you.");
+    await userEvent.click(screen.getByRole("tab", { name: /Needs you/ }));
+    expect(
+      screen.getByText("Nothing needs you.", { selector: "p:not([data-testid])" }),
+    ).toBeTruthy();
+  });
+
+  it("opens on All through ?tab=all", () => {
+    renderPage(backupState, "/estate/reports/backups?tab=all");
+    expect(subjectKeys().length).toBe(backupSubjects.length);
+  });
+
+  const declaredService = () => ({
+    ...backupSubjects[0],
+    subject: {
+      ...(backupSubjects[0]?.subject as object),
+      key: "service:db",
+      kind: "service",
+      name: "db",
+      origin: "declared",
+    },
+  });
+
+  it("links a service the catalog has to its own Backups tab", () => {
+    renderPage({ ...backupState, subjects: [declaredService()] }, undefined, {
+      "service:db": "db",
+    });
+    expect(document.querySelector('[data-subject="service:db"]')?.getAttribute("href")).toBe(
+      "/estate/services/db/backups",
     );
-    expect(screen.queryByRole("columnheader", { name: "Schedule" })).toBeNull();
-    expect(screen.getByTestId("schedules-unknown").textContent).toContain("not known");
+  });
+
+  it("links a declared service the catalog lacks to the report's subject page", () => {
+    renderPage({ ...backupState, subjects: [declaredService()] });
+    expect(document.querySelector('[data-subject="service:db"]')?.getAttribute("href")).toBe(
+      "/estate/reports/backups/service%3Adb",
+    );
+  });
+
+  it("links a subject without an entity page to the report's subject page", async () => {
+    const orphan = {
+      ...backupSubjects[0],
+      subject: { ...(backupSubjects[0]?.subject as object), key: "vm:7", origin: "orphaned" },
+    };
+    renderPage({ ...backupState, subjects: [orphan] });
+    expect(document.querySelector('[data-subject="vm:7"]')?.getAttribute("href")).toBe(
+      "/estate/reports/backups/vm%3A7",
+    );
   });
 
   it("replaces the state on a valid change event and ignores a malformed one", async () => {
-    vi.stubGlobal("EventSource", FakeEventSource);
-    render(
-      <MemoryRouter>
-        <BackupsPage loaderData={backupState} />
-      </MemoryRouter>,
-    );
+    renderPage();
     const change = FakeEventSource.last?.listeners.get("change");
     change?.({ data: "not json" } as MessageEvent<string>);
-    expect(screen.getAllByRole("row").length).toBe(backupSubjects.length + 1);
+    expect(subjectKeys().length).toBe(2);
     change?.({ data: JSON.stringify({ ...backupState, subjects: [] }) } as MessageEvent<string>);
     await waitFor(() => expect(screen.getByText(/No backup subjects yet/)).toBeTruthy());
   });
