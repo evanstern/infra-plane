@@ -23,13 +23,20 @@ test.describe("models", () => {
 
     await expect(page.getByRole("heading", { name: "Models", level: 2 })).toBeVisible();
 
-    const providers = page.getByRole("table", { name: "Model providers", exact: true });
+    const providers = page.getByRole("list", { name: "Model providers", exact: true });
     const local = providers.locator("[data-slot=model-provider][data-provider=local-fake]");
-    const cloud = providers.locator("[data-slot=model-provider][data-provider=cloud-fake]");
-    await expect(local).toContainText("On the local network");
-    await expect(cloud).toContainText("Off the local network");
+    // Where a provider is (local or not) is in its Edit, not on its row.
+    for (const [name, where] of [
+      ["local-fake", "On the local network"],
+      ["cloud-fake", "Off the local network"],
+    ] as const) {
+      await providers.getByRole("button", { name: `Edit ${name}` }).click();
+      await expect(page.getByRole("dialog")).toContainText(where);
+      await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
 
-    const roles = page.getByRole("table", { name: "Model roles", exact: true });
+    const roles = page.getByRole("list", { name: "Model roles", exact: true });
     await expect(roles.locator("[data-slot=model-role][data-role=draft]")).toBeVisible();
 
     // The off-LAN report is there (scripted providers never send anything, so it is not listed).

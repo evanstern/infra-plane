@@ -126,9 +126,9 @@ test.describe("authorization", () => {
     expect(tools).not.toContain("plan_change");
     expect(tools).not.toContain("apply_change");
     expect(tools.length).toBeGreaterThan(0);
-    await page
-      .getByRole("row", { name: new RegExp(name) })
-      .getByRole("button", { name: "Revoke" })
-      .click();
+    // Revoke is in the key's Edit, not on its row.
+    await page.getByRole("button", { name: `Edit ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: `Revoke ${name}` }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: name })).toContainText("Revoked");
   });
 });

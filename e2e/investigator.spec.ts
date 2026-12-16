@@ -97,11 +97,18 @@ test.describe("investigator", () => {
   }) => {
     await page.setViewportSize(WIDE);
     await signIn(page, "/settings?open=agent-runtimes");
-    const table = page.getByRole("table", { name: "Agent runtimes" });
-    await expect(table.getByRole("row", { name: /demo-agent/ })).toContainText("General");
-    await expect(table.getByRole("row", { name: /demo-investigator/ })).toContainText(
-      "Investigator",
-    );
+    const list = page.getByRole("list", { name: "Agent runtimes" });
+    // The role is in the runtime's Edit, not on its row.
+    for (const [name, role] of [
+      ["demo-agent", "General"],
+      ["demo-investigator", "Investigator"],
+    ] as const) {
+      await list.getByRole("button", { name: `Edit ${name}` }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.locator("[data-slot=runtime-role]")).toHaveText(role);
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await expect(dialog).toHaveCount(0);
+    }
     const role = page.locator("#agent-runtimes").getByLabel("Role", { exact: true });
     await expect(role.locator("option")).toHaveText(["General", "Investigator"]);
   });
