@@ -14,6 +14,10 @@ import {
   waitingIndex,
 } from "~/lib/runbooks";
 
+/** HH:MM in the viewer's time zone. */
+const clockTime = (iso: string): string =>
+  new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
 const band = "space-y-1 rounded-md border border-l-[3px] bg-bg-sunken px-4 py-3 text-sm";
 
 export function StartBlock({
@@ -113,7 +117,7 @@ function ApprovalNote({
   return (
     <div data-slot="approval-live" className="space-y-2">
       <p className="m-0">
-        You approved the {a.covers.length} commands at {formatTime(a.at)}. They run when their step
+        You approved the {a.covers.length} commands at {clockTime(a.at)}. They run when their step
         is reached.
       </p>
       {run.nextStep !== null ? (

@@ -98,6 +98,37 @@ a: 1
     hitWords: ["infra", "plane"],
   },
   {
+    id: "runbook-check-disk",
+    title: "Runbook: check a VM's disk and uptime",
+    locator: "runbooks/check-disk.md",
+    url: "https://example.internal/docs/runbooks/check-disk",
+    // An executable runbook with two host commands (spec 154): the start offers to approve both at
+    // once. Its hit words are the fence word only, like the snapshot runbook's.
+    content: `# Runbook: check a VM's disk and uptime
+
+Look at a VM's disk use and how long it has been up. Both steps run a shell command on the VM as its
+runbook account; the run can approve both at once, after showing them.
+
+\`\`\`infra-plane-params
+entity:
+  description: The VM to check, as vm:<id>
+\`\`\`
+
+## 1. Disk use
+
+\`\`\`infra-plane-sh host={{entity}} title="Check disk use" timeout=30
+df -h
+\`\`\`
+
+## 2. Uptime
+
+\`\`\`infra-plane-sh host={{entity}} title="Check uptime" timeout=30
+uptime
+\`\`\`
+`,
+    hitWords: ["infra", "plane"],
+  },
+  {
     id: "network",
     title: "Network layout",
     locator: "docs/network.md",
