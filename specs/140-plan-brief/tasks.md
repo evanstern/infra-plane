@@ -2,7 +2,7 @@
 
 ## Phase 1: Contract and helpers
 - [x] T001 Contract `planBriefSchema` + optional `brief` on `planSchema`; `PlanRecord.brief?`; `PlannedChange.brief` (SC1, SC3)
-- [ ] T002 `brief-words.ts` helpers with unit tests
+- [x] T002 `brief-words.ts` helpers with unit tests
 
 ## Phase 2: Families
 - [ ] T003 VM family, snapshot, backup, disk briefs
