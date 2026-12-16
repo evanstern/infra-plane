@@ -36,7 +36,9 @@ test.describe("unified timeline", () => {
     // approved, applied) open in place, oldest first, with a link to the plan.
     await page.goto("/timeline");
     await expect(page.getByRole("heading", { name: "Timeline", level: 1 })).toBeVisible();
-    const planRow = page.locator(`[data-slot=timeline-row][data-plan-id="${planId}"]`);
+    const planRow = page.locator(
+      `[data-slot=timeline-row][data-plan-id="${decodeURIComponent(planId)}"]`,
+    );
     await expect(planRow).toHaveCount(1);
     await expect(planRow).toContainText("applied, succeeded");
     await expect(planRow.locator("[data-slot=timeline-plan-event]")).toHaveCount(0);
@@ -59,7 +61,7 @@ test.describe("unified timeline", () => {
     // to the unfiltered list; Clear resets.
     await page.getByLabel("Entity").fill(VM_KEY);
     await page.getByLabel("Time window").selectOption("1h");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(page).toHaveURL(/entity=vm%3A9001|entity=vm:9001/);
     await expect(page).toHaveURL(/window=1h/);
     await expect(rows(page).first()).toBeVisible();
@@ -153,7 +155,9 @@ test.describe("unified timeline", () => {
     await page.goto("/timeline");
     await page.getByLabel("Search").fill(snap);
     await expect(page).toHaveURL(/q=e2e-find-/);
-    const mine = page.locator(`[data-slot=timeline-row][data-plan-id="${planId}"]`);
+    const mine = page.locator(
+      `[data-slot=timeline-row][data-plan-id="${decodeURIComponent(planId)}"]`,
+    );
     await expect(mine).toHaveCount(1);
     await expect(rows(page)).toHaveCount(1);
 
