@@ -1,8 +1,13 @@
 # Declutter build sweep — runbook (2026-12-16)
 
-**You (the session reading this) are the ORCHESTRATOR** of the build of the 26 declutter cards.
-One thread runs all four lanes: implementers are dispatched in parallel worktrees, and the PRs go
-out and merge one at a time.
+**You (the session reading this) are the ORCHESTRATOR of one lane** below, named in the message
+that started your thread. Lane A's orchestrator keeps this file.
+
+**Amended 2026-12-16 16:50Z (operator ask: run the lanes in parallel).** Each lane runs in its own
+thread and container, with its own push branch, so lanes build and open PRs at the same time. Lane
+A built TASK-166 (lane B) and TASK-185 (lane C) before the split and merges them. A card starts as
+soon as the cards it waits on are merged, not when its wave ends. Lane A tells lanes B and D when
+TASK-162 and TASK-177 merge, and lane C when TASK-185 merges.
 
 This runbook carries over the per-PR gates and container notes of the product build sweep
 (`docs/design/product-build-sweep-2026-12-11-runbook.md` and the wave 2 to 5 runbooks) that it
@@ -50,18 +55,20 @@ tab, and TASK-181 drops the link from the Automation head.
 
 ## Numbers
 
-- **Specs:** 140 to 169, taken in the order cards start. Main reaches 133.
+- **Specs:** main reaches 133. Lane A 140 to 149 (140 to 142 used by 159, 166, 185), lane B 150
+  to 155, lane C 156 to 162, lane D 163 to 166.
 - **ADRs:** ADR-0130 (TASK-162, Approve and run) and ADR-0131 (TASK-165, one approval for a run's
   commands). Both are drafted with this runbook for the operator to accept at sign-off, and each
   lands in its card's PR. A further ADR, if a spec needs one, takes 0132 to 0139.
 
 ## Branches and PRs
 
-- This thread may push only to `claude/project-thread-rj5xxw`. Each card is built on a local
-  branch `task-<n>-wip` in `.worktrees/task-<n>`, cut from `origin/main`, and is pushed to the
-  thread branch when its PR's turn comes. After a merge the thread branch restarts from main.
-- So one PR is open at a time, and the merges are serial. Cards are built in parallel ahead of
-  their PR, at most three implementers at once (the container has few cores).
+- Each lane thread may push only to its own `claude/project-thread-*` branch. Each card is built
+  on a local branch `task-<n>-wip` in `.worktrees/task-<n>`, cut from `origin/main`, and is pushed
+  to the thread branch when its PR's turn comes. After a merge the thread branch restarts from main.
+- So each lane has one PR open at a time. Merges are serial across lanes: merge main in, check
+  locally, merge on green; no green PR waits behind a red one. In one container at most two
+  implementers run at once (three hit the memory limit); use `--concurrency=2` for turbo.
 - Each PR: main merged in, `pnpm check` green locally, then push, open, and merge on four green
   checks (`check`, `e2e`, `secrets`, deny-list, plus `clock shift`).
 
