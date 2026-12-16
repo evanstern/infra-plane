@@ -102,7 +102,7 @@ test.describe
       const merged = await page.request.post(`${CONTROL}/pulls/${prNumber}/merge`);
       expect(merged.ok()).toBe(true);
 
-      await signIn(page, "/agents");
+      await signIn(page, "/agents#schedules");
       await page.getByRole("button", { name: "New schedule" }).click();
       const form = page.getByRole("form", { name: "New schedule" });
       await form.getByLabel("Title").fill(TITLE);
@@ -125,9 +125,9 @@ test.describe
       await page.getByRole("button", { name: "Plan apply", exact: true }).click();
       await expect(page).toHaveURL(/\/plans\//);
 
-      await page.getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
       await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-      await page.getByRole("button", { name: "Apply" }).click();
+      await page.getByRole("button", { name: "Run now", exact: true }).click();
       await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
       await expect.poll(async () => (await proposalOf(page))?.state).toBe("provisioned");

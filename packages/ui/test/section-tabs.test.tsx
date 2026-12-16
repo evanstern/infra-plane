@@ -1,83 +1,113 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+// Spec 151 T001: SectionTabs, a WAI-ARIA tablist of one page's sections.
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SectionTabs } from "../src/components/ds/section-tabs";
 
-const tabs = [
-  { id: "steps", label: "Steps", count: 3, content: <p>the steps</p> },
-  { id: "checks", label: "Checks", content: <p>the checks</p> },
-  { id: "history", label: "History", content: <p>the history</p> },
+afterEach(cleanup);
+
+const TABS = [
+  { id: "runs", label: "Runs", count: 2, content: <p>runs panel</p> },
+  { id: "schedules", label: "Schedules", content: <p>schedules panel</p> },
+  { id: "reports", label: "Reports", count: 0, content: <p>reports panel</p> },
 ];
 
-afterEach(() => {
-  window.history.replaceState(null, "", "/");
-});
+function Harness({ onChange }: { onChange?: (id: string) => void }) {
+  const [value, setValue] = useState("runs");
+  return (
+    <SectionTabs
+      tabs={TABS}
+      value={value}
+      label="Sections"
+      onValueChange={(id) => {
+        onChange?.(id);
+        setValue(id);
+      }}
+    />
+  );
+}
 
 describe("SectionTabs", () => {
-  it("selects the first tab, shows one panel and the count beside the label", () => {
-    render(<SectionTabs tabs={tabs} label="Plan detail" />);
-    expect(screen.getByRole("tab", { name: /^Steps/ }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tab", { name: "Steps 3" })).toBeTruthy();
-    expect(screen.getByRole("tabpanel").textContent).toBe("the steps");
-    expect(screen.queryByText("the checks")).toBeNull();
+  it("is a labelled tablist whose tabs control labelled panels", () => {
+    render(<Harness />);
+    const list = screen.getByRole("tablist", { name: "Sections" });
+    const tabs = screen.getAllByRole("tab");
+    expect(list).toBeTruthy();
+    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
+    const panel = screen.getByRole("tabpanel");
+    expect(panel.id).toBe(tabs[0]?.getAttribute("aria-controls"));
+    expect(panel.getAttribute("aria-labelledby")).toBe(tabs[0]?.id);
+    expect(screen.getByText("runs panel")).toBeTruthy();
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+    expect(
+      screen.getByText("schedules panel").closest("[role=tabpanel]")?.hasAttribute("hidden"),
+    ).toBe(true);
   });
 
-  it("moves with the arrow keys, Home and End, and keeps one tab in the tab order", async () => {
-    render(<SectionTabs tabs={tabs} label="Plan detail" />);
-    screen.getByRole("tab", { name: /^Steps/ }).focus();
+  it("keeps only the selected tab in the tab order", () => {
+    render(<Harness />);
+    expect(screen.getAllByRole("tab").map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it("shows a count only when it is above zero, with an accessible phrase", () => {
+    render(<Harness />);
+    expect(screen.getByRole("tab", { name: "Runs 2 need you" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Schedules" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Reports" })).toBeTruthy();
+  });
+
+  it("selects on click", async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Schedules" }));
+    expect(onChange).toHaveBeenCalledWith("schedules");
+    expect(screen.getByText("schedules panel")).toBeTruthy();
+  });
+
+  it("moves and selects with Left, Right, Home and End, wrapping at the ends", async () => {
+    render(<Harness />);
+    const tab = (n: string | RegExp) => screen.getByRole("tab", { name: n });
+    tab(/Runs/).focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Checks" }).getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Checks" }));
-    expect(screen.getByRole("tab", { name: "History" }).getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(tab("Schedules"));
+    expect(tab("Schedules").getAttribute("aria-selected")).toBe("true");
     await userEvent.keyboard("{End}");
-    expect(screen.getByRole("tabpanel").textContent).toBe("the history");
+    expect(document.activeElement).toBe(tab("Reports"));
     await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tabpanel").textContent).toBe("the steps");
+    expect(document.activeElement).toBe(tab(/Runs/));
     await userEvent.keyboard("{ArrowLeft}");
-    expect(screen.getByRole("tabpanel").textContent).toBe("the history");
+    expect(document.activeElement).toBe(tab("Reports"));
     await userEvent.keyboard("{Home}");
-    expect(screen.getByRole("tabpanel").textContent).toBe("the steps");
+    expect(document.activeElement).toBe(tab(/Runs/));
+    expect(tab(/Runs/).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("reports the choice and honours a controlled value", async () => {
-    const onValueChange = vi.fn();
-    render(
-      <SectionTabs tabs={tabs} label="Plan detail" value="checks" onValueChange={onValueChange} />,
+  it("is uncontrolled with defaultValue, defaulting to the first tab", async () => {
+    const { unmount } = render(<SectionTabs tabs={TABS} label="Sections" />);
+    expect(screen.getByRole("tab", { name: /Runs/ }).getAttribute("aria-selected")).toBe("true");
+    await userEvent.click(screen.getByRole("tab", { name: "Schedules" }));
+    expect(screen.getByRole("tab", { name: "Schedules" }).getAttribute("aria-selected")).toBe(
+      "true",
     );
-    expect(screen.getByRole("tabpanel").textContent).toBe("the checks");
-    await userEvent.click(screen.getByRole("tab", { name: "History" }));
-    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("history");
-    expect(screen.getByRole("tabpanel").textContent).toBe("the checks");
+    unmount();
+    render(<SectionTabs tabs={TABS} label="Sections" defaultValue="reports" />);
+    expect(screen.getByRole("tab", { name: "Reports" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  describe("with hashSync", () => {
-    it("opens the tab the URL hash names", () => {
-      window.history.replaceState(null, "", "/#history");
-      render(<SectionTabs tabs={tabs} label="Plan detail" hashSync />);
-      expect(screen.getByRole("tabpanel").textContent).toBe("the history");
-    });
-
-    it("ignores a hash that names no tab, and writes the choice to the hash", async () => {
-      window.history.replaceState(null, "", "/#nothing");
-      render(<SectionTabs tabs={tabs} label="Plan detail" hashSync />);
-      expect(screen.getByRole("tabpanel").textContent).toBe("the steps");
-      await userEvent.click(screen.getByRole("tab", { name: "Checks" }));
-      expect(window.location.hash).toBe("#checks");
-    });
-
-    it("follows a later hash change", async () => {
-      render(<SectionTabs tabs={tabs} label="Plan detail" hashSync />);
-      act(() => {
-        window.location.hash = "#checks";
-        window.dispatchEvent(new HashChangeEvent("hashchange"));
-      });
-      await waitFor(() => expect(screen.getByRole("tabpanel").textContent).toBe("the checks"));
-    });
-
-    it("leaves the hash alone without hashSync", async () => {
-      render(<SectionTabs tabs={tabs} label="Plan detail" />);
-      await userEvent.click(screen.getByRole("tab", { name: "Checks" }));
-      expect(window.location.hash).toBe("");
-    });
+  it("hashSync selects from the hash and on hashchange, and replaces the hash on choose", async () => {
+    window.history.replaceState(null, "", "#schedules");
+    render(<SectionTabs tabs={TABS} label="Sections" hashSync />);
+    expect(screen.getByRole("tab", { name: "Schedules" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    window.history.replaceState(null, "", "#reports");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await screen.findByRole("tab", { name: "Reports", selected: true });
+    const len = window.history.length;
+    await userEvent.click(screen.getByRole("tab", { name: /Runs/ }));
+    expect(window.location.hash).toBe("#runs");
+    expect(window.history.length).toBe(len);
+    window.history.replaceState(null, "", "#");
   });
 });

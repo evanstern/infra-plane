@@ -131,11 +131,11 @@ test.describe("storage health walk", () => {
     await expect(tree.getByRole("treeitem", { name: /^nas-b/ })).toBeVisible();
     await expect(tree.getByRole("treeitem", { name: /scratch/ })).toBeVisible();
 
-    await page.goto("/settings");
-    const instances = page.getByRole("table", { name: "Storage instances" });
-    await expect(instances.getByRole("row", { name: /nas-a/ })).toBeVisible();
-    await expect(instances.getByRole("row", { name: /nas-b/ })).toBeVisible();
-    await expect(page.getByRole("table", { name: "Mount probes" })).toBeVisible();
+    await page.goto("/settings?open=storage");
+    const instances = page.getByRole("list", { name: "Storage instances" });
+    await expect(instances.getByRole("listitem").filter({ hasText: "nas-a" })).toBeVisible();
+    await expect(instances.getByRole("listitem").filter({ hasText: "nas-b" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Mount probes" })).toBeVisible();
   });
 
   test("quickstart 3: the filling share shows the forecast chart and the Inbox says it will fill", async ({
@@ -194,10 +194,17 @@ test.describe("storage health walk", () => {
     await page.goto(MEDIA);
     await page.getByRole("button", { name: /^Remount \/mnt\/media/ }).click();
     await expect(page).toHaveURL(/\/plans\//);
+    await expect(
+      page.getByRole("heading", {
+        name: "Remount /mnt/media on web-01.example.internal",
+        level: 1,
+      }),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Exactly what will run" }).click();
     await expect(page.getByText("storage.remount").first()).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
 
     await page.goto(MEDIA);

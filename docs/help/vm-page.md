@@ -17,9 +17,12 @@ you" lists the VM's open [[inbox]] items and is absent when there are none. The 
 controls: "Console" and an "Actions" menu that holds "Start" or "Shut down", "Reboot", "Back up
 now", "Check this VM" and "Explain this VM".
 
-A VM page has tabs: Overview, Backups, Snapshots, Resources, Health, Changes, Logs, Console and
-Docs. A tab appears only when it has something to show, for example Logs only when a log store is
-set up.
+A VM page shows five tabs: Overview, Backups, Snapshots, Changes and Health. A **More** menu at the
+end of the row holds Resources, Logs and Docs; when you are on one of them the button reads
+"More: Logs" and is underlined. A tab appears only when it has something to show, for example Logs
+only when a log store is set up. A small dot on a tab (or on More) means something there needs
+attention. Every tab keeps its own address, so a link to the Logs tab opens Logs. On a narrow screen
+the tabs are one "Section" menu with the same tabs, More ones after a line.
 
 ## Start, shut down or reboot
 
@@ -42,8 +45,12 @@ clean-up" to propose deleting old ones.
 
 ## Backups and drills
 
-The Backups tab shows how fresh and how checked the VM's backups are, and has a "Drills" section.
-See [[run-a-restore-drill]] and [[backups-report]].
+The Backups tab opens with one sentence: whether the VM is backed up and how often, when the last
+backup was and how big, and when a restore was last proved. Beside it are "Run a restore drill" and
+"Back up now". Below is one list of backups, newest first; choose a backup to see where it is
+stored, its file name, the store's check and its restore proof. "Show older backups" reveals the
+rest. At the bottom, "What a drill checks", "The schedule" and "Record a restore you did by hand"
+open on a click. See [[run-a-restore-drill]] and [[backups-report]].
 
 ## Open a console
 

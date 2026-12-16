@@ -1,6 +1,7 @@
 // Spec 122 T006: Settings > Models over a fixed list, and the tools-off context bar text.
 import type { ModelList } from "@infra-plane/contracts";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toolCountText } from "../app/components/assistant/context-bar";
 import { JudgeCheckPanel, ModelsCard } from "../app/components/settings/models-section";
@@ -90,6 +91,35 @@ describe("Settings > Models", () => {
     expect(screen.getAllByText("Local only").length).toBeGreaterThan(0);
     expect(screen.getByText("Sends data off the local network")).toBeTruthy();
     expect(screen.getByText(/prompts and excerpts/)).toBeTruthy();
+  });
+
+  it("keeps a provider to a line; address, key and where are in Edit", async () => {
+    render(<ModelsCard list={list} csrf="t" onChanged={() => {}} />);
+    const row = within(
+      document.querySelector("[data-slot=model-provider][data-provider=cloud]") as HTMLElement,
+    );
+    expect(row.getByText("Not tested yet.")).toBeTruthy();
+    expect(row.queryByText("https://llm.example.com/v1")).toBeNull();
+    expect(row.queryByText("Off the local network")).toBeNull();
+    expect(row.queryByRole("button", { name: /Remove/ })).toBeNull();
+    await userEvent.click(row.getByRole("button", { name: "Edit cloud" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("https://llm.example.com/v1")).toBeTruthy();
+    expect(dialog.getByText("Off the local network")).toBeTruthy();
+    expect(dialog.getByText("no key")).toBeTruthy();
+  });
+
+  it("shows a role as the model on its provider; the choice is in Edit", async () => {
+    render(<ModelsCard list={list} csrf="t" onChanged={() => {}} />);
+    const row = within(
+      document.querySelector("[data-slot=model-role][data-role=answer]") as HTMLElement,
+    );
+    expect(row.getByText("m1 on lan.")).toBeTruthy();
+    expect(row.queryByLabelText("answer provider")).toBeNull();
+    await userEvent.click(row.getByRole("button", { name: "Edit answer role" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByLabelText("answer provider")).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Save role" })).toBeTruthy();
   });
 
   it("warns when the judge is below the bar", () => {

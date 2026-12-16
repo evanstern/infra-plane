@@ -142,12 +142,13 @@ for (const theme of ["light", "dark"] as const) {
 
       // Step 10: an agent asks over MCP; the audit log records qa.ask for the agent key.
       await page.goto("/agent-keys");
+      const keys = page.locator("#agent-keys");
       const keyName = `e2e-qa-${theme}-${Date.now()}`;
-      await page.getByLabel("Name", { exact: true }).fill(keyName);
-      await page.getByLabel("Tier", { exact: true }).selectOption("reversible");
+      await keys.getByLabel("Name", { exact: true }).fill(keyName);
+      await keys.getByLabel("Tier", { exact: true }).selectOption("reversible");
       await page.getByRole("button", { name: "Create key" }).click();
       await expect(page.getByText(`Key created: ${keyName}`)).toBeVisible();
-      const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+      const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
       const { stdout } = await run(
         "node",
         [

@@ -61,7 +61,7 @@ describe("PlanCard with a brief", () => {
   it("selects Steps and lists the tabs in order, hiding History when there is none", () => {
     render_(plan);
     const names = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(names).toEqual(["Steps1", "Checks", "Exactly what will run", "What it touches"]);
+    expect(names).toEqual(["Steps", "Checks", "Exactly what will run", "What it touches"]);
     expect(screen.getByRole("tab", { name: /^Steps/ }).getAttribute("aria-selected")).toBe("true");
   });
 
@@ -165,14 +165,39 @@ describe("Checks and warnings", () => {
     warnings: [{ code: "backup.too-big", message: "The backup is estimated at 250.0 GB." }],
   };
 
-  it("counts the warnings on the tab and offers a way to them beside the blocked Approve", async () => {
+  it("counts the warnings the operator still has to accept on the tab, and offers a way to them beside the blocked Approve", async () => {
     render_(warned, { onApprove: vi.fn() });
-    expect(screen.getByRole("tab", { name: "Checks 1" })).toBeTruthy();
+    const checks = screen.getByRole("tab", { name: /^Checks/ });
+    expect(checks.querySelector("[data-slot=section-tab-count]")?.textContent).toBe("1");
     expect((screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     await userEvent.click(screen.getByRole("button", { name: "Open Checks" }));
     expect(screen.getByRole("checkbox")).toBeTruthy();
+  });
+});
+
+describe("tab counts mean something needs the operator", () => {
+  it("never counts the steps on the Steps tab", () => {
+    render_({ ...planBackup, brief });
+    const steps = screen.getByRole("tab", { name: /^Steps/ });
+    expect(steps.querySelector("[data-slot=section-tab-count]")).toBeNull();
+  });
+
+  it("drops the Checks count once the operator accepts the warning", async () => {
+    render_(
+      {
+        ...planBackup,
+        brief,
+        warnings: [{ code: "backup.too-big", message: "The backup is estimated at 250.0 GB." }],
+      } as PlanDetailView,
+      { onApprove: vi.fn() },
+    );
+    const checks = screen.getByRole("tab", { name: /^Checks/ });
+    expect(checks.querySelector("[data-slot=section-tab-count]")?.textContent).toBe("1");
+    await openTab(/^Checks/);
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(checks.querySelector("[data-slot=section-tab-count]")).toBeNull();
   });
 });
 
