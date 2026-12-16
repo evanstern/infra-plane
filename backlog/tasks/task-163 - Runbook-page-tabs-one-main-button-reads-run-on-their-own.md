@@ -1,9 +1,11 @@
 ---
 id: TASK-163
 title: 'Runbook page: tabs, one main button, reads run on their own'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T05:06:41Z'
+updated_date: '2026-12-16T16:55:24Z'
 labels:
   - declutter
 dependencies: []
@@ -21,3 +23,9 @@ Rebuild the runbook page to the round 2 mock-up: tabs (Steps, About this runbook
 - [ ] #1 The runbook page matches the round 2 mock-up
 - [ ] #2 Starting a run while one is open asks to continue the open run first
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/152-runbook-page-tabs (spec, plan, tasks). Lane B of the declutter build sweep. Built by sonnet-implementer in .worktrees/task-163, one PR.
+<!-- SECTION:PLAN:END -->
