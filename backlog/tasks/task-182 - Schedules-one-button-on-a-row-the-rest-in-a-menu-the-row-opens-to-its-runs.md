@@ -1,9 +1,11 @@
 ---
 id: TASK-182
 title: 'Schedules: one button on a row, the rest in a menu, the row opens to its runs'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T05:44:41Z'
+updated_date: '2026-12-16T16:55:23Z'
 labels:
   - declutter
 dependencies: []
@@ -21,3 +23,9 @@ A schedule row is one line (title, cadence, next run, last result) that opens in
 - [ ] #1 A schedule row shows one button and a menu with the other actions
 - [ ] #2 The row opens in place to its last runs
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/150-schedule-row-menu (spec, plan, tasks). Lane B of the declutter build sweep. Built by sonnet-implementer in .worktrees/task-182, one PR.
+<!-- SECTION:PLAN:END -->
