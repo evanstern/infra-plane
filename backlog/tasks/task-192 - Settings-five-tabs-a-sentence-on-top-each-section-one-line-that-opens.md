@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:21:20Z'
-updated_date: '2026-12-16T18:11:50Z'
+updated_date: '2026-12-16T19:54:05Z'
 labels:
   - declutter
 dependencies: []
@@ -44,6 +44,8 @@ Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 
 Second e2e fix (judge check lives in Answer quality):
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+2026-12-16 19:53Z Evan confirmed by decision card: Logs and Storage stay under Sources (spec 163 D1).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
