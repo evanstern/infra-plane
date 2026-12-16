@@ -15,7 +15,7 @@ you check them and adjust them.
 
 ## Steps
 
-1. Open [[settings]] and find "Models".
+1. Open [[settings]], choose the Assistant tab and open "Models".
 2. Under "Providers", choose "Add provider" to name a server you host, such as one running Ollama,
    and give its address. Name a key by its environment variable, never the key itself. Choose
    "Save provider".
