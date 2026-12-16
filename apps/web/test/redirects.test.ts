@@ -63,3 +63,14 @@ describe("redirects", () => {
     }
   });
 });
+
+describe("agent keys redirect (spec 163 D7)", () => {
+  it("sends /agent-keys to the Agent keys section of Settings with a 302", async () => {
+    const { loader } = await import("../app/routes/agent-keys");
+    const res = (loader as unknown as () => Response)();
+    expect({ status: res.status, location: res.headers.get("Location") }).toEqual({
+      status: 302,
+      location: "/settings?open=agent-keys",
+    });
+  });
+});

@@ -23,7 +23,7 @@ test.describe("host hygiene", () => {
     test.setTimeout(180_000);
 
     // Collection: add a schedule for Collect host hygiene on Automation and run it now.
-    await signIn(page, "/agents");
+    await signIn(page, "/agents#schedules");
     await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "New schedule" }).click();
     const form = page.getByRole("form", { name: "New schedule" });
@@ -63,10 +63,11 @@ test.describe("host hygiene", () => {
     await expect(keys.getByRole("row")).not.toHaveCount(1);
 
     // Clean up the schedule.
-    await page.goto("/agents");
+    await page.goto("/agents#schedules");
     await rowOf(page)
-      .getByRole("button", { name: /^Delete/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
     await expect(rowOf(page)).toHaveCount(0);
   });

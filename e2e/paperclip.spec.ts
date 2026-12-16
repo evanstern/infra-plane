@@ -31,7 +31,8 @@ test.describe("agent runs on Paperclip", () => {
     test.skip(!(await onPaperclipStack(page)), "the stack's runtime is not Paperclip");
     await expect(page.getByRole("heading", { name: "demo-web", level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "Check this VM" }).click();
+    await page.getByRole("button", { name: "Actions for demo-web" }).click();
+    await page.getByRole("menuitem", { name: /Check this VM/ }).click();
     await page.waitForURL(/\/agents\/runs\/[^/]+$/);
     await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
 
@@ -55,8 +56,8 @@ test.describe("agent runs on Paperclip", () => {
       .getByRole("navigation", { name: "Main", exact: true })
       .getByRole("link", { name: /^Automation/ })
       .click();
-    const table = page.getByRole("table", { name: "Runs", exact: true });
-    const row = table.getByRole("row").nth(1);
+    const list = page.getByRole("list", { name: "Runs", exact: true });
+    const row = list.getByRole("listitem").first();
     await expect(row).toContainText("Check VM demo-web");
     await expect(row.locator("[data-slot=status-badge]")).toHaveText("completed");
   });
@@ -65,15 +66,18 @@ test.describe("agent runs on Paperclip", () => {
     page,
   }) => {
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=agent-runtimes");
     test.skip(!(await onPaperclipStack(page)), "the stack's runtime is not Paperclip");
-    const table = page.getByRole("table", { name: "Agent runtimes" });
-    const row = table.getByRole("row", { name: /paperclip/ });
-    await expect(row).toContainText("polls events, cancel, resume");
+    const list = page.getByRole("list", { name: "Agent runtimes" });
+    const row = list.getByRole("listitem").filter({ hasText: "paperclip" });
     await row.getByRole("button", { name: "Check paperclip" }).click();
     await expect(page.getByLabel("Check result for paperclip")).toHaveText("Reachable");
+    // The capabilities and the key's variable name are in the runtime's Edit.
+    await row.getByRole("button", { name: "Edit paperclip" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("polls events, cancel, resume");
     // The key's value is never on the page; only the name of its variable.
-    await expect(row).toContainText("IP_PAPERCLIP_API_KEY");
+    await expect(dialog).toContainText("IP_PAPERCLIP_API_KEY");
     await expect(page.locator("body")).not.toContainText("demo-only-paperclip-key");
   });
 });

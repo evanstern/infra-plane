@@ -65,7 +65,8 @@ test("Run reboot lands on the prompt and sends nothing but reads", async ({ page
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/estate\/vms\/9001\?run=reboot$/);
   await expect(page.getByText("Plan a reboot of demo-web?")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reboot demo-web" })).toBeFocused();
+  // The action sits in the head's Actions menu (spec 142), so the menu's button takes the focus.
+  await expect(page.getByRole("button", { name: "Actions for demo-web" })).toBeFocused();
   expect(writes).toEqual([]);
 });
 
@@ -99,15 +100,15 @@ test("typing digest lists the Weekly digest and opens the latest one (spec 100)"
   page,
 }) => {
   test.setTimeout(120_000);
-  await signIn(page, "/agents");
+  await signIn(page, "/agents#reports");
   // The demo may have no digest yet: write one so there is a latest to open.
-  const table = page.getByRole("table", { name: "Reports", exact: true });
-  if ((await table.count()) === 0) {
+  const list = page.getByRole("list", { name: "Reports", exact: true });
+  if ((await list.count()) === 0) {
     await page.getByRole("button", { name: "Write now" }).click();
     await page.waitForURL(/\/agents\/reports\/[^/]+$/);
-    await page.goto("/agents");
+    await page.goto("/agents#reports");
   }
-  const latest = await table
+  const latest = await list
     .getByRole("link", { name: "Weekly digest" })
     .first()
     .getAttribute("href");

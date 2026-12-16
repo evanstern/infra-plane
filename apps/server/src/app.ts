@@ -392,6 +392,7 @@ export const buildDomainServices = (
     backupSkip,
     audit: deps.audit,
     clock: deps.clock,
+    timeZone: deps.config.timeZone,
     ...(deps.authz ? { authz: deps.authz } : {}),
     adapter: deps.config.hypervisor.kind,
     ...(deployWiring ? { stack: deployWiring.stack } : {}),

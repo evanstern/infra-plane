@@ -80,7 +80,9 @@ describe("VM layout and tabs", () => {
       "/estate/vms/9001/snapshots",
     ]);
     expect(screen.getByRole("heading", { name: "State" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Shut down/ })).toBeTruthy();
+    // Spec 142: the head has Console's place and an Actions menu, not a row of buttons.
+    expect(screen.getByRole("button", { name: "Actions for vm-example-01" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Shut down/ })).toBeNull();
   });
 
   it("hides the Backups tab for a VM that is not a backup subject", async () => {
@@ -111,7 +113,7 @@ describe("VM layout and tabs", () => {
     expect(screen.getByRole("button", { name: "Take snapshot" })).toBeTruthy();
   });
 
-  it("shows the backup proof form on the Backups tab, without a second page heading", async () => {
+  it("shows the backup sentence and the record-by-hand form on the Backups tab, without a second page heading", async () => {
     const detail = {
       subject: backupSubjects[2]?.subject,
       state: backupSubjects[2],
@@ -121,7 +123,10 @@ describe("VM layout and tabs", () => {
     renderAt("/estate/vms/9001/backups", ["overview", "backups", "snapshots"], {
       backups: { key: "vm:9001", detail, canBackUp: false, missing: false },
     });
-    await screen.findByRole("heading", { name: "Record restore proof" });
+    await screen.findByText("Record a restore you did by hand");
+    expect(document.querySelector("[data-slot=backup-brief]")?.textContent).toContain(
+      "The last backup is from",
+    );
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 

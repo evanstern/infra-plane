@@ -44,10 +44,15 @@ const list = (entries: BackupSkipView[], readOnly = false): BackupSkipList => ({
 });
 
 describe("Settings, skipped disks", () => {
-  it("shows the entry with its source, state and command, and no device path", async () => {
+  it("shows a row as the disk and its reason, with the rest in Edit and no device path", async () => {
     getBackupSkip.mockResolvedValue(list([entry({})]));
     render(<BackupSkipSection csrf="c" />);
     expect(await screen.findByText("scratch disk")).toBeTruthy();
+    expect(screen.getByText("VM 9001 scsi1")).toBeTruthy();
+    expect(screen.queryByText(/not marked in Proxmox/)).toBeNull();
+    expect(document.querySelector("[data-slot=skip-command]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Edit 9001 scsi1" }));
     expect(screen.getByText("file")).toBeTruthy();
     expect(screen.getByText(/not marked in Proxmox/)).toBeTruthy();
     expect(document.querySelector("[data-slot=skip-command]")?.textContent).toContain("backup=0");
@@ -59,6 +64,7 @@ describe("Settings, skipped disks", () => {
       list([entry({ id: "9001:scsi7", disk: "scsi7", state: "not-found", command: null })]),
     );
     render(<BackupSkipSection csrf="c" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit 9001 scsi7" }));
     expect(await screen.findByText(/not found/)).toBeTruthy();
     expect(document.querySelector("[data-slot=skip-command]")).toBeNull();
   });
@@ -69,6 +75,10 @@ describe("Settings, skipped disks", () => {
     expect(await screen.findByText(/read-only here/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add skipped disk" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Details 9001 scsi1" }));
+    expect(screen.getByText(/not marked in Proxmox/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("disables a file entry and removes an app entry, sending the version", async () => {
@@ -90,10 +100,12 @@ describe("Settings, skipped disks", () => {
     putBackupSkip.mockResolvedValue({});
     removeBackupSkip.mockResolvedValue({});
     render(<BackupSkipSection csrf="c" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit 9001 scsi1" }));
     await userEvent.click(await screen.findByRole("button", { name: "Disable" }));
     await waitFor(() =>
       expect(putBackupSkip).toHaveBeenCalledWith(9001, "scsi1", { disabled: true }, null, "c"),
     );
+    await userEvent.click(await screen.findByRole("button", { name: "Edit 9002 scsi2" }));
     await userEvent.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() => expect(removeBackupSkip).toHaveBeenCalledWith(9002, "scsi2", 3, "c"));
   });

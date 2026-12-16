@@ -4,7 +4,8 @@ import { type RunEntity, runItemsFor, runPrompt } from "~/lib/commands";
 
 /**
  * What a page shows for `?run=<id>` (spec 035 D2): a one-line prompt ("Plan a reboot of demo-web?")
- * and focus on the page's own control marked `data-run="<id>"`. Nothing is posted here: the plan is
+ * and focus on the page's own control marked `data-run="<id>"`, or on the Actions menu when the
+ * action sits inside it (`data-run-menu`). Nothing is posted here: the plan is
  * made only by that control's normal click. A command the entity does not offer now says so.
  */
 export function RunRequest({ entity, ids }: { entity: RunEntity; ids: readonly string[] }) {
@@ -16,7 +17,10 @@ export function RunRequest({ entity, ids }: { entity: RunEntity; ids: readonly s
 
   useEffect(() => {
     if (!wanted || !usable) return;
-    const target = document.querySelector<HTMLElement>(`[data-run="${wanted}"]`);
+    // An action inside an Actions menu is not on the page until the menu opens: focus the menu.
+    const target =
+      document.querySelector<HTMLElement>(`[data-run="${wanted}"]`) ??
+      document.querySelector<HTMLElement>("[data-run-menu]");
     target?.focus();
   }, [wanted, usable]);
 

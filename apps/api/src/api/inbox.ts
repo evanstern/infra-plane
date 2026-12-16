@@ -1,7 +1,9 @@
 // The Inbox (spec 034 D5). Operator session only; mounted under /api, so every POST also passes
 // the CSRF check. Every call writes one audit entry through `audited`.
 //
-// GET  /api/inbox                   → 200 inboxListSchema          (inbox.list)
+// GET  /api/inbox[?entity=<kind>:<id>] → 200 inboxListSchema       (inbox.list)
+//      With `entity`, only the shown items about that entity (spec 142, "Needs you"); hidden
+//      items are left out and the counts follow.
 // GET  /api/inbox/quiet             → 200 inboxQuietSchema         (inbox.quiet)
 // GET  /api/inbox/:item             → 200 inboxItemResponseSchema  (inbox.item)
 // POST /api/inbox/:item/snooze      { reason, until } → 200 inboxItemResponseSchema (inbox.snooze)
@@ -19,6 +21,7 @@ import {
 } from "@infra-plane/contracts";
 import {
   filterInboxList,
+  filterInboxListToEntity,
   GateError,
   inboxEntityKey,
   inboxItemDetailJson,
@@ -37,13 +40,16 @@ const itemOf = (c: { req: { param(name: string): string | undefined } }): string
 export const inboxRoutes = (): Hono<ApiEnv> => {
   const r = new Hono<ApiEnv>();
 
-  r.get("/", (c) =>
-    audited(c, "inbox.list", {}, async () =>
-      c.json(
-        await filterInboxList(inboxListJson(await c.get("services").inbox.list()), allowOf(c)),
-      ),
-    ),
-  );
+  r.get("/", (c) => {
+    const entity = c.req.query("entity");
+    return audited(c, "inbox.list", entity ? { args: { entity } } : {}, async () => {
+      const list = await filterInboxList(
+        inboxListJson(await c.get("services").inbox.list()),
+        allowOf(c),
+      );
+      return c.json(entity ? filterInboxListToEntity(list, entity) : list);
+    });
+  });
 
   // Declared before `/:item`.
   r.get("/quiet", (c) =>

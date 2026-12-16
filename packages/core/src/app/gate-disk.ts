@@ -136,6 +136,20 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
         steps: [newStep(0, DISK_GROW_ACTION, { disk, newSizeGiB: size })],
         fingerprint: captureFingerprint(vm, counter, null),
         destructive: false,
+        brief: {
+          title: `Grow disk ${disk} of ${vm.name}`,
+          sentence: `Grows the virtual disk ${disk} of ${vm.name} from ${current.sizeGiB} GiB to ${size} GiB.`,
+          facts: [
+            { label: "VM", value: vm.name, detail: `VM ${vm.ref.vmid}` },
+            { label: "Disk", value: disk },
+            { label: "Size", value: `${current.sizeGiB} GiB to ${size} GiB` },
+            {
+              label: "Not done for you",
+              value: "The partition and the filesystem inside the guest are not resized",
+            },
+            { label: "Cannot be undone", value: "A disk cannot be shrunk again" },
+          ],
+        },
         expectedResult:
           `Disk ${disk} of VM ${vm.name} (${vm.ref.vmid}) grows from ${current.sizeGiB} GiB to ${size} GiB. ` +
           "Only the virtual disk grows: the partition table and the guest filesystem are not resized, " +

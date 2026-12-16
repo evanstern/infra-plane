@@ -6,6 +6,7 @@
 // backup-token (no rule), and two shop references the manager does not hold (unmanaged), one of
 // them with a value written in a compose file. No value exists anywhere in the demo to show.
 import { expect, type Page, test } from "@playwright/test";
+import { clickMoreTab } from "./entity-more";
 
 const HOST = "docker-example-01";
 const stackPath = (host: string, stack: string) =>
@@ -59,10 +60,7 @@ test.describe("secret inventory walk", () => {
   }) => {
     test.setTimeout(90_000);
     await signIn(page, stackPath(HOST, "shop"));
-    await page
-      .getByRole("navigation", { name: "Tabs", exact: true })
-      .getByRole("link", { name: "Secrets", exact: true })
-      .click();
+    await clickMoreTab(page, "Secrets");
     await expect(page).toHaveURL(/\/secrets$/);
     const table = page.getByRole("table", { name: "Secrets", exact: true });
     await expect(table.getByRole("row", { name: /db-password/ })).toContainText("overdue");
