@@ -119,18 +119,19 @@ describe("plan.pending", () => {
 });
 
 describe("plan.approved-not-run", () => {
-  const approved = (id: string, over: Partial<PlanRecord> = {}) =>
+  const approved = (id: string, over: Partial<PlanRecord> = {}): PlanRecord =>
     pendingPlan(id, {
       status: "approved",
       updatedAt: ago(HOUR).toISOString(),
-      brief: { title: "Restore drill: web-01" } as PlanRecord["brief"],
       ...over,
     });
+  const briefed = (id: string): PlanRecord =>
+    approved(id, { brief: { title: "Restore drill: web-01" } as NonNullable<PlanRecord["brief"]> });
   const items = async (plans: PlanRecord[]) =>
     ofKind(await collect(ctxOf({ approvedPlans: plans })), "plan.approved-not-run");
 
   it("is Cannot wait, titled from the brief, and runs from the plan page", async () => {
-    const [item] = await items([approved("urn:infra-plane:plan:p1")]);
+    const [item] = await items([briefed("urn:infra-plane:plan:p1")]);
     expect(item?.id).toBe("plan.approved-not-run:urn:infra-plane:plan:p1");
     expect(item?.group).toBe("cannot-wait");
     expect(item?.pill).toEqual({ family: "Plan", state: "approved" });
@@ -144,7 +145,7 @@ describe("plan.approved-not-run", () => {
   });
 
   it("falls back to the action and target when the plan has no brief", async () => {
-    const [item] = await items([approved("p1", { brief: undefined })]);
+    const [item] = await items([approved("p1")]);
     expect(item?.title).toBe("Approved, not run: vm.backup on web-01");
   });
 

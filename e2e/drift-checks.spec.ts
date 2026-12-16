@@ -188,7 +188,7 @@ test.describe
       await pendingStackPlans(page).click();
       await page
         .getByRole("article", { name: /stack\.deploy on shop/ })
-        .getByRole("link", { name: "Review and approve" })
+        .getByRole("link", { name: /^Open the plan/ })
         .click();
       await page.waitForURL(/\/plans\/[^/]+$/);
       await expect(
@@ -206,7 +206,7 @@ test.describe
       await pendingStackPlans(page).click();
       await page
         .getByRole("article", { name: /stack\.deploy on shop/ })
-        .getByRole("link", { name: "Review and approve" })
+        .getByRole("link", { name: /^Open the plan/ })
         .click();
       await page.waitForURL(/\/plans\/[^/]+$/);
       await approveAndApply(page);
