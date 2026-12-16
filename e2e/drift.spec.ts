@@ -21,31 +21,22 @@ test.describe("desired vs actual walk", () => {
     test.setTimeout(90_000);
     await signIn(page, "/estate/reports/drift");
     await expect(page.getByRole("heading", { name: "Drift", exact: true, level: 1 })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Sources", exact: true })).toContainText(
-      "demo-repo",
-    );
-    const table = page.getByRole("table", { name: "Stacks", exact: true });
+    // The sources line is folded to one line; open it to see each source.
+    const sources = page.getByTestId("drift-sources");
+    await sources.getByText(/from \d+ sources?/).click();
+    await expect(sources).toContainText("demo-repo");
+    // The report opens on Needs you: each drifted stack is a row that says what differs.
+    const rowOf = (stack: string) =>
+      page.locator(`[data-slot="report-row"][data-subject="${HOST}/${stack}"]`);
     for (const stack of ["proxy", "shop", "metrics"]) {
-      const row = table.getByRole("row", { name: new RegExp(`^.*${stack}`) }).first();
-      // A stack a scheduled check found drifted in config too (spec 073) shows a second pill in its
-      // Config column, so the first drifted pill of the row is the one under test.
-      await expect(
-        row.locator('[data-family="Drift"][data-state="drifted"]').first(),
-      ).toBeVisible();
+      await expect(rowOf(stack)).toBeVisible();
     }
     // The undeclared stack has no declaration at all.
-    await expect(
-      table
-        .getByRole("row", { name: /metrics/ })
-        .locator('[data-family="Drift"][data-state="missing"]'),
-    ).toBeVisible();
+    await expect(rowOf("metrics")).toContainText("declared nowhere");
 
-    // A row expands to its findings.
-    await table.getByRole("button", { name: "Show findings for proxy", exact: true }).click();
-    const findings = page.getByRole("list", { name: "Findings for proxy", exact: true });
-    await expect(findings).toContainText("image-differs");
-    await expect(findings).toContainText("registry.example.internal/mirror/caddy:2.7");
-    await expect(findings).toContainText("registry.example.internal/mirror/caddy:2");
+    // The proxy's row names the two images in words.
+    await expect(rowOf("proxy")).toContainText("registry.example.internal/mirror/caddy:2.7");
+    await expect(rowOf("proxy")).toContainText("registry.example.internal/mirror/caddy:2");
   });
 
   test("quickstart 2: the stack's Changes tab shows declared vs running, per unit", async ({

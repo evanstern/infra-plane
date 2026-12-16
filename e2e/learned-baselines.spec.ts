@@ -51,14 +51,18 @@ test.describe("learned baselines walk", () => {
     expect(drop.status()).toBe(204);
     try {
       await signIn(page, "/estate/reports/health");
-      const checks = page.getByRole("region", { name: "Checks", exact: true });
-      const row = checks.getByRole("row", { name: new RegExp(`${DETECTOR} detectors`) });
+      // The detector is a row on Needs you that says it is down; its baseline is on the Health
+      // tab of the VM the row opens (spec 159).
+      const row = page.locator('[data-slot="report-row"]', { hasText: DETECTOR });
       await expect(row).toBeVisible();
-      await expect(row.locator('[data-slot="status-badge"][data-family="Check"]')).toHaveAttribute(
-        "data-state",
-        "down",
-      );
-      await expect(checks.getByRole("region", { name: `Baseline of ${DETECTOR}` })).toBeVisible();
+      await expect(row).toContainText("Down for");
+      await row.click();
+      await expect(page).toHaveURL(/\/estate\/vms\/9002\/health$/);
+      await expect(
+        page.getByRole("region", { name: "Checks", exact: true }).getByRole("region", {
+          name: `Baseline of ${DETECTOR}`,
+        }),
+      ).toBeVisible();
 
       await signIn(page, "/inbox");
       await expect(item(page)).toBeVisible();

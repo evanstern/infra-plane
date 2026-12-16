@@ -5,5 +5,5 @@
 - [x] T003 Drift: same
 - [x] T004 Hygiene: same, SSH keys list under All
 - [x] T005 Expiry: same
-- [ ] T006 e2e walks, SPEC.md, coverage matrix untouched; screenshots at 1440 and 390, light and dark
+- [x] T006 e2e walks, SPEC.md, coverage matrix untouched; screenshots at 1440 and 390, light and dark
 - [ ] T007 `pnpm check` green

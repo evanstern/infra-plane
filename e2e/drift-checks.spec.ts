@@ -108,16 +108,19 @@ test.describe
         /^\/agents#schedule-/,
       );
 
-      // The shop's check mode found a difference at its first revision: a Config pill, and a diff.
-      const table = page.getByRole("table", { name: "Stacks", exact: true });
-      const shop = table.getByRole("row", { name: /shop/ }).first();
-      await expect(shop.getByRole("cell").last().locator('[data-state="drifted"]')).toBeVisible();
-      await table.getByRole("button", { name: "Show findings for shop", exact: true }).click();
-      await expect(
-        page.getByRole("group", { name: "Config check for shop", exact: true }),
-      ).toContainText("shop/web:4.2.0");
+      // The shop's check mode found a difference at its first revision: its Needs you row says so
+      // in words, and the diff is on the stack's Changes tab, one click away (spec 159).
+      const shop = page.locator('[data-slot="report-row"][data-subject$="/shop"]');
+      await expect(shop).toContainText("The config check found changes against the last deploy");
+      await shop.click();
+      await expect(page).toHaveURL(/\/changes$/);
+      await expect(page.getByRole("group", { name: "Config check", exact: true })).toContainText(
+        "shop/web:4.2.0",
+      );
 
-      // The Infrastructure section lists both workspaces, names only.
+      // The Infrastructure section (under All) lists both workspaces, names only.
+      await page.goBack();
+      await page.getByRole("tab", { name: /All/ }).click();
       const infra = page.getByRole("region", { name: "Infrastructure", exact: true });
       const workspaces = infra.getByRole("table", { name: "Workspaces", exact: true });
       await expect(workspaces.getByRole("row", { name: /compute/ })).toContainText(
@@ -229,11 +232,9 @@ test.describe
       await expect(config).toContainText("found no differences");
 
       await signIn(page, "/estate/reports/drift");
-      const row = page
-        .getByRole("table", { name: "Stacks", exact: true })
-        .getByRole("row", { name: /shop/ })
-        .first();
-      await expect(row.getByRole("cell").last().locator('[data-state="in-sync"]')).toBeVisible();
+      // The config check no longer finds differences: the shop's row stops saying so.
+      const row = page.locator('[data-slot="report-row"][data-subject$="/shop"]');
+      await expect(row).not.toContainText("The config check found changes");
 
       // Leave the demo as the walk found it: no schedule, no pending plan.
       expect(await pendingShopPlans(page)).toHaveLength(0);

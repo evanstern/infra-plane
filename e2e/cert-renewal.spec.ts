@@ -102,18 +102,22 @@ test.describe("renew a certificate through an approved plan", () => {
     await expect(page.getByText(/wiki\.example\.internal:443 expires in/)).toHaveCount(0);
     await expect(page.getByText(/wiki\.example\.internal:443 expired/)).toHaveCount(0);
     expect(await notAfterOf(page)).toBeGreaterThan(Date.now() + 80 * DAY);
-    await page.goto("/estate/reports/expiry");
-    const row = page.getByRole("table", { name: "Expiry items" }).locator(`[data-item="${ITEM}"]`);
-    await expect(row.locator('[data-family="Expiry"]')).toHaveAttribute("data-state", "valid");
-    await expect(row).toContainText(/(89|90) days/);
+    // A renewed certificate is no longer on Needs you; it is on All, ending about 90 days out.
+    await page.goto("/estate/reports/expiry?tab=all");
+    const row = page.locator(`[data-slot="report-row"][data-subject="${ITEM}"]`);
+    await expect(row).not.toHaveAttribute("data-flagged", "true");
+    await expect(row).toContainText(/Expires in (89|90) days/);
   });
 
   test("the report row has a Renew button only on the covered certificate", async ({ page }) => {
     await signIn(page, "/estate/reports/expiry");
-    const table = page.getByRole("table", { name: "Expiry items" });
-    await expect(table.getByRole("button", { name: /^Renew / })).toHaveCount(1);
+    // The button sits beside the row's link, in the same list item.
+    await page.getByRole("tab", { name: /All/ }).click();
+    await expect(page.getByRole("button", { name: /^Renew / })).toHaveCount(1);
     await expect(
-      table.locator(`[data-item="${ITEM}"]`).getByRole("button", { name: /^Renew / }),
+      page
+        .locator("li", { has: page.locator(`[data-subject="${ITEM}"]`) })
+        .getByRole("button", { name: /^Renew / }),
     ).toBeVisible();
   });
 
