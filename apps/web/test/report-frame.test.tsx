@@ -64,6 +64,27 @@ describe("ReportFrame", () => {
     expect(screen.getByTestId("where").textContent).toBe("?tab=needs");
   });
 
+  it("says its own words on the sources line when the report has no sources", () => {
+    render(
+      <MemoryRouter>
+        <ReportFrame
+          title="Things"
+          sentence="s"
+          readAt={null}
+          sources={[]}
+          nowMs={NOW}
+          needsCount={0}
+          allCount={0}
+          needs={null}
+          all={null}
+          emptyAll="No things."
+          noSourcesText="Newest collection 2m ago"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Newest collection 2m ago")).toBeTruthy();
+  });
+
   it("keeps the tab from the address", () => {
     frame({ entry: "/r?tab=all" });
     expect(screen.getByText("all rows")).toBeTruthy();

@@ -4,22 +4,31 @@ import { Link } from "react-router";
 import type { InboxItem } from "~/lib/api";
 import { inboxItemPath, sinceText } from "~/lib/inbox";
 import { NEEDS_YOU_MAX } from "~/lib/needs-you";
+import type { UpdateNeed } from "~/lib/stack-overview";
 
 /**
  * "Needs you" under an entity head (spec 142): the entity's open Inbox items, each one line, a
  * title and one fact (how long it has waited), linking into the Inbox item. It is absent when
- * there are none. More than the head lists are one link to the Inbox.
+ * there are none. More than the head lists are one link to the Inbox. `updates` are known image
+ * updates (spec 161), each one line linking to where the update is acted on; they follow the items.
+ * An update the Inbox already lists as an item (`image.update:<id>`) is that item's line, so it is
+ * not listed a second time.
  */
 export function NeedsYou({
   items,
+  updates: allUpdates = [],
   nowMs = Date.now(),
 }: {
   items: readonly InboxItem[];
+  updates?: readonly UpdateNeed[];
   nowMs?: number;
 }) {
-  if (items.length === 0) return null;
+  const listed = new Set(items.map((item) => item.id));
+  const updates = allUpdates.filter((u) => !listed.has(`image.update:${u.id}`));
+  if (items.length === 0 && updates.length === 0) return null;
   const shown = items.slice(0, NEEDS_YOU_MAX);
-  const more = items.length - shown.length;
+  const shownUpdates = updates.slice(0, Math.max(0, NEEDS_YOU_MAX - shown.length));
+  const more = items.length + updates.length - shown.length - shownUpdates.length;
   return (
     <section
       aria-labelledby="needs-you-heading"
@@ -41,6 +50,16 @@ export function NeedsYou({
               {item.title}
             </Link>
             <span className="text-xs text-muted-foreground">{sinceText(item, nowMs)}</span>
+          </li>
+        ))}
+        {shownUpdates.map((u) => (
+          <li key={u.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link
+              to={u.href}
+              className="font-medium text-[var(--fg-accent)] underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+            >
+              {u.title}
+            </Link>
           </li>
         ))}
       </ul>
