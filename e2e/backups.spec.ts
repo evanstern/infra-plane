@@ -96,13 +96,17 @@ test.describe("backup proof walk", () => {
     await openBackups(page);
     await subjectRow(page, "service:db").getByRole("link", { name: "db", exact: true }).click();
     await expect(page.getByRole("heading", { name: "db", level: 1 })).toBeVisible();
+    // The form is one click away, in the footer (spec 157).
+    await page.getByText("Record a restore you did by hand").click();
     const form = page.getByRole("form", { name: "Record restore proof" });
     await form.getByLabel("Restored to").fill("scratch-host");
     await form.getByLabel("What you checked").fill("Unpacked the archive and listed its files");
     await form.getByLabel("Passed").check();
     await form.getByRole("button", { name: "Record restore proof" }).click();
-    await expect(page.getByRole("heading", { name: "Restore proofs" })).toBeVisible();
-    await expect(page.getByLabel("Restore passed").first()).toBeVisible();
+    // The proof shows inside the backup it proved: the list marks that backup "restore proved".
+    await expect(page.locator("[data-slot=backup-item] [data-slot=proof-mark]").first()).toHaveText(
+      "restore proved",
+    );
 
     await openBackups(page);
     await expect(subjectRow(page, "service:db")).toContainText("passed 0d ago");
