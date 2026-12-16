@@ -16,7 +16,8 @@ place) and spec 152 (TASK-163). Decision: `docs/decisions/task-158-declutter-pla
    before any command runs, every command cell resolved for this run: exact text with parameters substituted,
    host, account, timeout (from each command step's preview, which changes nothing), and one button
    **Approve these N commands** plus **Ask me at each instead**. Reads still run on their own.
-3. **The run approval** (decisions 2, 7). A new operation `runbook_run_approve` (API
+3. **The run approval** (decisions 2, 7). An operator-only API route (no tool-registry operation: the registry must hold no
+   approving operation, `packages/core/test/qa-plan-chat.test.ts`, so agents can never reach it)
    `POST /api/runbooks/runs/:runId/approval`, body `{ fingerprints: [{ step, commandSha256, host, account }] }`
    echoing what was shown) records on the runbook-run record: `approval: { id, by, at, expiresAt, covers:
    [{ step, fingerprint }], state: "live" | "lapsed" | "ended" , endedReason? }`. The service recomputes each
