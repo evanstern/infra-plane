@@ -1,21 +1,12 @@
 import { type BackupStateView, backupStateSchema } from "@infra-plane/contracts";
-import { SourceCheckHead } from "@infra-plane/ui/components/ds/backup-badges";
-import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
-import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
-import { TreeButton } from "~/components/shell/tree-drawer";
+import { BackupReportRow } from "~/components/backups/backup-report-row";
+import { ReportFrame, ReportRows } from "~/components/reports/report-frame";
 import { SignInCard } from "~/components/sign-in-card";
-import { getBackups, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
+import { getBackups, getServices, isSignedOut, loadSignedIn } from "~/lib/api";
+import { reportSentence } from "~/lib/report-shape";
+import { backupSubjectKey } from "~/lib/services";
 import { useUiIntentHandlers } from "~/lib/ui-intents";
 import { backupsReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.backups";
@@ -26,9 +17,28 @@ export function meta(_: Route.MetaArgs) {
   return [{ title: "Backups - infra-plane" }];
 }
 
+// Backup subject key -> the catalog service that answers to it. A failed or absent catalog is
+// empty: rows then open the report's subject page rather than a service page that may not exist.
+async function serviceNamesBySubject(): Promise<Record<string, string>> {
+  const map: Record<string, string> = {};
+  try {
+    for (const entry of (await getServices()).entries) {
+      const key = backupSubjectKey(entry);
+      if (key && !(key in map)) map[key] = entry.name;
+    }
+  } catch {
+    // No catalog to read: every service row falls back to the subject page.
+  }
+  return map;
+}
+
 // Like the inventory page: the load runs in the browser, and the event stream opens in an effect.
 export async function clientLoader() {
-  return loadSignedIn(() => getBackups());
+  const loaded = await loadSignedIn(async () => {
+    const [state, services] = await Promise.all([getBackups(), serviceNamesBySubject()]);
+    return { state, services };
+  });
+  return loaded;
 }
 clientLoader.hydrate = true as const;
 
@@ -63,13 +73,15 @@ function useLiveBackups(initial: BackupStateView): BackupStateView {
 
 export default function BackupsPage({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  return <BackupsView loaderData={loaderData} />;
+  return <BackupsView loaderData={loaderData.state} services={loaderData.services} />;
 }
 
 function BackupsView({
   loaderData,
+  services,
 }: {
-  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+  loaderData: BackupStateView;
+  services: Record<string, string>;
 }) {
   const state = useLiveBackups(loaderData);
   const [nowMs, setNowMs] = useState(0);
@@ -79,11 +91,6 @@ function BackupsView({
     return () => clearInterval(id);
   }, []);
   const now = nowMs || Date.now();
-  const unreachable = state.sources.filter((s) => !s.reachable);
-  // The server orders subjects by flags, most severe first; the page keeps that order.
-  const flagged = state.subjects.filter((s) => s.flags.length > 0).length;
-  // Spec 109: the Schedule column shows when some source reports its jobs.
-  const showSchedule = state.sources.some((s) => s.schedules === true);
 
   // What the assistant can do to this page (spec 042): filter the subjects. The page has its own
   // "Clear filter", so it can be reversed with the panel closed.
@@ -110,105 +117,73 @@ function BackupsView({
         return row.subject.name.toLowerCase().includes(v) || row.subject.key.toLowerCase() === v;
       })
     : state.subjects;
+  // The server orders subjects by flags, most severe first; the page keeps that order.
+  const needsYou = rows.filter((s) => s.flags.length > 0);
+  // "Backed up with a restore proved": no flag, and a restore passed at some time.
+  const inOrder = state.subjects.filter(
+    (s) => s.flags.length === 0 && s.proof.newestPassed !== null,
+  ).length;
+  const needsAll = state.subjects.filter((s) => s.flags.length > 0).length;
+
+  const list = (items: typeof rows, showWhy: boolean) => (
+    <ReportRows>
+      {items.map((row) => (
+        <BackupReportRow
+          key={row.subject.key}
+          row={row}
+          nowMs={now}
+          readAt={state.readAt}
+          showWhy={showWhy}
+          serviceName={services[row.subject.key] ?? null}
+        />
+      ))}
+    </ReportRows>
+  );
 
   return (
-    <section className="space-y-6">
-      <TreeButton />
-      <h1 className="text-2xl font-semibold">Backups</h1>
-
-      <div data-testid="backup-sources" className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Sources:</span>
-        {state.sources.length === 0 ? <span>none configured</span> : null}
-        {state.sources.map((source) => (
-          <span key={source.name} className="inline-flex items-center gap-1">
-            <span className="mono">{source.name}</span>
-            <StatusBadge family="Node" state={source.reachable ? "online" : "offline"} />
-          </span>
-        ))}
-        <span className="text-muted-foreground">
-          {state.readAt ? `read ${formatAgo(state.readAt, now)}` : "not read yet"}
-        </span>
-      </div>
-
-      {unreachable.length > 0 ? (
-        <div
-          role="alert"
-          className="space-y-1 rounded-md border border-destructive p-3 text-sm text-destructive"
-        >
-          {unreachable.map((s) => (
-            <p key={s.name}>
-              Source {s.name} is unreachable. Its subjects show data last read{" "}
-              {s.lastReadAt ? formatAgo(s.lastReadAt, now) : "never"}.
-            </p>
-          ))}
-        </div>
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>
-              Subjects{" "}
-              <span className="text-sm font-normal text-muted-foreground">
-                {state.subjects.length} total, {flagged} flagged
-              </span>
-            </h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {filter ? (
-            <div
-              data-slot="assist-line"
-              className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-            >
-              <span>
-                Showing {rows.length} of {state.subjects.length}: {filter.field}{" "}
-                <span className="text-foreground">{filter.value}</span>
-              </span>
-              <Button type="button" variant="outline" size="sm" onClick={() => setFilter(null)}>
-                Clear filter
-              </Button>
-            </div>
-          ) : null}
-          {state.subjects.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No backup subjects yet. VMs, declared services and any backups found at a source
-              appear here.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Subject</TableHead>
-                  <TableHead>Kind</TableHead>
-                  <TableHead>Last backup</TableHead>
-                  <SourceCheckHead />
-                  <TableHead>Size</TableHead>
-                  {showSchedule ? <TableHead>Schedule</TableHead> : null}
-                  <TableHead>Flags</TableHead>
-                  <TableHead>Restore proof</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <BackupRow
-                    key={row.subject.key}
-                    row={row}
-                    nowMs={now}
-                    readAt={state.readAt}
-                    showSchedule={showSchedule}
-                  />
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {state.sources.length > 0 && !showSchedule ? (
-            <p data-testid="schedules-unknown" className="mt-3 text-sm text-muted-foreground">
-              Schedules are not known: no backup source reports its scheduled jobs.
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
-    </section>
+    <ReportFrame
+      title="Backups"
+      sentence={reportSentence({
+        inOrder,
+        total: state.subjects.length,
+        needs: needsAll,
+        noun: "subject",
+        state: "backed up with a restore proved",
+      })}
+      readAt={state.readAt}
+      sources={state.sources.map((s) => ({
+        name: s.name,
+        reachable: s.reachable,
+        lastReadAt: s.lastReadAt,
+        detail: s.reachable ? undefined : (s.error ?? undefined),
+      }))}
+      nowMs={now}
+      needsCount={needsYou.length}
+      allCount={rows.length}
+      needs={list(needsYou, true)}
+      all={list(rows, false)}
+      emptyAll={
+        filter
+          ? "No subject matches the filter."
+          : "No backup subjects yet. VMs, declared services and any backups found at a source appear here."
+      }
+      sourcesTestId="backup-sources"
+      aside={
+        filter ? (
+          <div
+            data-slot="assist-line"
+            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+          >
+            <span>
+              Showing {rows.length} of {state.subjects.length}: {filter.field}{" "}
+              <span className="text-foreground">{filter.value}</span>
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={() => setFilter(null)}>
+              Clear filter
+            </Button>
+          </div>
+        ) : null
+      }
+    />
   );
 }
