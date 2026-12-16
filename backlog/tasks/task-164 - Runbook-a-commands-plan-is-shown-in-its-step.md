@@ -1,9 +1,11 @@
 ---
 id: TASK-164
 title: 'Runbook: a command''s plan is shown in its step'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T05:06:44Z'
+updated_date: '2026-12-16T22:00:23Z'
 labels:
   - declutter
 dependencies:
@@ -24,3 +26,9 @@ A command step shows its plan in place: exact command, host, account, what it ch
 - [ ] #1 A two-command runbook can be run start to finish without leaving its page
 - [ ] #2 Each command still creates its own plan and audit entries
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+ADR-0132 (Proposed, operator to accept before merge) and spec specs/153-runbook-step-plan. Built on lane A's TASK-162 branch (PR 164) ahead of its merge. sonnet-implementer in .worktrees/task-164.
+<!-- SECTION:PLAN:END -->
