@@ -19,6 +19,7 @@ export function ReportRow({
   flagged,
   id,
   stale,
+  action,
 }: {
   href: string | null;
   /** The subject's key, for tests and the e2e walks. */
@@ -36,9 +37,11 @@ export function ReportRow({
   /** An element id, so a link can open the row (the Inbox opens a health check this way). */
   id?: string;
   stale?: boolean;
+  /** A control that sits beside the row's link, not inside it (a button inside a link is not valid). */
+  action?: ReactNode;
 }) {
   const className = cn(
-    "flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2",
+    "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2",
     href && "hover:bg-muted/50 focus-visible:bg-muted/50",
     stale && "bg-bg-sunken text-fg-muted",
   );
@@ -66,7 +69,7 @@ export function ReportRow({
     className,
   } as const;
   return (
-    <li id={id}>
+    <li id={id} className="flex items-center">
       {href ? (
         <Link to={href} {...common}>
           {body}
@@ -74,6 +77,7 @@ export function ReportRow({
       ) : (
         <div {...common}>{body}</div>
       )}
+      {action ? <span className="shrink-0 pr-3">{action}</span> : null}
     </li>
   );
 }

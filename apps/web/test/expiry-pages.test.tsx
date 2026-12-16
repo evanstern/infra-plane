@@ -43,46 +43,51 @@ function inRouter(element: React.ReactNode) {
 }
 
 describe("Expiry report", () => {
-  it("lists items soonest first with kind, subject, entity link, source, days left and last read", async () => {
+  it("opens on Needs you, soonest first, with the sentence and when each one ends in words", async () => {
     inRouter(<Report loaderData={{ report: expiryReport() }} />);
     await screen.findByRole("heading", { name: "Expiry", level: 1 });
-    const table = screen.getByRole("table", { name: "Expiry items" });
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => r.getAttribute("data-item"))).toEqual([
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "1 of 5 items are not due soon. 4 need you.",
+    );
+    const rows = Array.from(document.querySelectorAll('[data-slot="report-row"]'));
+    expect(rows.map((r) => r.getAttribute("data-subject"))).toEqual([
       "demo:certificate:old.example.internal:443",
       "demo:certificate:wiki.example.internal:443",
       "demo:vpn-key:docker-example-01",
-      "demo:domain:example.internal",
+      "demo:tunnel:laptop-example",
     ]);
-    const wiki = within(rows[1] as HTMLElement);
-    expect(wiki.getByText("Certificate")).toBeTruthy();
-    expect(wiki.getByText("wiki.example.internal:443")).toBeTruthy();
-    expect(wiki.getByRole("link", { name: "VM 9001" }).getAttribute("href")).toBe(
-      "/estate/vms/9001",
-    );
-    expect(wiki.getByText("demo")).toBeTruthy();
-    expect(wiki.getByText("5 days")).toBeTruthy();
-    expect(wiki.getByText(/ago/)).toBeTruthy();
-    expect(wiki.getByText("expiring", { selector: '[data-family="Expiry"]' })).toBeTruthy();
+    expect(rows[0]?.textContent).toContain("Expired 2 days ago.");
+    const wiki = rows[1] as HTMLElement;
+    expect(wiki.textContent).toContain("wiki.example.internal:443");
+    expect(wiki.textContent).toContain("Expires in 5 days, on 2026-12-17.");
+    expect(wiki.getAttribute("href")).toBe("/estate/vms/9001/health");
+    expect(within(wiki).getByRole("img", { name: "Certificate" })).toBeTruthy();
+    // A tunnel that is down needs you too, in words.
+    expect(rows[3]?.textContent).toContain("Down. Last seen");
+    // The valid domain is not on Needs you.
+    expect(screen.queryByText("example.internal")).toBeNull();
   });
 
-  it("shows the expired pill and how long ago it passed", async () => {
+  it("lists every item and tunnel under All", async () => {
     inRouter(<Report loaderData={{ report: expiryReport() }} />);
-    const table = await screen.findByRole("table", { name: "Expiry items" });
-    const old = within(table).getByRole("row", { name: /old\.example\.internal/ });
-    expect(old.querySelector('[data-family="Expiry"][data-state="expired"]')).not.toBeNull();
-    expect(within(old).getByText("expired 2 days ago")).toBeTruthy();
-    expect(within(old).getByText("-")).toBeTruthy();
+    await screen.findByRole("heading", { name: "Expiry", level: 1 });
+    await userEvent.click(screen.getByRole("tab", { name: /All/ }));
+    const domain = document.querySelector(
+      '[data-subject="demo:domain:example.internal"]',
+    ) as HTMLElement;
+    expect(domain.textContent).toContain("Expires in 190 days, on 2027-06-20.");
+    expect(domain.getAttribute("data-flagged")).toBeNull();
+    expect(document.querySelectorAll('[data-slot="report-row"]')).toHaveLength(5);
   });
 
-  it("lists tunnels with the Check pill and when they were last seen", async () => {
-    inRouter(<Report loaderData={{ report: expiryReport() }} />);
-    const table = await screen.findByRole("table", { name: "Tunnels" });
-    const row = within(table).getByRole("row", { name: /laptop-example/ });
-    expect(row.querySelector('[data-family="Check"][data-state="down"]')).not.toBeNull();
+  it("offers Renew beside a renewable certificate, outside its link", async () => {
+    const report = expiryReport({ items: [item({ renewable: true })] });
+    inRouter(<Report loaderData={{ report }} />);
+    const button = await screen.findByRole("button", { name: "Renew wiki.example.internal:443" });
+    expect(button.closest("a")).toBeNull();
   });
 
-  it("names a failing source and marks its items stale", async () => {
+  it("names a failing source in an alert and marks its items stale", async () => {
     const report = expiryReport({
       items: [item({ stale: true, error: "timeout" })],
       sources: [
@@ -98,10 +103,11 @@ describe("Expiry report", () => {
     });
     inRouter(<Report loaderData={{ report }} />);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Source demo timed out");
+    expect(alert.textContent).toContain("Source demo is unreachable");
     expect(alert.textContent).toContain("last read");
-    const row = screen.getByRole("row", { name: /wiki\.example\.internal/ });
-    expect(row.querySelector('[data-stale="true"]')).not.toBeNull();
+    expect(screen.getByTestId("expiry-sources").textContent).toContain("demo timed out");
+    const row = document.querySelector('[data-slot="report-row"]') as HTMLElement;
+    expect(row.textContent).toContain("Its source timed out, so this is the last good read.");
   });
 
   it("says when no source is configured, and when nothing is read yet", async () => {
@@ -117,7 +123,9 @@ describe("Expiry report", () => {
         loaderData={{ report: expiryReport({ readAt: null, items: [], tunnels: [], sources: [] }) }}
       />,
     );
-    await screen.findByText(/Nothing has been read yet/);
+    expect((await screen.findByTestId("report-sentence")).textContent).toBe(
+      "Nothing has been read yet.",
+    );
   });
 
   it("shows the sign-in card when signed out", async () => {
@@ -348,9 +356,9 @@ describe("Renew (spec 111)", () => {
     );
   });
 
-  it("shows no Renew column when nothing is renewable", async () => {
+  it("shows no Renew button when nothing is renewable", async () => {
     inRouter(<Report loaderData={{ report: expiryReport() }} />);
-    await screen.findByRole("table", { name: "Expiry items" });
+    await screen.findByRole("heading", { name: "Expiry", level: 1 });
     expect(screen.queryByRole("button", { name: /Renew/ })).toBeNull();
   });
 

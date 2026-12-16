@@ -61,6 +61,11 @@ wrong in words and opens the subject's own page.
   collected: the host could not be reached"). Plain updates are on the row under "All" but do not
   need you. A row opens the host's Health tab. "All" lists every host, then the SSH keys across
   hosts and the hosts that hold each one.
+- **Expiry.** "1 of 5 items are not due soon. 4 need you." "Needs you" holds the certificates,
+  domains and VPN keys inside their notice window or already expired, and the tunnels that are
+  down. A row says when it ends in words, such as "Expires in 5 days, on 2026-12-17" or "Expired 2
+  days ago". A certificate that a renewal entry covers has a "Renew" button beside its row; it
+  plans the renewal, and nothing runs until you approve the plan. "All" lists every item and tunnel.
 
 ## Context engines
 
