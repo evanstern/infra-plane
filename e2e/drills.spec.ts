@@ -137,14 +137,18 @@ test.describe("restore drills", () => {
     await signIn(page);
     await page.goto("/estate/vms/9001/backups?plan=drill.run#drills");
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }),
+    ).toBeVisible();
   });
 
   test("the Inbox link for a service opens its drill plan on arrival", async ({ page }) => {
     await signIn(page);
     await page.goto("/estate/reports/backups/service:db?plan=drill.run#drills");
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }),
+    ).toBeVisible();
     await expect(
       page.locator("[data-slot=brief-facts]").getByText(/no service is started/i),
     ).toBeVisible();
