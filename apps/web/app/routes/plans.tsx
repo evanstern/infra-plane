@@ -1,18 +1,12 @@
 import { ActorTag, toActorTag } from "@infra-plane/ui/components/ds/actor-tag";
+import { SectionTabs } from "@infra-plane/ui/components/ds/section-tabs";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
+import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useDrillCleanupLink } from "~/components/backups/drill-links";
 import { SignInCard } from "~/components/sign-in-card";
 import {
@@ -20,11 +14,12 @@ import {
   isSignedOut,
   listPlans,
   loadSignedIn,
-  PLAN_STATUSES,
   type Plan,
+  type PlanPage,
   planPath,
   type SignedOut,
 } from "~/lib/api";
+import { PLAN_TABS, type PlanTabId, tabForStatus, tabHolds } from "~/lib/plans-tabs";
 import { plansView } from "~/lib/views";
 import type { Route } from "./+types/plans";
 
@@ -80,39 +75,122 @@ export default function PlansPage({ loaderData }: Route.ComponentProps) {
   return <PlansView loaderData={loaderData} />;
 }
 
+/** Pages read after the first, so every tab's count is of the whole list (500 plans at most). */
+const MAX_PAGES = 10;
+
+async function listAll(vmid: string, first: PlanPage | null): Promise<PlanPage> {
+  let page = first ?? (await listPlans({ vmid }));
+  const plans = [...page.plans];
+  for (let i = 0; page.nextCursor && i < MAX_PAGES; i++) {
+    page = await listPlans({ vmid, cursor: page.nextCursor });
+    plans.push(...page.plans);
+  }
+  return { plans, nextCursor: page.nextCursor };
+}
+
+/** The plan's headline: its brief's title, else today's action and target. */
+function PlanRow({ p, now }: { p: Plan; now: number }) {
+  const fact = p.brief?.facts[0];
+  const title = p.brief?.title ?? `${p.action} ${planTargetName(p.target)}`;
+  const second = fact
+    ? `${fact.label}: ${fact.value}`
+    : `${planTargetName(p.target)} (${planTargetPlace(p.target, p.vmid)})`;
+  return (
+    <li>
+      <Link
+        to={planPath(p.id)}
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2.5 hover:bg-muted"
+      >
+        <StatusBadge family="Plan" state={p.status} />
+        <span className="min-w-0 flex-1 basis-56">
+          <span className="block truncate font-medium">{title}</span>
+          <span className="block truncate text-sm text-muted-foreground">{second}</span>
+        </span>
+        <span className="flex items-center gap-3 text-sm text-muted-foreground">
+          <ActorTag {...toActorTag(p.requestedBy)} />
+          <time dateTime={p.createdAt} title={formatTime(p.createdAt)}>
+            {formatAgo(p.createdAt, now)}
+          </time>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
 function PlansView({
   loaderData,
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
-  const [status, setStatus] = useState("");
+  const [search, setSearch] = useSearchParams();
   const [vmid, setVmid] = useState("");
-  const [applied, setApplied] = useState({ status: "", vmid: "" });
   const [plans, setPlans] = useState<Plan[]>(loaderData.plans);
-  const [cursor, setCursor] = useState<string | null>(loaderData.nextCursor);
+  const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const cleanup = useDrillCleanupLink();
+  const now = Date.now();
 
   useEffect(() => {
+    let live = true;
     setPlans(loaderData.plans);
-    setCursor(loaderData.nextCursor);
+    listAll("", loaderData)
+      .then((all) => {
+        if (!live) return;
+        setPlans(all.plans);
+        setTruncated(all.nextCursor !== null);
+      })
+      .catch((e) => live && setError(e instanceof Error ? e.message : "Unexpected error"));
+    return () => {
+      live = false;
+    };
   }, [loaderData]);
 
-  async function run(filter: { status: string; vmid: string }, from: string | null) {
+  async function filter() {
     setBusy(true);
     setError(null);
     try {
-      const page = await listPlans({ ...filter, cursor: from });
-      setPlans((prev) => (from ? [...prev, ...page.plans] : page.plans));
-      setCursor(page.nextCursor);
-      setApplied(filter);
+      const all = await listAll(vmid, null);
+      setPlans(all.plans);
+      setTruncated(all.nextCursor !== null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unexpected error");
     } finally {
       setBusy(false);
     }
   }
+
+  const needsCount = plans.filter((p) => tabHolds("needs", p.status)).length;
+  const asked = tabForStatus(search.get("status") ?? "");
+  // The list opens on what needs you; with nothing there it opens on All.
+  const selected: PlanTabId = asked ?? (needsCount > 0 ? "needs" : "all");
+
+  const tabs = PLAN_TABS.map((t) => {
+    const rows = plans.filter((p) => tabHolds(t.id, p.status));
+    return {
+      id: t.id,
+      label: t.label,
+      count: rows.length,
+      content: (
+        <>
+          {t.id === "all" && needsCount === 0 && rows.length > 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing needs you.</p>
+          ) : null}
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t.id === "needs" ? "Nothing needs you." : "No plans here."}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {rows.map((p) => (
+                <PlanRow key={p.id} p={p} now={now} />
+              ))}
+            </ul>
+          )}
+        </>
+      ),
+    };
+  });
 
   return (
     <section className="space-y-4">
@@ -129,25 +207,9 @@ function PlansView({
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          void run({ status, vmid }, null);
+          void filter();
         }}
       >
-        <div className="space-y-1.5">
-          <Label htmlFor="plan-status">Status</Label>
-          <select
-            id="plan-status"
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">All</option>
-            {PLAN_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
         <div className="space-y-1.5">
           <Label htmlFor="plan-vm">VM</Label>
           <Input
@@ -171,58 +233,25 @@ function PlansView({
         </p>
       ) : null}
 
-      {plans.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No plans match.</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Created</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>VM</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Requested by</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {plans.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell>{formatTime(p.createdAt)}</TableCell>
-                <TableCell className="mono">{p.action}</TableCell>
-                <TableCell>
-                  {planTargetName(p.target)}{" "}
-                  <span className="mono">({planTargetPlace(p.target, p.vmid)})</span>
-                </TableCell>
-                <TableCell>
-                  <StatusBadge family="Plan" state={p.status} />
-                </TableCell>
-                <TableCell>
-                  <ActorTag {...toActorTag(p.requestedBy)} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Link
-                    to={planPath(p.id)}
-                    className="text-sm underline"
-                    aria-label={`Open plan ${p.action} ${planTargetName(p.target)}`}
-                  >
-                    Open
-                  </Link>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {cursor ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void run(applied, cursor)}
-        >
-          Load more
-        </Button>
+      <SectionTabs
+        tabs={tabs}
+        label="Plans by state"
+        value={selected}
+        onValueChange={(id) =>
+          setSearch(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              next.set("status", id);
+              return next;
+            },
+            { replace: true },
+          )
+        }
+      />
+      {truncated ? (
+        <p className="text-sm text-muted-foreground">
+          Showing the newest {plans.length} plans. Filter by VM to narrow the list.
+        </p>
       ) : null}
     </section>
   );

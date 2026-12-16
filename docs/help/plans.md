@@ -2,7 +2,7 @@
 
 name: plans
 title: Plans
-description: The Plans page: finding a plan by status or VMID, and opening it. Every change infra-plane makes is a plan.
+description: The Plans page: finding a plan by state or VMID, and opening it. Every change infra-plane makes is a plan.
 kind: page
 page: /plans
 related: [plan-page, plans-and-approval, approve-a-plan]
@@ -15,8 +15,14 @@ then it is applied ([[plans-and-approval]]). The Plans page lists them.
 
 ## Find a plan
 
-Use "Status" and "VMID" and choose "Filter". The table shows "Created", "Action", "Status" and
-"Requested by". Choose "Open" on a row to open the plan page ([[plan-page]]).
+The list opens on "Needs you": plans waiting for your approval, and approved plans that have not
+run yet. The other tabs are "Running", "Finished", "Not run" (rejected, expired or invalid) and
+"All"; each shows how many plans it holds. When nothing needs you, the page opens on "All".
+
+A row shows the plan's state, its title, its first fact, who proposed it and when. Hover the time
+to see the exact moment. Choose a row to open the plan page ([[plan-page]]). To see one VM's
+plans, enter its VMID and choose "Filter". A link with `?status=` (a state such as `pending`, or
+a tab such as `finished`) opens that tab.
 
 ## Approve a plan
 
