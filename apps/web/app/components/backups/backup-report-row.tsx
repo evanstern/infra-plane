@@ -17,7 +17,7 @@ export function backupRowPath(subject: SubjectView): string {
   const vm = /^vm:(\d+)$/.exec(subject.key);
   if (vm && subject.origin === "inventory") return `/estate/vms/${vm[1]}/backups`;
   if (subject.kind === "service" && subject.origin === "declared") {
-    return `/estate/services/${encodeURIComponent(subject.name)}/backups`;
+    return `/estate/services/${encodeURIComponent(subject.key.slice("service:".length))}/backups`;
   }
   return `/estate/reports/backups/${encodeURIComponent(subject.key)}`;
 }
@@ -92,11 +92,17 @@ export function BackupReportRow({
         </span>
         <span className="inline-flex items-center gap-1 text-sm">
           {proofShown ? (
-            <StatusBadge family="Restore proof" state={proof.newestPassed ? "passed" : "failed"} />
-          ) : null}
-          <span className={proofShown ? undefined : "text-muted-foreground"}>
-            {proofShown ? backupProofWords(proof, nowMs) : "Restore never proved"}
-          </span>
+            <>
+              <StatusBadge
+                family="Restore proof"
+                state={proof.newestPassed ? "passed" : "failed"}
+              />{" "}
+              {/* The badge says passed or failed; the words after it say when. */}
+              <span>{backupProofWords(proof, nowMs).replace(/^(passed|failed)\s*/, "")}</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">Restore never proved</span>
+          )}
         </span>
       </Link>
     </li>

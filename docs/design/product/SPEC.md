@@ -488,6 +488,18 @@ service), so it has more rows than the matrix has services. Opened from the matr
 heading, the report is filtered to services, with "All subjects" one click away; opened from
 anywhere else it shows all subjects. (Spec; this answers a round-2 finding.)
 
+**The shape of a report.** Decided in TASK-158, phase 5
+([record](../../decisions/task-158-declutter-reports.md)); built for Backups by TASK-190 and
+shared by the other reports through one frame. A report is one sentence with the count that
+matters ("6 of 9 subjects are backed up with a restore proved. 3 need you."), the sources line
+folded to "Read 2m ago from 2 sources" with the per-source detail one click away, and two tabs,
+**Needs you** and **All**. The page opens on Needs you; with nothing to act on it opens on All and
+Needs you says "Nothing needs you." The tab is kept in `?tab=all`. A source that is down is an
+alert above the sentence. A row says what is wrong in words, built from the subject's flags, and
+opens the subject's own page. A Backups row is the kind as an icon, the subject, its last backup
+with its size, and its restore proof; the store's check and the schedule are on the subject's
+Backups tab. The coverage matrix is unchanged. (Operator.)
+
 ### 7.4 Context engines
 
 Decided in TASK-135, against the decision record

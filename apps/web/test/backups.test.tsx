@@ -68,6 +68,7 @@ describe("Backups page", () => {
     expect(web?.textContent).toContain("demo-web");
     expect(web?.textContent).toContain("Backed up");
     expect(web?.textContent).toContain("passed 4d ago");
+    expect(web?.textContent).not.toContain("passed passed");
     expect(web?.querySelector('[role="img"][aria-label="VM"]')).toBeTruthy();
     // The store's check and the schedule are on the subject's own tab, not on the report.
     expect(screen.queryByRole("columnheader")).toBeNull();
@@ -91,6 +92,23 @@ describe("Backups page", () => {
   it("opens on All through ?tab=all", () => {
     renderPage(backupState, "/estate/reports/backups?tab=all");
     expect(subjectKeys().length).toBe(backupSubjects.length);
+  });
+
+  it("links a declared service to its own Backups tab", () => {
+    const service = {
+      ...backupSubjects[0],
+      subject: {
+        ...(backupSubjects[0]?.subject as object),
+        key: "service:db",
+        kind: "service",
+        name: "db",
+        origin: "declared",
+      },
+    };
+    renderPage({ ...backupState, subjects: [service] });
+    expect(document.querySelector('[data-subject="service:db"]')?.getAttribute("href")).toBe(
+      "/estate/services/db/backups",
+    );
   });
 
   it("links a subject without an entity page to the report's subject page", async () => {
