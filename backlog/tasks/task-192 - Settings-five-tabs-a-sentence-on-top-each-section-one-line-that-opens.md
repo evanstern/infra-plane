@@ -1,9 +1,11 @@
 ---
 id: TASK-192
 title: 'Settings: five tabs, a sentence on top, each section one line that opens'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T06:21:20Z'
+updated_date: '2026-12-16T16:54:57Z'
 labels:
   - declutter
 dependencies: []
@@ -23,3 +25,9 @@ The Settings page groups its seventeen sections under five tabs (Q1): General (A
 - [ ] #3 Deep links into a section select its tab and open it
 - [ ] #4 Agent keys are a section under Access
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 163 (specs/163-settings-tabs). Lane D of the declutter build sweep. Phases: registry and shell; sections and agent keys; docs and e2e. One sonnet-implementer dispatch. Closes TASK-184.
+<!-- SECTION:PLAN:END -->

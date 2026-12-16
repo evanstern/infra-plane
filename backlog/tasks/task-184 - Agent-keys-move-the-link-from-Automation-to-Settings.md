@@ -1,10 +1,11 @@
 ---
 id: TASK-184
 title: 'Agent keys: move the link from Automation to Settings'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T05:44:48Z'
-updated_date: '2026-12-16T06:21:46Z'
+updated_date: '2026-12-16T16:54:57Z'
 labels:
   - declutter
 dependencies: []
@@ -27,4 +28,6 @@ Agent keys sit with the rest of access in Settings (Q4). The Settings pages are 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-16: the Settings decision (docs/decisions/task-158-declutter-settings.md) makes agent keys a section under the Access tab, built by TASK-192. Close this card with TASK-192 unless the link is wanted sooner.
+
+Built by TASK-192 (spec 163, D7).
 <!-- SECTION:NOTES:END -->
