@@ -357,8 +357,22 @@ describe("progressOf and elapsedOf", () => {
     expect(p.total).toBe(5);
     expect(p.current?.index).toBe(2);
   });
-  it("is null without times", () => {
+  it("is null without times, and under a second", () => {
     expect(elapsedOf(chatDrillSteps(0))).toBeNull();
+    const quick = chatDrillSteps(1).map((s) => ({
+      ...s,
+      startedAt: "2026-12-09T12:00:00Z",
+      endedAt: "2026-12-09T12:00:00Z",
+    }));
+    expect(elapsedOf(quick)).toBeNull();
+  });
+  it("says a minute and a half as 1m", () => {
+    const steps = chatDrillSteps(1).map((s) => ({
+      ...s,
+      startedAt: "2026-12-09T12:00:00Z",
+      endedAt: "2026-12-09T12:01:30Z",
+    }));
+    expect(elapsedOf(steps)).toBe("1m");
   });
 });
 

@@ -61,7 +61,8 @@ export function elapsedOf(steps: readonly PlanStepView[]): string | null {
   const ends = steps.flatMap((s) => (s.endedAt ? [Date.parse(s.endedAt)] : []));
   if (starts.length === 0 || ends.length === 0) return null;
   const seconds = Math.max(0, Math.round((Math.max(...ends) - Math.min(...starts)) / 1000));
-  return formatDuration(seconds);
+  // Under a second is not worth a sentence.
+  return seconds < 1 ? null : formatDuration(seconds);
 }
 
 /** The facts: the first three, the rest behind "N more facts" which opens in place. */
@@ -140,7 +141,7 @@ function Finished({
       <span className={cn("font-semibold", failed && "text-destructive")}>
         {failed ? "It failed." : unknown ? "The result is not known." : "Done."}
       </span>
-      {message ? ` ${message}` : ""}
+      {message ? ` ${message.charAt(0).toUpperCase()}${message.slice(1)}` : ""}
       {elapsed ? <span className="text-fg-muted"> Took {elapsed}.</span> : null}
     </p>
   );
