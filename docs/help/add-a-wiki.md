@@ -17,7 +17,7 @@ a note with the wiki's label and version ([[citations-and-sources]]).
 
 1. Mount the wiki's folder into the container, read-only. This is done in your deployment
    configuration, not in the app. The deployer's guide is `docs/wikis.md`.
-2. Open [[settings]] and find "Wikis".
+2. Open [[settings]], choose the Sources tab and open "Wikis".
 3. Choose "Add wiki".
 4. Fill in "Name" (lower-case words with hyphens, for example lab-wiki), "Label", and "Folder", the
    path of the mounted folder inside the container.

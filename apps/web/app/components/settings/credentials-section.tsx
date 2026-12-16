@@ -3,7 +3,6 @@
 // credentials issued and revoked. A credential's value is never read or shown here. Operators only,
 // as every Settings page is while the owner role is not in this version.
 import type { CredentialRow, CredentialsView } from "@infra-plane/contracts";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import {
   Table,
   TableBody,
@@ -16,6 +15,8 @@ import { formatTime } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { getCredentials } from "~/lib/api";
+import { COULD_NOT_BE_READ, credentialsState } from "~/lib/settings-states";
+import { useReportSettingsSection } from "./settings-shell";
 
 const KIND_LABEL: Record<string, string> = { proxmox: "Proxmox", github: "GitHub" };
 
@@ -131,22 +132,18 @@ export function CredentialsSection() {
       live = false;
     };
   }, []);
+  useReportSettingsSection(
+    view ? credentialsState(view, Date.now()) : failed ? COULD_NOT_BE_READ : null,
+  );
   return (
-    <Card id="credentials">
-      <CardHeader>
-        <CardTitle>
-          <h2>Credentials</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {view !== null ? (
-          <CredentialsPanel view={view} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {failed ? "The credentials could not be loaded." : "Loading..."}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <div>
+      {view !== null ? (
+        <CredentialsPanel view={view} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {failed ? "The credentials could not be loaded." : "Loading..."}
+        </p>
+      )}
+    </div>
   );
 }

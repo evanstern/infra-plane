@@ -1,10 +1,11 @@
 // Spec 115: Settings → Credentials. The api module's credentials call is mocked; the view holds
 // names, ids and times only.
 import type { CredentialsView } from "@infra-plane/contracts";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CredentialsSection } from "../app/components/settings/credentials-section";
+import { sectionInShell } from "./settings-harness";
 
 const getCredentials = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
@@ -20,11 +21,12 @@ afterEach(cleanup);
 
 const show = async (view: CredentialsView) => {
   getCredentials.mockResolvedValue(view);
-  const router = createMemoryRouter([{ path: "*", element: <CredentialsSection /> }], {
-    initialEntries: ["/settings"],
-  });
+  const router = createMemoryRouter(
+    [{ path: "*", element: sectionInShell("credentials", <CredentialsSection />) }],
+    { initialEntries: ["/settings?open=credentials"] },
+  );
   render(<RouterProvider router={router} />);
-  await screen.findByRole("heading", { name: "Credentials", level: 2 });
+  await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
 };
 
 const at = "2026-03-01T10:00:00.000Z";

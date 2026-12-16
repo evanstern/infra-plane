@@ -15,8 +15,8 @@ test.describe("adapter plugins", () => {
     page,
   }) => {
     await signIn(page);
-    await page.goto("/settings");
-    const section = page.locator("#plugins");
+    await page.goto("/settings#plugins");
+    const section = page.getByTestId("plugins");
     await expect(section.getByRole("heading", { name: "Adapter plugins" })).toBeVisible();
 
     const row = section.getByTestId("plugin-row-example");

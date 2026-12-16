@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 
 test.describe("host access settings", () => {
   test("the demo shows Host access read-only with a note", async ({ page }) => {
-    await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent("/settings")}`);
+    await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent("/settings?open=host-access")}`);
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     const section = page.getByTestId("host-access");
     await expect(section.getByRole("heading", { name: "Host access" })).toBeVisible();
