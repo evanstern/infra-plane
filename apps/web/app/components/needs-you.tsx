@@ -11,16 +11,20 @@ import type { UpdateNeed } from "~/lib/stack-overview";
  * title and one fact (how long it has waited), linking into the Inbox item. It is absent when
  * there are none. More than the head lists are one link to the Inbox. `updates` are known image
  * updates (spec 161), each one line linking to where the update is acted on; they follow the items.
+ * An update the Inbox already lists as an item (`image.update:<id>`) is that item's line, so it is
+ * not listed a second time.
  */
 export function NeedsYou({
   items,
-  updates = [],
+  updates: allUpdates = [],
   nowMs = Date.now(),
 }: {
   items: readonly InboxItem[];
   updates?: readonly UpdateNeed[];
   nowMs?: number;
 }) {
+  const listed = new Set(items.map((item) => item.id));
+  const updates = allUpdates.filter((u) => !listed.has(`image.update:${u.id}`));
   if (items.length === 0 && updates.length === 0) return null;
   const shown = items.slice(0, NEEDS_YOU_MAX);
   const shownUpdates = updates.slice(0, Math.max(0, NEEDS_YOU_MAX - shown.length));
