@@ -17,7 +17,8 @@ then it is applied ([[plans-and-approval]]). The Plans page lists them.
 
 The list opens on "Needs you": plans waiting for your approval, and approved plans that have not
 run yet. The other tabs are "Running", "Finished", "Not run" (rejected, expired or invalid) and
-"All"; each shows how many plans it holds. When nothing needs you, the page opens on "All".
+"All". Only "Needs you" shows a number, how many plans are waiting on you. When nothing needs
+you, the page opens on "All".
 
 A row shows the plan's state, its title, its first fact, who proposed it and when. Hover the time
 to see the exact moment. Choose a row to open the plan page ([[plan-page]]). To see one VM's

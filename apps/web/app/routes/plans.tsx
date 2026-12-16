@@ -75,7 +75,7 @@ export default function PlansPage({ loaderData }: Route.ComponentProps) {
   return <PlansView loaderData={loaderData} />;
 }
 
-/** Pages read after the first, so every tab's count is of the whole list (500 plans at most). */
+/** Pages read after the first, so the Needs you count is of the whole list (500 plans at most). */
 const MAX_PAGES = 10;
 
 async function listAll(vmid: string, first: PlanPage | null): Promise<PlanPage> {
@@ -172,7 +172,9 @@ function PlansView({
     return {
       id: t.id,
       label: t.label,
-      count: rows.length,
+      // A tab count means "needs you" (SectionTabs): only that tab carries one, and only when
+      // something is waiting.
+      ...(t.id === "needs" && rows.length > 0 ? { count: rows.length } : {}),
       content: (
         <>
           {t.id === "all" && needsCount === 0 && rows.length > 0 ? (

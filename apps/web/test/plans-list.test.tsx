@@ -92,15 +92,16 @@ describe("tabForStatus", () => {
 });
 
 describe("the plans list", () => {
-  it("opens on Needs you with a count on every tab", async () => {
+  it("opens on Needs you, the only tab with a count", async () => {
     renderAt("/plans");
     const tabs = await screen.findAllByRole("tab");
+    // Only Needs you carries a number (and its spoken form); no other tab does.
     expect(tabs.map((t) => t.textContent)).toEqual([
-      "Needs you2",
-      "Running1",
-      "Finished1",
-      "Not run3",
-      "All7",
+      "Needs you22 need you",
+      "Running",
+      "Finished",
+      "Not run",
+      "All",
     ]);
     expect(screen.getByRole("tab", { name: /Needs you/ }).getAttribute("aria-selected")).toBe(
       "true",
@@ -153,7 +154,7 @@ describe("the plans list", () => {
     renderAt("/plans", [plan("p-applied", "applied")]);
     await screen.findAllByRole("tab");
     expect(screen.getByRole("tab", { name: /All/ }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByText("Nothing needs you.")).toBeTruthy();
+    expect(within(panel()).getByText("Nothing needs you.")).toBeTruthy();
   });
 
   it("says a tab is empty in one line", async () => {
