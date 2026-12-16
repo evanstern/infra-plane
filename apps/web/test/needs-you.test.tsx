@@ -40,12 +40,18 @@ describe("NeedsYou", () => {
 });
 
 describe("NeedsYou image updates", () => {
-  const update = { id: "reg/app@2", title: "Image update: reg/app 1 → 2", href: "/updates?update=x" };
+  const update = {
+    id: "reg/app@2",
+    title: "Image update: reg/app 1 → 2",
+    href: "/updates?update=x",
+  };
 
   it("lists a known update after the items, linking to where it is acted on", () => {
     wrap(<NeedsYou items={[PLAN_ITEM]} updates={[update]} nowMs={NOW.getTime()} />);
     const section = within(screen.getByRole("region", { name: "Needs you" }));
-    expect(section.getByRole("link", { name: update.title }).getAttribute("href")).toBe(update.href);
+    expect(section.getByRole("link", { name: update.title }).getAttribute("href")).toBe(
+      update.href,
+    );
   });
 
   it("does not list an update twice when the Inbox already has its item", () => {
