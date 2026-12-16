@@ -1,9 +1,10 @@
 ---
 id: TASK-180
 title: 'Timeline: one row for one plan, its events opening in place'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T05:38:25Z'
+updated_date: '2026-12-16T17:38:54Z'
 labels:
   - declutter
 dependencies:
@@ -22,3 +23,9 @@ A plan's proposed, approved and applied events show as one Timeline row that say
 - [ ] #1 A plan has one Timeline row, with its events one click away
 - [ ] #2 The audit trail still holds every event
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 145 (specs/145-timeline-plan-row). Stacked on TASK-159. Dispatch sonnet-implementer.
+<!-- SECTION:PLAN:END -->
