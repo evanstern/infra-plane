@@ -409,7 +409,7 @@ the plan and whoever applies it. A risky plan is refused when the hypervisor can
   `IP_SAFETY_SNAPSHOT_KEEP` safety snapshots of its VM, or when it is older than
   `IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS`. The newest one is never past the rule.
 - **Clean-up.** Nothing deletes a snapshot unseen. Add a schedule of the job kind
-  `snapshots.propose-cleanup` ("Propose safety snapshot clean-up", on the Agents page). Each run
+  `snapshots.propose-cleanup` ("Propose safety snapshot clean-up", on the Automation page). Each run
   proposes one `snapshot.delete` plan per VM, as the system actor, holding that VM's safety
   snapshots past the rule (at most 20 names; the next run takes the rest). It skips a VM that
   already has a snapshot delete plan pending, approved or applying. You approve each plan on the
@@ -688,7 +688,7 @@ refused with `iac.behind` otherwise; see
 [`iac-runners.md`](iac-runners.md#keeping-the-checkout-current)); the profile's repository in
 `IP_CHANGE_REPOS` with forge credentials as for the other change proposals; the tool and a
 writable `planDir` inside the container; and the **vm-proposals.read** schedule (added on
-**Agents**) so merged proposals are noticed. The demo compose file also sets
+**Automation**) so merged proposals are noticed. The demo compose file also sets
 `IP_PROVISIONING_CONTROL_PORT=9510` (loopback only). Format, every key and the verification order
 are in [`provisioning.md`](provisioning.md).
 

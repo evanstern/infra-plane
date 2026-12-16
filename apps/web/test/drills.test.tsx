@@ -281,12 +281,14 @@ describe("Drills section", () => {
     expect(document.getElementById("drills")).toBeNull();
   });
 
-  it("links to Agents to add a Propose restore drills schedule", async () => {
+  it("links to Automation to add a Propose restore drills schedule", async () => {
     getDrills.mockResolvedValue(response());
     renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(within(s).getByText(/Propose restore drills/)).toBeTruthy();
-    expect(within(s).getByRole("link", { name: "Agents" }).getAttribute("href")).toBe("/agents");
+    expect(within(s).getByRole("link", { name: "Automation" }).getAttribute("href")).toBe(
+      "/agents",
+    );
   });
 
   it("Run a restore drill creates a drill.run plan for the VM and lands on the plan page", async () => {

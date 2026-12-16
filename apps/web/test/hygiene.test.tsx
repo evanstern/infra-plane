@@ -124,14 +124,14 @@ describe("hygiene section on the Health tab", () => {
     expect(within(section).getAllByText("Not readable.")).toHaveLength(4);
   });
 
-  it("shows the empty state with a link to Agents when configured but nothing is collected", async () => {
+  it("shows the empty state with a link to Automation when configured but nothing is collected", async () => {
     getHygieneEntity.mockResolvedValue(view({ state: "unknown", facts: null, lastAttempt: null }));
     renderIn(<HygieneSection entity="vm:9001" nowMs={NOW_MS} />);
     const section = await screen.findByRole("region", { name: "Host hygiene" });
     expect(section.textContent).toContain(
-      "No hygiene facts yet. Add a schedule for Collect host hygiene on Agents",
+      "No hygiene facts yet. Add a schedule for Collect host hygiene on Automation",
     );
-    expect(within(section).getByRole("link", { name: "Agents" }).getAttribute("href")).toBe(
+    expect(within(section).getByRole("link", { name: "Automation" }).getAttribute("href")).toBe(
       "/agents",
     );
   });
