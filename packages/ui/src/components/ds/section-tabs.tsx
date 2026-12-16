@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 
 /** One tab: its id (also its URL hash), its label, an optional count and what it holds. */
@@ -19,6 +19,11 @@ export interface SectionTabsProps {
   /** The tab selected at first when uncontrolled; the first tab otherwise. */
   defaultValue?: string;
   onValueChange?: (id: string) => void;
+  /**
+   * Keeps the selected tab in the URL hash (`#checks`), so a link opens one. A hash that names no
+   * tab present on the page is ignored.
+   */
+  hashSync?: boolean;
   className?: string;
 }
 
@@ -34,6 +39,7 @@ export function SectionTabs({
   value,
   defaultValue,
   onValueChange,
+  hashSync = false,
   className,
 }: SectionTabsProps) {
   const base = useId();
@@ -41,11 +47,36 @@ export function SectionTabs({
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const wanted = value ?? inner;
   const selected = tabs.find((t) => t.id === wanted) ?? tabs[0];
+  const ids = tabs.map((t) => t.id).join("|");
+  // Hold the latest callback so the listeners below never go stale.
+  const onChange = useRef(onValueChange);
+  onChange.current = onValueChange;
+
+  useEffect(() => {
+    if (!hashSync) return;
+    const fromHash = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (id !== "" && ids.split("|").includes(id)) {
+        setInner(id);
+        onChange.current?.(id);
+      }
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    window.addEventListener("popstate", fromHash);
+    return () => {
+      window.removeEventListener("hashchange", fromHash);
+      window.removeEventListener("popstate", fromHash);
+    };
+  }, [hashSync, ids]);
+
   if (!selected) return null;
 
   const select = (id: string) => {
     setInner(id);
     onValueChange?.(id);
+    // replaceState keeps the history clean (a tab is not a page) and does not scroll.
+    if (hashSync) window.history.replaceState(window.history.state, "", `#${id}`);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = tabs.findIndex((t) => t.id === selected.id);

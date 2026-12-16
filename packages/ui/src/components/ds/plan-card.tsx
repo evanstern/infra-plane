@@ -1305,7 +1305,7 @@ export function PlanCard({
 
         {actions}
 
-        <SectionTabs tabs={tabs} label="Plan detail" value={tab} onValueChange={setTab} />
+        <SectionTabs tabs={tabs} label="Plan detail" value={tab} onValueChange={setTab} hashSync />
       </div>
     </article>
   );
