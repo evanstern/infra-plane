@@ -1,9 +1,10 @@
 ---
 id: TASK-162
 title: 'ADR and build: Approved-not-run band and Approve and run'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T05:06:38Z'
+updated_date: '2026-12-16T18:58:09Z'
 labels:
   - declutter
 dependencies:
@@ -22,3 +23,9 @@ Write the ADR for offering approve and apply as one press on a plan that is not 
 - [ ] #1 An accepted ADR records the rule
 - [ ] #2 An approved plan that has not run says so, with one button to run it
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 146 (specs/146-approve-and-run). ADR-0130 Accepted at sign-off (2026-12-16 15:42Z). Stacked on TASK-160. Dispatch sonnet-implementer.
+<!-- SECTION:PLAN:END -->
