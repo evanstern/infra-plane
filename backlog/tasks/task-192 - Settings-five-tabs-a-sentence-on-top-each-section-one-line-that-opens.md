@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:21:20Z'
-updated_date: '2026-12-16T17:53:11Z'
+updated_date: '2026-12-16T18:11:50Z'
 labels:
   - declutter
 dependencies: []
@@ -40,6 +40,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 T001-T007 built. T008 screenshots not taken: the app needs the Docker compose stack (OIDC) to start, which the container lacks; CI e2e walks the page. pnpm check: 387/388 green, store-postgres needs Docker (CI proves it). Logs and Storage placed under Sources (decision card to Evan, recommended option).
 
 CI e2e fix (mcp-gateway sign-in opens MCP servers; Models locators scoped to #models):
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Second e2e fix (judge check lives in Answer quality):
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
