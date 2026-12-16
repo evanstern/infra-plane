@@ -9,7 +9,7 @@ import {
   type TimelinePage,
   type TimelinePlanEventView,
 } from "@infra-plane/contracts";
-import { actorKeyOf } from "../domain/audit.js";
+import { type Actor, actorKeyOf } from "../domain/audit.js";
 import {
   compareNewestFirst,
   decodeCursor,
@@ -108,7 +108,7 @@ const matchesFilters = (
   if (f.to && at > f.to.getTime()) return false;
   if (f.entity !== undefined && e.entity !== f.entity) return false;
   if (f.kinds !== undefined && !f.kinds.includes(e.kind)) return false;
-  if (f.actor !== undefined && actorKeyOf(e.actor) !== f.actor) return false;
+  if (f.actor !== undefined && actorKeyOf(e.actor as Actor) !== f.actor) return false;
   return true;
 };
 
