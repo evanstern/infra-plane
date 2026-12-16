@@ -522,8 +522,13 @@ export type InboxQuiet = InboxQuietView;
 /** Item ids carry colons and may carry slashes: always encode them into one path segment. */
 const inboxItemPath = (id: string): string => `/api/inbox/${encodeURIComponent(id)}`;
 
-export function getInbox(): Promise<InboxList> {
-  return request("/api/inbox", null, inboxListSchema);
+/**
+ * The Inbox list; with `entity` (`<kind>:<id>`, for example `vm:9001`) only that entity's open
+ * items (spec 142, "Needs you").
+ */
+export function getInbox(entity?: string): Promise<InboxList> {
+  const query = entity ? `?entity=${encodeURIComponent(entity)}` : "";
+  return request(`/api/inbox${query}`, null, inboxListSchema);
 }
 
 export function getInboxQuiet(): Promise<InboxQuiet> {
