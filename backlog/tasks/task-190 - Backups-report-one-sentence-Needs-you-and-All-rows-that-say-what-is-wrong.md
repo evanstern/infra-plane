@@ -1,9 +1,11 @@
 ---
 id: TASK-190
 title: 'Backups report: one sentence, Needs you and All, rows that say what is wrong'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T06:18:54Z'
+updated_date: '2026-12-16T16:54:48Z'
 labels:
   - declutter
 dependencies: []
@@ -22,3 +24,9 @@ The Backups report opens with one sentence (how many subjects are backed up with
 - [ ] #2 A Needs you row says what is wrong in words
 - [ ] #3 A row shows the subject, its last backup and its restore proof and opens the subject's Backups tab
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 158 (specs/158-backups-report-needs-you): tasks.md phases, dispatched to sonnet-implementer in .worktrees/task-190; orchestrator reviews screenshots against the mock-up, merges main in, pnpm check, PR, merge on green.
+<!-- SECTION:PLAN:END -->
