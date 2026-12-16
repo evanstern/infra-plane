@@ -10,9 +10,10 @@ async function signIn(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Estate" })).toBeVisible();
 }
 
-async function openBackups(page: Page): Promise<void> {
+// The report opens on Needs you; `?tab=all` opens it on every subject (spec 158).
+async function openBackups(page: Page, tab: "needs" | "all" = "all"): Promise<void> {
   // The Backups report is an Estate report at its own address (spec 032), not a top bar link.
-  await page.goto("/estate/reports/backups");
+  await page.goto(tab === "all" ? "/estate/reports/backups?tab=all" : "/estate/reports/backups");
   await expect(page.getByRole("heading", { name: "Backups", level: 1 })).toBeVisible();
   await expect(page.locator("[data-slot=backup-row]").first()).toBeVisible();
 }
@@ -31,10 +32,11 @@ test.describe("backup proof walk", () => {
   }) => {
     test.setTimeout(150_000);
     await signIn(page);
-    await openBackups(page);
+    await openBackups(page, "needs");
 
-    // Both sources are named, and both are reachable.
+    // The sources line is folded to one line; unfold it to see both sources.
     const sources = page.getByTestId("backup-sources");
+    await sources.getByText(/from \d+ sources?/).click();
     await expect(sources).toContainText("hypervisor");
     await expect(sources).toContainText("archive");
 
@@ -48,29 +50,33 @@ test.describe("backup proof walk", () => {
         .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-subject")));
       expect(new Set(keys.slice(0, 2))).toEqual(new Set(["service:queue", "vm:9004"]));
     }).toPass({ timeout: 120_000, intervals: [2_000, 5_000, 10_000] });
-    await expect(subjectRow(page, "service:queue")).toContainText("no backup");
+    // A Needs you row says what is wrong in words (spec 158).
+    await expect(subjectRow(page, "service:queue")).toContainText("No backup yet");
 
     // Spec 109: the demo hypervisor has two scheduled jobs; demo-off (vm:9004) is in neither.
-    await expect(subjectRow(page, "vm:9004")).toContainText("Not scheduled");
-    await expect(subjectRow(page, "vm:9001")).toContainText("demo-nightly");
-    await expect(subjectRow(page, "vm:9001")).not.toContainText("Not scheduled");
+    // The schedule itself is on the VM's Backups tab; the report says only what is wrong.
+    await expect(subjectRow(page, "vm:9004")).toContainText("Not on a schedule");
+    await expect(subjectRow(page, "vm:9001")).toHaveCount(0);
 
-    // The archive with a wrong sidecar fails verification.
-    await expect(subjectRow(page, "service:wiki")).toContainText("verification failed");
-    // The archive with a correct sidecar passes the source check (spec 102) and is only unproven.
-    await expect(subjectRow(page, "service:db")).toContainText("checked");
-    // "unproven" until the proof test below has run once on this stack; "passed" after.
-    await expect(subjectRow(page, "service:db")).toContainText(/unproven|passed/);
-    await expect(subjectRow(page, "service:db")).not.toContainText("verification failed");
+    // The archive with a wrong sidecar fails the store's check.
+    await expect(subjectRow(page, "service:wiki")).toContainText("The store's check failed");
+    // The archive with a correct sidecar passes the check (spec 102) and is not flagged for it.
+    await expect(subjectRow(page, "service:db")).not.toContainText("The store's check failed");
+
+    // Every subject is one tab away, and a VM's row opens its own Backups tab.
+    await page.getByRole("tab", { name: /All/ }).click();
+    await expect(page).toHaveURL(/tab=all/);
+    await expect(subjectRow(page, "vm:9001")).toHaveAttribute("href", "/estate/vms/9001/backups");
+    // "never proved" until the proof test below has run once on this stack; "passed" after.
+    await expect(subjectRow(page, "service:db")).toContainText(/never proved|passed/);
 
     // Undeclared folder and orphaned VM backup are listed, not checked, and carry no flag.
     const undeclared = subjectRow(page, "service:orphan-share");
     await expect(undeclared).toContainText("not declared");
-    await expect(undeclared).toContainText("not checked");
-    await expect(undeclared).not.toContainText("no backup");
+    await expect(undeclared).not.toContainText("No backup");
     const orphaned = subjectRow(page, "vm:9999");
     await expect(orphaned).toContainText("not in inventory");
-    await expect(orphaned).not.toContainText("no backup");
+    await expect(orphaned).not.toContainText("No backup");
   });
 
   test("an unreachable source is named and recovers", async ({ page }) => {
@@ -94,15 +100,21 @@ test.describe("backup proof walk", () => {
   }) => {
     await signIn(page);
     await openBackups(page);
-    await subjectRow(page, "service:db").getByRole("link", { name: "db", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "db", level: 1 })).toBeVisible();
+    await subjectRow(page, "service:db").click();
+    // The demo catalog has no "db" service, so the row opens the standalone subject page, where
+    // the proof form is.
+    await expect(page).toHaveURL(/\/estate\/reports\/backups\/service(:|%3A)db/);
+    // The form is one click away, in the footer (spec 157).
+    await page.getByText("Record a restore you did by hand").click();
     const form = page.getByRole("form", { name: "Record restore proof" });
     await form.getByLabel("Restored to").fill("scratch-host");
     await form.getByLabel("What you checked").fill("Unpacked the archive and listed its files");
     await form.getByLabel("Passed").check();
     await form.getByRole("button", { name: "Record restore proof" }).click();
-    await expect(page.getByRole("heading", { name: "Restore proofs" })).toBeVisible();
-    await expect(page.getByLabel("Restore passed").first()).toBeVisible();
+    // The proof shows inside the backup it proved: the list marks that backup "restore proved".
+    await expect(page.locator("[data-slot=backup-item] [data-slot=proof-mark]").first()).toHaveText(
+      "restore proved",
+    );
 
     await openBackups(page);
     await expect(subjectRow(page, "service:db")).toContainText("passed 0d ago");
@@ -121,7 +133,7 @@ test.describe("backup proof walk", () => {
     await signIn(page);
     // A second page stays open on Backups and must update on its own.
     const watcher = await context.newPage();
-    await watcher.goto("/backups");
+    await watcher.goto("/estate/reports/backups?tab=all");
     const before = await subjectRow(watcher, "vm:9001").innerText();
 
     await page.goto("/backups/vm%3A9001");
