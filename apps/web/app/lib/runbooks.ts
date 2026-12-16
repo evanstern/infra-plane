@@ -1,9 +1,11 @@
 // Executable runbooks in the web app (spec 118): the API calls, the paths, and the small pure
 // helpers the pages share.
 import {
+  type PlanDetailView,
   type RunbookCellView,
   type RunbookListView,
   type RunbookRunView,
+  type RunbookStepPreview,
   type RunbookStepRequest,
   type RunbookStepView,
   type RunbookView,
@@ -241,3 +243,60 @@ export function runbookRunnableText(r: { runnableSteps: number; invalidSteps: nu
   }
   return r.invalidSteps > 0 ? `Can be run from here, ${cannot}` : "Can be run from here";
 }
+
+// Spec 153, ADR-0132: the plan a step shows, and the check that the plan the gate made is the one shown.
+
+const sameValue = (a: unknown, b: unknown): boolean => {
+  if (a !== null && b !== null && typeof a === "object" && typeof b === "object") {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  return String(a) === String(b);
+};
+
+/**
+ * True when the proposed plan is the one the preview showed (ADR-0132 decision 2). A command: the
+ * same resolved text, timeout, host and account. A tool cell: the same action, target and every
+ * parameter the cell set. Anything that cannot be compared is not a match, so the press stops.
+ */
+export function planMatchesPreview(
+  preview: RunbookStepPreview,
+  step: RunbookStepView,
+  plan: PlanDetailView,
+): boolean {
+  if (preview.command) {
+    const target = plan.target as { kind?: string; entity?: string; account?: string };
+    return (
+      plan.action === "host.command" &&
+      target.kind === "host-command" &&
+      plan.params.command === preview.command.text &&
+      Number(plan.params.timeoutSec) === preview.command.timeoutSec &&
+      target.entity === preview.command.host &&
+      preview.command.account !== null &&
+      target.account === preview.command.account
+    );
+  }
+  const input = step.input ?? {};
+  if (typeof input.action !== "string" || plan.action !== input.action) return false;
+  for (const [key, expected] of Object.entries(input)) {
+    if (key === "action") continue;
+    if (key === "params") {
+      if (expected === null || typeof expected !== "object") return false;
+      for (const [k, v] of Object.entries(expected as Record<string, unknown>)) {
+        if (!(k in plan.params) || !sameValue(plan.params[k], v)) return false;
+      }
+    } else if (key === "vmid") {
+      if (!sameValue(plan.vmid, expected)) return false;
+    } else if (!(key in plan.params) || !sameValue(plan.params[key], expected)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** What the step's plan changes, in words: a command that is not declared read-only runs on the host. */
+export const planChangeWords = (preview: RunbookStepPreview): string =>
+  preview.command
+    ? "Runs a command on the host"
+    : preview.effect === "record"
+      ? "Writes a record"
+      : "Proposes a plan; nothing changes until it is approved and applied";
