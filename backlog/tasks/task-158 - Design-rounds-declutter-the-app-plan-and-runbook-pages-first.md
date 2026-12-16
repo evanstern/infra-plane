@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T06:21:46Z'
+updated_date: '2026-12-16T06:23:11Z'
 labels:
   - design
 dependencies: []
@@ -61,4 +61,6 @@ Phase 2 round 1 (2026-12-16): docs/design/declutter/phase-2/round-1/ draws the p
 2026-12-16 phase 6 round 1 drawn (the Settings page, as proposed and as built): docs/design/declutter/phase-6/round-1/. Questions Q1..Q4 in its BRIEF.md. Awaiting the operator.
 
 2026-12-16 06:21Z phase 6 DECIDED by the operator (decision card): Settings as drawn, Q1..Q4 as recommended. Record: docs/decisions/task-158-declutter-settings.md. Build cards TASK-192, TASK-193. Next: phase 7, the Inbox, Timeline, incidents and assistant panel.
+
+2026-12-16 phase 7 round 1 drawn (the incident page, as proposed and as built): docs/design/declutter/phase-7/round-1/. Questions Q1..Q4 in its BRIEF.md; Q4 asks whether the Inbox, Timeline and assistant panel stay as built. Awaiting the operator.
 <!-- SECTION:NOTES:END -->
