@@ -373,12 +373,12 @@ test.describe("context engines", () => {
       await expect(banner).toContainText("3 searches in a row");
       await expect(banner).toContainText("newest error code unreachable");
       await expect(banner).toContainText("Answers go on without it");
-      // The tab flag, and the capabilities read unknown with the last known value.
+      // The tab's attention dot (spec 156), and the capabilities read unknown with the last known value.
       await expect(
         page
           .getByRole("navigation", { name: "Tabs" })
           .getByRole("link", { name: /Overview/ })
-          .locator("[data-slot=status-badge]"),
+          .locator("[data-slot=attention-dot]"),
       ).toBeVisible();
       await expect(page.locator("[data-slot=last-known]").first()).toContainText("last known:");
 
