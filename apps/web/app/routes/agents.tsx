@@ -186,22 +186,26 @@ function NeedsYou({ runs, schedules }: ReturnType<typeof needsYou>) {
       </h2>
       <ul className="space-y-1 text-sm">
         {runs.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-2">
-            <StatusBadge family="Run" state={r.state} />
+          <li key={r.id} className="flex items-center gap-2">
+            <span className="shrink-0">
+              <StatusBadge family="Run" state={r.state} />
+            </span>
             <Link
               to={runPath(r.id)}
-              className="text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+              className="line-clamp-1 min-w-0 text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
             >
               {`${r.task} waits for you`}
             </Link>
           </li>
         ))}
         {schedules.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center gap-2">
-            <StatusBadge family="Run" state="failed" />
+          <li key={s.id} className="flex items-center gap-2">
+            <span className="shrink-0">
+              <StatusBadge family="Run" state="failed" />
+            </span>
             <Link
               to={{ pathname: "/agents", hash: `#${scheduleDomId(s.id)}` }}
-              className="text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+              className="line-clamp-1 min-w-0 text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
             >
               {`${s.title}: last run failed ${formatTime(s.lastRun?.finishedAt ?? s.lastRun?.scheduledFor ?? s.updatedAt)}`}
             </Link>
