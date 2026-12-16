@@ -21,19 +21,25 @@ A plan shows in four places besides its page, and each describes it differently.
 One design, not three options: phase 1 settled the brief, and this phase is that brief cut to fit.
 The one real choice is question Q1, drawn both ways.
 
-- **The plan block.** The brief's title, its state, one sentence and the first three facts, with
-  the rest of the facts one click away. The buttons of the state. A foot with links to the plan
-  page's tabs. In every state: waiting, approved and not run, running, finished. A destructive
-  plan's block has no approve control, as built.
-- **The Inbox item.** A waiting plan opens in place to the same block. An approved plan that has
-  not run is an item under "Cannot wait" while its approval lasts. A runbook step that waits is
-  an item that opens to the step's own approval.
-- **The plans list.** Tabs by state, opening on "Needs you". A row is the state, the brief's
-  title and its first fact, who and when.
-- **The Timeline.** One row for one plan, saying where it ended. Its events open in place.
+**Every screen is the whole page as the confirmed design has it** (`docs/design/product/confirmed/`),
+and what this round changes is inside a dashed outline tagged "Changed" or "New". The first draft
+drew only the changed rows on bare pages; the operator read it as the pages losing their side
+panes and controls (2026-12-16: "the sidebars are gone and lots of the controls are missing").
+Nothing outside an outline changes. **A later phase's mock-up must do the same: draw the whole
+page, mark the change.**
 
-The phase 1 lesson holds: rows that open in place are one kind of thing (Inbox items; Timeline
-rows), and sections of different purpose are tabs (the plans list's states).
+- **The plan block** (its own sheet, not a page). The brief's title, its state, one sentence and
+  the first three facts, with the rest one click away. The buttons of the state. A foot with links
+  to the plan page's tabs. In every state: waiting, approved and not run, running, finished. A
+  destructive plan's block has no approve control, as built. It replaces today's chat plan block.
+- **The Inbox.** The list and the evidence pane stay, with Ask, Snooze and Dismiss. In the
+  evidence pane of a plan item, the block replaces the single "Review and approve" button, so a
+  plan can be approved where the operator already is. In the list, an approved plan that has not
+  run is an item under "Cannot wait" while its approval lasts.
+- **The plans list.** The filter by VM stays. The status filter becomes tabs that open on "Needs
+  you". A row is the state, the brief's title and its first fact, who and when.
+- **The Timeline.** Filters and every other row stay. One row for one plan, saying where it
+  ended; its events open in place.
 
 ## Questions for the operator
 

@@ -220,3 +220,104 @@
     text-align: left;
   }
 }
+
+/* ---- Round 1, redrawn on the whole pages: what changes is outlined ---- */
+.mock-note.wide {
+  margin: 12px 16px;
+}
+.chg {
+  position: relative;
+  margin: 14px 0 6px;
+  padding: 10px;
+  border: 2px dashed var(--ring);
+  border-radius: var(--radius-lg);
+}
+.chg::before {
+  content: attr(data-tag);
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  padding: 0 6px;
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.inbox-list .chg {
+  margin: 12px 8px 8px;
+  padding: 4px 0 0;
+}
+.tl-list > .chg {
+  margin: 14px 10px 10px;
+  padding: 6px 0 0;
+}
+.chg .tabbed {
+  margin-top: 4px;
+}
+.p2-inbox {
+  min-height: 760px;
+  border-top: 1px solid var(--border);
+}
+.p2-inbox .evidence {
+  gap: 14px;
+}
+.p2-inbox .evidence .pblock {
+  border: 0;
+  background: none;
+  max-width: 640px;
+}
+.p2-inbox .evidence .pb-body {
+  padding: 0 0 10px;
+}
+.p2-inbox .evidence .pb-foot {
+  padding: 8px 0 0;
+}
+.tl-merged {
+  display: block;
+}
+.tl-plan > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.tl-plan > summary::-webkit-details-marker {
+  display: none;
+}
+.tl-plan > summary .tl-text {
+  flex: 1 1 auto;
+}
+.tl-plan > summary .tl-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tl-plan .hist {
+  margin: 8px 0 8px 76px;
+  font-size: 12px;
+}
+.tl-plan > p {
+  margin-left: 76px;
+  font-size: 12px;
+}
+.p2-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.p2-filter input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+}
+.tl-plan[open] > summary .dz-caret {
+  transform: rotate(90deg);
+}
