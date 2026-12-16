@@ -12,6 +12,14 @@ related: [incident-page, vm-page]
 
 The Timeline lists what changed, failed and was done, newest first. Incidents appear in it too.
 
+## A plan is one row
+
+A plan is one row, placed at its latest event, that says where the plan ended, for example
+"Restore drill of demo-web — applied, succeeded". Choose the row to open its events in place:
+proposed, approved, applied or rejected, each with the time and who did it. Choose "Open the plan"
+for the plan page. Every event is still recorded in the audit trail and on the plan's History tab.
+A filter that matches any event of a plan shows the plan's row.
+
 ## Narrow the timeline
 
 Use "Time window" to pick a period, "Entity" to name one thing (for example vm:9001), "Actor" to
