@@ -1,11 +1,11 @@
 // Spec 056 T009: the Drift report page. api is not touched: the route's loaderData is handed in.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { SIGNED_OUT } from "../app/lib/api";
 import DriftReport, { handle } from "../app/routes/estate.reports.drift";
-import { BAD_SOURCE, driftReport, EMPTY_DRIFT, IMAGE_DRIFT, SOURCE } from "./drift-fixtures";
+import { BAD_SOURCE, driftReport, EMPTY_DRIFT, IN_SYNC, SOURCE } from "./drift-fixtures";
 
 afterEach(cleanup);
 
@@ -36,89 +36,95 @@ describe("Drift report", () => {
     });
   });
 
-  it("shows one row per stack with Declared and Running pills, worst first as served", async () => {
+  it("opens on Needs you with the sentence and what differs for each stack in words", async () => {
     renderPage(driftReport());
     await screen.findByRole("heading", { name: "Drift", level: 1 });
-    const table = screen.getByRole("table", { name: "Stacks" });
-    const heads = within(table)
-      .getAllByRole("columnheader")
-      .map((h) => h.textContent);
-    expect(heads).toEqual(["Stack", "Declared", "Running"]);
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => within(r).getByRole("link").textContent)).toEqual([
-      "demo-shop",
-      "scratch",
-      "demo-wiki",
-      "demo-blog",
-    ]);
-    const pills = (row: HTMLElement) =>
-      Array.from(row.querySelectorAll('[data-slot="status-badge"]')).map((p) => [
-        p.getAttribute("data-family"),
-        p.getAttribute("data-state"),
-      ]);
-    expect(pills(rows[0] as HTMLElement)).toEqual([
-      ["Drift", "in-sync"],
-      ["Drift", "drifted"],
-    ]);
-    expect(pills(rows[1] as HTMLElement)).toEqual([
-      ["Drift", "missing"],
-      ["Drift", "drifted"],
-    ]);
-  });
-
-  it("adds the On host column only when an on-host source reports", async () => {
-    renderPage(driftReport({ stacks: [{ ...IMAGE_DRIFT, onHost: "drifted" }] }));
-    const table = await screen.findByRole("table", { name: "Stacks" });
-    expect(
-      within(table)
-        .getAllByRole("columnheader")
-        .map((h) => h.textContent),
-    ).toEqual(["Stack", "Declared", "On host", "Running"]);
-  });
-
-  it("expands a row to its findings", async () => {
-    const user = userEvent.setup();
-    renderPage(driftReport());
-    const row = (await screen.findByRole("row", { name: /demo-shop/ })) as HTMLElement;
-    expect(screen.queryByText(/declared registry.example.internal\/web:1.4/)).toBeNull();
-    await user.click(within(row).getByRole("button", { name: "Show findings for demo-shop" }));
-    expect(
-      screen.getByText(
-        "web: declared registry.example.internal/web:1.4, running registry.example.internal/web:1.5",
-      ),
-    ).toBeTruthy();
-    const list = screen.getByRole("list", { name: "Findings for demo-shop" });
-    expect(within(list).getByText("image-differs")).toBeTruthy();
-    expect(within(list).getByText("repo")).toBeTruthy();
-  });
-
-  it("links each stack to its Changes tab", async () => {
-    renderPage(driftReport());
-    const row = await screen.findByRole("row", { name: /demo-shop/ });
-    expect(within(row).getByRole("link", { name: "demo-shop" }).getAttribute("href")).toBe(
-      "/estate/stacks/docker-example-01%2Fdemo-shop/changes",
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "1 of 4 stacks match what is declared. 2 need you.",
     );
+    const rows = Array.from(document.querySelectorAll('[data-slot="report-row"]'));
+    expect(rows.map((r) => r.getAttribute("data-subject"))).toEqual([
+      "docker-example-01/demo-shop",
+      "docker-example-01/scratch",
+    ]);
+    expect(rows[0]?.textContent).toContain(
+      "web: declared registry.example.internal/web:1.4, running registry.example.internal/web:1.5.",
+    );
+    expect(rows[1]?.textContent).toContain("Running here and declared nowhere.");
   });
 
-  it("has a sources line naming each source, its adapter and role, and the file that failed", async () => {
+  it("links each stack to its Changes tab, where the findings and units are", async () => {
+    renderPage(driftReport());
+    const row = await screen.findByRole("link", { name: /demo-shop/ });
+    expect(row.getAttribute("href")).toBe("/estate/stacks/docker-example-01%2Fdemo-shop/changes");
+    // The old expandable findings are gone: the detail is one click away.
+    expect(screen.queryByRole("button", { name: /findings for/ })).toBeNull();
+  });
+
+  it("lists every stack under All, saying which match", async () => {
+    renderPage(driftReport());
+    await screen.findByRole("heading", { name: "Drift", level: 1 });
+    await userEvent.click(screen.getByRole("tab", { name: /All/ }));
+    // The All tab renders after the ?tab= navigation settles.
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-slot="report-row"]')).toHaveLength(4),
+    );
+    const blog = document.querySelector('[data-subject="docker-example-01/demo-blog"]');
+    expect(blog?.textContent).toContain("Matches what is declared");
+    expect(blog?.getAttribute("data-flagged")).toBeNull();
+  });
+
+  it("shows a config check that failed or found changes as what differs", async () => {
+    const check = {
+      id: "chk-1",
+      startedAt: "2026-12-12T09:00:00Z",
+      finishedAt: "2026-12-12T09:01:00Z",
+      outcome: "ok",
+      scheduleRunId: null,
+      error: null,
+      stacks: [
+        {
+          key: "docker-example-01/demo-blog",
+          stack: IN_SYNC,
+          config: { state: "failed", reason: "runner timed out", diff: null, revision: null },
+          skipped: null,
+        },
+      ],
+      workspaces: [],
+      reconcile: [],
+    };
+    renderPage({ ...driftReport(), loadedCheck: { check, scheduleId: null } });
+    const row = await screen.findByText(/The config check failed: runner timed out\./);
+    expect(row).toBeTruthy();
+    expect(screen.getByTestId("report-sentence").textContent).toContain("3 need you.");
+  });
+
+  it("folds the sources, naming each with its adapter and role, and the file that failed", async () => {
     renderPage(driftReport({ sources: [SOURCE, BAD_SOURCE] }));
-    const line = await screen.findByRole("list", { name: "Sources" });
-    const first = within(line).getAllByRole("listitem")[0];
-    expect(first?.textContent).toContain("repo");
-    expect(first?.textContent).toContain("iac-dir");
-    expect(first?.textContent).toContain("declared");
+    const line = await screen.findByTestId("drift-sources");
+    expect(line.textContent).toContain("from 2 sources");
+    expect(line.textContent).toContain("repo");
+    expect(line.textContent).toContain("iac-dir, declared");
     expect(line.textContent).toContain("services/docker-example-01/demo-wiki/compose.yaml line 4");
+    expect(screen.getByRole("alert").textContent).toContain("broken");
   });
 
   it("points an empty deployment at docs/desired-state.md", async () => {
     renderPage(EMPTY_DRIFT);
-    expect(await screen.findByText(/No desired-state source is configured/)).toBeTruthy();
+    await screen.findByRole("heading", { name: "Drift", level: 1 });
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "No desired-state source is configured.",
+    );
     expect(screen.getByText(/docs\/desired-state\.md/)).toBeTruthy();
   });
 
   it("says when every stack is in sync", async () => {
-    renderPage(driftReport({ stacks: [driftReport().stacks[3] as never] }));
-    expect(await screen.findByText("Nothing has drifted.")).toBeTruthy();
+    renderPage(driftReport({ stacks: [IN_SYNC] }));
+    await screen.findByRole("heading", { name: "Drift", level: 1 });
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "1 of 1 stack matches what is declared. Nothing needs you.",
+    );
+    expect(screen.getByRole("tab", { name: /All/ }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("shows the sign-in card when signed out", async () => {

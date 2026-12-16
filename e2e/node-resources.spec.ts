@@ -35,6 +35,9 @@ test.describe("node resources and hypervisor load (spec 106)", () => {
 
   test("the demo health view reads load from the hypervisor source", async ({ page }) => {
     await signIn(page, "/estate/reports/health");
-    await expect(page.getByText("demo-hypervisor").first()).toBeVisible();
+    // The sources line is folded to one line; open it to see each source.
+    const sources = page.getByTestId("health-sources");
+    await sources.getByText(/from \d+ sources?/).click();
+    await expect(sources).toContainText("demo-hypervisor");
   });
 });
