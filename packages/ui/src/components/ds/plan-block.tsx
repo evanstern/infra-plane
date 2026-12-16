@@ -42,7 +42,12 @@ function SettledLine({
       </p>
     );
   }
-  const where = approval.via === "chat" ? "in chat" : "on the plan page";
+  const where =
+    approval.via === "chat"
+      ? "in chat"
+      : approval.via === "runbook-run"
+        ? "with the runbook run's approval"
+        : "on the plan page";
   const approved = approval.decision === "approve";
   return (
     <p

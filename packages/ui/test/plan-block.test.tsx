@@ -286,6 +286,28 @@ describe("PlanCard raw change", () => {
     await userEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(screen.getByText(/approved in chat/)).toBeTruthy();
   });
+
+  it("says approved with the runbook run when the run's one approval covered the plan", async () => {
+    const approval = {
+      id: "a",
+      version: 1,
+      createdAt: "2026-12-09T12:04:00Z",
+      planId: "p",
+      decision: "approve",
+      operator: { subject: "s", issuer: "i", displayName: "demo-operator" },
+      planVersion: 3,
+      decidedAt: "2026-12-09T12:04:00Z",
+      via: "runbook-run",
+      runApprovalId: "urn:infra-plane:run-approval:1",
+    } as never;
+    render(
+      <MemoryRouter>
+        <PlanCard plan={{ ...planReboot, status: "approved", approval }} nowMs={NOW} />
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
+    expect(screen.getByText(/approved with the runbook run/)).toBeTruthy();
+  });
 });
 
 describe("PlanBlock blast radius", () => {
