@@ -18,14 +18,15 @@ interface Props {
   canBackUp?: boolean;
 }
 
-/** Power actions for one VM. Each click plans the change; nothing runs until the plan is approved. */
-export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: Props) {
+/**
+ * Plans a VM's changes: each call creates the plan and opens it; nothing runs until the plan is
+ * approved. Shared by the inventory rows' buttons and the VM head's Actions menu.
+ */
+export function useVmPlanner(vm: { vmid: number }) {
   const csrf = useCsrf();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const available = availableVmPowerActions(vm, stale);
 
   async function plan(action: PlanAction) {
     setBusy(true);
@@ -50,6 +51,14 @@ export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: 
       setBusy(false);
     }
   }
+
+  return { busy, error, plan, backUp };
+}
+
+/** Power actions for one VM. Each click plans the change; nothing runs until the plan is approved. */
+export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: Props) {
+  const { busy, error, plan, backUp } = useVmPlanner(vm);
+  const available = availableVmPowerActions(vm, stale);
 
   const showBackUp = canBackUp && !stale && !vm.lock;
 

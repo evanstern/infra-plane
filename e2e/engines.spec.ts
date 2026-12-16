@@ -70,12 +70,13 @@ test.describe("context engines", () => {
     await turn.locator("[data-slot=sources-searched] a", { hasText: "notes" }).click();
     await expect(page).toHaveURL(/\/estate\/engines\/notes$/);
 
-    // The header: breadcrumb, kind label, name in mono, the Engine pill and the personal tag.
+    // The header: breadcrumb, name in mono, the Engine pill and the personal tag, and the brief's
+    // sentence, which names what the entity is (a context engine).
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(crumbs).toContainText("Estate");
     await expect(crumbs).toContainText("Context engines");
     await expect(page.getByRole("heading", { name: "notes", level: 1 })).toBeVisible();
-    await expect(page.getByText("Context engine", { exact: true })).toBeVisible();
+    await expect(page.locator("[data-slot=head-sentence]")).toContainText(/context engine/i);
     await expect(page.locator("[data-slot=personal-tag]").first()).toBeVisible();
     // The question searched it, so it is no longer "not searched yet".
     await expect(

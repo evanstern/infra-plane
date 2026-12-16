@@ -1,10 +1,13 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
+import { NeedsYou } from "~/components/needs-you";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getDevice, isSignedOut, loadSignedIn } from "~/lib/api";
 import { DEVICES_ADDRESS, deviceAddress, deviceLabel } from "~/lib/discovery";
+import { deviceBrief } from "~/lib/entity-brief";
+import { loadNeedsYou } from "~/lib/needs-you";
 import { deviceView } from "~/lib/views";
 import type { Route } from "./+types/estate.devices.$key";
 
@@ -16,7 +19,14 @@ export function meta({ params }: Route.MetaArgs) {
 
 // The device's frame: its header. One tab, the Overview.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  return loadSignedIn(async () => ({ device: await getDevice(params.key), key: params.key }));
+  return loadSignedIn(async () => {
+    const [device, needsYou] = await Promise.all([
+      getDevice(params.key),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`device:${params.key}`),
+    ]);
+    return { device, key: params.key, needsYou };
+  });
 }
 clientLoader.hydrate = true as const;
 
@@ -31,7 +41,7 @@ export function HydrateFallback() {
 
 export default function DeviceLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { device, key } = loaderData;
+  const { device, key, needsYou = [] } = loaderData;
   if (!device) {
     return (
       <section className="space-y-4">
@@ -47,6 +57,7 @@ export default function DeviceLayout({ loaderData }: Route.ComponentProps) {
     );
   }
   const label = deviceLabel(device);
+  const brief = deviceBrief(device);
   return (
     <div className="space-y-6">
       <EntityFrame
@@ -62,12 +73,11 @@ export default function DeviceLayout({ loaderData }: Route.ComponentProps) {
         flags={
           device.state === "unknown" ? { overview: { family: "Device", state: "unknown" } } : {}
         }
-        pills={
-          <>
-            <span className="text-sm text-muted-foreground">Discovered device</span>
-            <StatusBadge family="Device" state={device.state} />
-          </>
-        }
+        pills={<StatusBadge family="Device" state={device.state} />}
+        sentence={brief.sentence}
+        facts={brief.facts}
+        details={brief.details}
+        needsYou={<NeedsYou items={needsYou} />}
       />
       <Outlet context={{ device }} />
     </div>

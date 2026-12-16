@@ -23,7 +23,6 @@ export function ConsoleAction({ vm, canConsole }: { vm: VmLike; canConsole: bool
       <Button
         type="button"
         size="sm"
-        variant="outline"
         disabled={stopped}
         aria-label={`Console of ${vm.name}`}
         aria-describedby={stopped ? `console-why-${vm.vmid}` : undefined}
