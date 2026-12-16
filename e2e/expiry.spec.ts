@@ -73,17 +73,22 @@ test.describe("expiry watch", () => {
     // The report opens on Needs you; every item and tunnel is under All, soonest first (spec 159).
     await page.getByRole("tab", { name: /All/ }).click();
     const rows = page.locator('[data-slot="report-row"]');
-    await expect(
-      rows.evaluateAll((all) => all.map((r) => r.getAttribute("data-subject"))),
-    ).resolves.toEqual([
+    await expect(rows).toHaveCount(8);
+    const subjects = await rows.evaluateAll((all) =>
+      all.map((r) => r.getAttribute("data-subject") ?? ""),
+    );
+    // Items are soonest first; tunnels follow the items, in the order the source reports them.
+    expect(subjects.slice(0, 6)).toEqual([
       "demo:certificate:old.example.internal:443",
       "demo:certificate:wiki.example.internal:443",
       "demo:vpn-key:docker-example-01",
       "demo:certificate:git.example.internal:443",
       "demo:certificate:www.example.internal:443",
       "demo:domain:example.internal",
-      "demo:tunnel:laptop-example",
+    ]);
+    expect(subjects.slice(6).sort()).toEqual([
       "demo:tunnel:docker-example-01",
+      "demo:tunnel:laptop-example",
     ]);
     const row = (id: string) => page.locator(`[data-slot="report-row"][data-subject="${id}"]`);
     await expect(row("demo:certificate:old.example.internal:443")).toContainText("Expired");

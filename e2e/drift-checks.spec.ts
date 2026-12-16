@@ -114,7 +114,7 @@ test.describe
       await expect(shop).toContainText("The config check found changes against the last deploy");
       await shop.click();
       await expect(page).toHaveURL(/\/changes$/);
-      await expect(page.getByRole("group", { name: "Config check", exact: true })).toContainText(
+      await expect(page.getByRole("region", { name: "Config check", exact: true })).toContainText(
         "shop/web:4.2.0",
       );
 

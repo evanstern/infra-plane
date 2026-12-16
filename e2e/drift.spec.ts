@@ -26,8 +26,10 @@ test.describe("desired vs actual walk", () => {
     await sources.getByText(/from \d+ sources?/).click();
     await expect(sources).toContainText("demo-repo");
     // The report opens on Needs you: each drifted stack is a row that says what differs.
+    // The undeclared metrics stack runs on the second demo host; the others on the first.
+    const hostOf = (stack: string) => (stack === "metrics" ? "docker-example-02" : HOST);
     const rowOf = (stack: string) =>
-      page.locator(`[data-slot="report-row"][data-subject="${HOST}/${stack}"]`);
+      page.locator(`[data-slot="report-row"][data-subject="${hostOf(stack)}/${stack}"]`);
     for (const stack of ["proxy", "shop", "metrics"]) {
       await expect(rowOf(stack)).toBeVisible();
     }

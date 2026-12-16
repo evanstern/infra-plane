@@ -24,8 +24,19 @@ test.describe("unified health walk", () => {
       /\d+ of \d+ checks? (is|are) up/,
     );
     const rows = page.locator('[data-slot="report-row"]');
-    await expect(rows.first()).toContainText("cache");
+    // Down checks come first, ahead of the one that flaps. The server sorts by state, then entity
+    // and name, so other down checks (the housekeeping ones) may sit before `cache`.
+    const cacheRow = page.locator(
+      '[data-slot="report-row"][data-subject="demo-checks:demo_cache"]',
+    );
+    await expect(cacheRow).toContainText("Down for");
     await expect(rows.first()).toContainText("Down for");
+    const subjects = await rows.evaluateAll((all) =>
+      all.map((r) => r.getAttribute("data-subject")),
+    );
+    expect(subjects.indexOf("demo-checks:demo_cache")).toBeLessThan(
+      subjects.indexOf("demo-checks:demo_metrics"),
+    );
     await expect(rows.filter({ hasText: "Going up and down" }).first()).toBeVisible();
     const sources = page.getByTestId("health-sources");
     await sources.getByText(/from \d+ sources?/).click();
@@ -35,7 +46,9 @@ test.describe("unified health walk", () => {
     await page.getByRole("tab", { name: /All/ }).click();
     await expect(page).toHaveURL(/tab=all/);
     await expect(
-      page.locator('[data-slot="report-row"]', { hasText: "Cannot be placed" }),
+      page.locator('[data-slot="report-row"][data-subject="demo-checks:demo_orphan"]', {
+        hasText: "Cannot be placed",
+      }),
     ).toBeVisible();
   });
 
@@ -54,7 +67,7 @@ test.describe("unified health walk", () => {
     await signIn(page, "/estate/reports/health");
     const row = page.locator('[data-slot="report-row"]', { hasText: "Disk pressure" }).first();
     await expect(row).toBeVisible();
-    await expect(row).toContainText(/Disk use is \d+%/);
+    await expect(row).toContainText(/Disk on demo-web is \d+(\.\d+)?% full/);
   });
 
   test("quickstart 6: a VM's Health tab shows its checks, metrics and findings only", async ({
