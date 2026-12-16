@@ -38,6 +38,7 @@ export interface TreeFlag {
     | "Verification"
     | "Step"
     | "Check"
+    | "Drift"
     | "Coverage"
     | "Capacity"
     | "Engine"
@@ -81,6 +82,21 @@ function urgency(flag: TreeFlag): [number, number, number] | null {
       ? BACKUP_FLAGS.indexOf(flag.state as (typeof BACKUP_FLAGS)[number])
       : 0;
   return [RUNG_RANK[entry.rung], hue, severity];
+}
+
+/**
+ * The hue that makes a tab's flag need attention (spec 156): its state resolves, through the state
+ * table, to danger or action. Null for any other flag, or a state the table does not know.
+ */
+export function attentionHue(flag: TreeFlag | undefined | null): "danger" | "action" | null {
+  if (!flag) return null;
+  const hue = findState(flag.family, flag.state)?.hue;
+  return hue === "danger" || hue === "action" ? hue : null;
+}
+
+/** Whether a tab's flag needs attention: a dot, not a pill, is drawn for it. */
+export function needsAttention(flag: TreeFlag | undefined | null): boolean {
+  return attentionHue(flag) !== null;
 }
 
 /**

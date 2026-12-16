@@ -1,16 +1,13 @@
-import { planLogLineFrameSchema, planLogTruncatedFrameSchema } from "@infra-plane/contracts";
-import { AuditRow } from "@infra-plane/ui/components/ds/audit-row";
+import {
+  type HostCommandRunView,
+  isHostCommandPlanAction,
+  planLogLineFrameSchema,
+  planLogTruncatedFrameSchema,
+} from "@infra-plane/contracts";
 import { type LogLine, LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { ACTION_TEXT, PlanCard, patchOutcomeOf } from "@infra-plane/ui/components/ds/plan-card";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useRebootPlan } from "~/components/health/patch-links";
@@ -20,7 +17,9 @@ import {
   ApiError,
   applyPlan,
   decidePlan,
+  gateRefusalText,
   getPlan,
+  getPlanOutput,
   isSignedOut,
   loadSignedIn,
   type PlanDetail,
@@ -65,6 +64,8 @@ function PlanView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Why the apply half of an Approve and run was refused; the approval stands (ADR-0130).
+  const [runRefusal, setRunRefusal] = useState<string | null>(null);
   const [applyRequested, setApplyRequested] = useState(false);
   const [nowMs, setNowMs] = useState(0);
   const [lines, setLines] = useState<LogLine[]>([]);
@@ -93,7 +94,22 @@ function PlanView({
     return () => clearInterval(id);
   }, []);
 
+  // A host command's output sits on its own record: read it once the command has settled.
+  const [hostRun, setHostRun] = useState<HostCommandRunView | null>(null);
+  const hostSettled = isHostCommandPlanAction(plan.action) && plan.status === "applied";
+  useEffect(() => {
+    if (!hostSettled) return;
+    let current = true;
+    getPlanOutput(planId)
+      .then((v) => current && setHostRun(v.run))
+      .catch(() => current && setHostRun(null));
+    return () => {
+      current = false;
+    };
+  }, [hostSettled, planId]);
+
   const patched = patchOutcomeOf(plan);
+  const title = plan.brief?.title ?? `Plan: ${ACTION_TEXT[plan.action] ?? plan.action}`;
   const hasLog = applyRequested || plan.status === "applying" || plan.status === "applied";
 
   // Live task log. The stream replays from line 0, so a reopened page shows the whole log.
@@ -148,12 +164,19 @@ function PlanView({
     decision: "approve" | "reject",
     version: number,
     overrideWarnings?: string[],
+    thenRun = false,
   ) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setRunRefusal(null);
     try {
       await decidePlan(planId, decision, version, csrf, undefined, overrideWarnings);
+      if (thenRun) {
+        // The second of the two gate calls. A refusal leaves the plan approved, with the band.
+        await apply(true);
+        return;
+      }
       await reload();
     } catch (e) {
       if (e instanceof ApiError && (e.code === "stale-version" || e.status === 409)) {
@@ -172,15 +195,20 @@ function PlanView({
     }
   }
 
-  async function apply() {
+  async function apply(afterApprove = false) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setRunRefusal(null);
     setApplyRequested(true);
     try {
       await applyPlan(planId, csrf);
     } catch (e) {
-      if (e instanceof ApiError && (e.code === "drift" || e.code === "invalid")) {
+      if (afterApprove) {
+        // Approve and run: the approval stands, and the band says why nothing ran.
+        setApplyRequested(false);
+        setRunRefusal(gateRefusalText(e));
+      } else if (e instanceof ApiError && (e.code === "drift" || e.code === "invalid")) {
         setApplyRequested(false);
         setNotice(
           plan.target.kind === "stack"
@@ -198,7 +226,14 @@ function PlanView({
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Plan: {ACTION_TEXT[plan.action] ?? plan.action}</h1>
+      <nav aria-label="Breadcrumb" className="text-sm text-fg-muted">
+        <Link to="/plans" className="underline-offset-2 hover:underline">
+          Plans
+        </Link>
+        <span aria-hidden="true"> / </span>
+        <span>{title}</span>
+      </nav>
+      <h1 className="text-2xl font-semibold">{title}</h1>
 
       {fromIncident ? (
         <p className="text-sm">
@@ -243,21 +278,20 @@ function PlanView({
         nowMs={nowMs}
         busy={busy}
         onApprove={(version, overrides) => void decide("approve", version, overrides)}
+        onApproveAndRun={(version, overrides) => void decide("approve", version, overrides, true)}
+        onRun={() => void apply()}
+        runRefusal={runRefusal}
+        stepLogs={lines}
+        hostRun={hostRun}
         onReject={() => void decide("reject", plan.version)}
-        actions={
-          plan.status === "approved" ? (
-            <div>
-              <Button type="button" disabled={busy} onClick={() => void apply()}>
-                Apply
-              </Button>
-            </div>
-          ) : null
-        }
       />
 
       {hasLog ? (
         <div className="space-y-2">
-          <LogStream lines={lines} running={plan.status === "applying" || applyRequested} />
+          <LogStream
+            lines={lines}
+            running={plan.status === "applying" || (applyRequested && plan.status !== "applied")}
+          />
           {truncatedAfter.map((after) => (
             <p key={after} data-slot="log-truncated-note" className="text-sm text-fg-muted">
               Times stop after line {after}; later lines come straight from the hypervisor.
@@ -317,40 +351,6 @@ function PlanView({
           </CardContent>
         </Card>
       ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Trail</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {plan.trail.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No entries yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>#</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Actor</TableHead>
-                  <TableHead>Surface</TableHead>
-                  <TableHead>Tool</TableHead>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Outcome</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Hash</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {plan.trail.map((entry) => (
-                  <AuditRow key={entry.id} entry={entry} />
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
     </section>
   );
 }

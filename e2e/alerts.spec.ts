@@ -95,13 +95,10 @@ test.describe("alerts and detectors walk", () => {
     await expect.poll(() => pushesSent(page)).toBe(before + 1);
 
     await signIn(page, "/estate/reports/health");
-    const checks = page.getByRole("region", { name: "Checks", exact: true });
-    const row = checks.getByRole("row", { name: /demo-heartbeat detectors/ });
+    // The report opens on Needs you (spec 159): the lapsed detector is a row that says it is down.
+    const row = page.locator('[data-slot="report-row"]', { hasText: /demo-heartbeat/ });
     await expect(row).toBeVisible();
-    await expect(row.locator('[data-slot="status-badge"][data-family="Check"]')).toHaveAttribute(
-      "data-state",
-      "down",
-    );
+    await expect(row).toContainText("Down for");
 
     await signIn(page, "/inbox");
     await expect(item(page, "demo-heartbeat")).toBeVisible();
@@ -116,16 +113,22 @@ test.describe("alerts and detectors walk", () => {
   test("quickstart 6: Settings lists the notifier, route, sender and detectors; a test push is recorded", async ({
     page,
   }) => {
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=notifications");
     const section = page.getByTestId("notifications");
     await expect(section.getByRole("heading", { name: "Notifications", level: 2 })).toBeVisible();
     await expect(
-      section.getByRole("cell", { name: "demo-push", exact: true }).first(),
+      section.getByRole("list", { name: "Notifiers" }).getByText("demo-push", { exact: true }),
     ).toBeVisible();
-    await expect(section.getByRole("cell", { name: "default", exact: true })).toBeVisible();
-    await expect(section.getByRole("cell", { name: "demo", exact: true })).toBeVisible();
+    await expect(
+      section.getByRole("list", { name: "Routes" }).getByText("default", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      section.getByRole("list", { name: "Senders" }).getByText("demo", { exact: true }),
+    ).toBeVisible();
     for (const name of ["demo-heartbeat", "demo-idle-worker", "demo-backup-fresh"]) {
-      await expect(section.getByRole("cell", { name, exact: true })).toBeVisible();
+      await expect(
+        section.getByRole("list", { name: "Detectors" }).getByText(name, { exact: true }),
+      ).toBeVisible();
     }
 
     const before = await pushesSent(page);

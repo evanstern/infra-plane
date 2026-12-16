@@ -15,7 +15,7 @@ async function signIn(page: Page, returnTo: string, heading: string): Promise<vo
 test.describe("audit export", () => {
   test("Settings shows the push cursor, and the Audit page downloads spans", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, "/settings", "Settings");
+    await signIn(page, "/settings?open=audit-export", "Settings");
     const section = page.getByTestId("audit-export");
     await expect(section.getByRole("heading", { name: "Audit export" })).toBeVisible();
     await expect(section).toContainText("audit export file");

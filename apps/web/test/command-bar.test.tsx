@@ -244,6 +244,7 @@ describe("Go to (D1, D4)", () => {
                     timeZone: "UTC",
                   },
                   counts: [],
+                  headline: null,
                   model: null,
                   note: null,
                   createdAt: "2026-12-11T07:00:05.000Z",
@@ -436,9 +437,50 @@ describe("VM Overview ?run= (D2)", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("focuses the Actions menu when the action sits inside it (spec 142)", async () => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/estate/vms/:vmid",
+          element: (
+            <>
+              <button type="button" data-run-menu="">
+                Actions for demo-web
+              </button>
+              <Outlet
+                context={{
+                  vm: {
+                    ...vm,
+                    cpu: { count: 1, used: 0 },
+                    memory: { used: 1, max: 2 },
+                    disk: { max: 1 },
+                    uptimeSec: 1,
+                  },
+                  stale: false,
+                  confirmedAt: null,
+                  canBackUp: true,
+                  stacks: [],
+                }}
+              />
+            </>
+          ),
+          children: [{ index: true, element: <VmOverview /> }],
+        },
+      ],
+      { initialEntries: ["/estate/vms/9001?run=reboot"] },
+    );
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText("Plan a reboot of demo-web?")).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Actions for demo-web" }),
+      ),
+    );
+  });
+
   it("shows nothing without ?run=", async () => {
     overview("");
-    await screen.findByRole("heading", { name: "State" });
+    await screen.findByRole("heading", { name: "What runs here" });
     expect(screen.queryByText(/Plan a/)).toBeNull();
   });
 

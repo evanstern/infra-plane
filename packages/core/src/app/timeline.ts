@@ -1,13 +1,17 @@
 // The timeline service (spec 043): asks each event source for a page of its own events and merges
 // them newest first. Nothing is stored. Sources adapt core services; they are not ports.
 import {
+  TIMELINE_GROUP_PLAN,
   TIMELINE_LIMIT_DEFAULT,
   TIMELINE_LIMIT_MAX,
   TIMELINE_QUERY_MAX,
   TIMELINE_SEARCH_SCAN_MAX,
   type TimelinePage,
+  type TimelinePlanEventView,
 } from "@infra-plane/contracts";
+import { type Actor, actorKeyOf } from "../domain/audit.js";
 import {
+  compareNewestFirst,
   decodeCursor,
   type EntityKey,
   encodeCursor,
@@ -19,6 +23,7 @@ import {
   type TimelineKind,
   type TimelinePosition,
 } from "../domain/timeline.js";
+import { foldPlan, type PlanGroup } from "./timeline-plan-group.js";
 
 /** What the service asks one source for; every field is already validated. */
 export interface SourceQuery {
@@ -45,6 +50,11 @@ export interface EventSource {
   /** The service skips a source whose kinds miss the kind filter. */
   readonly kinds: readonly TimelineKind[];
   list(query: SourceQuery): Promise<SourceResult>;
+  /**
+   * Every recorded event of each plan this source holds events for, unfiltered, with the plan's
+   * title (spec 145). Only a source that emits events with a `planId` implements it.
+   */
+  planGroups?(planIds: readonly string[]): Promise<ReadonlyMap<string, PlanGroup>>;
 }
 
 /** A timeline request as it arrives: wire strings, or typed values from the MCP tool. */
@@ -57,6 +67,8 @@ export interface TimelineQueryInput {
   readonly actor?: string | undefined;
   /** Case-insensitive text search over summary, entity and parameters (spec 099 D3). */
   readonly q?: string | undefined;
+  /** `plan`: one entry per plan, at its newest matching event (spec 145). */
+  readonly group?: string | undefined;
   readonly limit?: string | number | undefined;
   readonly cursor?: string | undefined;
 }
@@ -79,6 +91,26 @@ export const matchesText = (e: TimelineEvent, needle: string): boolean =>
   e.summary.toLowerCase().includes(needle) ||
   (e.entity?.toLowerCase().includes(needle) ?? false) ||
   Object.values(e.params ?? {}).some((v) => v.toLowerCase().includes(needle));
+
+/** True when the event passes the request's filters other than the text search. */
+const matchesFilters = (
+  e: TimelineEvent,
+  f: {
+    from?: Date;
+    to?: Date;
+    entity?: EntityKey;
+    kinds?: readonly TimelineKind[];
+    actor?: string;
+  },
+): boolean => {
+  const at = Date.parse(e.at);
+  if (f.from && at < f.from.getTime()) return false;
+  if (f.to && at > f.to.getTime()) return false;
+  if (f.entity !== undefined && e.entity !== f.entity) return false;
+  if (f.kinds !== undefined && !f.kinds.includes(e.kind)) return false;
+  if (f.actor !== undefined && actorKeyOf(e.actor as Actor) !== f.actor) return false;
+  return true;
+};
 
 const invalid = (param: string, why: string): TimelineError =>
   new TimelineError("timeline.invalid_filter", `${param}: ${why}`);
@@ -139,6 +171,10 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
     if (q.length > TIMELINE_QUERY_MAX) {
       throw invalid("q", `must be at most ${TIMELINE_QUERY_MAX} characters`);
     }
+    if (input.group !== undefined && input.group !== TIMELINE_GROUP_PLAN) {
+      throw invalid("group", `must be "${TIMELINE_GROUP_PLAN}"`);
+    }
+    const groupPlans = input.group === TIMELINE_GROUP_PLAN;
     const limit = parseLimit(input.limit);
     let before: TimelinePosition | undefined;
     if (input.cursor !== undefined) {
@@ -190,11 +226,17 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
       if (opts.agentLabels) {
         const labels = await opts.agentLabels().catch(() => null);
         if (labels) {
-          events = events.map((e) => {
+          const relabel = <T extends TimelineEvent | TimelinePlanEventView>(e: T): T => {
             const label = e.actor.kind === "agent" ? labels.get(e.actor.keyId) : undefined;
             return label === undefined || e.actor.kind !== "agent"
               ? e
               : { ...e, actor: { ...e.actor, label } };
+          };
+          events = events.map((e) => {
+            const out = relabel(e);
+            return out.plan
+              ? { ...out, plan: { ...out.plan, events: out.plan.events.map(relabel) } }
+              : out;
           });
         }
       }
@@ -206,7 +248,7 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
       };
     };
 
-    if (q === "") {
+    if (q === "" && !groupPlans) {
       // One more than a page, so the service can tell a last page from a full one.
       const merged = await readPage(before, limit + 1);
       const page = merged.slice(0, limit);
@@ -217,7 +259,38 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
     // Text search (spec 099 D3): sources cannot match text, so read older pages until `limit`
     // matches are found or the scan cap is spent, then return what there is with a cursor.
     const needle = q.toLowerCase();
-    const size = TIMELINE_LIMIT_MAX;
+    const size = q === "" ? limit + 1 : TIMELINE_LIMIT_MAX;
+    const planSources = opts.sources.filter((s) => s.planGroups !== undefined);
+    /**
+     * Folds a chunk's plan events (spec 145): a plan's entry sits on its newest event that matches
+     * the filters and the search, so an event is kept only when it is that one. Reads each plan's
+     * whole event list once, so a plan whose events straddle a page still shows once.
+     */
+    const fold = async (chunk: readonly TimelineEvent[]): Promise<TimelineEvent[]> => {
+      const ids = [...new Set(chunk.flatMap((e) => (e.planId ? [e.planId] : [])))];
+      if (ids.length === 0) return [...chunk];
+      const groups = new Map<string, PlanGroup>();
+      for (const s of planSources) {
+        const found = await s.planGroups?.(ids).catch(() => {
+          note(s.name);
+          return undefined;
+        });
+        for (const [id, g] of found ?? []) if (!groups.has(id)) groups.set(id, g);
+      }
+      const out: TimelineEvent[] = [];
+      for (const e of chunk) {
+        const group = e.planId ? groups.get(e.planId) : undefined;
+        if (!e.planId || !group) {
+          out.push(e);
+          continue;
+        }
+        const newest = group.events
+          .filter((x) => matchesFilters(x, base) && (q === "" || matchesText(x, needle)))
+          .sort(compareNewestFirst)[0];
+        if (newest?.id === e.id) out.push(foldPlan(e.planId, group, e));
+      }
+      return out;
+    };
     const matches: TimelineEvent[] = [];
     let scanned = 0;
     let position = before;
@@ -226,7 +299,8 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
     while (matches.length <= limit && scanned < TIMELINE_SEARCH_SCAN_MAX) {
       const room = Math.min(size, TIMELINE_SEARCH_SCAN_MAX - scanned);
       const merged = await readPage(position, room);
-      for (const e of merged) if (matchesText(e, needle)) matches.push(e);
+      const hits = q === "" ? merged : merged.filter((e) => matchesText(e, needle));
+      matches.push(...(groupPlans ? await fold(hits) : hits));
       scanned += merged.length;
       const last = merged[merged.length - 1];
       if (last) {
@@ -239,11 +313,13 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
       }
     }
     const page = matches.slice(0, limit);
+    // Only a text search reports how far back it looked.
+    const searched = (at: string | null): string | null | undefined => (q === "" ? undefined : at);
     if (matches.length > limit) {
       const last = page[page.length - 1];
-      return finish(page, last ? encodeCursor(last) : null, last?.at ?? null);
+      return finish(page, last ? encodeCursor(last) : null, searched(last?.at ?? null));
     }
-    if (exhausted || !oldest) return finish(page, null, oldest?.at ?? null);
-    return finish(page, encodeCursor(oldest), oldest.at);
+    if (exhausted || !oldest) return finish(page, null, searched(oldest?.at ?? null));
+    return finish(page, encodeCursor(oldest), searched(oldest.at));
   },
 });

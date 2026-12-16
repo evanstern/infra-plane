@@ -53,9 +53,9 @@ test.describe("hypervisor host housekeeping", () => {
     await page.getByRole("button", { name: "Refresh update list" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByText("nothing is installed").first()).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
 

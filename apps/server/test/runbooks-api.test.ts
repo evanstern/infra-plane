@@ -2,6 +2,7 @@
 // demo runbook on the stopped VM 9004 (a snapshot, which leaves the VM as it was, then one host
 // command through the fake adapter, each through a plan).
 import {
+  planOutputViewSchema,
   runbookListSchema,
   runbookRunSchema,
   runbookRunsSchema,
@@ -196,6 +197,29 @@ describe("runbook routes", () => {
     });
     expect(finished.steps[3]?.stdout).toContain("load average");
     expect(finished.state).toBe("finished");
+    // The plan page reads the command's output from its own route (spec 148): stdout, stderr and
+    // the exit code, for the operator only. The plan view itself never holds it.
+    const outRes = await call(op, "GET", `/api/plans/${enc(cmdPlanId)}/output`);
+    expect(outRes.status).toBe(200);
+    const output = planOutputViewSchema.parse(await outRes.json());
+    expect(output.run).toMatchObject({ planId: cmdPlanId, exitCode: 0, account: "ip-runbook" });
+    expect(output.run?.stdout).toContain("load average");
+    expect(output.run?.stderr).toBe("");
+    const planAfter = JSON.stringify(
+      await (await call(op, "GET", `/api/plans/${enc(cmdPlanId)}`)).json(),
+    );
+    expect(planAfter).not.toContain("load average");
+    // An agent key reads no output; a plan of another action has none; the read audit holds none.
+    expect((await h.app.request(`/api/plans/${enc(cmdPlanId)}/output`)).status).toBe(401);
+    const snapshotPlan = planId;
+    expect(
+      planOutputViewSchema.parse(
+        await (await call(op, "GET", `/api/plans/${enc(snapshotPlan)}/output`)).json(),
+      ).run,
+    ).toBeNull();
+    expect(
+      JSON.stringify((await h.audits()).filter((e) => e.tool === "get_plan_output")),
+    ).not.toContain("load average");
     // The audit entry of the apply names the host and carries no output.
     const applyEntries = (await h.audits()).filter((e) => e.planId === cmdPlanId);
     expect(applyEntries.map((e) => e.tool)).toContain("apply_change.intent");

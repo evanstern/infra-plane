@@ -203,9 +203,6 @@ export function LogStream({
           <>
             <span aria-hidden="true" className="inline-block h-3.5 w-2 bg-ic-accent" />
             <span>{following ? "following tail" : "paused"}</span>
-            <span aria-hidden="true" className="relative h-0.5 flex-1 overflow-hidden bg-border">
-              <i className="absolute inset-y-0 left-0 w-[30%] animate-pulse bg-ic-accent" />
-            </span>
           </>
         ) : (
           <span>end of log</span>

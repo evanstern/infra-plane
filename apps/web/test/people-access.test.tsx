@@ -71,7 +71,8 @@ describe("People and access", () => {
     render(<PeopleAccessCard overview={overview} csrf="c" onChanged={() => {}} />);
     expect(document.querySelector("[data-slot=authz-status]")?.textContent).toContain("cedar");
     expect(document.querySelector("[data-slot=authz-status]")?.textContent).toContain("site.cedar");
-    expect(screen.getByText("stack:host-a/media")).toBeTruthy();
+    expect(screen.getByText("Owner of all")).toBeTruthy();
+    expect(screen.getByText("Operator of stack:host-a/media")).toBeTruthy();
     expect(screen.getAllByText("Media").length).toBeGreaterThan(0);
   });
 
@@ -94,6 +95,8 @@ describe("People and access", () => {
   it("removes a binding, and shows the refusal when it is the last owner", async () => {
     deleteAuthzBinding.mockRejectedValue(new Error("the last owner cannot be removed"));
     render(<PeopleAccessCard overview={overview} csrf="c" onChanged={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Remove binding for sub-owner" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Edit binding for sub-owner" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove binding for sub-owner" }));
     expect((await screen.findByRole("alert")).textContent).toContain("last owner");
   });

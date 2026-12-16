@@ -75,7 +75,7 @@ const check = (over: Partial<DriftCheckView> = {}): DriftCheckView => ({
 type Loose = (props: { loaderData: unknown }) => React.ReactNode;
 const Page = DriftReportRoute as unknown as Loose;
 
-function renderReport(loaderData: unknown) {
+function renderReport(loaderData: unknown, entry = "/estate/reports/drift?tab=all") {
   const router = createMemoryRouter(
     [
       {
@@ -85,7 +85,7 @@ function renderReport(loaderData: unknown) {
         children: [{ path: "estate/reports/drift", element: <Page loaderData={loaderData} /> }],
       },
     ],
-    { initialEntries: ["/estate/reports/drift"] },
+    { initialEntries: [entry] },
   );
   return render(<RouterProvider router={router} />);
 }
@@ -151,7 +151,7 @@ describe("drift check helpers", () => {
 });
 
 describe("Drift report with scheduled checks", () => {
-  it("shows Last checked with a link to the run, the Config column and the Infrastructure section", async () => {
+  it("shows Last checked with a link to the run, the config check in words and the Infrastructure section", async () => {
     renderReport(withChecks());
     await screen.findByRole("heading", { name: "Drift", level: 1 });
     const last = document.querySelector('[data-slot="last-checked"]') as HTMLElement;
@@ -159,21 +159,13 @@ describe("Drift report with scheduled checks", () => {
     expect(within(last).getByRole("link", { name: "Open the run" }).getAttribute("href")).toBe(
       "/agents#schedule-sched-1",
     );
-    const table = screen.getByRole("table", { name: "Stacks" });
-    expect(
-      within(table)
-        .getAllByRole("columnheader")
-        .map((h) => h.textContent),
-    ).toEqual(["Stack", "Declared", "Running", "Config"]);
-    const row = within(table).getByRole("row", { name: /demo-shop/ });
-    expect(row.querySelectorAll('[data-state="drifted"]').length).toBeGreaterThan(0);
-
-    // The row expands to the config diff next to the findings.
-    await userEvent
-      .setup()
-      .click(within(table).getByRole("button", { name: "Show findings for demo-shop" }));
-    const diff = screen.getByRole("group", { name: "Config check for demo-shop" });
-    expect(diff.textContent).toContain("+image: web:2");
+    // The stack whose config check found changes needs you, in words; the diff itself is on the
+    // stack's Changes tab.
+    const row = document.querySelector(
+      '[data-subject="docker-example-01/demo-shop"]',
+    ) as HTMLElement;
+    expect(row.textContent).toContain("The config check found changes against the last deploy.");
+    expect(row.getAttribute("href")).toBe("/estate/stacks/docker-example-01%2Fdemo-shop/changes");
 
     const infra = screen.getByRole("region", { name: "Infrastructure" });
     expect(infra.id).toBe("infrastructure");
@@ -212,8 +204,6 @@ describe("Drift report with scheduled checks", () => {
     expect(screen.getByRole("region", { name: "Infrastructure" }).textContent).toContain(
       "IP_IAC_FILE",
     );
-    // No Config column without a check.
-    expect(screen.queryByRole("columnheader", { name: "Config" })).toBeNull();
   });
 
   it("leaves the check parts out where drift checks are not configured", async () => {
@@ -250,12 +240,11 @@ describe("Drift report with scheduled checks", () => {
     expect(screen.getByRole("region", { name: "Infrastructure" }).textContent).toContain(
       "not-installed",
     );
-    // Not checked is not drift: the row expands for its findings only.
-    const table = screen.getByRole("table", { name: "Stacks" });
-    await userEvent
-      .setup()
-      .click(within(table).getByRole("button", { name: "Show findings for demo-shop" }));
-    expect(screen.queryByRole("group", { name: /Config check/ })).toBeNull();
+    // Not checked is not drift: the row says nothing about the config.
+    const row = document.querySelector(
+      '[data-subject="docker-example-01/demo-shop"]',
+    ) as HTMLElement;
+    expect(row.textContent).not.toContain("config check");
   });
 });
 
@@ -301,8 +290,19 @@ describe("Reconcile switch on the stack page", () => {
 
   it("is absent where drift checks are not configured", async () => {
     renderAt(BASE, withReconcile(null) as never);
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.queryByRole("switch", { name: "Reconcile" })).toBeNull();
+  });
+
+  it("is one line that says whether it is on, and opens to the switch", async () => {
+    renderAt(BASE, withReconcile(view({ source: "config", effective: true })) as never);
+    const line = await screen.findByText(/^Reconcile is on/);
+    const details = line.closest("details");
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('input[role="switch"]')).toBeTruthy();
+    cleanup();
+    renderAt(BASE, withReconcile(view()) as never);
+    expect(await screen.findByText("Reconcile is off")).toBeTruthy();
   });
 
   it("says where the effective value comes from", async () => {

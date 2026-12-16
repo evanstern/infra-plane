@@ -55,7 +55,7 @@ With neither set the feature is absent: `GET /api/image-updates` answers no find
 sources, the `image.update` Inbox kind collects nothing, `list_image_updates` is not offered, and
 the stack page has no Updates section.
 
-Nothing is read until a schedule runs. Add one on **Agents**: _New schedule_, job **Read available
+Nothing is read until a schedule runs. Add one on **Automation**: _New schedule_, job **Read available
 image updates** (`image-updates.read`), a cadence such as every day, then _Run now_ to read once. No
 default schedule is created. Start-up also checks that the record types the feature stores exist.
 
@@ -150,7 +150,7 @@ Common keys (`ignore`, `ignoreStacks`, `majors`, `bump`) also apply. `prerelease
 
 1. Set `IP_IMAGE_UPDATES_FILE`, `IP_DESIRED_STATE_FILE`, `IP_HISTORY_REPOS` and a read-only
    `IP_GITHUB_TOKEN`, and restart. A mistake stops start-up and names the key.
-2. On Agents, add a schedule of kind **Read available image updates** and press _Run now_. The run
+2. On Automation, add a schedule of kind **Read available image updates** and press _Run now_. The run
    says how many sources were read and how many updates were found.
 3. Open **Updates** (from an Inbox item, or `/updates`). The source `bot` shows `read` and its
    count. Each update names its stacks and links "Review pull request". A failed read shows
@@ -231,7 +231,7 @@ requests_ write (`IP_GITHUB_TOKEN`).
 **Verify.** Do this only with the operator's go-ahead: it contacts the registries your stacks use.
 
 1. Set `IP_IMAGE_UPDATES_FILE`, `IP_DESIRED_STATE_FILE` and the credential variables, and restart.
-2. On Agents, add a schedule of kind **Read available image updates** and press _Run now_.
+2. On Automation, add a schedule of kind **Read available image updates** and press _Run now_.
 3. Open **Updates**. The source `tags` shows `read`, its update count and, when any, the tags that
    could not be compared and the images that were not checked, each with its reason. A source
    `failed: unreachable` could not reach a registry; `failed: forbidden` was refused.
@@ -259,7 +259,7 @@ source takes only the common keys:
 { "sources": [{ "id": "demo", "adapter": "fake" }] }
 ```
 
-**Verify.** Add the **Read available image updates** schedule on Agents and press _Run now_. The
+**Verify.** Add the **Read available image updates** schedule on Automation and press _Run now_. The
 Inbox then shows three `image.update` items. Open the major one: the evidence shows the tags, the
 stacks and the summary marked "Summary by the model (fake)" with its notes link. Press **Open bump
 PR** (on the item's action, which opens `/updates`), read the diff, confirm, and the next action
@@ -293,7 +293,7 @@ becomes **Review pull request**. The walk is `specs/075-image-updates/quickstart
 | `desiredState X is not a source of the desired-state configuration` | The `id` is not one in `IP_DESIRED_STATE_FILE` (`demo-repo` under `IP_DESIRED_STATE=fake`).                                     |
 | `bump.repo X is not in IP_CHANGE_REPOS`                             | Add the repository to `IP_CHANGE_REPOS` (with a write token), or remove `bump`.                                                 |
 | `passwordEnv X is not set`                                          | The variable the file names is not in the app's environment.                                                                    |
-| "No read has run yet"                                               | Add the **Read available image updates** schedule on Agents and press _Run now_.                                                |
+| "No read has run yet"                                               | Add the **Read available image updates** schedule on Automation and press _Run now_.                                            |
 | An update has no **Open bump PR**                                   | It already has a pull request, or its source has no `bump`, or it has no desired-state source. The item then offers **Review**. |
 | Open bump PR is refused `image.not_literal`                         | The declared line writes the image with a variable. Change the tag where the variable is set.                                   |
 | `image.up_to_date`                                                  | The declared lines already use the candidate tag; the next read removes the update.                                             |

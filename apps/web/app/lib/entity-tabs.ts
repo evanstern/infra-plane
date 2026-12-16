@@ -89,3 +89,33 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
 export function visibleTabs(kind: EntityKind, shown: readonly string[]): EntityTab[] {
   return ENTITY_TABS[kind].filter((t) => shown.includes(t.id));
 }
+
+// Spec 156 (TASK-186): the most used tabs per kind, in display order. Every other tab the entity
+// shows goes under the More menu, in `ENTITY_TABS` order. A kind with five tabs or fewer has no More.
+export const PRIMARY_TABS: Record<EntityKind, readonly string[]> = {
+  node: ["overview", "health", "resources", "changes", "logs"],
+  vm: ["overview", "backups", "snapshots", "changes", "health"],
+  stack: ["overview", "changes", "health", "logs"],
+  service: ["overview", "backups", "health", "changes", "logs"],
+  share: ["overview", "health", "dependencies", "changes"],
+  engine: ["overview", "retrieval", "health", "changes"],
+  device: ["overview"],
+};
+
+/**
+ * The shown tabs split into the primary row and the More menu. Both are filtered by `shown` as
+ * `visibleTabs` is: a tab with nothing behind it stays hidden, and a hidden primary tab is not
+ * replaced from More. Primary follows `PRIMARY_TABS` order; More follows `ENTITY_TABS` order.
+ */
+export function splitTabs(
+  kind: EntityKind,
+  shown: readonly string[],
+): { primary: EntityTab[]; more: EntityTab[] } {
+  const visible = visibleTabs(kind, shown);
+  const ids = PRIMARY_TABS[kind];
+  const primary = ids
+    .map((id) => visible.find((t) => t.id === id))
+    .filter((t): t is EntityTab => t !== undefined);
+  const more = visible.filter((t) => !ids.includes(t.id));
+  return { primary, more };
+}

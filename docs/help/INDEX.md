@@ -13,10 +13,11 @@ Start at [[overview]].
 - [[inbox]] — the ranked list of what needs you, and the evidence behind each item.
 - [[estate]] — your nodes, VMs, services and reports, and the Estate tree.
 - [[vm-page]] — one VM: its tabs, and the actions it offers.
+- [[stack-page]] — one stack: its containers, storage and networks, Reconcile and actions.
 - [[backups-report]] — every subject that should have a backup, and its restore proof.
 - [[plans]] — the list of every change infra-plane has planned.
 - [[plan-page]] — one plan: its steps, outcome and trail, and where you approve it.
-- [[agents]] — the Runs, Schedules, Runbooks and Reports of the Agents page.
+- [[agents]] — the Runs, Schedules, Runbooks and Reports of the Automation page.
 - [[incident-page]] — one incident, with its notes, plans and postmortem.
 - [[timeline]] — what changed, failed and was done, newest first.
 - [[secrets]] — the secrets your stacks use: names, sources and ages, never values.
@@ -25,7 +26,7 @@ Start at [[overview]].
 
 ## Tasks
 
-- [[create-a-schedule]] — make a job repeat on a schedule from the Agents page.
+- [[create-a-schedule]] — make a job repeat on a schedule from the Automation page.
 - [[approve-a-plan]] — read a plan, approve it and apply it.
 - [[approve-a-destructive-plan]] — approve a rollback or a delete, which needs the loss acknowledged.
 - [[start-shut-down-or-reboot-a-vm]] — change a VM's power state through a plan.

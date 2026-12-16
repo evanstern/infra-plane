@@ -6,8 +6,8 @@ import { expect, type Page, test } from "@playwright/test";
 const TITLE = "E2E check sources";
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/auth/sign-in?returnTo=/agents");
-  await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+  await page.goto("/auth/sign-in?returnTo=/agents%23schedules");
+  await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
 }
 
 const rowOf = (page: Page) =>
@@ -22,7 +22,7 @@ test.describe("schedules", () => {
   test("create, run now, pause, resume and delete a schedule", async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page);
-    await expect(page.getByRole("link", { name: "Agents", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Automation", exact: true }).first()).toBeVisible();
 
     // Create an every-5-minutes sources.check schedule.
     await page.getByRole("button", { name: "New schedule" }).click();
@@ -51,8 +51,9 @@ test.describe("schedules", () => {
 
     // Pause shows Paused; resume brings the next run back.
     await rowOf(page)
-      .getByRole("button", { name: /^Pause/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Pause" }).click();
     await expect(rowOf(page).getByText("Paused", { exact: true })).toBeVisible();
     await rowOf(page)
       .getByRole("button", { name: /^Resume/ })
@@ -61,14 +62,16 @@ test.describe("schedules", () => {
 
     // Delete asks first.
     await rowOf(page)
-      .getByRole("button", { name: /^Delete/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(rowOf(page)).toBeVisible();
     await rowOf(page)
-      .getByRole("button", { name: /^Delete/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
     await expect(rowOf(page)).toHaveCount(0);
   });

@@ -34,6 +34,7 @@ export const agentReportSummaryView = (r: AgentReportRecord): AgentReportSummary
   kind: r.kind,
   period: { ...r.period },
   counts: r.sections.map((s) => ({ id: s.id, total: s.facts.length + s.omitted })),
+  headline: r.sections.flatMap((s) => s.facts)[0]?.text ?? null,
   model: r.model,
   note: r.note,
   createdAt: iso(r.createdAt),

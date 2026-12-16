@@ -18,12 +18,14 @@ import * as Layout from "../app/routes/inbox";
 import * as ItemRoute from "../app/routes/inbox.$item";
 import {
   ALL_ITEMS,
+  APPROVED_ITEM,
   createFakeInbox,
   FAILED_ITEM,
   type FakeInbox,
   NO_BACKUP_ITEM,
   NOW,
   PLAN_ITEM,
+  planDetailOf,
   UNPROVEN_ITEM,
 } from "./inbox-fixture";
 
@@ -288,13 +290,118 @@ describe("Evidence view", () => {
     expect(within(plan).queryByRole("button", { name: "Investigate" })).toBeNull();
   });
 
-  it("opens the plan page for a plan item and offers no approve button", async () => {
-    open(PLAN_ITEM);
-    const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
-    expect(
-      within(detail).getByRole("link", { name: "Review and approve" }).getAttribute("href"),
-    ).toBe("/plans/urn%3Aexample%3Aplan%3Ap1");
-    expect(within(detail).queryByRole("button", { name: /approve/i })).toBeNull();
+  describe("a plan item (spec 149)", () => {
+    const list = () => screen.getByRole("region", { name: /Cannot wait/ });
+
+    it("shows the plan block with its buttons in place of the single link, keeping Ask, Snooze and Dismiss", async () => {
+      open(PLAN_ITEM);
+      const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
+      expect(await within(detail).findByRole("button", { name: "Approve and run" })).toBeTruthy();
+      expect(within(detail).getByRole("button", { name: "Approve only" })).toBeTruthy();
+      expect(within(detail).getByRole("button", { name: "Reject" })).toBeTruthy();
+      expect(within(detail).queryByRole("link", { name: "Review and approve" })).toBeNull();
+      for (const name of ["Snooze", "Dismiss", "Ask about this"]) {
+        expect(within(detail).getByRole("button", { name })).toBeTruthy();
+      }
+      expect(within(detail).getByRole("table", { name: "Evidence" })).toBeTruthy();
+    });
+
+    it("approves only from the pane, sending the version shown; the list swaps to the approved item; Run now applies and the item leaves", async () => {
+      const { fake } = open(PLAN_ITEM);
+      const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
+      await userEvent.click(await within(detail).findByRole("button", { name: "Approve only" }));
+      const post = POSTS(fake).find((c) => c.url.endsWith("/approve"));
+      expect(post?.body).toEqual({ planVersion: 1 });
+      expect(post?.csrf).toBe("tok-1");
+
+      // The pane keeps the plan, now approved, with Run now; the list has the new kind.
+      const run = await within(detail).findByRole("button", { name: "Run now" });
+      await waitFor(() =>
+        expect(screen.getByRole("link", { name: /Approved, not run/ })).toBeTruthy(),
+      );
+      expect(screen.queryByRole("link", { name: /needs approval/ })).toBeNull();
+      expect(list()).toBeTruthy();
+
+      await userEvent.click(run);
+      expect(POSTS(fake).some((c) => c.url.endsWith("/apply"))).toBe(true);
+      await waitFor(() =>
+        expect(screen.queryByRole("link", { name: /Approved, not run/ })).toBeNull(),
+      );
+      expect(await within(detail).findByText(/The VM restarted/)).toBeTruthy();
+    });
+
+    it("reads an applying plan again every 2 seconds until it settles", async () => {
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      vi.setSystemTime(NOW);
+      const fake = createFakeInbox();
+      fake.plan = planDetailOf({ status: "applying", version: 3 });
+      open(PLAN_ITEM, fake);
+      const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
+      await within(detail).findByText(/Step \d of \d/);
+      const reads = () =>
+        fake.calls.filter((c) => c.method === "GET" && c.url.includes("/api/plans/"));
+      const before = reads().length;
+      fake.plan = planDetailOf({
+        status: "applied",
+        outcome: "succeeded",
+        outcomeMessage: "Done in a blink.",
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      expect(reads().length).toBeGreaterThan(before);
+      expect(await within(detail).findByText(/Done in a blink/)).toBeTruthy();
+      // Settled: no further reads.
+      const settled = reads().length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(reads().length).toBe(settled);
+    });
+
+    it("rejects from the pane and the item leaves the list", async () => {
+      const { fake } = open(PLAN_ITEM);
+      const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
+      await userEvent.click(await within(detail).findByRole("button", { name: "Reject" }));
+      expect(POSTS(fake).some((c) => c.url.endsWith("/reject"))).toBe(true);
+      await waitFor(() =>
+        expect(screen.queryByRole("link", { name: /needs approval/ })).toBeNull(),
+      );
+    });
+
+    it("shows the approved item's pane as the block with Run now", async () => {
+      const fake = createFakeInbox([APPROVED_ITEM, FAILED_ITEM]);
+      fake.plan = planDetailOf({ status: "approved", version: 2 });
+      open(APPROVED_ITEM, fake);
+      const detail = await screen.findByRole("article", { name: APPROVED_ITEM.title });
+      expect(await within(detail).findByRole("button", { name: "Run now" })).toBeTruthy();
+      expect(within(detail).queryByRole("link", { name: "Run it" })).toBeNull();
+    });
+
+    it("offers no approve or run control on a destructive plan, only the plan page", async () => {
+      const fake = createFakeInbox();
+      fake.plan = planDetailOf({ destructive: true });
+      open(PLAN_ITEM, fake);
+      const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
+      await within(detail).findByRole("link", { name: /Open the plan page/ });
+      expect(within(detail).queryByRole("button", { name: /Approve/ })).toBeNull();
+    });
+
+    it("falls back to the link to the plan page when the plan cannot be read", async () => {
+      const fake = createFakeInbox();
+      const inner = fake.fetch;
+      fake.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).startsWith("/api/plans/")
+          ? new Response(JSON.stringify({ error: { code: "not-found", message: "no plan" } }), {
+              status: 404,
+              headers: { "content-type": "application/json" },
+            })
+          : inner(input, init)) as typeof fetch;
+      open(PLAN_ITEM, fake);
+      const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
+      const link = await within(detail).findByRole("link", { name: "Open the plan page" });
+      expect(link.getAttribute("href")).toBe("/plans/urn%3Aexample%3Aplan%3Ap1");
+    });
   });
 
   it("links the proof form for a restore proof item, anchor included", async () => {
