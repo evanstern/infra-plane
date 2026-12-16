@@ -64,9 +64,9 @@ test.describe("runbooks walk", () => {
     // The plan is approved and applied on its own page, as any plan is.
     await step(page, 2).getByRole("link", { name: "Open the plan to approve it" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
     // Back on the run, the step records the plan's final state.
@@ -82,9 +82,9 @@ test.describe("runbooks walk", () => {
     await expect(step(page, 3)).toHaveAttribute("data-state", "waiting-plan");
     await step(page, 3).getByRole("link", { name: "Open the plan to approve it" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
     // The run shows the exit code and the output, and is finished.

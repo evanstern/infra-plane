@@ -22,9 +22,9 @@ test.describe("short-lived credentials", () => {
     await page.getByLabel("Name", { exact: true }).fill(snap);
     await page.getByRole("button", { name: "Take snapshot" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
     const planUrl = page.url();

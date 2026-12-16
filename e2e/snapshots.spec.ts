@@ -10,12 +10,12 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function approve(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
 }
 
 async function applyInBrowser(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText("outcome: succeeded")).toBeVisible();
 }

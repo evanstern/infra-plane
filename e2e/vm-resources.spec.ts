@@ -74,8 +74,8 @@ test.describe("VM console and resources walk", () => {
     await expect(page).toHaveURL(/\/plans\//);
     await expect(page.getByText(/48/).first()).toBeVisible();
     await expect(page.getByText(/filesystem/i).first()).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByText(/succeeded|applied/i).first()).toBeVisible({ timeout: 30_000 });
 
     await page.goto("/estate/vms/9001/resources");

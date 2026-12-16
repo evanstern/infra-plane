@@ -86,7 +86,7 @@ test.describe("investigator", () => {
       .getByRole("link", { name: "Review the plan" })
       .click();
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
     await page.goto(`/agents/runs/${encodeURIComponent(runId)}`);
     await expect(runPill(page)).toHaveText("completed", { timeout: 60_000 });

@@ -71,7 +71,7 @@ test.describe("agent runs", () => {
     await evidence.getByRole("link", { name: "Review the plan" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByLabel("Plan status: pending")).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
 
     // The run resumes on its next poll and completes; the notice and Cancel are gone.
