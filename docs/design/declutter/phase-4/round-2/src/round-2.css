@@ -1,0 +1,13 @@
+/* Phase 4, round 2: the stack page. Signal tokens only. */
+.t-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tab-body .stp.solo + .sec-h {
+  margin-top: 18px;
+}
+.tab-body > .pb-more {
+  margin-top: 16px;
+  font-size: 12px;
+}

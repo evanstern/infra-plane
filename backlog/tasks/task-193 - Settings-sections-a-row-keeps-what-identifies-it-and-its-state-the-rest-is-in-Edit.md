@@ -1,0 +1,28 @@
+---
+id: TASK-193
+title: >-
+  Settings sections: a row keeps what identifies it and its state, the rest is
+  in Edit
+status: To Do
+assignee: []
+created_date: '2026-12-16T06:21:24Z'
+updated_date: '2026-12-16T06:21:46Z'
+labels:
+  - declutter
+dependencies:
+  - TASK-192
+ordinal: 171000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Inside a Settings section a row shows only what identifies the thing and its state in words; its other fields and Remove are in Edit (Q3). Drawn for Host access: a host is one line with a clear pass or fail per host, its address and four accounts are in Edit, and Test all is new. The same cut is specified per section at sweep time; internal breakdown is one subtask per section. The pass or fail mark of the host access test is carded separately on main; this card takes its result as given. The Audit and Secrets pages stay as built (Q4). Decision: docs/decisions/task-158-declutter-settings.md. Mock-up: docs/design/declutter/phase-6/round-1/index.html.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A host is one line with a pass or fail and Test and Edit; Test all runs every host
+- [ ] #2 Each section's rows are cut to identity and state, with the rest in Edit
+- [ ] #3 The Audit and Secrets pages are unchanged
+<!-- AC:END -->
