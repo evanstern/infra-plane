@@ -1,9 +1,10 @@
 ---
 id: TASK-159
 title: 'Plan brief: each action family declares a title, a sentence and key facts'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T05:06:26Z'
+updated_date: '2026-12-16T15:43:41Z'
 labels:
   - declutter
 dependencies: []
@@ -21,3 +22,9 @@ The gate builds a plain-words brief from the plan's own parameters (never a mode
 - [ ] #1 The plan contract carries a brief and every action family the gate owns declares one
 - [ ] #2 A drill.run plan's brief names the backup's time and size and the temporary VM id before approval
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 140 (specs/140-plan-brief). Contract + gate-built brief per family; drill temp VM id at plan time. Dispatch sonnet-implementer.
+<!-- SECTION:PLAN:END -->
