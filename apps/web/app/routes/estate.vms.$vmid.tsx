@@ -1,12 +1,8 @@
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
-import { ExplainButton } from "~/components/explain-button";
-import { nodePath } from "~/components/node-vms";
-import { EntityFrame } from "~/components/shell/entity-frame";
+import { NeedsYou } from "~/components/needs-you";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
-import { VmActions } from "~/components/vm-actions";
-import { ConsoleAction } from "~/components/vm-console";
+import { VmHead } from "~/components/vm-head";
 import {
   getBackupCapabilities,
   getBackups,
@@ -20,6 +16,7 @@ import {
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
+import { loadNeedsYou } from "~/lib/needs-you";
 import { getRunbooks } from "~/lib/runbooks";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
@@ -49,6 +46,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       logStore,
       caps,
       runbooks,
+      needsYou,
     ] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
@@ -83,6 +81,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         (l) => l.runbooks.length > 0,
         () => false,
       ),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`vm:${params.vmid}`),
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
@@ -120,6 +120,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       hasAgentRuntime,
       canConsole: caps?.console === true,
       diskForecast,
+      needsYou,
     };
   });
 }
@@ -147,6 +148,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     hasAgentRuntime,
     canConsole,
     diskForecast,
+    needsYou = [],
   } = loaderData;
 
   if (!vm) {
@@ -174,39 +176,17 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
   };
   return (
     <div className="space-y-6">
-      <EntityFrame
-        kind="vm"
-        mapKey={`vm:${vm.vmid}`}
-        base={`/estate/vms/${vm.vmid}`}
-        shown={tabs}
-        breadcrumb={[
-          { label: "Estate", to: "/estate" },
-          { label: vm.node, to: nodePath(vm.node) },
-          { label: vm.name, to: `/estate/vms/${vm.vmid}` },
-        ]}
-        name={vm.name}
-        pills={
-          <>
-            <span className="mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
-            <StatusBadge
-              family="VM"
-              state={vm.status}
-              stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
-            />
-            {vm.lock ? (
-              <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
-            ) : (
-              <StatusBadge family="VM lock" state="unlocked" />
-            )}
-          </>
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <ExplainButton kind="VM" name={vm.name} />
-            <ConsoleAction vm={vm} canConsole={canConsole} />
-            <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
-          </div>
-        }
+      <VmHead
+        vm={vm}
+        stale={stale}
+        confirmedAt={confirmedAt}
+        tabs={tabs}
+        stackCount={stacks.length}
+        canBackUp={canBackUp}
+        canConsole={canConsole}
+        hasAgentRuntime={hasAgentRuntime}
+        diskForecast={diskForecast}
+        needsYou={<NeedsYou items={needsYou} />}
       >
         {stale ? (
           <p
@@ -216,7 +196,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
             Hypervisor unreachable. Changes are disabled until it responds.
           </p>
         ) : null}
-      </EntityFrame>
+      </VmHead>
       <Outlet context={context} />
     </div>
   );

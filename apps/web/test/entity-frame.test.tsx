@@ -138,8 +138,10 @@ describe("EntityFrame brief (spec 142)", () => {
     const bars = Array.from(document.querySelectorAll<HTMLElement>("[data-slot=fact-bar]"));
     expect(bars).toHaveLength(3);
     expect(bars.every((b) => b.getAttribute("aria-hidden") === "true")).toBe(true);
-    expect((bars[0]?.firstElementChild as HTMLElement).style.width).toBe("12%");
-    expect((bars[2]?.firstElementChild as HTMLElement).style.width).toBe("59%");
+    const fill = (i: number) =>
+      (bars[i]?.firstElementChild as HTMLElement | undefined)?.style.width;
+    expect(fill(0)).toBe("12%");
+    expect(fill(2)).toBe("59%");
   });
 
   it("keeps identifiers behind a closed Details disclosure", () => {

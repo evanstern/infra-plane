@@ -12,11 +12,20 @@ import { ChevronDown } from "lucide-react";
  * one does what its old button did. `data-run-menu` lets a `?run=` request land focus on the menu
  * when the action it names is inside it.
  */
-export function ActionsMenu({ name, children }: { name: string; children: React.ReactNode }) {
+export function ActionsMenu({
+  name,
+  triggerRef,
+  children,
+}: {
+  name: string;
+  triggerRef?: React.Ref<HTMLButtonElement>;
+  children: React.ReactNode;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={triggerRef}
           type="button"
           size="sm"
           variant="outline"

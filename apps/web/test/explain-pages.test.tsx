@@ -74,7 +74,9 @@ describe("Explain on entity pages", () => {
       { initialEntries: ["/estate/vms/9001"] },
     );
     render(<RouterProvider router={router} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Explain vm-example-01" }));
+    // Spec 142: on a VM, Explain is an item of the Actions menu.
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for vm-example-01" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Explain this VM" }));
     expect(askText).toHaveBeenCalledWith(explainPrompt("VM", "vm-example-01"), expect.anything());
   });
 });

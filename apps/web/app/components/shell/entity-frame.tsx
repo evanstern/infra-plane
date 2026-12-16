@@ -111,6 +111,7 @@ export function EntityFrame({
   needsYou,
   primary,
   menu,
+  menuRef,
   flags,
   mapKey,
   children,
@@ -136,6 +137,8 @@ export function EntityFrame({
   primary?: React.ReactNode;
   /** The Actions menu's items; with none, no menu shows. */
   menu?: React.ReactNode;
+  /** The Actions button, for a menu item that must return focus to it. */
+  menuRef?: React.Ref<HTMLButtonElement>;
   flags?: Readonly<Record<string, TreeFlag>>;
   /** The entity's key; with it the header offers "Open in map" (spec 132). */
   mapKey?: string;
@@ -216,7 +219,11 @@ export function EntityFrame({
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {actions}
               {primary}
-              {menu ? <ActionsMenu name={name}>{menu}</ActionsMenu> : null}
+              {menu ? (
+                <ActionsMenu name={name} triggerRef={menuRef}>
+                  {menu}
+                </ActionsMenu>
+              ) : null}
             </div>
           ) : null}
         </div>
