@@ -252,3 +252,25 @@ export function overrideNames(overrides: HostAccessFields): string[] {
   if (overrides.enabled === false) names.push("the disabled setting");
   return names;
 }
+
+/** A host row's sentence and mark (spec 164 D2), from its status and this visit's last test. */
+export function hostRowSentence(
+  host: { status: string },
+  result: { result: string; detail: string | null } | string | undefined,
+): { text: string; mark: "pass" | "fail" | null } {
+  const { kind, name } = parseHostStatus(host.status);
+  if (kind === "key-not-available") return { text: `Key not available: ${name}.`, mark: "fail" };
+  if (kind === "host-key-unknown") return { text: "Host key not yet trusted.", mark: "fail" };
+  if (kind === "disabled") return { text: "Disabled.", mark: null };
+  if (result === undefined) return { text: "Not tested yet.", mark: null };
+  if (typeof result === "string") return { text: `Fails: ${result}.`, mark: "fail" };
+  if (result.result === "ok") return { text: "Signs in.", mark: "pass" };
+  return { text: `Fails: ${result.detail ?? result.result}.`, mark: "fail" };
+}
+
+/** "Tested 3 hosts: 2 pass, 1 fails." */
+export function testAllTally(passed: number, failed: number): string {
+  const n = passed + failed;
+  const hosts = n === 1 ? "1 host" : `${n} hosts`;
+  return `Tested ${hosts}: ${passed} pass, ${failed} ${failed === 1 ? "fails" : "fail"}.`;
+}

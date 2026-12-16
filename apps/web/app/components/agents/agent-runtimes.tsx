@@ -1,18 +1,16 @@
 import type { AgentRuntimeKind, RuntimeRole } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
+import {
+  DetailList,
+  RowDialog,
+  SettingsRow,
+  SettingsRows,
+} from "~/components/settings/settings-row";
+import { useReportSettingsSection } from "~/components/settings/settings-shell";
 import { useCsrf } from "~/components/vm-actions";
 import {
   type AgentRuntime,
@@ -23,6 +21,7 @@ import {
   listAgentRuntimes,
   revokeAgentRuntime,
 } from "~/lib/api";
+import { agentRuntimesState, COULD_NOT_BE_READ } from "~/lib/settings-states";
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
 
@@ -70,6 +69,7 @@ export function AgentRuntimesSettings() {
     null,
   );
   const [copied, setCopied] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, CheckState>>({});
 
   const refresh = useCallback(async () => {
@@ -156,209 +156,263 @@ export function AgentRuntimesSettings() {
     }
   }
 
+  const editing = runtimes?.find((r) => r.id === editingId) ?? null;
+  useReportSettingsSection(
+    runtimes ? agentRuntimesState(runtimes, checks) : error ? COULD_NOT_BE_READ : null,
+  );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Agent runtimes</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <p className="max-w-prose text-sm text-fg-muted">
-          A runtime is an agent platform that runs tasks for you. It reaches infra-plane through the
-          MCP address with its own agent key, so it can read and propose plans, and only you approve
-          them.
+    <div className="space-y-6">
+      <p className="max-w-prose text-sm text-fg-muted">
+        A runtime is an agent platform that runs tasks for you. It reaches infra-plane through the
+        MCP address with its own agent key, so it can read and propose plans, and only you approve
+        them.
+      </p>
+
+      {error && editing === null ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          {error}
         </p>
+      ) : null}
 
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive p-3 text-sm text-destructive"
-          >
-            {error}
+      {created ? (
+        <div role="status" data-slot="runtime-created" className="space-y-2 rounded-md border p-3">
+          <p className="text-sm font-medium">Runtime added: {created.name}</p>
+          <p className="text-sm text-fg-muted">
+            Copy this agent key now. It will not be shown again. Register the MCP address and the
+            key in the runtime.
           </p>
-        ) : null}
-
-        {created ? (
-          <div
-            role="status"
-            data-slot="runtime-created"
-            className="space-y-2 rounded-md border p-3"
-          >
-            <p className="text-sm font-medium">Runtime added: {created.name}</p>
-            <p className="text-sm text-fg-muted">
-              Copy this agent key now. It will not be shown again. Register the MCP address and the
-              key in the runtime.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm">Agent key:</span>
-              <code
-                data-slot="agent-key-secret"
-                className="flex-1 overflow-x-auto rounded-md bg-muted p-2 font-mono text-sm"
-              >
-                {created.secret}
-              </code>
-              <Button type="button" variant="outline" size="sm" onClick={() => void onCopy()}>
-                {copied ? "Copied" : "Copy"}
-              </Button>
-            </div>
-            <p className="text-sm">
-              MCP address: <code className="mono [overflow-wrap:anywhere]">{created.mcpUrl}</code>
-            </p>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setCreated(null)}>
-              Dismiss
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm">Agent key:</span>
+            <code
+              data-slot="agent-key-secret"
+              className="flex-1 overflow-x-auto rounded-md bg-muted p-2 font-mono text-sm"
+            >
+              {created.secret}
+            </code>
+            <Button type="button" variant="outline" size="sm" onClick={() => void onCopy()}>
+              {copied ? "Copied" : "Copy"}
             </Button>
           </div>
-        ) : null}
+          <p className="text-sm">
+            MCP address: <code className="mono [overflow-wrap:anywhere]">{created.mcpUrl}</code>
+          </p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setCreated(null)}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
 
-        <form onSubmit={onAdd} aria-label="Add a runtime" className="grid max-w-xl gap-3">
+      <form onSubmit={onAdd} aria-label="Add a runtime" className="grid max-w-xl gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="runtime-name">Name</Label>
+          <Input
+            id="runtime-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="hermes-example"
+            required
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="runtime-kind">Kind</Label>
+          <select
+            id="runtime-kind"
+            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as AgentRuntimeKind)}
+          >
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="runtime-role">Role</Label>
+          <select
+            id="runtime-role"
+            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            value={role}
+            onChange={(e) => setRole(e.target.value as RuntimeRole)}
+          >
+            {ROLES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-fg-muted">{ROLES.find((r) => r.value === role)?.hint}</p>
+        </div>
+        {kind !== "" && needsBaseUrl(kind) ? (
           <div className="grid gap-1.5">
-            <Label htmlFor="runtime-name">Name</Label>
+            <Label htmlFor="runtime-url">Base URL</Label>
             <Input
-              id="runtime-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="hermes-example"
+              id="runtime-url"
+              type="url"
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder="https://hermes.example.internal"
               required
             />
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="runtime-kind">Kind</Label>
-            <select
-              id="runtime-kind"
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as AgentRuntimeKind)}
-            >
-              {kinds.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="runtime-role">Role</Label>
-            <select
-              id="runtime-role"
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-              value={role}
-              onChange={(e) => setRole(e.target.value as RuntimeRole)}
-            >
-              {ROLES.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-fg-muted">{ROLES.find((r) => r.value === role)?.hint}</p>
-          </div>
-          {kind !== "" && needsBaseUrl(kind) ? (
-            <div className="grid gap-1.5">
-              <Label htmlFor="runtime-url">Base URL</Label>
-              <Input
-                id="runtime-url"
-                type="url"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://hermes.example.internal"
-                required
-              />
-            </div>
-          ) : null}
-          <div className="grid gap-1.5">
-            <Label htmlFor="runtime-key-env">API key variable name</Label>
-            <Input
-              id="runtime-key-env"
-              value={apiKeyEnv}
-              onChange={(e) => setApiKeyEnv(e.target.value)}
-              placeholder="HERMES_API_KEY"
-              autoComplete="off"
-              spellCheck={false}
-              className="mono"
-            />
-            <p className="text-xs text-fg-muted">
-              The name of the environment variable that holds the runtime's own API key. Never the
-              key itself: it stays in the server's environment.
-            </p>
-          </div>
-          <div>
-            <Button type="submit" disabled={busy || kind === "" || name.trim() === ""}>
-              Add runtime
-            </Button>
-          </div>
-        </form>
+        ) : null}
+        <div className="grid gap-1.5">
+          <Label htmlFor="runtime-key-env">API key variable name</Label>
+          <Input
+            id="runtime-key-env"
+            value={apiKeyEnv}
+            onChange={(e) => setApiKeyEnv(e.target.value)}
+            placeholder="HERMES_API_KEY"
+            autoComplete="off"
+            spellCheck={false}
+            className="mono"
+          />
+          <p className="text-xs text-fg-muted">
+            The name of the environment variable that holds the runtime's own API key. Never the key
+            itself: it stays in the server's environment.
+          </p>
+        </div>
+        <div>
+          <Button type="submit" disabled={busy || kind === "" || name.trim() === ""}>
+            Add runtime
+          </Button>
+        </div>
+      </form>
 
-        {runtimes === null ? (
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        ) : runtimes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No runtimes yet.</p>
-        ) : (
-          <Table aria-label="Agent runtimes">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Kind</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Capabilities</TableHead>
-                <TableHead>Base URL</TableHead>
-                <TableHead>Key variable</TableHead>
-                <TableHead>Agent key</TableHead>
-                <TableHead>Added</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {runtimes.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell className="font-medium">{r.name}</TableCell>
-                  <TableCell className="mono">{r.kind}</TableCell>
-                  <TableCell data-slot="runtime-role">{roleLabel(r.role)}</TableCell>
-                  <TableCell data-slot="runtime-capabilities" className="text-sm">
-                    {r.capabilities ? capabilityWords(r.capabilities).join(", ") : "-"}
-                  </TableCell>
-                  <TableCell className="mono">{r.baseUrl ?? "-"}</TableCell>
-                  <TableCell className="mono">{r.apiKeyEnv ?? "-"}</TableCell>
-                  <TableCell className="mono">{r.keyPrefix}</TableCell>
-                  <TableCell>{formatTime(r.createdAt)}</TableCell>
-                  <TableCell>
-                    <StatusBadge family="Agent key" state={r.revokedAt ? "revoked" : "active"} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {r.revokedAt ? null : (
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <CheckResult state={checks[r.id]} name={r.name} />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={busy || checks[r.id]?.pending === true}
-                          aria-label={`Check ${r.name}`}
-                          onClick={() => void onCheck(r.id)}
-                        >
-                          Check
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          aria-label={`Revoke ${r.name}`}
-                          onClick={() => void onRevoke(r.id)}
-                        >
-                          Revoke
-                        </Button>
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+      {runtimes === null ? (
+        <p className="text-sm text-muted-foreground">Loading...</p>
+      ) : runtimes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No runtimes yet.</p>
+      ) : (
+        <SettingsRows label="Agent runtimes">
+          {runtimes.map((r) => (
+            <SettingsRow
+              key={r.id}
+              name={r.name}
+              state={
+                r.revokedAt ? (
+                  "Revoked"
+                ) : checks[r.id] ? (
+                  <CheckResult state={checks[r.id]} name={r.name} />
+                ) : (
+                  "Not checked yet."
+                )
+              }
+              actions={
+                <>
+                  {r.revokedAt ? null : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy || checks[r.id]?.pending === true}
+                      aria-label={`Check ${r.name}`}
+                      onClick={() => void onCheck(r.id)}
+                    >
+                      Check
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Edit ${r.name}`}
+                    onClick={() => setEditingId(r.id)}
+                  >
+                    Edit
+                  </Button>
+                </>
+              }
+            />
+          ))}
+        </SettingsRows>
+      )}
+      <RowDialog
+        open={editing !== null}
+        onClose={() => setEditingId(null)}
+        title={editing ? `Edit ${editing.name}` : "Edit runtime"}
+      >
+        {editing ? (
+          <>
+            <DetailList
+              items={[
+                [
+                  "Kind",
+                  <span key="k" className="mono">
+                    {editing.kind}
+                  </span>,
+                ],
+                [
+                  "Role",
+                  <span key="r" data-slot="runtime-role">
+                    {roleLabel(editing.role)}
+                  </span>,
+                ],
+                [
+                  "Capabilities",
+                  <span key="c" data-slot="runtime-capabilities">
+                    {editing.capabilities ? capabilityWords(editing.capabilities).join(", ") : "-"}
+                  </span>,
+                ],
+                [
+                  "Base URL",
+                  <span key="u" className="mono">
+                    {editing.baseUrl ?? "-"}
+                  </span>,
+                ],
+                [
+                  "Key variable",
+                  <span key="e" className="mono">
+                    {editing.apiKeyEnv ?? "-"}
+                  </span>,
+                ],
+                [
+                  "Agent key",
+                  <span key="p" className="mono">
+                    {editing.keyPrefix}
+                  </span>,
+                ],
+                ["Added", formatTime(editing.createdAt)],
+                [
+                  "Status",
+                  <StatusBadge
+                    key="s"
+                    family="Agent key"
+                    state={editing.revokedAt ? "revoked" : "active"}
+                  />,
+                ],
+              ]}
+            />
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
+            {editing.revokedAt ? null : (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Revoke ${editing.name}`}
+                  onClick={async () => {
+                    await onRevoke(editing.id);
+                    setEditingId(null);
+                  }}
+                >
+                  Revoke
+                </Button>
+              </div>
+            )}
+          </>
+        ) : null}
+      </RowDialog>
+    </div>
   );
 }
 

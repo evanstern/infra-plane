@@ -9,6 +9,7 @@ import { LogsSettings } from "../app/components/logs/logs-settings";
 import { StoreLogs } from "../app/components/logs/store-logs";
 import { isUntrustedTool } from "../app/lib/agents";
 import StackLogsTab from "../app/routes/estate.stacks.$stack.logs";
+import { renderSection } from "./settings-harness";
 import { BASE, layoutData, renderAt } from "./stack-fixtures";
 
 afterEach(() => {
@@ -142,21 +143,21 @@ describe("stack Logs tab", () => {
 describe("Settings logs row", () => {
   it("lists the adapter, language, retention and last read", async () => {
     stubApi();
-    render(<LogsSettings />);
-    await screen.findByRole("heading", { name: "Logs" });
+    await renderSection("logs", <LogsSettings />);
     expect(screen.getByText("fake")).toBeTruthy();
     expect(screen.getByText("FakeQL")).toBeTruthy();
     expect(screen.getByText("30 days")).toBeTruthy();
   });
 
-  it("shows nothing without a store", async () => {
+  it("says there is no store, and lists nothing, without one", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("no", { status: 404 })),
     );
-    const { container } = render(<LogsSettings />);
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(container.textContent).toBe("");
+    await renderSection("logs", <LogsSettings />);
+    expect(fetch).toHaveBeenCalled();
+    expect(screen.getByText("No log store is set up.")).toBeTruthy();
+    expect(screen.queryByText("Query language")).toBeNull();
   });
 });
 

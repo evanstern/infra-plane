@@ -13,17 +13,23 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
 test.describe("configured wikis", () => {
   test("Settings lists the file's wiki, adds one in the app, and removes it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=wikis");
     const section = page.getByTestId("wikis");
     await expect(section.getByRole("heading", { name: "Wikis" })).toBeVisible();
 
-    // The bundled wiki and the file's wiki are listed, each with its origin and version.
-    const bundled = section.getByRole("row", { name: /app-docs/ });
-    await expect(bundled).toContainText("bundled");
-    const lab = section.getByRole("row", { name: /lab-wiki/ });
-    await expect(lab).toContainText("wikis file");
-    await expect(lab).toContainText("demo-1");
-    await expect(lab).toContainText("3");
+    // Each wiki is one line with its state; the origin, notes and version are in Edit or Details.
+    const wikiRow = (name: string) => section.getByRole("listitem", { name, exact: true });
+    const bundled = wikiRow("app-docs");
+    await expect(bundled).toContainText("No problems");
+    await bundled.getByRole("button", { name: "Details" }).click();
+    await expect(page.getByRole("dialog")).toContainText("bundled");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    const lab = wikiRow("lab-wiki");
+    await lab.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByRole("dialog")).toContainText("wikis file");
+    await expect(page.getByRole("dialog")).toContainText("demo-1");
+    await expect(page.getByRole("dialog")).toContainText("3");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
     // Add a wiki in the app over the same folder.
     await section.getByRole("button", { name: "Add wiki" }).click();
@@ -31,9 +37,11 @@ test.describe("configured wikis", () => {
     await section.getByLabel("Label").fill("Lab copy");
     await section.getByLabel("Folder").fill("/srv/demo/wikis/lab");
     await section.getByRole("button", { name: "Save wiki" }).click();
-    const copy = section.getByRole("row", { name: /lab-copy/ });
+    const copy = wikiRow("lab-copy");
     await expect(copy).toBeVisible();
-    await expect(copy).toContainText("app");
+    await copy.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByRole("dialog")).toContainText("app");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
     // A folder that does not exist is listed with its problem, and the others still work.
     await section.getByRole("button", { name: "Add wiki" }).click();
@@ -41,17 +49,18 @@ test.describe("configured wikis", () => {
     await section.getByLabel("Label").fill("Lab gone");
     await section.getByLabel("Folder").fill("/srv/demo/wikis/missing");
     await section.getByRole("button", { name: "Save wiki" }).click();
-    const gone = section.getByRole("row", { name: /lab-gone/ });
-    await expect(gone).toContainText("cannot be read");
-    await expect(lab).toContainText("demo-1");
+    const gone = wikiRow("lab-gone");
+    await expect(gone).toContainText("Cannot be read");
+    await expect(lab).toContainText("No problems");
 
     // Remove both app wikis.
     for (const row of [copy, gone]) {
-      await row.getByRole("button", { name: "Remove" }).click();
+      await row.getByRole("button", { name: "Edit" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
       await page.getByRole("button", { name: "Remove wiki" }).click();
     }
-    await expect(section.getByRole("row", { name: /lab-copy/ })).toHaveCount(0);
-    await expect(section.getByRole("row", { name: /lab-gone/ })).toHaveCount(0);
+    await expect(wikiRow("lab-copy")).toHaveCount(0);
+    await expect(wikiRow("lab-gone")).toHaveCount(0);
     await expect(lab).toBeVisible();
   });
 });

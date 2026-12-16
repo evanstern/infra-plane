@@ -23,7 +23,7 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
 
 /** Makes the passive instances read now (Settings, Refresh now), so the walk does not wait. */
 async function observeNow(page: Page): Promise<void> {
-  await page.goto("/settings");
+  await page.goto("/settings?open=source-of-truth");
   const section = page.locator('[data-slot="discovery-settings"]');
   await section.getByRole("button", { name: "Refresh now" }).click();
   await expect(section.getByRole("button", { name: "Refresh now" })).toBeEnabled();
@@ -71,7 +71,9 @@ test.describe("network discovery", () => {
 
     // The plan names the catalog entry; nothing has been written yet.
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByText("Write a catalog entry for a discovered device")).toBeVisible();
+    await expect(
+      page.getByText(`Writes a catalog entry named ${PRINTER} for ${PRINTER}`),
+    ).toBeVisible();
     const before = await page.request.get(`/api/services/${PRINTER}`);
     expect(before.status()).toBe(404);
     await approveAndApply(page);
@@ -126,11 +128,9 @@ test.describe("network discovery", () => {
   });
 
   test("Settings shows the source of truth's last import and the scan subnet", async ({ page }) => {
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=source-of-truth");
     const section = page.locator('[data-slot="discovery-settings"]');
-    await expect(
-      section.getByRole("heading", { name: "Discovery and source of truth" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Source of truth", level: 2 })).toBeVisible();
     await section.getByRole("button", { name: "Import now" }).click();
     await expect(section.locator('[data-slot="sot-status"]')).toContainText(
       /last import (?!never)/,
@@ -144,13 +144,18 @@ test.describe("network discovery", () => {
   test("Scan now opens a plan that shows the traffic; approving it finds the host only a scan sees", async ({
     page,
   }) => {
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=source-of-truth");
     await page
       .locator('[data-slot="discovery-settings"]')
       .getByRole("button", { name: /^Scan 198\.51\.100\.0\/24 now$/ })
       .click();
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByText("expected traffic")).toBeVisible();
+    // The brief's "Sends" fact states the traffic the scan puts on the network.
+    await expect(
+      page
+        .locator("[data-slot=brief-facts]")
+        .getByText("Traffic onto the network", { exact: false }),
+    ).toBeVisible();
     await approveAndApply(page);
     await page.goto("/inbox");
     await expect(page.getByText(/Unknown device found: media-box-example/).first()).toBeVisible();

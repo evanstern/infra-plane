@@ -31,8 +31,15 @@ describe("Service page header and tabs", () => {
       ["Health", `${BASE}/health`],
       ["Changes", `${BASE}/changes`],
       ["Logs", `${BASE}/logs`],
-      ["Docs", `${BASE}/docs`],
     ]);
+    // Docs is under the More menu (spec 156), at its own address.
+    await userEvent.click(
+      within(screen.getByRole("navigation", { name: "Tabs" })).getByRole("button", {
+        name: "More",
+      }),
+    );
+    const docs = await screen.findByRole("menuitem", { name: "Docs" });
+    expect(docs.getAttribute("href")).toBe(`${BASE}/docs`);
   });
 
   it("shows only the tabs the layout reports content for", async () => {

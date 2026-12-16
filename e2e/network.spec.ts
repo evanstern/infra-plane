@@ -59,6 +59,7 @@ test.describe
       await plan.click();
       await page.waitForURL(/\/plans\/[^/]+$/);
       await expect(page.getByLabel("Plan status: pending")).toBeVisible();
+      await page.getByRole("tab", { name: "Exactly what will run" }).click();
       const diff = page.getByRole("region", { name: "Route diff", exact: true });
       await expect(diff).toContainText("fake-wiki.yml");
       await expect(diff).toContainText("fake-legacy.yml");
@@ -93,6 +94,7 @@ test.describe
       await signIn(page, "/estate/services/dns/dns-records");
       await page.getByRole("button", { name: "Plan sync of lan" }).click();
       await page.waitForURL(/\/plans\/[^/]+$/);
+      await page.getByRole("tab", { name: "Exactly what will run" }).click();
       const table = page.getByRole("region", { name: "DNS records", exact: true });
       await expect(table).toContainText("wiki.example.internal");
       await expect(table).not.toContainText("printer.example.internal");

@@ -17,7 +17,7 @@ a note with the wiki's label and version ([[citations-and-sources]]).
 
 1. Mount the wiki's folder into the container, read-only. This is done in your deployment
    configuration, not in the app. The deployer's guide is `docs/wikis.md`.
-2. Open [[settings]] and find "Wikis".
+2. Open [[settings]], choose the Sources tab and open "Wikis".
 3. Choose "Add wiki".
 4. Fill in "Name" (lower-case words with hyphens, for example lab-wiki), "Label", and "Folder", the
    path of the mounted folder inside the container.
@@ -32,11 +32,12 @@ problems. The assistant reads it on its next turn.
 Ask the assistant a question the wiki answers, for example "What does the lab wiki say about the
 boot order?". The answer should cite a note of that wiki.
 
-If the table says "cannot be read", the folder is not where the "Folder" field says: check the
-mount. If it says "problems", the wiki is read and the table lists the notes to fix.
+If a wiki's line says "Cannot be read", the folder is not where the "Folder" field says: check the
+mount. If it says "1 problem" or more, the wiki is read; open its "Edit" to see the notes to fix.
 
 ## Change or remove a wiki
 
-"Edit" changes a wiki's settings, "Disable" and "Enable" switch it, and "Remove" drops a wiki you
-added in the app. A wiki that comes from the deployment's wikis file shows "Reset" instead, which
-returns it to the file's values. The folder itself is never touched.
+Each wiki is one line. Open "Edit" on it: there you change the wiki's settings, switch it with
+"Disable" and "Enable", and use "Remove" to drop a wiki you added in the app. A wiki that comes from
+the deployment's wikis file shows "Reset" in "Edit" instead, which returns it to the file's values.
+The folder itself is never touched.

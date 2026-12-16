@@ -113,7 +113,7 @@ describe("VM layout and tabs", () => {
     expect(screen.getByRole("button", { name: "Take snapshot" })).toBeTruthy();
   });
 
-  it("shows the backup proof form on the Backups tab, without a second page heading", async () => {
+  it("shows the backup sentence and the record-by-hand form on the Backups tab, without a second page heading", async () => {
     const detail = {
       subject: backupSubjects[2]?.subject,
       state: backupSubjects[2],
@@ -123,7 +123,10 @@ describe("VM layout and tabs", () => {
     renderAt("/estate/vms/9001/backups", ["overview", "backups", "snapshots"], {
       backups: { key: "vm:9001", detail, canBackUp: false, missing: false },
     });
-    await screen.findByRole("heading", { name: "Record restore proof" });
+    await screen.findByText("Record a restore you did by hand");
+    expect(document.querySelector("[data-slot=backup-brief]")?.textContent).toContain(
+      "The last backup is from",
+    );
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 

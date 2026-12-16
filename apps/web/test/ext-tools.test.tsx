@@ -138,8 +138,17 @@ describe("Settings: Offer to the assistant", () => {
       ],
     } as never;
     render(<McpServersCard list={list} csrf="tok" onChanged={() => {}} />);
-    expect(screen.getByTestId("offered-demo").textContent).toContain("ext.demo.stats (read)");
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await vi.waitFor(() => expect(api.checkMcpUpstream).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect((screen.getByRole("button", { name: "Edit" }) as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect((await screen.findByTestId("offered-demo")).textContent).toContain(
+      "ext.demo.stats (read)",
+    );
     await screen.findByText(/Check demo:/);
     expect(screen.getByTestId("missing-upstream").textContent).toContain("gone");
     expect(screen.getByTestId("read-warning-stats").textContent).toContain("without approval");
