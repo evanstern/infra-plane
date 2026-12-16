@@ -57,4 +57,31 @@ describe("GET /api/inbox with a health service", () => {
     expect(items.some((i) => i.id === "check.down:demo-checks:demo_shop")).toBe(false);
     expect(items.some((i) => i.id === "check.down:demo-checks:demo_metrics")).toBe(false);
   });
+
+  // Spec 142: "Needs you" asks for one entity's open items.
+  it("narrows to one entity's shown items with ?entity=, and counts follow", async () => {
+    const get = async (query: string) => {
+      const res = await h.app.request(`/api/inbox${query}`, {
+        headers: { cookie: `ip_session=${cookie}`, origin: ORIGIN },
+      });
+      expect(res.status).toBe(200);
+      return inboxListSchema.parse(await res.json());
+    };
+    const all = await get("");
+    const first = all.groups.flatMap((g) => g.items)[0];
+    expect(first).toBeDefined();
+    const key = `${first?.entity.kind}:${first?.entity.id}`;
+    const wanted = all.groups
+      .flatMap((g) => g.items)
+      .filter((i) => i.entity.id === first?.entity.id);
+    const one = await get(`?entity=${encodeURIComponent(key)}`);
+    const items = one.groups.flatMap((g) => g.items);
+    expect(items.map((i) => i.id).sort()).toEqual(wanted.map((i) => i.id).sort());
+    expect(items.every((i) => `${i.entity.kind}:${i.entity.id}` === key)).toBe(true);
+    expect(one.counts.total).toBe(items.length);
+    expect(one.hidden.snoozed).toEqual([]);
+    const none = await get("?entity=vm%3A424242");
+    expect(none.groups.flatMap((g) => g.items)).toEqual([]);
+    expect(none.counts.total).toBe(0);
+  });
 });

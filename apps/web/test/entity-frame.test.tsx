@@ -1,5 +1,6 @@
 // Spec 032, T009: the entity frame (SPEC 7.2, additions 4.1): breadcrumb, kind icon, mono name,
 // pills, actions, and the tab list with roving focus; under 700 px a "Section: <tab>" menu button.
+import { DropdownMenuItem } from "@infra-plane/ui/components/ui/dropdown-menu";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -97,5 +98,85 @@ describe("EntityFrame tabs", () => {
     const items = within(menu).getAllByRole("menuitemradio");
     expect(items.map((i) => i.textContent)).toEqual(["Overview", "Backups", "Snapshots"]);
     expect(items.map((i) => i.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+  });
+});
+
+describe("EntityFrame brief (spec 142)", () => {
+  function renderBrief(extra: Partial<React.ComponentProps<typeof EntityFrame>> = {}) {
+    return render(
+      <MemoryRouter initialEntries={["/estate/vms/9001"]}>
+        <EntityFrame
+          kind="vm"
+          base="/estate/vms/9001"
+          shown={["overview"]}
+          breadcrumb={[{ label: "Estate", to: "/estate" }]}
+          name="vm-example-01"
+          pills={<span>running</span>}
+          sentence="Running on node-example-01 for 12 days."
+          facts={[
+            { label: "CPU", value: "12%", note: "of 4 cores", bar: { value: 12, max: 100 } },
+            { label: "Memory", value: "97%", bar: { value: 97, max: 100, high: true } },
+            { label: "Disk", value: "38 of 64 GB", bar: { value: 38, max: 64 } },
+            { label: "Fourth", value: "ignored" },
+          ]}
+          details={[
+            { label: "VMID", value: "9001" },
+            { label: "Uptime", value: "12 d 4 h" },
+          ]}
+          {...extra}
+        />
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows the sentence and at most three facts, each with its words beside the bar", () => {
+    renderBrief();
+    expect(screen.getByText("Running on node-example-01 for 12 days.")).toBeTruthy();
+    const facts = within(document.querySelector("[data-slot=head-facts]") as HTMLElement);
+    expect(facts.getAllByRole("term").map((t) => t.textContent)).toEqual(["CPU", "Memory", "Disk"]);
+    expect(facts.getByText("12%").parentElement?.textContent).toBe("12% of 4 cores");
+    const bars = Array.from(document.querySelectorAll<HTMLElement>("[data-slot=fact-bar]"));
+    expect(bars).toHaveLength(3);
+    expect(bars.every((b) => b.getAttribute("aria-hidden") === "true")).toBe(true);
+    const fill = (i: number) =>
+      (bars[i]?.firstElementChild as HTMLElement | undefined)?.style.width;
+    expect(fill(0)).toBe("12%");
+    expect(fill(2)).toBe("59%");
+  });
+
+  it("keeps identifiers behind a closed Details disclosure", () => {
+    renderBrief();
+    const details = document.querySelector("[data-slot=head-details]") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(within(details).getByText("Details")).toBeTruthy();
+    expect(within(details).getByText("VMID")).toBeTruthy();
+    expect(within(details).getByText("12 d 4 h")).toBeTruthy();
+  });
+
+  it("shows the lock as a pill only when there is one", () => {
+    const { unmount } = renderBrief();
+    expect(screen.queryByText(/locked/i)).toBeNull();
+    unmount();
+    renderBrief({ lock: "backup" });
+    expect(screen.getByText(/locked/i)).toBeTruthy();
+  });
+
+  it("puts the primary button and an Actions menu in the head, and shows no menu without items", async () => {
+    const { unmount } = renderBrief();
+    expect(screen.queryByRole("button", { name: /Actions for/ })).toBeNull();
+    unmount();
+    renderBrief({
+      primary: <button type="button">Console</button>,
+      menu: <DropdownMenuItem>Reboot</DropdownMenuItem>,
+    });
+    expect(screen.getByRole("button", { name: "Console" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for vm-example-01" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Reboot"]);
+  });
+
+  it("renders the Needs you slot under the head", () => {
+    renderBrief({ needsYou: <p>Needs you slot</p> });
+    expect(screen.getByText("Needs you slot")).toBeTruthy();
   });
 });

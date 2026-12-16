@@ -82,9 +82,10 @@ test.describe("workload runtime walk", () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    // The proxy stack has one workload, so its actions sit in the page header.
+    // The proxy stack has one workload, so its actions sit in the head's Actions menu (spec 142).
     await signIn(page, stackPath("proxy"));
-    await page.getByRole("button", { name: "Restart proxy-edge-1" }).click();
+    await page.getByRole("button", { name: "Actions for proxy" }).click();
+    await page.getByRole("menuitem", { name: /^Restart proxy-edge-1/ }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByLabel("Plan status: pending")).toBeVisible();
 

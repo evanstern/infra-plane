@@ -38,7 +38,7 @@ import type { Route } from "./+types/agents";
 export const handle = { view: agentsView };
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Agents - infra-plane" }];
+  return [{ title: "Automation - infra-plane" }];
 }
 
 interface RunsData {
@@ -93,7 +93,7 @@ clientLoader.hydrate = true as const;
 export function HydrateFallback() {
   return (
     <section>
-      <h1 className="text-2xl font-semibold">Agents</h1>
+      <h1 className="text-2xl font-semibold">Automation</h1>
       <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
     </section>
   );
@@ -139,7 +139,7 @@ function AgentsView({
     <section className="space-y-8">
       <div className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-2xl font-semibold">Agents</h1>
+          <h1 className="text-2xl font-semibold">Automation</h1>
           <Link
             to="/agent-keys"
             className="text-sm text-fg-accent underline-offset-2 hover:underline"
@@ -148,9 +148,9 @@ function AgentsView({
           </Link>
         </div>
         <p data-slot="agents-subtitle" className="text-sm text-fg-muted">
-          Agent runs, schedules and reports
+          Runs, schedules, runbooks and reports
         </p>
-        <nav aria-label="Agents sections" data-slot="agents-section-nav" className="flex gap-4">
+        <nav aria-label="Automation sections" data-slot="agents-section-nav" className="flex gap-4">
           {AGENT_SECTIONS.map((s) => (
             <Link
               key={s.id}

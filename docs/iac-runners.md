@@ -167,7 +167,7 @@ Deployment steps, in order:
 
 1. Start-up succeeds. A problem names the key and this page, for example
    `IP_IAC_FILE: /etc/infra-plane/iac.json: workspaces[0] "network": root is required (the directory the plan runs in) (see docs/iac-runners.md)`.
-2. On **Agents**, add a schedule of kind **Drift check** (see [`drift-checks.md`](drift-checks.md))
+2. On **Automation**, add a schedule of kind **Drift check** (see [`drift-checks.md`](drift-checks.md))
    and press **Run now**.
 3. `GET /api/drift-checks?limit=1` (operator session) answers the run with `workspacesDrifted` and
    `workspacesFailed` counts. `GET /api/drift-checks/<id>` lists each workspace with its `state`

@@ -1,4 +1,4 @@
-// Pure helpers of the Agents pages (spec 052): the run's events folded into what the run page
+// Pure helpers of the Automation pages (spec 052): the run's events folded into what the run page
 // shows, and the task text "Check this VM" sends. Kept out of the route modules so loaders and
 // tests can import them.
 import type { RunEventView, RunState, RunView } from "@infra-plane/contracts";
@@ -80,7 +80,7 @@ export function checkVmTask(vm: { vmid: number; name: string }): string {
 
 export const vmContextId = (vmid: number): string => `vm:${vmid}`;
 
-/** A run's tool calls counted for the Agents page ("3 tool calls"). */
+/** A run's tool calls counted for the Automation page ("3 tool calls"). */
 export function toolCallsText(n: number): string {
   return `${n} tool ${n === 1 ? "call" : "calls"}`;
 }
@@ -121,7 +121,7 @@ export const paperclipIssueUrl = (
     ? `${runtime.baseUrl.replace(/\/+$/, "")}/issues/${encodeURIComponent(externalRef)}`
     : null;
 
-/** What the Agents page row and run page call a run's kind. */
+/** What the Automation page row and run page call a run's kind. */
 export const runKindLabel = (kind: RunView["kind"]): string =>
   kind === "investigation" ? "Investigation" : "Check";
 
