@@ -101,7 +101,9 @@ function PlanRow({ p, now }: { p: Plan; now: number }) {
         to={planPath(p.id)}
         className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2.5 hover:bg-muted"
       >
-        <StatusBadge family="Plan" state={p.status} />
+        <span className="shrink-0 sm:w-28">
+          <StatusBadge family="Plan" state={p.status} />
+        </span>
         <span className="min-w-0 flex-1 basis-56">
           <span className="block truncate font-medium">{title}</span>
           <span className="block truncate text-sm text-muted-foreground">{second}</span>
