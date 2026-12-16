@@ -23,32 +23,35 @@ test.describe("models", () => {
 
     await expect(page.getByRole("heading", { name: "Models", level: 2 })).toBeVisible();
 
-    const providers = page.getByRole("table", { name: "Model providers", exact: true });
+    // Answer quality is mounted too (hidden) and renders its own judge check, so every locator
+    // after sign-in is scoped to the Models section.
+    const models = page.locator("#models");
+    const providers = models.getByRole("table", { name: "Model providers", exact: true });
     const local = providers.locator("[data-slot=model-provider][data-provider=local-fake]");
     const cloud = providers.locator("[data-slot=model-provider][data-provider=cloud-fake]");
     await expect(local).toContainText("On the local network");
     await expect(cloud).toContainText("Off the local network");
 
-    const roles = page.getByRole("table", { name: "Model roles", exact: true });
+    const roles = models.getByRole("table", { name: "Model roles", exact: true });
     await expect(roles.locator("[data-slot=model-role][data-role=draft]")).toBeVisible();
 
     // The off-LAN report is there (scripted providers never send anything, so it is not listed).
     await expect(
-      page.getByRole("heading", { name: "Sends data off the local network" }),
+      models.getByRole("heading", { name: "Sends data off the local network" }),
     ).toBeVisible();
 
     await local.getByRole("button", { name: "Test", exact: true }).click();
     await expect(local).toContainText("Answered", { timeout: 30_000 });
 
     // The scripted judge agrees with every built-in case.
-    await page.getByRole("button", { name: "Run judge check" }).first().click();
-    await expect(page.locator("[data-slot=judge-check-result]").first()).toContainText("100%", {
+    await models.getByRole("button", { name: "Run judge check" }).first().click();
+    await expect(models.locator("[data-slot=judge-check-result]").first()).toContainText("100%", {
       timeout: 60_000,
     });
-    await expect(page.locator("[data-slot=judge-warning]")).toHaveCount(0);
+    await expect(models.locator("[data-slot=judge-warning]")).toHaveCount(0);
 
     // Local only is refused while the draft role points at the provider that is not local.
-    await page.getByRole("checkbox", { name: "Local only" }).click();
-    await expect(page.locator("[data-slot=local-only-error]")).toBeVisible();
+    await models.getByRole("checkbox", { name: "Local only" }).click();
+    await expect(models.locator("[data-slot=local-only-error]")).toBeVisible();
   });
 });

@@ -11,7 +11,7 @@ import { expect, type Page, test } from "@playwright/test";
 const CONTROL = "http://127.0.0.1:9508";
 const BASE = "http://localhost:8080";
 
-async function signIn(page: Page, returnTo = "/settings"): Promise<void> {
+async function signIn(page: Page, returnTo = "/settings?open=mcp-servers"): Promise<void> {
   await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
   await expect(page.getByRole("main")).toBeVisible();
 }
