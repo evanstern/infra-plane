@@ -1,7 +1,7 @@
 # Tasks: Plan page
 
 ## Phase 1
-- [ ] T001 `formatJson` + `JsonBlock`; every JSON view uses it (SC3)
+- [x] T001 `formatJson` + `JsonBlock`; every JSON view uses it (SC3)
 - [ ] T002 PlanCard: brief head, sentence, facts, buttons, then tabs; fallback without a brief
 - [ ] T003 Tabs content; steps one line each, opening in place; hash selection
 - [ ] T004 Destructive layout: band, loss list, guard, raw change open; SPEC.md §8.1 amended (SC2)

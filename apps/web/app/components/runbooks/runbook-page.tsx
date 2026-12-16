@@ -12,6 +12,7 @@ import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { ToolRow, type ToolStep } from "@infra-plane/ui/components/ds/tool-steps";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Input } from "@infra-plane/ui/components/ui/input";
+import { formatJson } from "@infra-plane/ui/lib/format-json";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
@@ -418,7 +419,7 @@ function StepRow({
       ) : (
         <p
           className="mono m-0 truncate text-sm text-fg-muted"
-          title={JSON.stringify(step?.input ?? cell.input)}
+          title={formatJson(step?.input ?? cell.input)}
         >
           {cell.tool} {JSON.stringify(step?.input ?? cell.input)}
         </p>

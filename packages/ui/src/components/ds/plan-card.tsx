@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
 import { BlastRadiusList } from "./blast-radius-list";
+import { JsonBlock } from "./json-block";
 import { PlanPreviews } from "./plan-previews";
 import { StatusBadge } from "./status-badge";
 
@@ -773,10 +774,12 @@ export function PlanCard({
             )}
           </p>
           {plan.rawChange ? null : (
-            <p className="font-mono text-sm break-all">
-              <span className="font-sans text-fg-muted">Raw action:</span> {plan.action}{" "}
-              {JSON.stringify(plan.params)}
-            </p>
+            <div className="flex flex-col gap-1">
+              <p className="m-0 font-mono text-sm break-all">
+                <span className="font-sans text-fg-muted">Raw action:</span> {plan.action}
+              </p>
+              <JsonBlock value={plan.params} label="Raw action parameters" />
+            </div>
           )}
           {plan.action === "vm.backup" ? (
             <p data-slot="backup-summary" className="font-medium">
@@ -874,9 +877,11 @@ export function PlanCard({
                   <span className="font-medium">Step {step.index + 1}:</span>
                   <span className="font-mono">{step.kind}</span>
                   {Object.keys(stepParamsOf(step)).length > 0 ? (
-                    <span className="font-mono text-sm break-all text-fg-muted">
-                      {JSON.stringify(stepParamsOf(step))}
-                    </span>
+                    <JsonBlock
+                      value={stepParamsOf(step)}
+                      label={`Step ${step.index + 1} parameters`}
+                      className="basis-full"
+                    />
                   ) : null}
                   {stepMessageOf(plan, step) ? (
                     <span className="text-fg-muted">{stepMessageOf(plan, step)}</span>
