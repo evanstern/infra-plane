@@ -3,7 +3,7 @@
 // the row actions (test, disable, enable, reset with its confirm text). The api module's host
 // access calls are mocked; nothing else is.
 import type { HostAccessList, HostAccessView } from "@infra-plane/contracts";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostAccessSection } from "../app/components/settings/host-access-section";
