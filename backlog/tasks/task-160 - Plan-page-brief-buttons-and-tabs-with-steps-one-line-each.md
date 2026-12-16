@@ -4,7 +4,7 @@ title: 'Plan page: brief, buttons and tabs, with steps one line each'
 status: Done
 assignee: []
 created_date: '2026-12-16T05:06:31Z'
-updated_date: '2026-12-16T17:38:31Z'
+updated_date: '2026-12-16T19:23:09Z'
 labels:
   - declutter
 dependencies:
@@ -36,6 +36,11 @@ Spec 143 (specs/143-plan-page-tabs). Stacked on TASK-159's branch until it merge
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 served= is from the implementer's report (subagent transcript not readable on this host).
 Calls made by the implementer: on a destructive plan the raw change comes before the approve guard, and there is no 'Exactly what will run' tab; warnings to accept stay in Checks, with a note above Approve that switches to that tab; SectionTabs is built by hand (packages/ui has no shadcn Tabs) and lane B uses the same API; step labels are mapped in packages/ui/src/lib/step-labels.ts. Screenshots: /mnt/project-files/declutter-build/task-160/.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(e2e plan-page walks open the right tab; 8 specs run locally against the demo stack and passing)
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+(After merging main, plan-card uses lane B's SectionTabs. Tabs show a count only where something needs the operator: warnings to accept on Checks. Orchestrator's call, from the PHASES.md rule that a mark shows only where something needs attention.)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
