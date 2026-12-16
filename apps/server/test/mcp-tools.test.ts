@@ -114,6 +114,7 @@ const PLAN_KEYS = [
   "action",
   "approvalId",
   "blastRadius",
+  "brief",
   "createdAt",
   "destructive",
   "expectedResult",

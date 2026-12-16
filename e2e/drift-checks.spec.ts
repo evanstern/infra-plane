@@ -33,7 +33,7 @@ const checkCount = async (page: Page): Promise<number> => {
 
 /** Presses Run now on the walk's schedule and waits until its check is stored. */
 async function runCheck(page: Page): Promise<void> {
-  await signIn(page, "/agents");
+  await signIn(page, "/agents#schedules");
   const row = rowOf(page);
   await expect(row).toBeVisible();
   const before = await checkCount(page);
@@ -86,7 +86,7 @@ test.describe
       page,
     }) => {
       test.setTimeout(120_000);
-      await signIn(page, "/agents");
+      await signIn(page, "/agents#schedules");
       await page.getByRole("button", { name: "New schedule" }).click();
       const form = page.getByRole("form", { name: "New schedule" });
       await form.getByLabel("Title").fill(TITLE);
@@ -238,10 +238,11 @@ test.describe
 
       // Leave the demo as the walk found it: no schedule, no pending plan.
       expect(await pendingShopPlans(page)).toHaveLength(0);
-      await signIn(page, "/agents");
+      await signIn(page, "/agents#schedules");
       await rowOf(page)
-        .getByRole("button", { name: /^Delete/ })
+        .getByRole("button", { name: /^More actions/ })
         .click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
       await expect(rowOf(page)).toHaveCount(0);
     });

@@ -17,19 +17,19 @@ test.describe("answer quality", () => {
   test("runs the demo set from Settings and shows its metrics and cases", async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=answer-quality");
 
     await expect(page.getByRole("heading", { name: "Answer quality", level: 2 })).toBeVisible();
 
     // The demo set is offered, with its case count.
-    const sets = page.getByRole("table", { name: "Golden sets", exact: true });
+    const sets = page.getByRole("list", { name: "Golden sets", exact: true });
     const demo = sets.locator("[data-slot=eval-set][data-set=demo]");
     await expect(demo).toBeVisible();
     await expect(demo).toContainText("demo");
 
     await page.getByRole("button", { name: "Run demo", exact: true }).click();
 
-    // The run shows at once and the page follows it until it ends.
+    // The set's Details open with the run, which shows at once; the page follows it until it ends.
     const runs = page.getByRole("table", { name: "Eval runs", exact: true });
     const row = runs.locator("[data-slot=eval-run]").first();
     await expect(row).toBeVisible();

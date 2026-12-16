@@ -181,12 +181,13 @@ Five links, in this order: **Inbox**, **Estate**, **Plans**, **Timeline**, **Age
 
 ### 5.4 User menu
 
-Opens from the operator's actor tag. It holds **Audit**, **Policy**, **Secrets**, **Agent
-keys**, **Settings** and **Sign out**. A link whose page is not built yet is left out, not shown
+Opens from the operator's actor tag. It holds **Audit**, **Policy**, **Secrets**,
+**Settings** and **Sign out**. Agent keys are a section of Settings (spec 163). A link whose page is not built yet is left out, not shown
 disabled. (Spec.)
 
-Settings also holds the panel's docked or overlay choice (§11.2), runtimes, models,
-notification routing and the realm manifest as those cards land (§14). Context engines are not
+Settings is five tabs (General, Access, Sources, Assistant, Alerts and audit), where each section
+is one line that opens in place (spec 163). It also holds the panel's docked or overlay choice
+(§11.2), runtimes, models, notification routing and the realm manifest as those cards land (§14). Context engines are not
 in Settings: they are in the Estate (§7.4), and Settings links there (§12).
 
 ### 5.5 Estate tree
@@ -439,29 +440,43 @@ The frame is built by TASK-97; service pages by TASK-46; each tab's content by t
 the entity's top pills, and its actions. An action that changes something is marked "makes a
 plan" and opens the plan; an action is never a write on click.
 
-**Tabs.** A tab appears only when the entity has something to show on it. The order is fixed. A
-tab can carry a compact flag pill. No entity shows more than eight tabs; a ninth concern becomes
-a section of an existing tab. (Spec: the cap answers option C's risk that entity pages accrete
-tabs.)
+**Tabs.** A tab appears only when the entity has something to show on it. The order is fixed. No
+entity shows more than eight tabs; a ninth concern becomes a section of an existing tab. (Spec: the
+cap answers option C's risk that entity pages accrete tabs.) Amended by spec 156 (TASK-186, the
+declutter decision of 2026-12-16): the row shows the kind's most used tabs and a **More** menu holds
+the rest, in the order of the table below.
 
-| Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
-| ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                              | TASK-97, TASK-46                   |
-| Backups      |      | yes |       | yes     |       | The built subject page: backups, verification, size trend, proofs, the proof form                                | Built; TASK-40                     |
-| Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                           | Built; TASK-64                     |
-| Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity | TASK-66, TASK-41, TASK-42, TASK-43 |
-| Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                     | TASK-65; TASK-85                   |
-| Changes      | yes  | yes | yes   | yes     | yes   | The timeline filtered to the entity; on a stack also deploy history with rollback and the three-way drift view   | TASK-69, TASK-59, TASK-48          |
-| Dependencies |      |     | yes   | yes     | yes   | What it needs and what needs it, each with its relation                                                          | TASK-47                            |
-| Logs         | yes  | yes | yes   | yes     |       | The entity's log lines with search and follow; traces later                                                      | TASK-45, TASK-67; TASK-83          |
-| Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                       | TASK-46, TASK-48, TASK-77          |
-| Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                               | TASK-44                            |
+- Primary tabs: a VM shows Overview, Backups, Snapshots, Changes, Health (More: Resources, Logs,
+  Docs); a stack Overview, Changes, Health, Logs (More: Dependencies, Secrets); a service
+  Overview, Backups, Health, Changes, Logs (More: Dependencies, Secrets, Routes, DNS records,
+  Docs). A node, share, engine or device has five tabs or fewer and no More.
+- A hidden primary tab is not replaced from More. With nothing under More, no More control shows.
+- When the current tab is under More, the button reads "More: <tab>", carries the active underline
+  and `aria-current="page"`. Roving focus (arrows, Home, End) covers the tab links and the More
+  button.
+- **Attention dot.** A tab carries a small dot, not a pill, only when its flag resolves in the state
+  table to the danger or action hue. The dot has the title and screen-reader text "needs
+  attention"; a More item with a dot puts a dot on the More button. No tab carries a pill.
+- Every tab keeps its address; a tab under More opens by deep link and Back returns to the tab before.
+
+| Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                                    | Card                               |
+| ------------ | ---- | --- | ----- | ------- | ----- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                                      | TASK-97, TASK-46                   |
+| Backups      |      | yes |       | yes     |       | One sentence and two buttons; one list of backups with each restore proof inside it; a footer of closed items (spec 157) | Built; TASK-40                     |
+| Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                                   | Built; TASK-64                     |
+| Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity         | TASK-66, TASK-41, TASK-42, TASK-43 |
+| Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                             | TASK-65; TASK-85                   |
+| Changes      | yes  | yes | yes   | yes     | yes   | The timeline filtered to the entity; on a stack also deploy history with rollback and the three-way drift view           | TASK-69, TASK-59, TASK-48          |
+| Dependencies |      |     | yes   | yes     | yes   | What it needs and what needs it, each with its relation                                                                  | TASK-47                            |
+| Logs         | yes  | yes | yes   | yes     |       | The entity's log lines with search and follow; traces later                                                              | TASK-45, TASK-67; TASK-83          |
+| Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                               | TASK-46, TASK-48, TASK-77          |
+| Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                                       | TASK-44                            |
 
 - A context engine is an entity with its own tab set (Overview, Corpus, Retrieval, Health,
   Changes, Settings), given in §7.4. The cap and the fixed order hold for it too.
 - The VM console (TASK-65) is a header action that opens the console at full size, not a tab.
 - **Narrow.** Tabs become a menu button that shows the current tab ("Section: Backups"); the
-  menu lists every tab with its flag.
+  menu lists the primary tabs, a separator, then the More tabs, each with its dot.
 - **"Explain this"** (TASK-46, A7) is not a panel of its own. It is the suggestion "Explain
   <name>" in the assistant panel on the entity's view. Until the panel exists, the Overview tab
   links to Ask with the entity as scope. (Spec.)
@@ -482,6 +497,20 @@ ways: its column heading, the command bar under "Reports", and its line in the Q
 | Updates | Images: current, available, held; unpinned images                                                                                                                            | TASK-61                 | The Update state is "held"; the matrix column stays "Image-pinned"                                           |
 | Hygiene | Two sections. Service hygiene: documented (as **Documented by**, services against context engines, §7.1), log-capped. Host hygiene: patches, reboot flags, accounts and keys | TASK-46, TASK-42; CE-9  | (Spec.)                                                                                                      |
 | Logs    | A log query across the estate                                                                                                                                                | TASK-67                 | Not a matrix column. Reached from the command bar, the Timeline and "Open full size" on a log block. (Spec.) |
+
+**The subject Backups page (spec 157).** The Backups tab of a VM or service, and the standalone
+report page of one subject, show one view. On top, one sentence built from the loaded data says
+whether the subject is backed up and how often, when the last backup was and its size, and when a
+restore was last proved; missing parts are said plainly and the flags that need attention are said
+in words. Beside it are "Run a restore drill" (the main button where drills are configured; it
+opens a plan at the gate) and "Back up now" (the main and only button where they are not). Then
+one list of backups, newest first: a row is the backup's time and size with a "restore proved" mark
+when a proof matches it, and opens in place to where it is stored, its file name, the store's check
+and its restore proof with its checks. The newest 10 show; "Show older backups" reveals the rest.
+There is no separate restore proofs table: a proof that matches no listed backup shows as a line
+under the list. A short footer holds "What a drill checks", "The schedule" and "Record a restore
+you did by hand", closed by default; `#restore-proof` and `#drills` open their item. Drills not
+configured show as one muted line. (Spec 157; decision task-158 Q3, Q4.)
 
 **Subjects and services.** The built Backups page lists subjects (every VM and every declared
 service), so it has more rows than the matrix has services. Opened from the matrix's column
@@ -1172,7 +1201,7 @@ whose context bar says tools are not available.
 | Audit            | The hash-chained log as built; "via assistant" on rows; export as OpenTelemetry spans                                                                                                                                             | Built; TASK-86                 |
 | Policy           | Who or what may run which action on which resource; who may approve; later, rules for autonomy                                                                                                                                    | TASK-71; TASK-78               |
 | Secrets          | Every secret's name, where it is referenced, age and last rotation; the broker's state. No values                                                                                                                                 | TASK-44; TASK-72               |
-| Agent keys       | Keys as built; the tool set each key carries                                                                                                                                                                                      | Built; TASK-90                 |
+| Agent keys       | Keys as built; the tool set each key carries. A section of Settings, under Access (spec 163); `/agent-keys` leads there                                                                                                           | Built; TASK-90                 |
 | Settings         | Panel mode; a link to Context engines in the Estate (§7.4); answer quality; storage adapters and instances; agent runtimes; models; notification routing; MCP servers behind the gateway; adapters; the realm manifest, read-only | TASK-97, then each card in §14 |
 | Household status | A separate page in a minimal shell with no top bar: the services a person uses, each up or not, and why something is slow, in plain words                                                                                         | TASK-84                        |
 

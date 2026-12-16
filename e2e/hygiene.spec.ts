@@ -22,9 +22,9 @@ test.describe("host hygiene", () => {
   test("collect once, then read the Health tab and the Hygiene report", async ({ page }) => {
     test.setTimeout(180_000);
 
-    // Collection: add a schedule for Collect host hygiene on Agents and run it now.
-    await signIn(page, "/agents");
-    await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+    // Collection: add a schedule for Collect host hygiene on Automation and run it now.
+    await signIn(page, "/agents#schedules");
+    await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "New schedule" }).click();
     const form = page.getByRole("form", { name: "New schedule" });
     await form.getByLabel("Title").fill(TITLE);
@@ -69,10 +69,11 @@ test.describe("host hygiene", () => {
     await expect(keys.getByRole("row")).not.toHaveCount(1);
 
     // Clean up the schedule.
-    await page.goto("/agents");
+    await page.goto("/agents#schedules");
     await rowOf(page)
-      .getByRole("button", { name: /^Delete/ })
+      .getByRole("button", { name: /^More actions/ })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
     await expect(rowOf(page)).toHaveCount(0);
   });

@@ -147,7 +147,7 @@ function ExpiryReport({ report }: { report: ExpiryReportView }) {
       }
       emptyAll={
         notRead
-          ? "The first reading comes with the next Collect expiry readings run (Agents, Schedules)."
+          ? "The first reading comes with the next Collect expiry readings run (Automation, Schedules)."
           : "Nothing that expires was found."
       }
     />

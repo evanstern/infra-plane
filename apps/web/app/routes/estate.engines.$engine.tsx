@@ -1,12 +1,15 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
-import { AdapterTag, PersonalTag } from "~/components/engines/adapter-tag";
+import { PersonalTag } from "~/components/engines/adapter-tag";
+import { NeedsYou } from "~/components/needs-you";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getEngine, isSignedOut, loadSignedIn } from "~/lib/api";
 import type { EngineLayoutData } from "~/lib/engine-layout";
 import { ENGINES_CRUMB, engineAddress } from "~/lib/engines";
+import { engineBrief } from "~/lib/entity-brief";
+import { loadNeedsYou } from "~/lib/needs-you";
 import { engineView } from "~/lib/views";
 import type { Route } from "./+types/estate.engines.$engine";
 
@@ -18,10 +21,14 @@ export function meta({ params }: Route.MetaArgs) {
 
 // The engine's frame: its header and tab list. Overview, Retrieval, Health and Changes.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  return loadSignedIn(async () => ({
-    detail: await getEngine(params.engine),
-    engine: params.engine,
-  }));
+  return loadSignedIn(async () => {
+    const [detail, needsYou] = await Promise.all([
+      getEngine(params.engine),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`engine:${params.engine}`),
+    ]);
+    return { detail, engine: params.engine, needsYou };
+  });
 }
 clientLoader.hydrate = true as const;
 
@@ -38,7 +45,7 @@ const TABS = ["overview", "retrieval", "health", "changes"];
 
 export default function EngineLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { detail, engine } = loaderData;
+  const { detail, engine, needsYou = [] } = loaderData;
 
   if (!detail) {
     return (
@@ -55,6 +62,7 @@ export default function EngineLayout({ loaderData }: Route.ComponentProps) {
 
   const context: EngineLayoutData = { detail };
   const e = detail.engine;
+  const brief = engineBrief(detail);
   return (
     <div className="space-y-6">
       <EntityFrame
@@ -72,12 +80,14 @@ export default function EngineLayout({ loaderData }: Route.ComponentProps) {
         }
         pills={
           <>
-            <span className="text-sm text-muted-foreground">Context engine</span>
             <StatusBadge family="Engine" state={e.state} />
-            <AdapterTag adapter={e.adapter} />
             {e.personal ? <PersonalTag /> : null}
           </>
         }
+        sentence={brief.sentence}
+        facts={brief.facts}
+        details={brief.details}
+        needsYou={<NeedsYou items={needsYou} />}
       />
       <Outlet context={context} />
     </div>

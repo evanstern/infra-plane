@@ -28,7 +28,7 @@ function withLoaderData(Page: unknown): React.ComponentType {
   };
 }
 
-function mount(fake: FakeSchedules, path = "/agents") {
+function mount(fake: FakeSchedules, path = "/agents#schedules") {
   vi.stubGlobal("fetch", fake.fetch);
   const router = createMemoryRouter(
     [
@@ -62,57 +62,61 @@ afterEach(() => {
 
 const rowOf = async (title: string) =>
   (await screen.findByRole("heading", { name: title })).closest("li") as HTMLElement;
+const openMenu = async (row: HTMLElement, title: string) => {
+  await userEvent.click(within(row).getByRole("button", { name: `More actions, ${title}` }));
+  return screen.findByRole("menu");
+};
 const writes = (fake: FakeSchedules) => fake.calls.filter((c) => c.method !== "GET");
 
-describe("Agents page", () => {
-  it("shows Runs first, then Schedules, as two sections of one page", async () => {
-    mount(createFakeSchedules());
-    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
-    const runs = screen.getByRole("heading", { level: 2, name: "Runs" });
-    const schedules = screen.getByRole("heading", { level: 2, name: "Schedules" });
-    expect(runs.compareDocumentPosition(schedules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+describe("Automation page", () => {
+  it("shows Runs and Schedules as tabs of one page, one panel at a time", async () => {
+    mount(createFakeSchedules(), "/agents");
+    expect(await screen.findByRole("heading", { level: 1, name: "Automation" })).toBeTruthy();
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs.slice(0, 2)).toEqual(["Runs", "Schedules"]);
+    expect(screen.getByRole("tab", { name: "Runs" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("heading", { level: 2, name: "Schedules" })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "Schedules" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
     expect(screen.queryByText(/arrive with the agent runtime/)).toBeNull();
   });
 
   it("keeps Schedules when the runs API fails", async () => {
     mount(createFakeSchedules());
     expect(await screen.findByText(/Runs could not be loaded/)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
   });
 
-  it("names the Agents view for the assistant panel", () => {
+  it("names the Automation view for the assistant panel", () => {
     const view = viewFromMatches(
       [{ pathname: "/agents", params: {}, data: {}, handle: AgentsRoute.handle }],
       "/agents",
     );
-    expect(view).toMatchObject({ key: "agents:schedules", name: "Agents · Schedules" });
+    expect(view).toMatchObject({ key: "agents:schedules", name: "Automation · Schedules" });
   });
 
-  it("makes the Agents link available in the top bar and command bar sources", () => {
+  it("makes the Automation link available in the top bar and command bar sources", () => {
     expect(availableSections().map((s) => s.to)).toContain("/agents");
   });
 
-  it("describes the Agents top bar item as runs, schedules and reports (spec 100 D2)", () => {
+  it("describes the Automation top bar item as runs, schedules and reports (spec 100 D2)", () => {
     const agents = availableSections().find((s) => s.id === "agents");
-    expect(agents?.label).toBe("Agents");
-    expect(agents?.description).toBe("Agent runs, schedules and reports");
+    expect(agents?.label).toBe("Automation");
+    expect(agents?.description).toBe("Runs, schedules, runbooks and reports");
   });
 });
 
 describe("Agents page sections (spec 100 D2, D3)", () => {
-  it("says what lives on the page and links Runs, Schedules and Reports by anchor", async () => {
-    mount(createFakeSchedules());
-    await screen.findByRole("heading", { level: 1, name: "Agents" });
-    expect(screen.getByText("Agent runs, schedules and reports")).toBeTruthy();
-    const nav = screen.getByRole("navigation", { name: "Agents sections" });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Runs", "Schedules", "Reports"]);
-    expect(links.map((l) => l.getAttribute("href"))).toEqual([
-      "/agents#runs",
-      "/agents#schedules",
-      "/agents#reports",
-    ]);
-    for (const id of ["runs", "schedules", "reports"]) {
+  it("says what lives on the page and names the four sections as tabs", async () => {
+    mount(createFakeSchedules(), "/agents");
+    await screen.findByRole("heading", { level: 1, name: "Automation" });
+    expect(screen.getByText("Runs, schedules, runbooks and reports")).toBeTruthy();
+    const tabs = within(screen.getByRole("tablist", { name: "Automation sections" })).getAllByRole(
+      "tab",
+    );
+    expect(tabs.map((t) => t.textContent)).toEqual(["Runs", "Schedules", "Runbooks", "Reports"]);
+    expect(screen.queryByRole("navigation", { name: "Automation sections" })).toBeNull();
+    for (const id of ["runs", "schedules", "runbooks", "reports"]) {
       expect(document.getElementById(id)).toBeTruthy();
     }
   });
@@ -134,13 +138,13 @@ describe("Agents page sections (spec 100 D2, D3)", () => {
     await waitFor(() => expect(document.activeElement).toBe(schedules));
   });
 
-  it("moves focus when the section nav is used", async () => {
-    mount(createFakeSchedules());
-    await screen.findByRole("heading", { level: 1, name: "Agents" });
-    const nav = screen.getByRole("navigation", { name: "Agents sections" });
-    await userEvent.click(within(nav).getByRole("link", { name: "Reports" }));
-    const reports = screen.getByRole("heading", { level: 2, name: "Reports" });
-    await waitFor(() => expect(document.activeElement).toBe(reports));
+  it("keeps focus on the tab when one is chosen, and shows its panel", async () => {
+    mount(createFakeSchedules(), "/agents");
+    await screen.findByRole("heading", { level: 1, name: "Automation" });
+    const reportsTab = screen.getByRole("tab", { name: "Reports" });
+    await userEvent.click(reportsTab);
+    expect(screen.getByRole("heading", { level: 2, name: "Reports" })).toBeTruthy();
+    expect(document.activeElement).toBe(reportsTab);
   });
 });
 
@@ -174,9 +178,50 @@ describe("Schedule rows", () => {
     expect(within(row).getByText("Never run")).toBeTruthy();
     expect(row.querySelector("[data-slot=status-badge]")).toBeNull();
     expect(within(row).getByRole("button", { name: /^Resume/ })).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: /^Run now/ })).toBeNull();
+    const enabled = await rowOf("Check sources every 15 minutes");
+    expect(within(enabled).getByRole("button", { name: /^Run now/ })).toBeTruthy();
+    expect(within(enabled).queryByRole("button", { name: /^Resume/ })).toBeNull();
+  });
+
+  it("shows one action button and a menu, not five buttons", async () => {
+    mount(createFakeSchedules());
+    const row = await rowOf("Check sources every 15 minutes");
+    const names = within(row)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Show runs, Check sources every 15 minutes",
+      "Run now, Check sources every 15 minutes",
+      "More actions, Check sources every 15 minutes",
+    ]);
+    const menu = await openMenu(row, "Check sources every 15 minutes");
     expect(
-      within(await rowOf("Check sources every 15 minutes")).getByRole("button", { name: /^Pause/ }),
-    ).toBeTruthy();
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Edit", "Pause", "Delete"]);
+  });
+
+  it("offers no Pause in the menu of a paused schedule", async () => {
+    mount(createFakeSchedules());
+    const menu = await openMenu(await rowOf("Weekly source check"), "Weekly source check");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Edit", "Delete"]);
+  });
+
+  it("does not toggle the row when the button or the menu is used", async () => {
+    mount(createFakeSchedules());
+    const row = await rowOf("Check sources every 15 minutes");
+    const toggle = within(row).getByRole("button", { name: /^Show runs/ });
+    await userEvent.click(within(row).getByRole("button", { name: /^More actions/ }));
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(row).getByRole("button", { name: /^Run now/ }));
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("expands to the last 10 runs with pill, start, duration, summary and lateness", async () => {
@@ -189,6 +234,7 @@ describe("Schedule rows", () => {
     const row = await rowOf("Check sources every 15 minutes");
     const toggle = within(row).getByRole("button", { name: /^Show runs/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBeTruthy();
     await userEvent.click(toggle);
     const table = await within(row).findByRole("table", { name: "Recent runs" });
     expect(fake.calls.some((c) => c.path === "/api/schedules/schedule:one/runs?limit=10")).toBe(
@@ -204,6 +250,10 @@ describe("Schedule rows", () => {
     expect(rows[1]?.textContent).toContain("on time");
     expect(rows[1]?.textContent).toContain(formatTime(RUN_OK.startedAt));
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(toggle.getAttribute("aria-controls") ?? "")).toBeTruthy();
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(row).queryByRole("table", { name: "Recent runs" })).toBeNull();
   });
 
   it("says so when a schedule has no runs yet", async () => {
@@ -301,7 +351,11 @@ describe("Row actions", () => {
     const fake = createFakeSchedules();
     mount(fake);
     const row = await rowOf("Check sources every 15 minutes");
-    await userEvent.click(within(row).getByRole("button", { name: /^Edit/ }));
+    await userEvent.click(
+      within(await openMenu(row, "Check sources every 15 minutes")).getByRole("menuitem", {
+        name: "Edit",
+      }),
+    );
     const form = within(row).getByRole("form", { name: "Edit schedule" });
     const title = within(form).getByLabelText("Title") as HTMLInputElement;
     expect(title.value).toBe("Check sources every 15 minutes");
@@ -320,7 +374,11 @@ describe("Row actions", () => {
     const fake = createFakeSchedules();
     mount(fake);
     const row = await rowOf("Check sources every 15 minutes");
-    await userEvent.click(within(row).getByRole("button", { name: /^Pause/ }));
+    await userEvent.click(
+      within(await openMenu(row, "Check sources every 15 minutes")).getByRole("menuitem", {
+        name: "Pause",
+      }),
+    );
     expect(
       await within(await rowOf("Check sources every 15 minutes")).findByText("Paused"),
     ).toBeTruthy();
@@ -360,7 +418,9 @@ describe("Row actions", () => {
     const fake = createFakeSchedules();
     mount(fake);
     const row = await rowOf("Weekly source check");
-    await userEvent.click(within(row).getByRole("button", { name: /^Delete/ }));
+    await userEvent.click(
+      within(await openMenu(row, "Weekly source check")).getByRole("menuitem", { name: "Delete" }),
+    );
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Its past runs stay on the Timeline/)).toBeTruthy();
     expect(writes(fake)).toHaveLength(0);
@@ -369,7 +429,10 @@ describe("Row actions", () => {
     expect(writes(fake)).toHaveLength(0);
 
     await userEvent.click(
-      within(await rowOf("Weekly source check")).getByRole("button", { name: /^Delete/ }),
+      within(await openMenu(await rowOf("Weekly source check"), "Weekly source check")).getByRole(
+        "menuitem",
+        { name: "Delete" },
+      ),
     );
     await userEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete schedule" }),
@@ -389,7 +452,12 @@ describe("Row actions", () => {
     mount(fake);
     fake.failNext = { message: "the schedule changed while you were writing; try again" };
     await userEvent.click(
-      within(await rowOf("Check sources every 15 minutes")).getByRole("button", { name: /^Pause/ }),
+      within(
+        await openMenu(
+          await rowOf("Check sources every 15 minutes"),
+          "Check sources every 15 minutes",
+        ),
+      ).getByRole("menuitem", { name: "Pause" }),
     );
     expect((await screen.findByRole("alert")).textContent).toContain("the schedule changed");
   });

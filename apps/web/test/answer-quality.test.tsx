@@ -165,11 +165,14 @@ describe("AnswerQualitySection", () => {
     );
     render(<RouterProvider router={router} />);
 
-    const sets = await screen.findByRole("table", { name: "Golden sets" });
-    expect(within(sets).getByText("Demo cases")).toBeTruthy();
-    expect(await screen.findByText(/No run yet/)).toBeTruthy();
+    const sets = await screen.findByRole("list", { name: "Golden sets" });
+    expect(within(sets).getByText("No run yet.")).toBeTruthy();
+    expect(within(sets).queryByText("Demo cases")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Run demo" }));
+    // The set's Details open with the run, which is followed until it ends.
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Demo cases")).toBeTruthy();
     expect((await screen.findAllByText("Running")).length).toBeGreaterThan(0);
 
     const runs = await screen.findByRole("table", { name: "Eval runs" }, { timeout: 8000 });

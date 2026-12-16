@@ -46,13 +46,14 @@ async function createKey(
   ext: string,
 ): Promise<string> {
   await page.goto("/agent-keys");
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  if (upstreams) await page.getByLabel("MCP servers (optional)").fill(upstreams);
-  if (ext) await page.getByLabel("Pass-through tools (optional)").fill(ext);
-  await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
+  const keys = page.locator("#agent-keys");
+  await keys.getByLabel("Name", { exact: true }).fill(name);
+  if (upstreams) await keys.getByLabel("MCP servers (optional)").fill(upstreams);
+  if (ext) await keys.getByLabel("Pass-through tools (optional)").fill(ext);
+  await keys.getByLabel("Tier", { exact: true }).selectOption("destructive");
   await page.getByRole("button", { name: "Create key" }).click();
   await expect(page.getByText(`Key created: ${name}`)).toBeVisible();
-  const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+  const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
   expect(key.length).toBeGreaterThan(16);
   return key;
 }
@@ -208,12 +209,15 @@ test.describe("pass-through MCP tools", () => {
   });
 
   test("Settings shows the Offer toggles and the read warning", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?open=mcp-servers");
     const row = page.getByTestId("mcp-servers").getByTestId("mcp-row-demo");
     await row.getByRole("button", { name: "Check" }).click();
-    await expect(row.getByLabel("Offer stats to the assistant")).toBeChecked();
-    await expect(row.getByLabel("Effect of restart_thing")).toHaveValue("change");
-    await expect(row.getByLabel("Effect of stats")).toHaveValue("read");
-    await expect(row.getByTestId("read-warning-stats")).toBeVisible();
+    // The tools and their Offer toggles are in the server's Edit.
+    await row.getByRole("button", { name: "Edit" }).click();
+    const edit = page.getByRole("dialog");
+    await expect(edit.getByLabel("Offer stats to the assistant")).toBeChecked();
+    await expect(edit.getByLabel("Effect of restart_thing")).toHaveValue("change");
+    await expect(edit.getByLabel("Effect of stats")).toHaveValue("read");
+    await expect(edit.getByTestId("read-warning-stats")).toBeVisible();
   });
 });

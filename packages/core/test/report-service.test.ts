@@ -124,6 +124,11 @@ describe("report service", () => {
     });
     expect(next.items.map((r) => r.id)).toEqual([ids[0]]);
     expect(agentReportListView(first).reports[0]?.counts).toHaveLength(5);
+    // The list's headline is the text of the report's first fact, or null when it found none.
+    const full = await t.svc.get(ids[2] as string);
+    expect(agentReportListView(first).reports[0]?.headline).toBe(
+      full.sections.flatMap((s) => s.facts)[0]?.text ?? null,
+    );
     await expect(t.svc.list({ limit: 1, cursor: "x" })).rejects.toBeInstanceOf(GateError);
     await expect(t.svc.get("urn:infra-plane:agent-report:nope")).rejects.toMatchObject({
       code: "not-found",

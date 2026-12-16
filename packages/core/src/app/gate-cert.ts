@@ -29,6 +29,7 @@ import {
 import { redactSecrets } from "../domain/redact.js";
 import type { CertRenewalPort, CertRenewalTarget } from "../ports/cert-renewal.js";
 import { isPortError } from "../ports/errors.js";
+import { wordsTime } from "./brief-words.js";
 import type { ExpiryService } from "./expiry/service.js";
 import type {
   ActionFamily,
@@ -161,6 +162,22 @@ export const createCertFamily = (kit: GateKit, opts: CertGateOptions): ActionFam
         ],
         fingerprint,
         destructive: false,
+        brief: {
+          title: `Renew the certificate ${item.subject}`,
+          sentence: `Runs the renew${entry.reload ? " and reload" : ""} command${entry.reload ? "s" : ""} on ${entry.host}, then checks that the certificate now expires later.`,
+          facts: [
+            { label: "Certificate", value: item.subject },
+            { label: "Expires now", value: wordsTime(new Date(item.notAfter), kit.timeZone) },
+            { label: "Runs on", value: entry.host, detail: `As the account ${entry.account}` },
+            {
+              label: "Commands",
+              value: entry.reload ? "Renew, then reload" : "Renew",
+              detail: "The exact text is under Exactly what will run",
+            },
+            { label: "Done when", value: "The expiry watch sees a later expiry" },
+            { label: "Cannot be undone", value: "No snapshot is taken first" },
+          ],
+        },
         expectedResult:
           `The renew command${entry.reload ? " and then the reload command" : ""} shown run on ${entry.host} as the account ${entry.account}, ` +
           `then the expiry watch reads ${item.subject} again; the renewal counts as done only when it expires after ${day(item.notAfter)}. ` +

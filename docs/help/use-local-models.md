@@ -15,13 +15,14 @@ you check them and adjust them.
 
 ## Steps
 
-1. Open [[settings]] and find "Models".
+1. Open [[settings]], choose the Assistant tab and open "Models".
 2. Under "Providers", choose "Add provider" to name a server you host, such as one running Ollama,
    and give its address. Name a key by its environment variable, never the key itself. Choose
    "Save provider".
-3. Choose "Test" on the provider. "Answered" means it replied.
-4. Under "Roles", choose a provider and a model for each job: answer, judge, tools and draft. Choose
-   "Save role".
+3. Choose "Test" on the provider's line. "Answered" means it replied. Its address, key, tool calling
+   and where it sits (on or off your network) are in "Edit", with "Remove".
+4. Under "Roles", choose "Edit" on a job (answer, judge, tools or draft), pick a provider and a
+   model, and choose "Save role".
 5. Under Answer quality, choose "Run judge check". It runs the judge over 20 known claim and
    excerpt pairs. If you see "Judge below the quality bar", pick a stronger judge model: a weak
    judge marks answers wrongly, and the app uses it anyway.

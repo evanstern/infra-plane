@@ -18,7 +18,7 @@ import { userMenuEntries } from "~/lib/user-menu";
  * to an icon; the accessible name stays.
  */
 export function UserMenu({ displayName, csrf }: { displayName: string; csrf: string | null }) {
-  // Settings and Agent keys are for owners (ADR-0100 D6): the links go for everyone else. When the
+  // Settings is for owners (ADR-0100 D6): the links go for everyone else. When the
   // question cannot be answered the links stay; the server refuses what the person may not do.
   const [owner, setOwner] = useState(true);
   useEffect(() => {
@@ -31,9 +31,7 @@ export function UserMenu({ displayName, csrf }: { displayName: string; csrf: str
       live = false;
     };
   }, []);
-  const entries = userMenuEntries().filter(
-    (e) => owner || (e.id !== "settings" && e.id !== "agent-keys"),
-  );
+  const entries = userMenuEntries().filter((e) => owner || e.id !== "settings");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

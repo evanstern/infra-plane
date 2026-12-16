@@ -126,6 +126,30 @@ export const createWorkloadFamily = (kit: GateKit, runtimes: Runtimes): ActionFa
         fingerprint: captureWorkloadFingerprint(w, counter),
         destructive: op === "stop",
         expectedResult,
+        brief:
+          op === "restart"
+            ? {
+                title: `Restart ${w.name}`,
+                sentence: `Restarts the workload ${w.name} on ${host}; its processes restart and connections to it drop.`,
+                facts: [
+                  { label: "Workload", value: w.name, detail: w.id },
+                  { label: "Runs on", value: host },
+                  { label: "Now", value: `It is ${w.state}` },
+                  { label: "Afterwards", value: "Running again" },
+                  { label: "Touches", value: "Only this workload" },
+                ],
+              }
+            : {
+                title: `Stop ${w.name}`,
+                sentence: `Stops the workload ${w.name} on ${host}; it stays stopped until someone starts it again.`,
+                facts: [
+                  { label: "Workload", value: w.name, detail: w.id },
+                  { label: "Runs on", value: host },
+                  { label: "Now", value: `It is ${w.state}` },
+                  { label: "Afterwards", value: "Stopped; infra-plane cannot start it again" },
+                  { label: "Touches", value: "Only this workload" },
+                ],
+              },
       };
     },
 

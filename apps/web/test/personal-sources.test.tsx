@@ -13,6 +13,7 @@ import { turnFromAnswer } from "../app/lib/qa-review";
 import { resetSession } from "../app/lib/qa-session";
 import { applyEvent, newTurn } from "./qa-turn-fixture";
 import { DONE_FRAME, wireFrames } from "./qa-wire";
+import { sectionInShell } from "./settings-harness";
 
 const engineRow = (name: string, personal: boolean) => ({
   name,
@@ -158,7 +159,10 @@ describe("the Sources line", () => {
 
 describe("Settings", () => {
   const renderSection = () => {
-    const router = createMemoryRouter([{ path: "/", element: <EnginesLinkSection /> }]);
+    const router = createMemoryRouter(
+      [{ path: "/", element: sectionInShell("context-engines", <EnginesLinkSection />) }],
+      { initialEntries: ["/?open=context-engines"] },
+    );
     return render(<RouterProvider router={router} />);
   };
 
@@ -171,16 +175,14 @@ describe("Settings", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("is absent with no engine, and when the read fails", async () => {
+  it("says no engine is configured with none, and that it could not be read when the read fails", async () => {
     stubFetch([]);
-    const { container } = renderSection();
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
-    expect(container.querySelector("[data-slot=engines-link]")).toBeNull();
+    renderSection();
+    await screen.findByText("No engine is configured.");
     cleanup();
     stubFetch(null);
-    const failed = renderSection();
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
-    expect(failed.container.querySelector("[data-slot=engines-link]")).toBeNull();
+    renderSection();
+    await screen.findByText("Could not be read.");
   });
 });
 

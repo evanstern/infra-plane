@@ -204,12 +204,12 @@ describe("Delete and Plan clean-up", () => {
 });
 
 describe("Empty safety group", () => {
-  it("says so and links to Agents for the clean-up schedule", async () => {
+  it("says so and links to Automation for the clean-up schedule", async () => {
     renderTab(list([snap("before-upgrade")]));
     const safety = await group("Safety snapshots");
     expect(within(safety).getByText(/no safety snapshots/i)).toBeTruthy();
     expect(within(safety).getByText(/Propose safety snapshot clean-up/)).toBeTruthy();
-    expect(within(safety).getByRole("link", { name: "Agents" }).getAttribute("href")).toBe(
+    expect(within(safety).getByRole("link", { name: "Automation" }).getAttribute("href")).toBe(
       "/agents",
     );
   });
