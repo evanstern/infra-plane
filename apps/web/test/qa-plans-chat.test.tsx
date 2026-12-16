@@ -327,7 +327,7 @@ describe("the plan page", () => {
     return render(<RouterProvider router={router} />);
   };
 
-  it("shows the raw change in view and 'approved in chat' when the approval came from chat", async () => {
+  it("shows the raw change in its tab and 'approved in chat' when the approval came from chat", async () => {
     stubFetch({});
     renderPage(
       detail({
@@ -345,7 +345,9 @@ describe("the plan page", () => {
         } as never,
       }),
     );
-    expect(await screen.findByRole("heading", { name: "The raw change" })).toBeTruthy();
+    await userEvent.click(await screen.findByRole("tab", { name: "Exactly what will run" }));
+    expect(screen.getByRole("heading", { name: "The raw change" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(screen.getByText(/approved in chat/)).toBeTruthy();
   });
 
@@ -366,7 +368,8 @@ describe("the plan page", () => {
         } as never,
       }),
     );
-    await screen.findByRole("heading", { name: "The raw change" });
+    await userEvent.click(await screen.findByRole("tab", { name: "History" }));
+    expect(screen.getByText(/Approved by/)).toBeTruthy();
     expect(screen.queryByText(/approved in chat/)).toBeNull();
   });
 });
