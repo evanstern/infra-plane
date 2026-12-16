@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T06:19:03Z'
+updated_date: '2026-12-16T06:20:42Z'
 labels:
   - design
 dependencies: []
@@ -57,4 +57,6 @@ Phase 2 round 1 (2026-12-16): docs/design/declutter/phase-2/round-1/ draws the p
 2026-12-16 phase 5 round 1 drawn (the Backups report, as proposed and as built): docs/design/declutter/phase-5/round-1/. Questions Q1..Q3 in its BRIEF.md. Awaiting the operator.
 
 2026-12-16 06:18Z phase 5 DECIDED by the operator (decision card): the report design as drawn, Q1..Q3 as recommended. Record: docs/decisions/task-158-declutter-reports.md. Build cards TASK-190, TASK-191. Next: phase 6, Settings and admin.
+
+2026-12-16 phase 6 round 1 drawn (the Settings page, as proposed and as built): docs/design/declutter/phase-6/round-1/. Questions Q1..Q4 in its BRIEF.md. Awaiting the operator.
 <!-- SECTION:NOTES:END -->

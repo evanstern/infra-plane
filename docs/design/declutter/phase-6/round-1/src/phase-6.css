@@ -1,0 +1,74 @@
+/* Phase 6: Settings. Signal tokens only. */
+.set-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.set-rows .stp > summary {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  font-size: 13px;
+}
+.set-rows .set-t {
+  font-weight: 600;
+}
+.set-rows .set-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.set-rows .stp-b {
+  padding: 0 12px 14px;
+}
+.host-rows {
+  margin: 4px 0 10px;
+}
+.host-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.host-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.t-short {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+.t-short h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.t-short p {
+  margin: 0;
+  font-size: 12px;
+}
+.t-radio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+@container frame (max-width: 699px) {
+  .set-rows .stp > summary {
+    grid-template-columns: minmax(0, 1fr) 16px;
+  }
+  .set-rows .set-t,
+  .set-rows .set-s,
+  .set-rows .set-end {
+    grid-column: 1;
+  }
+  .set-rows .stp > summary > .dz-caret {
+    grid-area: 1 / 2;
+  }
+  .host-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
