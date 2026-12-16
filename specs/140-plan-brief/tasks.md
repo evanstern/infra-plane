@@ -5,7 +5,7 @@
 - [x] T002 `brief-words.ts` helpers with unit tests
 
 ## Phase 2: Families
-- [ ] T003 VM family, snapshot, backup, disk briefs
+- [x] T003 VM family, snapshot, backup, disk briefs
 - [ ] T004 Workload, stack, storage, host, housekeeping, cert, network, iac, ext, host.command, discovery briefs
 - [ ] T005 Drill run and cleanup briefs; temporary VM id chosen at plan time (SC2)
 
