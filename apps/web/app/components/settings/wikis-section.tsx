@@ -6,18 +6,11 @@ import type { WikiList, WikiView } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Dialog, DialogContent } from "@infra-plane/ui/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { getWikis, putWiki, removeWiki } from "~/lib/api";
 import { COULD_NOT_BE_READ, wikisState } from "~/lib/settings-states";
 import { problemSummary, versionText, wikiOverrideNames } from "~/lib/wikis";
+import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
 import { useReportSettingsSection } from "./settings-shell";
 import { WikiForm } from "./wikis-form";
 
@@ -42,6 +35,67 @@ function WikiStatus({ wiki }: { wiki: WikiView }) {
   }
 }
 
+/** The row's state in words (spec 164 D3). */
+export function wikiRowState(w: WikiView): string {
+  switch (w.status) {
+    case "ok":
+      return "No problems.";
+    case "problems":
+      return `${problemSummary(w) ?? "Problems"}.`;
+    case "unreadable":
+      return "Cannot be read.";
+    default:
+      return "Disabled.";
+  }
+}
+
+/** What the row dropped: name, origin, notes, version, status and the problems list. */
+function WikiFacts({ wiki: w }: { wiki: WikiView }) {
+  return (
+    <DetailList
+      items={[
+        [
+          "Name",
+          <span key="n" className="mono">
+            {w.name}
+          </span>,
+        ],
+        [
+          "Origin",
+          <span key="o">
+            {ORIGIN_TEXT[w.origin]}
+            {w.recordVersion !== null && w.origin === "file" ? (
+              <span className="ml-1 inline-block rounded border px-1 text-xs text-muted-foreground">
+                app override
+              </span>
+            ) : null}
+          </span>,
+        ],
+        ["Notes", w.notes],
+        [
+          "Version",
+          <span key="v" className="mono">
+            {versionText(w)}
+          </span>,
+        ],
+        [
+          "Status",
+          <span key="s">
+            <WikiStatus wiki={w} />
+            {w.problems.length > 0 ? (
+              <ul className="mt-1 list-disc pl-4 text-xs">
+                {w.problems.map((p) => (
+                  <li key={`${p.note ?? ""}:${p.message}`}>{p.message}</li>
+                ))}
+              </ul>
+            ) : null}
+          </span>,
+        ],
+      ]}
+    />
+  );
+}
+
 type Editing = { wiki: WikiView | null } | null;
 
 export function WikisCard({
@@ -54,6 +108,7 @@ export function WikisCard({
   onChanged: () => void;
 }) {
   const [editing, setEditing] = useState<Editing>(null);
+  const [details, setDetails] = useState<WikiView | null>(null);
   const [removing, setRemoving] = useState<WikiView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -82,95 +137,35 @@ export function WikisCard({
           {failure}
         </p>
       ) : null}
-      <div className="relative overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Label</TableHead>
-              <TableHead>Origin</TableHead>
-              <TableHead>Notes</TableHead>
-              <TableHead>Version</TableHead>
-              <TableHead>Problems</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.wikis.map((w) => (
-              <TableRow key={w.name}>
-                <TableCell className="mono font-medium">{w.name}</TableCell>
-                <TableCell>{w.label}</TableCell>
-                <TableCell>
-                  {ORIGIN_TEXT[w.origin]}
-                  {w.recordVersion !== null && w.origin === "file" ? (
-                    <span className="ml-1 inline-block rounded border px-1 text-xs text-muted-foreground">
-                      app override
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell>{w.notes}</TableCell>
-                <TableCell className="mono whitespace-normal">{versionText(w)}</TableCell>
-                <TableCell className="whitespace-normal">
-                  <WikiStatus wiki={w} />
-                  {w.problems.length > 0 ? (
-                    <ul className="mt-1 list-disc pl-4 text-xs">
-                      {w.problems.map((p) => (
-                        <li key={`${p.note ?? ""}:${p.message}`}>{p.message}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  {w.origin === "bundled" ? null : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy !== null}
-                        onClick={() => setEditing({ wiki: w })}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy !== null}
-                        onClick={() =>
-                          void run(w.name, () =>
-                            putWiki(
-                              w.name,
-                              { ...w.overrides, enabled: !w.enabled },
-                              w.recordVersion,
-                              csrf,
-                            ),
-                          )
-                        }
-                      >
-                        {w.enabled ? "Disable" : "Enable"}
-                      </Button>
-                      {w.recordVersion !== null ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={busy !== null}
-                          onClick={() => setRemoving(w)}
-                        >
-                          {w.origin === "app" ? "Remove" : "Reset"}
-                        </Button>
-                      ) : null}
-                    </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <SettingsRows label="Wikis">
+        {list.wikis.map((w) => (
+          <SettingsRow
+            key={w.name}
+            ariaLabel={w.name}
+            name={w.label}
+            state={wikiRowState(w)}
+            mark={w.status === "problems" || w.status === "unreadable" ? "fail" : null}
+            markText={w.status === "problems" ? "Problems" : "Cannot be read"}
+            actions={
+              w.origin === "bundled" ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => setDetails(w)}>
+                  Details
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy !== null}
+                  onClick={() => setEditing({ wiki: w })}
+                >
+                  Edit
+                </Button>
+              )
+            }
+          />
+        ))}
+      </SettingsRows>
       {list.wikis.every((w) => w.origin === "bundled") ? (
         <p className="text-sm text-muted-foreground">No other wiki is set up yet.</p>
       ) : null}
@@ -179,10 +174,10 @@ export function WikisCard({
         <Button type="button" onClick={() => setEditing({ wiki: null })}>
           Add wiki
         </Button>
-      ) : (
+      ) : editing.wiki === null ? (
         <WikiForm
-          key={editing.wiki?.name ?? "new"}
-          initial={editing.wiki}
+          key="new"
+          initial={null}
           csrf={csrf}
           onSaved={() => {
             setEditing(null);
@@ -194,7 +189,72 @@ export function WikisCard({
             onChanged();
           }}
         />
-      )}
+      ) : null}
+
+      <RowDialog
+        open={editing?.wiki != null}
+        onClose={() => setEditing(null)}
+        title={editing?.wiki ? `Edit ${editing.wiki.name}` : "Edit wiki"}
+      >
+        {editing?.wiki ? (
+          <>
+            <WikiFacts wiki={editing.wiki} />
+            <WikiForm
+              key={editing.wiki.name}
+              initial={editing.wiki}
+              csrf={csrf}
+              onSaved={() => {
+                setEditing(null);
+                onChanged();
+              }}
+              onCancel={() => setEditing(null)}
+              onReload={() => {
+                setEditing(null);
+                onChanged();
+              }}
+            />
+            <div className="flex flex-wrap gap-2 border-t pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy !== null}
+                onClick={() => {
+                  const w = editing.wiki as WikiView;
+                  setEditing(null);
+                  void run(w.name, () =>
+                    putWiki(w.name, { ...w.overrides, enabled: !w.enabled }, w.recordVersion, csrf),
+                  );
+                }}
+              >
+                {editing.wiki.enabled ? "Disable" : "Enable"}
+              </Button>
+              {editing.wiki.recordVersion !== null ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    const w = editing.wiki as WikiView;
+                    setEditing(null);
+                    setRemoving(w);
+                  }}
+                >
+                  {editing.wiki.origin === "app" ? "Remove" : "Reset"}
+                </Button>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </RowDialog>
+      <RowDialog
+        open={details !== null}
+        onClose={() => setDetails(null)}
+        title={details ? `Details of ${details.name}` : "Details"}
+      >
+        {details ? <WikiFacts wiki={details} /> : null}
+      </RowDialog>
 
       <Dialog open={removing !== null} onOpenChange={(o) => (o ? undefined : setRemoving(null))}>
         <DialogContent

@@ -1,7 +1,8 @@
 // Spec 125 D5: Settings → Realm shows each section's and variable's source, and secrets as set or
 // missing, never a value. The api module's realm call is mocked.
 import type { RealmView } from "@infra-plane/contracts";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RealmSection } from "../app/components/settings/realm-section";
 import { renderSection } from "./settings-harness";
@@ -57,28 +58,34 @@ describe("Settings > Realm", () => {
     getRealm.mockResolvedValue(view);
     await renderSection("realm", <RealmSection />);
     await screen.findByText("/config/realm.yaml");
-    const sections = within(await screen.findByRole("table", { name: "Configuration sections" }));
-    const storage = sections.getByText("storage").closest("tr");
-    expect(storage).not.toBeNull();
-    expect(within(storage as HTMLElement).getByText("Manifest")).toBeTruthy();
-    const drills = sections.getByText("drills").closest("tr");
-    expect(within(drills as HTMLElement).getByText("Default")).toBeTruthy();
-    const alerts = sections.getByText("alerts").closest("tr");
-    expect(within(alerts as HTMLElement).getByText("Environment (deprecated)")).toBeTruthy();
+    const sections = within(await screen.findByRole("list", { name: "Configuration sections" }));
+    const row = (name: string) => sections.getByText(name).closest("li") as HTMLElement;
+    expect(within(row("storage")).getByText("Manifest")).toBeTruthy();
+    expect(within(row("drills")).getByText("Default")).toBeTruthy();
+    expect(within(row("alerts")).getByText("Environment (deprecated)")).toBeTruthy();
+    expect(within(row("storage")).queryByText("IP_STORAGE_FILE")).toBeNull();
     expect(screen.getByText(/deprecated: 1 non-secret/)).toBeTruthy();
 
-    const vars = within(screen.getByRole("table", { name: "Configuration variables" }));
-    const port = vars.getByText("IP_PORT").closest("tr") as HTMLElement;
-    expect(within(port).getByText("Manifest")).toBeTruthy();
-    expect(within(port).getByText("9090")).toBeTruthy();
-    const tz = vars.getByText("IP_TIMEZONE").closest("tr") as HTMLElement;
-    expect(within(tz).getByText("Environment (deprecated)")).toBeTruthy();
-    const secret = vars.getByText("IP_SESSION_SECRET").closest("tr") as HTMLElement;
-    expect(within(secret).getByText("set")).toBeTruthy();
-    const missing = vars.getByText("IP_LLM_API_KEY").closest("tr") as HTMLElement;
-    expect(within(missing).getByText("missing")).toBeTruthy();
+    const vars = within(screen.getByRole("list", { name: "Configuration variables" }));
+    const vrow = (name: string) => vars.getByText(name).closest("li") as HTMLElement;
+    expect(within(vrow("IP_PORT")).getByText("Manifest")).toBeTruthy();
+    expect(within(vrow("IP_PORT")).queryByText("9090")).toBeNull();
+    expect(within(vrow("IP_TIMEZONE")).getByText("Environment (deprecated)")).toBeTruthy();
+    expect(within(vrow("IP_SESSION_SECRET")).getByText("Secret, set.")).toBeTruthy();
+    expect(within(vrow("IP_LLM_API_KEY")).getByText("Secret, missing.")).toBeTruthy();
     // A default variable is not listed.
     expect(vars.queryByText("IP_HYPERVISOR")).toBeNull();
+
+    // The replaced variable, the format and the value are in Details.
+    const user = userEvent.setup();
+    await user.click(within(row("storage")).getByRole("button", { name: /Details/ }));
+    const d1 = within(await screen.findByRole("dialog"));
+    expect(d1.getByText("IP_STORAGE_FILE")).toBeTruthy();
+    expect(d1.getByText("docs/storage.md")).toBeTruthy();
+    await user.click(d1.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(within(vrow("IP_PORT")).getByRole("button", { name: /Details/ }));
+    expect(within(await screen.findByRole("dialog")).getByText("9090")).toBeTruthy();
   });
 
   it("says so when there is no manifest", async () => {

@@ -316,10 +316,16 @@ describe("Settings role choice", () => {
     const user = userEvent.setup();
     const api = fakeFetch([], [runtime("1", "general"), runtime("3", "investigator")]);
     mountSettings(api);
-    const table = await screen.findByRole("table", { name: "Agent runtimes" });
-    expect(
-      [...table.querySelectorAll("[data-slot=runtime-role]")].map((c) => c.textContent),
-    ).toEqual(["General", "Investigator"]);
+    const list = await screen.findByRole("list", { name: "Agent runtimes" });
+    const roles: (string | null)[] = [];
+    for (const r of [runtime("1", "general"), runtime("3", "investigator")]) {
+      await user.click(within(list).getByRole("button", { name: `Edit ${r.name}` }));
+      const dialog = await screen.findByRole("dialog");
+      roles.push(dialog.querySelector("[data-slot=runtime-role]")?.textContent ?? null);
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+    expect(roles).toEqual(["General", "Investigator"]);
     const role = screen.getByLabelText("Role") as HTMLSelectElement;
     expect(role.value).toBe("general");
     await user.type(screen.getByLabelText("Name"), "investigator-example");

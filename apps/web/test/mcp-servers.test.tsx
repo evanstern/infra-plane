@@ -151,27 +151,43 @@ async function show(l: McpUpstreamList) {
   await renderSection("mcp-servers", <McpServersSection csrf="tok-1" />);
 }
 const rowOf = (name: string) => screen.getByTestId(`mcp-row-${name}`);
+async function openEdit(name: string) {
+  await userEvent.click(within(rowOf(name)).getByRole("button", { name: "Edit" }));
+  return within(await screen.findByRole("dialog"));
+}
+async function closeDialog() {
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
 
-describe("the table", () => {
-  it("shows name, source, URL, header name with its mark, status, policy, tool count and last check", async () => {
+describe("the rows", () => {
+  it("shows the name and the status in words with the tools offered; the rest is in Edit", async () => {
     await show(list());
     const r1 = within(rowOf("wiki"));
-    expect(r1.getByText("from config")).toBeTruthy();
-    expect(r1.getByText("http://wiki.example.internal/mcp")).toBeTruthy();
-    expect(r1.getByTestId("header-IP_MCP_WIKI_TOKEN").textContent).toBe("missing");
-    expect(r1.getByText(/header missing: IP_MCP_WIKI_TOKEN/)).toBeTruthy();
-    expect(r1.getByText("readOnly")).toBeTruthy();
-    expect(r1.getByText("never")).toBeTruthy();
+    expect(r1.getByText(/Header missing: IP_MCP_WIKI_TOKEN\./)).toBeTruthy();
+    expect(r1.queryByText("http://wiki.example.internal/mcp")).toBeNull();
+    expect(r1.queryByText("readOnly")).toBeNull();
+    expect(r1.queryByRole("button", { name: /Disable|Reset/ })).toBeNull();
     const r2 = within(rowOf("notes"));
-    expect(r2.getByText("app")).toBeTruthy();
-    expect(r2.getByTestId("policy-all-warning")).toBeTruthy();
-    expect(r2.getByText("3")).toBeTruthy();
-    expect(r2.getByText(/ok, /)).toBeTruthy();
+    expect(r2.getByText(/Reached\. \d+ of 3 tools offered\./)).toBeTruthy();
+    expect(r2.queryByTestId("policy-all-warning")).toBeNull();
+
+    const e1 = await openEdit("wiki");
+    expect(e1.getByText("from config")).toBeTruthy();
+    expect(e1.getByText("http://wiki.example.internal/mcp")).toBeTruthy();
+    expect(e1.getByTestId("header-IP_MCP_WIKI_TOKEN").textContent).toBe("missing");
+    expect(e1.getByText(/header missing: IP_MCP_WIKI_TOKEN/)).toBeTruthy();
+    expect(e1.getByText("readOnly")).toBeTruthy();
+    expect(e1.getByText("never")).toBeTruthy();
+    await closeDialog();
+    const e2 = await openEdit("notes");
+    expect(e2.getByTestId("policy-all-warning")).toBeTruthy();
+    expect(e2.getByText(/ok, /)).toBeTruthy();
   });
 
   it("words a disabled server and an empty list", async () => {
     await show(list({ upstreams: [{ ...fileUp, enabled: false, status: "disabled" }] }));
-    expect(within(rowOf("wiki")).getByText(/disabled/)).toBeTruthy();
+    expect(within(rowOf("wiki")).getByText(/Disabled\./)).toBeTruthy();
     cleanup();
     await show(list({ upstreams: [] }));
     expect(screen.getByText("No MCP server is set up yet.")).toBeTruthy();
@@ -189,8 +205,9 @@ describe("Check", () => {
     await show(list());
     checkMcpUpstream.mockResolvedValue(checked);
     await userEvent.click(within(rowOf("notes")).getByRole("button", { name: "Check" }));
+    await waitFor(() => expect(checkMcpUpstream).toHaveBeenCalledWith("notes", "tok-1"));
+    await openEdit("notes");
     await screen.findByText(/Check notes:/);
-    expect(checkMcpUpstream).toHaveBeenCalledWith("notes", "tok-1");
     const echo = within(screen.getByTestId("tool-echo"));
     expect(echo.getByText("read-only")).toBeTruthy();
     expect(echo.getByText(/allowed \(read-only\)/)).toBeTruthy();
@@ -205,6 +222,8 @@ describe("Check", () => {
     checkMcpUpstream.mockResolvedValue(checked);
     putMcpUpstream.mockResolvedValue(appUp);
     await userEvent.click(within(rowOf("notes")).getByRole("button", { name: "Check" }));
+    await waitFor(() => expect(checkMcpUpstream).toHaveBeenCalled());
+    await openEdit("notes");
     await screen.findByText(/Check notes:/);
     expect(screen.queryByRole("button", { name: "Allow echo" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Allow restart_thing" }));
@@ -225,7 +244,10 @@ describe("Check", () => {
       tools: [],
     });
     await userEvent.click(within(rowOf("wiki")).getByRole("button", { name: "Check" }));
+    await waitFor(() => expect(checkMcpUpstream).toHaveBeenCalledWith("wiki", "tok-1"));
+    await openEdit("wiki");
     expect(await screen.findByText(/a header variable is not set/)).toBeTruthy();
+    await closeDialog();
     checkMcpUpstream.mockRejectedValue(new Error("boom"));
     await userEvent.click(within(rowOf("notes")).getByRole("button", { name: "Check" }));
     expect(await screen.findByText(/Check failed: boom/)).toBeTruthy();
@@ -236,7 +258,7 @@ describe("row actions", () => {
   it("disables and enables with the stored version, then reloads", async () => {
     await show(list());
     disableMcpUpstream.mockResolvedValue({ ...appUp, enabled: false });
-    await userEvent.click(within(rowOf("notes")).getByRole("button", { name: "Disable" }));
+    await userEvent.click((await openEdit("notes")).getByRole("button", { name: "Disable" }));
     expect(disableMcpUpstream).toHaveBeenCalledWith("notes", 2, "tok-1");
     await waitFor(() => expect(getMcpUpstreams).toHaveBeenCalledTimes(2));
   });
@@ -245,20 +267,19 @@ describe("row actions", () => {
     await show(
       list({ upstreams: [{ ...fileUp, version: 1, overrides: { policy: "all" } }, appUp] }),
     );
-    expect(within(rowOf("wiki")).getByRole("button", { name: "Reset" })).toBeTruthy();
-    await userEvent.click(within(rowOf("wiki")).getByRole("button", { name: "Reset" }));
+    await userEvent.click((await openEdit("wiki")).getByRole("button", { name: "Reset" }));
     expect(await screen.findByText(/goes back to its values in the config file/)).toBeTruthy();
     expect(screen.getByText(/the tool policy/)).toBeTruthy();
     resetMcpUpstream.mockResolvedValue({ name: "wiki", removed: {}, upstream: fileUp });
     await userEvent.click(screen.getByRole("button", { name: "Reset to file values" }));
     expect(resetMcpUpstream).toHaveBeenCalledWith("wiki", 1, "tok-1");
-    await userEvent.click(within(rowOf("notes")).getByRole("button", { name: "Reset" }));
+    await userEvent.click((await openEdit("notes")).getByRole("button", { name: "Reset" }));
     expect(await screen.findByText(/exists only in the app/)).toBeTruthy();
   });
 
   it("has no Reset for a file server the app has not touched", async () => {
     await show(list());
-    expect(within(rowOf("wiki")).queryByRole("button", { name: "Reset" })).toBeNull();
+    expect((await openEdit("wiki")).queryByRole("button", { name: "Reset" })).toBeNull();
   });
 });
 
@@ -288,7 +309,7 @@ describe("the form", () => {
 
   it("keeps the form open with the edits on a conflict", async () => {
     await show(list());
-    await userEvent.click(within(rowOf("notes")).getByRole("button", { name: "Edit" }));
+    await openEdit("notes");
     await userEvent.type(screen.getByLabelText("Description (optional)"), " more");
     putMcpUpstream.mockRejectedValue(
       new ApiError("Request failed (409)", 409, "mcp_upstream.conflict", { current: appUp }),

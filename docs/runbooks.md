@@ -54,7 +54,7 @@ Only infra-plane's own operations in the default tool set (the same read tools a
 and `plan_change`). Not allowed: `apply_change` (a plan is applied on its plan page), operations
 that only shape a display, operations outside the default set, and any shell or host command (a host command is a separate cell kind, see "Host command cells").
 
-- A read operation runs when you press Run step.
+- A read operation runs on its own once the run has started (see Runs).
 - A step that writes first shows what it will do. Nothing happens until you confirm. A step that
   proposes a plan then waits (`waiting-plan`) until the plan is applied, rejected or expired; you
   approve and apply it on its plan page.
@@ -74,7 +74,7 @@ uptime
 
 - **Quoting.** A `{{name}}` in the body is inserted single-quoted, so it is always one word to the
   shell and cannot add syntax. Do not put a placeholder inside quotes of your own.
-- **Every command is a plan.** Run step previews the host, account, timeout and exact text.
+- **Every command is a plan.** The step shows the host, account, timeout and exact text first ("Review this step").
   Confirming proposes a plan; you approve and apply it on its plan page. The command runs once when
   applied; it is not retried, and a retry of the step makes a new plan. A command is not marked
   risky and takes no snapshot.
@@ -90,11 +90,19 @@ uptime
 
 ## Runs
 
-Starting a run records which document version it is pinned to. Steps run in order. Run step runs
-the next one; Run to next write runs the consecutive read steps and stops before a write. A failed
-step stops the run until you retry it or skip it; a skip records your reason. A step that cannot
-run is recorded as skipped. When every step is done or skipped the run is finished, and it shows
-on the Timeline as one item.
+The page is a brief (the title, one line of step counts, the intro), one main button, and tabs:
+Steps, About this runbook (the document's text, source, locator and version) and Earlier runs.
+Starting a run ("Start the run") records which document version it is pinned to. Steps run in
+order. The steps that only read run on their own, up to the next step that writes, and the run
+stops there ("Step 2 of 4 is waiting for you"): open that step, review what it will do, and
+confirm. After a step you confirm succeeds, the reads that follow run on their own again. There is
+no button to run a step or to run to the next write. A failed step stops the run until you retry
+it or skip it; a skip records your reason. A step that cannot run is recorded as skipped. When
+every step is done or skipped the run is finished, and it shows on the Timeline as one item.
+
+Pressing "Start the run" while the runbook has an open run asks "A run of this runbook is open:
+step K of N waits for you. Continue it?" with "Continue the open run" first and "Start a new run"
+second, so a second run is never started by accident.
 
 Each step records its start and end, the operation and the input it ran with, a one-line summary,
 the raw result (cut at 50,000 characters and marked when cut), or the refusal code and message,
