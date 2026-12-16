@@ -22,6 +22,7 @@ test.describe("dependency map and blast radius", () => {
     await signIn(page, "/estate");
     await page.getByRole("button", { name: "Reboot demo-web" }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
+    await page.getByRole("tab", { name: "What it touches" }).click();
     await expect(page.getByRole("heading", { name: /^Blast radius: [1-9]/ })).toBeVisible();
     const list = page.locator('[data-slot="blast-radius"]');
     await expect(list.getByText(HOST, { exact: true })).toBeVisible();

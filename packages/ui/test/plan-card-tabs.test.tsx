@@ -94,6 +94,26 @@ describe("PlanCard with a brief", () => {
   });
 });
 
+describe("the raw change as formatted JSON", () => {
+  it("shows the raw action as two-space-indented JSON in Exactly what will run", async () => {
+    render_({
+      ...planReboot,
+      brief,
+      rawChange: {
+        action: "vm.reboot",
+        params: {},
+        steps: [{ index: 0, kind: "vm.reboot", params: {} }],
+      },
+    });
+    await openTab("Exactly what will run");
+    await userEvent.click(screen.getByText("The raw action as JSON"));
+    const block = screen.getByRole("region", { name: "Raw action as JSON" });
+    expect(block.textContent).toContain(
+      '{\n  "action": "vm.reboot",\n  "params": {},\n  "steps": [',
+    );
+  });
+});
+
 describe("PlanCard without a brief (a plan made before spec 140)", () => {
   it("shows today's target and expected result above the tabs, and no facts", () => {
     render_(planBackup);

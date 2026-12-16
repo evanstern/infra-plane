@@ -6,7 +6,7 @@ afterEach(cleanup);
 
 // A tab bar keeps its selection in the URL hash; a hash must not leak into the next test.
 afterEach(() => {
-  if (window.location.hash !== "") {
+  if (typeof window !== "undefined" && window.location.hash !== "") {
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
 });

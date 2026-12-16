@@ -34,6 +34,7 @@ test.describe("restore drills", () => {
     await page.waitForURL(/\/plans\/[^/]+$/);
     const planUrl = page.url();
     // The plan preview lists each check and how the in-guest ones log in.
+    await page.getByRole("tab", { name: /^Checks/ }).click();
     const planChecks = page.getByRole("list", { name: "Drill checks" });
     await expect(planChecks.getByText(/as local user postgres/)).toBeVisible();
     await expect(planChecks.getByText(/advisory/)).toBeVisible();
@@ -88,7 +89,9 @@ test.describe("restore drills", () => {
     // The preview names the scratch folder, the archive and the unpack tool, and starts nothing.
     await expect(page.getByText(/scratch folder/).first()).toBeVisible();
     await expect(page.getByText(/db-2026-12-01\.tar\.zst/).first()).toBeVisible();
+    await page.getByRole("tab", { name: "Exactly what will run" }).click();
     await expect(page.getByText(/No service is started/)).toBeVisible();
+    await page.getByRole("tab", { name: /^Checks/ }).click();
     const planChecks = page.getByRole("list", { name: "Drill checks" });
     await expect(planChecks.getByText("the archive into the scratch folder")).toBeVisible();
     await expect(planChecks.getByText(/file \/data\/db\.sqlite/)).toBeVisible();

@@ -505,6 +505,14 @@ export function RawChangeSection({
           </li>
         ))}
       </ol>
+      <details data-slot="raw-json" className="text-sm">
+        <summary className="cursor-pointer text-fg-muted">The raw action as JSON</summary>
+        <JsonBlock
+          value={{ action: raw.action, params: raw.params, steps: raw.steps }}
+          label="Raw action as JSON"
+          className="mt-1.5"
+        />
+      </details>
       {raw.command ? (
         <pre
           data-slot="raw-command"
