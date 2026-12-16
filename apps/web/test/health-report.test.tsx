@@ -1,5 +1,5 @@
 // Spec 045 T015: the Health report page. api is not touched: the route's loaderData is handed in.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
@@ -62,7 +62,10 @@ describe("Health report", () => {
     renderPage(report());
     await screen.findByRole("heading", { name: "Health", level: 1 });
     await user.click(screen.getByRole("tab", { name: /All/ }));
-    expect(document.querySelectorAll('[data-slot="report-row"]').length).toBe(5);
+    // The All tab renders after the ?tab= navigation settles.
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-slot="report-row"]').length).toBe(5),
+    );
     expect(document.getElementById(SILENT.id)).toBeTruthy();
     const row = document.querySelector(`[data-subject="${UP_VM.id}"]`) as HTMLElement;
     expect(row.getAttribute("href")).toBe("/estate/vms/9001/health");

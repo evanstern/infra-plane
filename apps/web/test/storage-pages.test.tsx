@@ -203,8 +203,10 @@ describe("Storage report", () => {
     renderReport({ report: report() });
     await screen.findByRole("heading", { name: "Storage", level: 1 });
     await userEvent.click(screen.getByRole("tab", { name: /All/ }));
-    const rows = Array.from(document.querySelectorAll('[data-slot="report-row"]'));
-    expect(rows).toHaveLength(4);
+    // The All tab renders after the ?tab= navigation settles.
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-slot="report-row"]')).toHaveLength(4),
+    );
     const disk = document.querySelector('[data-subject="vm:9001/disk"]') as HTMLElement;
     expect(disk.getAttribute("href")).toBe("/estate/vms/9001");
     expect(disk.textContent).toContain("8 GB of 20 GB (40%)");

@@ -1,5 +1,5 @@
 // Spec 056 T009: the Drift report page. api is not touched: the route's loaderData is handed in.
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
@@ -65,8 +65,10 @@ describe("Drift report", () => {
     renderPage(driftReport());
     await screen.findByRole("heading", { name: "Drift", level: 1 });
     await userEvent.click(screen.getByRole("tab", { name: /All/ }));
-    const rows = Array.from(document.querySelectorAll('[data-slot="report-row"]'));
-    expect(rows).toHaveLength(4);
+    // The All tab renders after the ?tab= navigation settles.
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-slot="report-row"]')).toHaveLength(4),
+    );
     const blog = document.querySelector('[data-subject="docker-example-01/demo-blog"]');
     expect(blog?.textContent).toContain("Matches what is declared");
     expect(blog?.getAttribute("data-flagged")).toBeNull();

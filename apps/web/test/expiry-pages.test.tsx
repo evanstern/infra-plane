@@ -78,7 +78,9 @@ describe("Expiry report", () => {
     ) as HTMLElement;
     expect(domain.textContent).toContain("Expires in 190 days, on 2027-06-20.");
     expect(domain.getAttribute("data-flagged")).toBeNull();
-    expect(document.querySelectorAll('[data-slot="report-row"]')).toHaveLength(5);
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-slot="report-row"]')).toHaveLength(5),
+    );
   });
 
   it("offers Renew beside a renewable certificate, outside its link", async () => {
