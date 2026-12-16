@@ -196,20 +196,21 @@ describe("Schedule rows", () => {
       "More actions, Check sources every 15 minutes",
     ]);
     const menu = await openMenu(row, "Check sources every 15 minutes");
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Edit",
-      "Pause",
-      "Delete",
-    ]);
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Edit", "Pause", "Delete"]);
   });
 
   it("offers no Pause in the menu of a paused schedule", async () => {
     mount(createFakeSchedules());
     const menu = await openMenu(await rowOf("Weekly source check"), "Weekly source check");
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Edit",
-      "Delete",
-    ]);
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Edit", "Delete"]);
   });
 
   it("does not toggle the row when the button or the menu is used", async () => {
@@ -452,7 +453,10 @@ describe("Row actions", () => {
     fake.failNext = { message: "the schedule changed while you were writing; try again" };
     await userEvent.click(
       within(
-        await openMenu(await rowOf("Check sources every 15 minutes"), "Check sources every 15 minutes"),
+        await openMenu(
+          await rowOf("Check sources every 15 minutes"),
+          "Check sources every 15 minutes",
+        ),
       ).getByRole("menuitem", { name: "Pause" }),
     );
     expect((await screen.findByRole("alert")).textContent).toContain("the schedule changed");
