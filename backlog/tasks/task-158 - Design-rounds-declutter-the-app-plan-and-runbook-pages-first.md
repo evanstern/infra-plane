@@ -1,0 +1,34 @@
+---
+id: TASK-158
+title: 'Design rounds: declutter the app, plan and runbook pages first'
+status: In Progress
+assignee: []
+created_date: '2026-12-16T04:41:09Z'
+updated_date: '2026-12-16T04:49:47Z'
+labels:
+  - design
+dependencies: []
+ordinal: 146000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Operator (2026-12-16, live testing): pages are too busy. Rule: hide as much as possible, show only what must be shown, the rest one click away. Plans minimized by default with a short summary first, steps collapsed, details on click. A runbook flow (command, approve, apply, output) stays on one page. Run as pdlc design rounds, in phases: phase 1 plan pages and runbook pages; then a full-app run-through. The operator picks from mock-ups before anything is built. Ends with a decision record and specs written against the choice.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 Phase 1 round 1 brief and comparable mock-up options for the plan page and the runbook flow are in docs/design/declutter/round-1/
+- [ ] #2 The operator has picked for phase 1 and docs/decisions/ holds the decision record
+- [ ] #3 The full-app run-through is phased, each phase with mock-ups and an operator pick
+- [ ] #4 Build work from each pick is carded as sweepable tasks; this card builds nothing
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Operator checkpoint (2026-12-16 04:39Z, live-test thread): the operator asked that the design thinking for this pass run on Fable 5.2 in its own thread. The rounds (briefs, mock-ups, reports) are design work done inline by that session on his word; nothing here is implementation of a spec. Builds from each pick are carded and dispatched at tier.
+
+Round 1 (2026-12-16): docs/design/declutter/round-1/ holds BRIEF.md, three options (A Drawers, B Focus, C Rail), each drawing the same drill plan and runbook in four states, and index.html with proposals P1 to P8 and questions Q1 to Q5. Recommendation: A for both pages. Phases of the full-app run-through: docs/design/declutter/PHASES.md. The pdlc plugin is not installed in the cloud session, so the design-rounds convention was followed by hand. Live-test findings outside phase 1 are listed per phase in PHASES.md. Awaiting the operator's pick.
+<!-- SECTION:NOTES:END -->

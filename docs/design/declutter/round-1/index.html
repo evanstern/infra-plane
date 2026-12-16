@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>infra-plane · declutter · design round 1</title>
+<meta name="claude:search" content="Comparison page for three mock-up options of a quieter plan page and runbook page in a homelab control plane app. It links to every screen of each interactive mock-up and lists shared proposals and open questions. Design review, light and dark themes, placeholder data.">
+<meta name="description" content="Comparison of three options for a quieter plan page and runbook page in a homelab control plane, with links to every screen of each mock-up. Placeholder data only.">
+<script>document.documentElement.dataset.theme = "light";</script>
+<style>
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --row-h: 32px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Chart tokens (additions §3.1): aliases of existing values, no new colour. A theme block stays
+     hex-only, so the aliases live here; scripts/check-tokens.mjs resolves them (the "aliases" map
+     in contrast-pairs.json must match these lines) and checks their graphic pairs in both themes. */
+  --chart-1: var(--ic-accent);
+  --chart-2: var(--fg);
+  --chart-threshold: var(--ic-neutral);
+}
+
+:root:not([data-theme]),
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --bg-panel: #ffffff;
+  --bg-sidebar: #f1f2f6;
+  --bg-sunken: #f5f6f9;
+  --bg-chip: #eef0f4;
+  --bg-hover: #f0f2f7;
+  --bg-focus: #e8edfd;
+  --bg-selected: #e4e7f0;
+  --bg-broken: #fde4e1;
+  --bg-warn-soft: #fff4e8;
+  --bg-input: #ffffff;
+  --bg-button: #ffffff;
+  --bg-primary: #2f55d4;
+  --bg-danger: #c42b1c;
+  --bg-disabled: #eceef2;
+  --bg-kbd: #e9ecf2;
+  --bg-banner-ok: #dcf5e5;
+  --bg-banner-bad: #c42b1c;
+  --fg: #171a21;
+  --fg-muted: #555b68;
+  --fg-accent: #2547b8;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #a3221a;
+  --fg-ok: #11613a;
+  --fg-warn: #8a4304;
+  --fg-disabled: #5d6270;
+  --fg-code-str: #2547b8;
+  --border: #e1e4ea;
+  --border-strong: #c6cbd5;
+  --ring: #2f55d4;
+  --ic-neutral: #6f7584;
+  --ic-accent: #2f55d4;
+  --ic-ok: #1a8a4e;
+  --ic-warn: #b45309;
+  --ic-danger: #c42b1c;
+  --ic-actor: #171a21;
+  --avatar-bg: #2b2f3a;
+  --avatar-fg: #ffffff;
+  --brand-1: #2f55d4;
+  --brand-2: #b45309;
+  --pill-border: #737b8c;
+  --pill-neutral-bg: #e9ebf0;
+  --pill-neutral-fg: #3c414d;
+  --pill-ok-bg: #d6f3e1;
+  --pill-ok-fg: #0f5c37;
+  --pill-info-bg: #dde7fd;
+  --pill-info-fg: #1c47ad;
+  --pill-violet-bg: #ebe4fd;
+  --pill-violet-fg: #5530b0;
+  --pill-stale-bg: #e2e9f1;
+  --pill-stale-fg: #304b69;
+  --pill-dangerpale-bg: #fde2de;
+  --pill-dangerpale-fg: #9e2018;
+  --pill-action-bg: #2f55d4;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #c42b1c;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b45309;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #999eaa;
+  --pill-neutral-mid-fg: #181c28;
+  --pill-ok-mid-bg: #66ac7d;
+  --pill-ok-mid-fg: #01220e;
+  --pill-info-mid-bg: #749afc;
+  --pill-info-mid-fg: #05036d;
+  --pill-violet-mid-bg: #a090f3;
+  --pill-violet-mid-fg: #25015d;
+}
+
+[data-theme="dark"] {
+  --bg: #0d0f14;
+  --bg-panel: #14171d;
+  --bg-sidebar: #101318;
+  --bg-sunken: #0f1217;
+  --bg-chip: #1d2129;
+  --bg-hover: #1a1e26;
+  --bg-focus: #182447;
+  --bg-selected: #232833;
+  --bg-broken: #3a1512;
+  --bg-warn-soft: #2a1a0c;
+  --bg-input: #0f1217;
+  --bg-button: #1d2129;
+  --bg-primary: #3a5fe0;
+  --bg-danger: #c3301f;
+  --bg-disabled: #1d2129;
+  --bg-kbd: #262b35;
+  --bg-banner-ok: #0f2e1f;
+  --bg-banner-bad: #c3301f;
+  --fg: #e7e9ee;
+  --fg-muted: #9aa1b0;
+  --fg-accent: #9dbdff;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #ffa497;
+  --fg-ok: #7ee0a6;
+  --fg-warn: #f5b25c;
+  --fg-disabled: #8e95a3;
+  --fg-code-str: #9dbdff;
+  --border: #252a33;
+  --border-strong: #39404c;
+  --ring: #6f8ff5;
+  --ic-neutral: #8e95a3;
+  --ic-accent: #6f8ff5;
+  --ic-ok: #3fbf78;
+  --ic-warn: #e8913a;
+  --ic-danger: #f2604c;
+  --ic-actor: #e7e9ee;
+  --avatar-bg: #dfe2e9;
+  --avatar-fg: #14171d;
+  --brand-1: #6f8ff5;
+  --brand-2: #e8913a;
+  --pill-border: #6b7385;
+  --pill-neutral-bg: #262a33;
+  --pill-neutral-fg: #cdd1da;
+  --pill-ok-bg: #0f2e1f;
+  --pill-ok-fg: #7ee0a6;
+  --pill-info-bg: #14254a;
+  --pill-info-fg: #a6c2ff;
+  --pill-violet-bg: #261a48;
+  --pill-violet-fg: #c6b4ff;
+  --pill-stale-bg: #1b2836;
+  --pill-stale-fg: #adc4de;
+  --pill-dangerpale-bg: #3a1512;
+  --pill-dangerpale-fg: #ffa497;
+  --pill-action-bg: #4066e8;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #ce3c2a;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b3571a;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #444954;
+  --pill-neutral-mid-fg: #cbcfd6;
+  --pill-ok-mid-bg: #07542c;
+  --pill-ok-mid-fg: #afd8bb;
+  --pill-info-mid-bg: #2340a1;
+  --pill-info-mid-fg: #bacffe;
+  --pill-violet-mid-bg: #4e3798;
+  --pill-violet-mid-fg: #cec9fe;
+}
+
+/* The comparison page. Signal tokens only. */
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+}
+body {
+  margin: 0;
+}
+a {
+  color: var(--fg-accent);
+  text-underline-offset: 2px;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.mono,
+code {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+}
+.muted {
+  color: var(--fg-muted);
+}
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 24px 72px;
+}
+header.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+h1 {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.lede {
+  margin: 10px 0 0;
+  max-width: 68ch;
+  color: var(--fg-muted);
+}
+h2 {
+  margin: 36px 0 12px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.theme-btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-button);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.opt {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+.opt-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.opt-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  font-weight: 600;
+  font-size: 13px;
+}
+.opt h3 {
+  display: inline;
+  margin: 0;
+  font-size: 15px;
+}
+.opt-head p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.opt ul {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  flex: 1;
+}
+.opt li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  text-decoration: none;
+  color: var(--fg);
+  font-size: 13px;
+}
+.opt li a:hover {
+  background: var(--bg-hover);
+}
+.opt li a span:last-child {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.opt li.grp {
+  padding: 10px 16px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.opt-foot {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.open {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.cmp-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+table.cmp {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.cmp th,
+.cmp td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.cmp thead th {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-weight: 600;
+  background: var(--bg-sunken);
+}
+.cmp tbody th {
+  width: 190px;
+  font-weight: 600;
+}
+.cmp tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.notes {
+  max-width: 76ch;
+  padding-left: 18px;
+}
+.notes li {
+  margin: 6px 0;
+}
+@media (max-width: 900px) {
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Added to the comparison page of the context-engines round: the proposals and the questions. */
+.props,
+.qs {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.props {
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+}
+.props li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.prop-n {
+  flex: none;
+  min-width: 26px;
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+.qs li {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+.qs p {
+  margin: 0;
+}
+.q {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.rec {
+  margin-top: 6px !important;
+  padding-left: 36px;
+}
+.rec-l {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-ok);
+  margin-right: 6px;
+}
+html {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><div><p class="eyebrow">TASK-158 · declutter · design round 1</p><h1>A quieter plan page and runbook page</h1><p class="lede">The rule for this pass: show only what you must see to decide or to know what happened, and keep everything else one click away. This round applies it to the two pages that slowed the live test most. Each option draws the same restore drill and the same runbook, in four states each, and the buttons inside the mock-ups walk you through the flow. Placeholder data only.</p></div><button type="button" class="theme-btn" id="theme">Dark</button></header>
+<div class="options">
+<section class="opt" aria-labelledby="opt-a"><div class="opt-head"><span class="opt-letter" aria-hidden="true">A</span><h3 id="opt-a">Drawers</h3><p>One column. The brief and the buttons, then closed drawers that open in place. Everything is on the page in reading order, closed. Nothing moves; a thing opens where it is. The same brief fits the chat plan block and a runbook step without change.</p></div><ul><li class="grp">The plan page</li><li><a href="option-a.html#review"><span>waiting for approval</span><span>#review</span></a></li><li><a href="option-a.html#approved"><span>approved, not run yet</span><span>#approved</span></a></li><li><a href="option-a.html#running"><span>running</span><span>#running</span></a></li><li><a href="option-a.html#done"><span>finished</span><span>#done</span></a></li><li class="grp">The runbook page</li><li><a href="option-a.html#runbook"><span>before a run</span><span>#runbook</span></a></li><li><a href="option-a.html#rb-change"><span>stopped at a command</span><span>#rb-change</span></a></li><li><a href="option-a.html#rb-output"><span>output shown, next command</span><span>#rb-output</span></a></li><li><a href="option-a.html#rb-done"><span>finished</span><span>#rb-done</span></a></li></ul><div class="opt-foot"><a class="open" href="option-a.html">Open option A</a></div></section>
+<section class="opt" aria-labelledby="opt-b"><div class="opt-head"><span class="opt-letter" aria-hidden="true">B</span><h3 id="opt-b">Focus</h3><p>One stage at a time. One card, one question. The full plan sits behind one control. The page asks one question at a time and changes shape as the plan moves on. The least on screen of the three. Detail is two clicks away instead of one.</p></div><ul><li class="grp">The plan page</li><li><a href="option-b.html#review"><span>waiting for approval</span><span>#review</span></a></li><li><a href="option-b.html#approved"><span>approved, not run yet</span><span>#approved</span></a></li><li><a href="option-b.html#running"><span>running</span><span>#running</span></a></li><li><a href="option-b.html#done"><span>finished</span><span>#done</span></a></li><li class="grp">The runbook page</li><li><a href="option-b.html#runbook"><span>before a run</span><span>#runbook</span></a></li><li><a href="option-b.html#rb-change"><span>stopped at a command</span><span>#rb-change</span></a></li><li><a href="option-b.html#rb-output"><span>output shown, next command</span><span>#rb-output</span></a></li><li><a href="option-b.html#rb-done"><span>finished</span><span>#rb-done</span></a></li></ul><div class="opt-foot"><a class="open" href="option-b.html">Open option B</a></div></section>
+<section class="opt" aria-labelledby="opt-c"><div class="opt-head"><span class="opt-letter" aria-hidden="true">C</span><h3 id="opt-c">Rail</h3><p>Two panes. The decision stays in a rail; the detail is in tabs beside it. Nothing is folded away; it is sorted. The decision and the buttons never scroll off, which suits long plans and long runbooks on a wide screen. The busiest of the three.</p></div><ul><li class="grp">The plan page</li><li><a href="option-c.html#review"><span>waiting for approval</span><span>#review</span></a></li><li><a href="option-c.html#approved"><span>approved, not run yet</span><span>#approved</span></a></li><li><a href="option-c.html#running"><span>running</span><span>#running</span></a></li><li><a href="option-c.html#done"><span>finished</span><span>#done</span></a></li><li class="grp">The runbook page</li><li><a href="option-c.html#runbook"><span>before a run</span><span>#runbook</span></a></li><li><a href="option-c.html#rb-change"><span>stopped at a command</span><span>#rb-change</span></a></li><li><a href="option-c.html#rb-output"><span>output shown, next command</span><span>#rb-output</span></a></li><li><a href="option-c.html#rb-done"><span>finished</span><span>#rb-done</span></a></li></ul><div class="opt-foot"><a class="open" href="option-c.html">Open option C</a></div></section>
+</div>
+<h2>Side by side</h2>
+<div class="cmp-wrap"><table class="cmp"><thead><tr><th scope="col">Question</th><th scope="col">A. Drawers</th><th scope="col">B. Focus</th><th scope="col">C. Rail</th></tr></thead><tbody><tr><th scope="row">On screen before any click (plan)</th><td>Title, one sentence, five facts, buttons, five closed drawers.</td><td>Stage strip, one card: question, sentence, five facts, buttons. One closed control.</td><td>Rail: sentence, five facts, buttons. Pane: the five steps as one line each, four more tabs.</td></tr><tr><th scope="row">Clicks to the raw change</th><td>One: open the drawer.</td><td>Two: Show the full plan, then the drawer.</td><td>One: the tab.</td></tr><tr><th scope="row">While it runs</th><td>Progress line, and the running step open with its live output.</td><td>Only the running step: progress, a dot for each step, live output.</td><td>Progress in the rail; the steps tab shows the running step open.</td></tr><tr><th scope="row">Runbook: where the approval is</th><td>In the step's row, which opens when the run stops there.</td><td>The centre card. Earlier steps are one-line receipts above it.</td><td>The pane, for the step chosen in the rail's list.</td></tr><tr><th scope="row">Runbook: seeing earlier output</th><td>Open the step's row.</td><td>The receipt's own output link.</td><td>Press the step in the rail.</td></tr><tr><th scope="row">On a phone</th><td>The same page, narrower.</td><td>The same page, narrower. Stage names shorten to numbers.</td><td>The rail stacks above the pane, so it becomes close to A with tabs.</td></tr><tr><th scope="row">Cost to build</th><td>Lowest. The plan card gains a brief and folds its sections.</td><td>Middle. A state-led page and a guided run view are new.</td><td>Highest. Two new two-pane layouts, each with a narrow fallback.</td></tr></tbody></table></div>
+<h2>The same in all three</h2>
+<p class="muted">These eight changes are drawn the same way in every option. Each fixes something from the live test, and each can be accepted or refused on its own.</p>
+<ol class="props"><li><span class="prop-n mono">P1</span><span><b>A plan brief.</b> A plain-words title, one sentence and three to six key facts, declared by each kind of action. A drill says which backup, which temporary VM, what it touches, how long, what it leaves.</span></li><li><span class="prop-n mono">P2</span><span><b>Named the way you'd say it.</b> A backup is its time and size. The file name is one click away, beside it.</span></li><li><span class="prop-n mono">P3</span><span><b>Steps are one line each.</b> In words, with state and time. Parameters, raw JSON and output open on click.</span></li><li><span class="prop-n mono">P4</span><span><b>Real progress.</b> “Step 3 of 5”, plus what the step itself reports. No bar without a number behind it.</span></li><li><span class="prop-n mono">P5</span><span><b>Output lives with its step.</b> On the plan page and the runbook page alike.</span></li><li><span class="prop-n mono">P6</span><span><b>“Approved, not run yet” is loud.</b> Its own band and one button. For a plan that is not destructive the main button is “Approve and run”.</span></li><li><span class="prop-n mono">P7</span><span><b>One main button on a run.</b> Steps that only read run on their own up to the next command. An open run says it is waiting for you.</span></li><li><span class="prop-n mono">P8</span><span><b>The plan is in the step.</b> A runbook command shows its exact text, where it runs, Approve and its output in place. No second page.</span></li></ol>
+<h2>Five questions</h2>
+<ol class="qs"><li><p class="q"><span class="prop-n mono">Q1</span><b>Fold the raw change by default when a plan is not destructive?</b></p><p class="rec"><span class="rec-l">Recommended</span> Yes. It stays one click away on every approval, and opens by itself on a destructive plan. This changes one line of the product spec, which says “always in view”.</p></li><li><p class="q"><span class="prop-n mono">Q2</span><b>Build the summary from the plan's own data, or have AI write it?</b></p><p class="rec"><span class="rec-l">Recommended</span> From the data. Then the summary can never disagree with what runs. The assistant can still explain a plan when asked, marked as its own words.</p></li><li><p class="q"><span class="prop-n mono">Q3</span><b>One “Approve and run” button for plans that are not destructive?</b></p><p class="rec"><span class="rec-l">Recommended</span> Yes. Both audit entries are still written. “Approve only” stays for approving now and running later. Destructive plans keep two steps.</p></li><li><p class="q"><span class="prop-n mono">Q4</span><b>May a run ask for one approval covering all its commands, shown in full up front?</b></p><p class="rec"><span class="rec-l">Recommended</span> Offer it as a choice when the run starts (it is drawn on the “before a run” screen). Commands only, never a destructive step, and a failed command stops the run. It needs an ADR, because it changes what one approval covers.</p></li><li><p class="q"><span class="prop-n mono">Q5</span><b>Which option for the plan page, and which for the runbook page?</b></p><p class="rec"><span class="rec-l">Recommended</span> A for both. It is the least to build, the same brief works in chat and inside a runbook step, and it holds up on a phone. C's runbook is worth a look if your runbooks get long.</p></li></ol>
+<h2>Not in this round</h2>
+<ul class="notes">
+<li>A destructive plan keeps its amber band, its loss list and its two-step guard, open, as built. Only what is safe to fold is folded.</li>
+<li>The other live-test findings (the Test connection result, pools on the Estate, the search snippet column, the approved plan block in chat) belong to the later phases of the run-through.</li>
+<li>In each mock-up, the controls above the frame switch screen, theme and width and open the assistant panel.</li>
+</ul>
+</div>
+<script>
+(() => {
+  const b = document.getElementById("theme");
+  b.addEventListener("click", () => {
+    const r = document.documentElement;
+    r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+    b.textContent = r.dataset.theme === "dark" ? "Light" : "Dark";
+  });
+})();
+</script>
+</body>
+</html>
