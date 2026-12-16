@@ -1,0 +1,244 @@
+/* Phase 3: the Automation page and the run page. Signal tokens only. */
+.needs {
+  margin: 4px 0 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--fg-accent);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  font-size: 13px;
+}
+.needs h2,
+.waits h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.needs h2 .ic,
+.waits h2 .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-accent);
+}
+.needs ul {
+  display: grid;
+  gap: 6px;
+}
+.needs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.tab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+.tab-head p {
+  margin: 0;
+}
+.more-row,
+.foot-links {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.it-ic {
+  margin-top: 2px;
+}
+.scheds > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-right: 10px;
+}
+.scheds .sched {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+}
+.scheds .sched > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px 170px 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px 10px 12px;
+  font-size: 13px;
+}
+.scheds .stp-b {
+  padding: 0 12px 12px 12px;
+}
+.sched-next,
+.sched-last {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.sched-next .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--fg-muted);
+}
+.sched-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 9px;
+  flex: none;
+}
+.btn.sm {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.row-menu {
+  position: relative;
+}
+.row-menu > summary {
+  list-style: none;
+}
+.row-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.row-menu .menu-pop {
+  right: 0;
+  left: auto;
+}
+
+/* ---- The run page ---- */
+.waits {
+  margin: 16px 0 20px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.waits h2 {
+  margin: 0;
+}
+.hyps3 {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.hyps3 > li {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.hyps3 .pill {
+  justify-self: start;
+}
+
+/* ---- "As it is today" drawings: plain, as the built pages are ---- */
+.today {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.today h1 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0;
+}
+.t-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.t-h {
+  margin: 18px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.t-nav,
+.t-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.t-scheds {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.t-sched {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.t-sched + .t-sched {
+  border-top: 1px solid var(--border);
+}
+.t-sched-g {
+  display: grid;
+  grid-template-columns: 2fr 1.2fr 1.4fr 1.4fr;
+  gap: 12px;
+}
+.t-sched-g p {
+  margin: 0;
+}
+.acts.tight {
+  margin: 0;
+  gap: 6px;
+}
+.t-loaded {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.t-calls {
+  display: grid;
+  gap: 10px;
+}
+.t-calls p {
+  margin: 0 0 4px;
+}
+
+@container frame (max-width: 699px) {
+  .scheds > li {
+    flex-wrap: wrap;
+  }
+  .scheds .sched > summary {
+    grid-template-columns: minmax(0, 1fr) 16px;
+  }
+  .scheds .sched {
+    flex-basis: 100%;
+  }
+  .scheds .sched .prow-t {
+    grid-area: 1 / 1;
+  }
+  .scheds .sched > summary > .dz-caret {
+    grid-area: 1 / 2;
+  }
+  .sched-next,
+  .sched-last {
+    grid-column: 1;
+  }
+  .sched-acts {
+    padding: 0 0 10px 12px;
+  }
+  .hyps3 > li,
+  .t-sched-g {
+    grid-template-columns: 1fr;
+  }
+}
+.scheds .hist > li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 10px;
+}
+.scheds .hist .mono {
+  white-space: nowrap;
+}

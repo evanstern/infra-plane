@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T05:38:28Z'
+updated_date: '2026-12-16T05:42:37Z'
 labels:
   - design
 dependencies: []
@@ -41,4 +41,6 @@ Phase 1 decided (operator, 2026-12-16 05:05Z decision card and 05:06Z message): 
 Phase 2 round 1 (2026-12-16): docs/design/declutter/phase-2/round-1/ draws the plan block in chat, the Inbox item, the plans list and the Timeline row, one design with Q1 drawn both ways. Questions Q1 to Q4 in its BRIEF.md. Awaiting the operator. PR 149 is open for phase 1 and held unmerged on his word until the live test ends.
 
 2026-12-16 05:36Z phase 2 DECIDED by the operator (decision card): the design as drawn, Q1..Q4 as recommended. Record: docs/decisions/task-158-declutter-plans-elsewhere.md. Build cards TASK-177..180. Rule for later phases: draw the whole page, mark the change. Next: phase 3, the Automation pages.
+
+2026-12-16 phase 3 round 1 drawn (Automation page and run page, each as proposed and as built): docs/design/declutter/phase-3/round-1/. Questions Q1..Q4 in its BRIEF.md. Awaiting the operator.
 <!-- SECTION:NOTES:END -->
