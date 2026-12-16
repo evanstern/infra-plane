@@ -38,4 +38,10 @@ page says no agent runtime is configured, use "Add one in Settings".
 
 ## Run a runbook
 
-"Runbooks" lists runbooks with their runnable steps. Open one and choose "Run runbook".
+"Runbooks" lists runbooks with their runnable steps. Open one to see its brief: the title, one line
+saying how many steps read and how many run a command, and one main button, "Start the run". Steps
+that only read run on their own; the run stops at each command and waits for you ("Step 2 of 4 is
+waiting for you"). Open that step, review what it will do and confirm it. The tabs below the brief
+are Steps (one line each; open a step to see its command and output), About this runbook, and
+Earlier runs. If a run of the runbook is already open, "Start the run" asks whether to continue it
+first.
