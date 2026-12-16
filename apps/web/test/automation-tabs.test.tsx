@@ -9,8 +9,8 @@ import {
   createFakeSchedules,
   type FakeSchedules,
   NOW,
-  run as scheduleRun,
   schedule,
+  run as scheduleRun,
 } from "./schedules-fixture";
 
 const iso = (s: number) => new Date(Date.UTC(2026, 11, 11, 10, 0, s)).toISOString();
@@ -91,6 +91,11 @@ interface Over {
   schedules: FakeSchedules;
 }
 
+function Page() {
+  const Component = AgentsRoute.default as React.ComponentType<{ loaderData: unknown }>;
+  return <Component loaderData={useLoaderData()} />;
+}
+
 function mount(path: string, over: Partial<Over> = {}) {
   const sched = over.schedules ?? createFakeSchedules([OK_SCHEDULE], {});
   const runs = over.runs ?? [DONE];
@@ -103,7 +108,6 @@ function mount(path: string, over: Partial<Over> = {}) {
     if (p === "/api/runbooks") return json({ runbooks: RUNBOOKS, skipped: [] });
     return sched.fetch(input, init);
   });
-  const Component = AgentsRoute.default as React.ComponentType<{ loaderData: unknown }>;
   const router = createMemoryRouter(
     [
       {
@@ -113,9 +117,7 @@ function mount(path: string, over: Partial<Over> = {}) {
         children: [
           {
             path: "agents",
-            Component: function Page() {
-              return <Component loaderData={useLoaderData()} />;
-            },
+            Component: Page,
             loader: AgentsRoute.clientLoader,
           },
         ],
@@ -142,7 +144,7 @@ const selected = () =>
   screen
     .getAllByRole("tab")
     .filter((t) => t.getAttribute("aria-selected") === "true")
-    .map((t) => t.textContent);
+    .map((t) => t.textContent?.replace(/\d.*$/, ""));
 
 describe("Automation page tabs (spec 151)", () => {
   it("is one tablist of Runs, Schedules, Runbooks and Reports, opened on Runs (SC1)", async () => {
@@ -241,8 +243,10 @@ describe("Automation page tabs (spec 151)", () => {
 
   it("shows a run as one line: pill, what was asked, one fact, the agent and when (SC4)", async () => {
     mount("/agents", { runs: [WAITING] });
-    const link = await screen.findByRole("link", { name: /Raise the memory of vm-example-02/ });
-    const row = link.closest("li") as HTMLElement;
+    const list = await screen.findByRole("list", { name: "Runs" });
+    const row = within(list)
+      .getByRole("link", { name: /Raise the memory/ })
+      .closest("li") as HTMLElement;
     expect(row.querySelector("[data-slot=status-badge]")?.textContent).toBe("input required");
     expect(row.querySelector("[data-slot=actor-tag]")?.textContent).toContain("demo-agent");
     expect(within(row).getByText(/Waits for your approval/)).toBeTruthy();
