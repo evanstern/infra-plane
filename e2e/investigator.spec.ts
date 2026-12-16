@@ -74,7 +74,7 @@ test.describe("investigator", () => {
     );
     await expect(page.getByRole("heading", { name: /^Proposed plan/ })).toBeVisible();
 
-    // The Agents page lists it with its kind.
+    // The Automation page lists it with its kind.
     await page.goto("/agents");
     const row = page.getByRole("table", { name: "Runs" }).getByRole("row").nth(1);
     await expect(row.locator("[data-slot=run-kind]")).toHaveText("Investigation");
