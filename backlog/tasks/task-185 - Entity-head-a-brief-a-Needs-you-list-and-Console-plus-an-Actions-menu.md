@@ -4,7 +4,7 @@ title: 'Entity head: a brief, a Needs you list, and Console plus an Actions menu
 status: Done
 assignee: []
 created_date: '2026-12-16T05:49:46Z'
-updated_date: '2026-12-16T16:53:19Z'
+updated_date: '2026-12-16T17:38:15Z'
 labels:
   - declutter
 dependencies: []
@@ -36,6 +36,9 @@ Spec 142 (specs/142-entity-head). Shared frame head as a brief; Needs you; Conso
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 served= is from the implementer's report (subagent transcript not readable on this host).
 Calls made by the implementer: a high bar (90% or more) is drawn heavier, not amber, because amber is reserved for destructive (token check). The Check this VM card left the VM Overview, since it is now in the menu (overlaps TASK-187). The stack keeps Deploy as its button (TASK-189 reworks it). New: GET /api/inbox?entity=<kind>:<id>. Screenshots: /mnt/project-files/declutter-build/task-185/.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+(e2e engines head assertion follows the brief; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
