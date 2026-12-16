@@ -5,7 +5,7 @@ one at a time, record what each step did, and send every write through the usual
 design is `specs/118-executable-runbooks/` and `docs/adr/0074-executable-runbooks.md`.
 
 A runbook is found when its title or path contains the word `runbook` (`IP_RUNBOOK_MATCH`). The
-Agents page lists them under Runbooks; an entity's Docs tab lists them too, with a Run button
+Automation page lists them under Runbooks; an entity's Docs tab lists them too, with a Run button
 beside each one that has runnable steps.
 
 ## Cell syntax

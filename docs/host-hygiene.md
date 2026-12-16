@@ -551,7 +551,7 @@ Each failed host shows exactly one word:
 ## Scheduling and reading
 
 Collection runs as a scheduler job, "Collect host hygiene" (`hygiene.collect`). It is offered on the
-Agents page only when hygiene is configured, and no schedule is created for you: add one, for
+Automation page only when hygiene is configured, and no schedule is created for you: add one, for
 example every 6 hours. A run collects every target, at most 4 at a time, each with its own deadline
 (two minutes, or the run's deadline when that is sooner). One host that fails is recorded with its
 word above and the run still succeeds; the run fails only when every host fails.
