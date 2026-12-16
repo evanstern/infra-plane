@@ -206,4 +206,47 @@ test.describe("inbox", () => {
     await expect(page.getByRole("complementary", { name: /Assistant/ })).toBeVisible();
     await expect(page.getByText(/Inbox · .*newest backup failed verification/)).toBeVisible();
   });
+  // Spec 149: the plan block in the pane, and an approved plan that has not run as an item. A
+  // snapshot plan of vm:9003 is made on the VM's page; nothing else in the walk touches it.
+  test("a plan is approved only from the pane, listed as approved and not run, run in place, and leaves", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(WIDE);
+    await signIn(page);
+    await page.goto("/estate/vms/9003/snapshots");
+    await page.getByLabel("Name", { exact: true }).fill(`e2e-inbox-${Date.now()}`);
+    await page.getByRole("button", { name: "Take snapshot" }).click();
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    const planId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop() ?? "");
+
+    const rowOf = (kind: string) =>
+      page.locator(`a[href="/inbox/${encodeURIComponent(`${kind}:${planId}`)}"]`);
+    await page.goto("/inbox");
+    await expect(rowOf("plan.pending")).toBeVisible();
+    await rowOf("plan.pending").click();
+
+    // The pane is the plan block, not a link to the plan page.
+    const pane = page.getByRole("article");
+    await expect(pane.getByRole("button", { name: "Approve and run" })).toBeVisible();
+    await expect(pane.getByRole("button", { name: "Reject" })).toBeVisible();
+    await expect(pane.getByRole("link", { name: "Review and approve" })).toHaveCount(0);
+
+    // Approve only: the pending item becomes "Approved, not run" under Cannot wait.
+    await pane.getByRole("button", { name: "Approve only" }).click();
+    await expect(pane.getByRole("button", { name: "Run now" })).toBeVisible();
+    await expect(rowOf("plan.pending")).toHaveCount(0);
+    const approved = rowOf("plan.approved-not-run");
+    await expect(approved).toBeVisible();
+    await expect(approved).toContainText("Approved, not run");
+    const cannotWait = page.getByRole("region", { name: /^Cannot wait/ });
+    await expect(cannotWait.locator(approved)).toHaveCount(1);
+
+    // Run now: it runs in place, and the item leaves.
+    await pane.getByRole("button", { name: "Run now" }).click();
+    await expect(approved).toHaveCount(0, { timeout: 40_000 });
+    await expect(pane.getByRole("button", { name: "Run now" })).toHaveCount(0);
+    await page.goto(`/plans/${encodeURIComponent(planId)}`);
+    await expect(page.getByLabel("Plan status: applied")).toBeVisible();
+  });
 });

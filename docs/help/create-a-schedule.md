@@ -33,6 +33,6 @@ create it. It writes a report of what changed, failed, drifted or is unverified.
 
 ## After it exists
 
-Each schedule row offers "Pause", "Run now", "Edit schedule" and "Delete": see
+Each schedule row shows one button, "Run now" (or "Resume" when paused), and a "More actions" menu with "Edit", "Pause" and "Delete": see
 [[agents#Edit, pause or delete a schedule]]. How a schedule differs from an agent run:
 [[schedules-vs-agents]].

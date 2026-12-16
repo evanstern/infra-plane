@@ -997,7 +997,7 @@ function StepRows({
 }
 
 /** The brief's facts: label, value in words, the fine print under it. */
-function BriefFacts({ facts }: { facts: NonNullable<PlanDetail["brief"]>["facts"] }) {
+export function BriefFacts({ facts }: { facts: NonNullable<PlanDetail["brief"]>["facts"] }) {
   return (
     <dl
       data-slot="brief-facts"
@@ -1115,17 +1115,27 @@ export function PlanCard({
     guardsSnapshot;
   const hasHistory = plan.approval !== null || plan.trail.length > 0;
 
+  // A tab count means "needs the operator" (SectionTabs). Only the warnings a pending plan still
+  // needs accepted before Approve count on Checks; no other tab carries one.
+  const toAccept =
+    plan.status === "pending"
+      ? warnings.filter(
+          (w) =>
+            !overridden.includes(w.code) &&
+            plan.approval?.overriddenWarnings?.includes(w.code) !== true,
+        )
+      : [];
+
   const tabs = [
     {
       id: "steps",
       label: "Steps",
-      count: plan.steps.length,
       content: <StepRows plan={plan} stepLogs={stepLogs} hostRun={hostRun} />,
     },
     {
       id: "checks",
       label: "Checks",
-      ...(warnings.length > 0 ? { count: warnings.length } : {}),
+      ...(toAccept.length > 0 ? { count: toAccept.length } : {}),
       content: (
         <>
           {plan.action === "drill.run" ? <DrillChecks plan={plan} /> : null}

@@ -21,7 +21,7 @@ const rowOf = (page: Page) =>
 
 /** Collect host hygiene once through a schedule, so the Health tabs have facts, then remove it. */
 async function collectOnce(page: Page): Promise<void> {
-  await page.goto("/agents");
+  await page.goto("/agents#schedules");
   await page.getByRole("button", { name: "New schedule" }).click();
   const form = page.getByRole("form", { name: "New schedule" });
   await form.getByLabel("Title").fill(TITLE);
@@ -36,16 +36,17 @@ async function collectOnce(page: Page): Promise<void> {
   const pill = rowOf(page).locator('[data-slot="status-badge"][data-family="Step"]');
   await expect(pill).toHaveAttribute("data-state", "succeeded", { timeout: 60_000 });
   await rowOf(page)
-    .getByRole("button", { name: /^Delete/ })
+    .getByRole("button", { name: /^More actions/ })
     .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
   await expect(rowOf(page)).toHaveCount(0);
 }
 
 async function approveAndApply(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("outcome: succeeded")).toBeVisible();
 }
@@ -106,6 +107,6 @@ test.describe("patch a VM through a gated plan", () => {
     await result.getByRole("button", { name: "Plan a reboot" }).click();
 
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByRole("heading", { name: "Restart demo-web", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Restart demo-db", level: 1 })).toBeVisible();
   });
 });

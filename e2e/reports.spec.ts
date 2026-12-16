@@ -18,9 +18,9 @@ test.describe("weekly digest", () => {
   test("Write now opens the report; the Timeline row opens it again", async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(WIDE);
-    await signIn(page, "/agents");
+    await signIn(page, "/agents#reports");
 
-    // The Reports section sits after Runs and Schedules and has a Write now button.
+    // The Reports tab holds the section and has a Write now button.
     const reports = page.getByRole("region", { name: "Reports", exact: true });
     await expect(reports.getByRole("heading", { name: "Reports", level: 2 })).toBeVisible();
     await reports.getByRole("button", { name: "Write now" }).click();
@@ -38,9 +38,9 @@ test.describe("weekly digest", () => {
     await expect(page.locator("[data-slot=report-section]")).toHaveCount(SECTIONS.length);
 
     // The Reports list now shows it, newest first.
-    await page.goto("/agents");
-    const table = page.getByRole("table", { name: "Reports", exact: true });
-    await expect(table.getByRole("row").nth(1)).toContainText("Weekly digest");
+    await page.goto("/agents#reports");
+    const list = page.getByRole("list", { name: "Reports", exact: true });
+    await expect(list.getByRole("listitem").first()).toContainText("Weekly digest");
 
     // The Timeline carries a "Weekly digest written" row that links the same report.
     await page.goto("/timeline");

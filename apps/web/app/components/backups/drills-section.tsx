@@ -1,30 +1,21 @@
-// The Drills section of a VM's or a service's Backups tab (spec 049 D7, spec 082 D7): the latest drill with its outcome, the
-// "Plan a drill" action, the declared checks, and the not-configured and empty states. It reads
-// the drills itself, so a failed read shows nothing and the rest of the tab stands on its own.
+// The drills part of a VM's or a service's Backups tab (spec 049 D7, spec 082 D7, spec 157): a data
+// hook that reads the subject's drills, and the "What a drill checks" content (the latest drill
+// with its outcome, the declared checks). The Plan a drill button and the footer item that holds
+// this content live in the Backups view. A failed read gives null, so the rest of the tab stands
+// on its own.
 import type { DrillsResponse } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
-import { Button } from "@infra-plane/ui/components/ui/button";
 import { UNPACK_SUMMARY } from "@infra-plane/ui/lib/drill-checks";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { getDrills, planPath } from "~/lib/api";
-import { useDrillPlan } from "./drill-links";
 
-export function DrillsSection({
-  subject,
-  vmid,
-  nowMs,
-}: {
-  subject: string;
-  /** The VM's id; absent for a service, whose subject is `service:<name>`. */
-  vmid?: number;
-  nowMs: number;
-}) {
+/** The subject's drills; null while loading, when `subject` is null, or when the read failed. */
+export function useDrills(subject: string | null): DrillsResponse | null {
   const [view, setView] = useState<DrillsResponse | null>(null);
-  const isService = vmid === undefined;
-  const { busy, error, plan } = useDrillPlan(vmid ?? subject, view?.configured === true);
   useEffect(() => {
+    if (subject === null) return;
     let cancelled = false;
     getDrills(subject).then(
       (v) => {
@@ -38,42 +29,36 @@ export function DrillsSection({
       cancelled = true;
     };
   }, [subject]);
-  if (view === null) return null;
+  return view;
+}
 
-  const heading = <h2 className="text-lg font-semibold">Drills</h2>;
-  if (!view.configured) {
-    return (
-      <section id="drills" aria-label="Drills" className="scroll-mt-20 space-y-2">
-        {heading}
-        <p className="text-sm text-muted-foreground">
-          Restore drills are not configured (see docs/restore-drills.md).
-        </p>
-      </section>
-    );
-  }
+/** The latest drill's proof, for the sentence's "last proved" part. */
+export function latestDrillProof(
+  view: DrillsResponse | null,
+): { performedAt: string; outcome: "passed" | "failed" } | null {
+  const proof = view?.drills[0]?.proof;
+  return proof ? { performedAt: proof.performedAt, outcome: proof.outcome } : null;
+}
 
+export const DRILLS_NOT_CONFIGURED =
+  "Restore drills are not configured (see docs/restore-drills.md).";
+
+/** What a drill checks: the latest drill with its outcome, then the declared checks. */
+export function DrillChecks({
+  view,
+  subject,
+  nowMs,
+}: {
+  view: DrillsResponse;
+  subject: string;
+  nowMs: number;
+}) {
+  const isService = subject.startsWith("service:");
   const latest = view.drills[0] ?? null;
   const declared = view.declared.find((d) => d.subject === subject) ?? null;
   const proofOutcome = latest?.proof?.outcome ?? (latest?.outcome === "failed" ? "failed" : null);
   return (
-    <section id="drills" aria-label="Drills" className="scroll-mt-20 space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        {heading}
-        <div className="ml-auto">
-          <Button type="button" size="sm" disabled={busy} onClick={() => void plan()}>
-            Plan a drill
-          </Button>
-        </div>
-      </div>
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive p-3 text-sm text-destructive"
-        >
-          {error}
-        </p>
-      ) : null}
-
+    <div className="space-y-3">
       {latest === null ? (
         <p className="text-sm text-muted-foreground">
           No drill has run for this {isService ? "service" : "VM"} yet.
@@ -158,6 +143,6 @@ export function DrillsSection({
         </Link>
         .
       </p>
-    </section>
+    </div>
   );
 }

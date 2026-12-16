@@ -7,6 +7,7 @@ import type {
   InboxListView,
   InboxQuietView,
 } from "@infra-plane/contracts";
+import { planReboot } from "@infra-plane/ui/lib/fixtures";
 
 export const NOW = new Date("2026-12-11T12:00:00.000Z");
 const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
@@ -30,6 +31,30 @@ export const PLAN_ITEM: InboxItemView = {
   ],
   report: { label: "Plans", href: "/plans" },
   note: null,
+};
+
+/** The plan PLAN_ITEM names, as the plan endpoint serves it. */
+export const PLAN_ID = "urn:example:plan:p1";
+export const planDetailOf = (over: Record<string, unknown> = {}) => ({
+  ...planReboot,
+  id: PLAN_ID,
+  version: 1,
+  status: "pending",
+  expiresAt: "2026-12-11T12:30:00.000Z",
+  ...over,
+});
+
+/** The item an approved plan that has not run becomes (spec 149). */
+export const APPROVED_ITEM: InboxItemView = {
+  ...PLAN_ITEM,
+  id: `plan.approved-not-run:${PLAN_ID}`,
+  kind: "plan.approved-not-run",
+  pill: { family: "Plan", state: "approved" },
+  title: "Approved, not run: Reboot demo-web",
+  sinceWord: "approved, not run yet",
+  rankReason: "Cannot wait: a plan was approved and has not run, and the approval lapses at 12:30.",
+  fingerprint: "fp-approved",
+  action: { label: "Run it", href: "/plans/urn%3Aexample%3Aplan%3Ap1" },
 };
 
 export const FAILED_ITEM: InboxItemView = {
@@ -172,7 +197,11 @@ export interface FakeInbox {
   items: InboxItemView[];
   dispositions: Map<string, ActiveDispositionView>;
   quiet: InboxQuietView;
+  /** The plan PLAN_ITEM names; the plan endpoints change it and the list follows (spec 149). */
+  plan: ReturnType<typeof planDetailOf>;
 }
+
+const nowIso = () => NOW.toISOString();
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -185,6 +214,7 @@ export function createFakeInbox(initial: readonly InboxItemView[] = ALL_ITEMS): 
     items: [...initial],
     dispositions: new Map(),
     quiet: QUIET,
+    plan: planDetailOf(),
     fetch: undefined as unknown as typeof fetch,
   };
   const operator = {
@@ -230,6 +260,46 @@ export function createFakeInbox(initial: readonly InboxItemView[] = ALL_ITEMS): 
     if (url.startsWith("/api/assist/")) return new Response("no", { status: 404 });
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     state.calls.push({ method, url, body, csrf: new Headers(init?.headers).get("x-csrf-token") });
+    // The plan endpoints: a decision or a run changes the plan, and the Inbox derives its items
+    // from the plan, so the list follows: pending item, approved-not-run item, none.
+    const planRoute = url.match(/^\/api\/plans\/([^/]+)(?:\/(approve|reject|apply))?$/);
+    if (planRoute) {
+      const verb = planRoute[2];
+      const swap = (to: InboxItemView | null) => {
+        state.items = state.items.filter((i) => i.id !== PLAN_ITEM.id && i.id !== APPROVED_ITEM.id);
+        if (to) state.items.unshift(to);
+      };
+      if (verb === "approve") {
+        state.plan = planDetailOf({
+          status: "approved",
+          version: 2,
+          approvalId: "approval-1",
+          approval: {
+            id: "approval-1",
+            version: 1,
+            createdAt: nowIso(),
+            planId: PLAN_ID,
+            decision: "approve",
+            operator: { subject: "s", issuer: "i", displayName: "demo-operator" },
+            planVersion: 1,
+            decidedAt: nowIso(),
+          },
+        });
+        swap(APPROVED_ITEM);
+      } else if (verb === "reject") {
+        state.plan = planDetailOf({ status: "rejected", version: 2 });
+        swap(null);
+      } else if (verb === "apply") {
+        state.plan = planDetailOf({
+          ...state.plan,
+          status: "applied",
+          outcome: "succeeded",
+          outcomeMessage: "The VM restarted.",
+        });
+        swap(null);
+      }
+      return json(state.plan);
+    }
     const path = url.replace(/^\/api\/inbox\/?/, "");
     if (method === "GET" && path === "") return json(list());
     if (method === "GET" && path === "quiet") return json(state.quiet);
