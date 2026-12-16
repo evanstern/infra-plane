@@ -27,8 +27,10 @@ test.describe("agent runs", () => {
     await signIn(page, "/estate/vms/9001");
     await expect(page.getByRole("heading", { name: "demo-web", level: 1 })).toBeVisible();
 
-    // The button carries the "starts a run" mark and is enabled: the demo has a runtime.
-    const check = page.getByRole("button", { name: "Check this VM" });
+    // The item carries the "starts a run" mark and is enabled: the demo has a runtime. It sits in
+    // the head's Actions menu (spec 142).
+    await page.getByRole("button", { name: "Actions for demo-web" }).click();
+    const check = page.getByRole("menuitem", { name: /Check this VM/ });
     await expect(check).toBeEnabled();
     await expect(page.locator("[data-slot=effect-mark][data-effect=run]")).toContainText(
       "starts a run",
@@ -45,10 +47,10 @@ test.describe("agent runs", () => {
     await expect(page.locator("[data-slot=tool-row]").first()).toContainText("get_vm");
     await expect(page.getByRole("button", { name: "Cancel run" })).toBeVisible();
 
-    // The Agents page lists it, newest first, with its pill.
+    // The Automation page lists it, newest first, with its pill.
     await page
       .getByRole("navigation", { name: "Main", exact: true })
-      .getByRole("link", { name: /^Agents/ })
+      .getByRole("link", { name: /^Automation/ })
       .click();
     await expect(page).toHaveURL(/\/agents$/);
     const table = page.getByRole("table", { name: "Runs", exact: true });
@@ -94,8 +96,8 @@ test.describe("agents page sections (spec 100)", () => {
   }) => {
     await page.setViewportSize(WIDE);
     await signIn(page, "/agents");
-    await expect(page.getByText("Agent runs, schedules and reports")).toBeVisible();
-    const nav = page.getByRole("navigation", { name: "Agents sections" });
+    await expect(page.getByText("Runs, schedules, runbooks and reports")).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Automation sections" });
     await nav.getByRole("link", { name: "Reports" }).click();
     await expect(page).toHaveURL(/\/agents#reports$/);
     await expect(page.getByRole("heading", { name: "Reports", level: 2 })).toBeFocused();
@@ -108,13 +110,13 @@ test.describe("agents page sections (spec 100)", () => {
     await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeFocused();
   });
 
-  test("the Agents link in the top bar is described", async ({ page }) => {
+  test("the Automation link in the top bar is described", async ({ page }) => {
     await page.setViewportSize(WIDE);
     await signIn(page, "/inbox");
     await expect(
       page
         .getByRole("navigation", { name: "Main", exact: true })
-        .getByRole("link", { name: "Agents" }),
-    ).toHaveAccessibleDescription("Agent runs, schedules and reports");
+        .getByRole("link", { name: "Automation" }),
+    ).toHaveAccessibleDescription("Runs, schedules, runbooks and reports");
   });
 });

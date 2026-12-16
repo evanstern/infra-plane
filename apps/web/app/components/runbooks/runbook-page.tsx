@@ -130,7 +130,7 @@ export function RunbookPage({
     <section className="space-y-6">
       <div className="space-y-1">
         <Link to="/agents" className="text-sm text-fg-accent underline-offset-2 hover:underline">
-          Agents
+          Automation
         </Link>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">{runbook.title}</h1>

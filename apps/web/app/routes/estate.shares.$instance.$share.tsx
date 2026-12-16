@@ -1,9 +1,12 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
+import { NeedsYou } from "~/components/needs-you";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getStorageProbes, getStorageShare, isSignedOut, loadSignedIn } from "~/lib/api";
+import { shareBrief } from "~/lib/entity-brief";
+import { loadNeedsYou } from "~/lib/needs-you";
 import type { ShareLayoutData } from "~/lib/share-layout";
 import { instanceAddress, SHARES_ADDRESS, shareAddress } from "~/lib/storage";
 import { shareView } from "~/lib/views";
@@ -18,15 +21,18 @@ export function meta({ params }: Route.MetaArgs) {
 // The share's frame: its header and tab list. All four tabs show; Dependencies says what fills it.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [detail, probes] = await Promise.all([
+    const [detail, probes, needsYou] = await Promise.all([
       getStorageShare(params.instance, params.share),
       getStorageProbes().catch(() => []),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`share:${params.instance}/${params.share}`),
     ]);
     return {
       detail,
       remountAvailable: probes.some((p) => p.remount),
       instance: params.instance,
       share: params.share,
+      needsYou,
     };
   });
 }
@@ -45,7 +51,7 @@ const TABS = ["overview", "health", "dependencies", "changes"];
 
 export default function ShareLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { detail, remountAvailable, instance, share } = loaderData;
+  const { detail, remountAvailable, instance, share, needsYou = [] } = loaderData;
 
   if (!detail) {
     return (
@@ -64,6 +70,7 @@ export default function ShareLayout({ loaderData }: Route.ComponentProps) {
 
   const context: ShareLayoutData = { detail, remountAvailable };
   const s = detail.share;
+  const brief = shareBrief(detail);
   return (
     <div className="space-y-6">
       <EntityFrame
@@ -78,12 +85,11 @@ export default function ShareLayout({ loaderData }: Route.ComponentProps) {
           { label: s.name, to: shareAddress(s.instance, s.name) },
         ]}
         name={`${s.instance}/${s.name}`}
-        pills={
-          <>
-            <StatusBadge family="Capacity" state={s.capacity} />
-            <span className="mono text-sm text-muted-foreground">{s.instance}</span>
-          </>
-        }
+        pills={<StatusBadge family="Capacity" state={s.capacity} />}
+        sentence={brief.sentence}
+        facts={brief.facts}
+        details={brief.details}
+        needsYou={<NeedsYou items={needsYou} />}
       />
       <Outlet context={context} />
     </div>

@@ -168,7 +168,7 @@ The profile, in the IaC file next to the workspace it plans in:
    **Review pull request** link. Review and merge it on the forge: that is yours, never
    infra-plane's.
 5. **One apply, with the operator's go-ahead.** After the merge and the checkout is current,
-   the proposals read (scheduler job **vm-proposals.read**, add it on **Agents**) marks the proposal
+   the proposals read (scheduler job **vm-proposals.read**, add it on **Automation**) marks the proposal
    merged and the Inbox item offers **Plan apply**. Press it, read the saved plan, then approve and
    apply it. **A real apply creates a real VM; do it once, and only with the operator's explicit
    go-ahead.** An AI-guided setup stops before this step and asks.

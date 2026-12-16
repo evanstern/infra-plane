@@ -14,7 +14,7 @@ import { formatTime, listReports, type ReportList, reportPath, writeReport } fro
 import { countsText, periodText } from "~/lib/reports";
 
 /**
- * The Reports section of the Agents page (spec 054 D5): digests newest first with their period,
+ * The Reports section of the Automation page (spec 054 D5): digests newest first with their period,
  * the facts found per section and when each was written, and "Write now", which writes a digest
  * of the last seven days and opens it.
  */

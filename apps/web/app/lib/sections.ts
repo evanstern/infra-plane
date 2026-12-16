@@ -22,9 +22,9 @@ export const SECTIONS: readonly Section[] = [
   { id: "timeline", label: "Timeline", to: "/timeline", available: true },
   {
     id: "agents",
-    label: "Agents",
+    label: "Automation",
     to: "/agents",
-    description: "Agent runs, schedules and reports",
+    description: "Runs, schedules, runbooks and reports",
     available: true,
   }, // TASK-54
 ];

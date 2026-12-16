@@ -286,7 +286,7 @@ describe("run page of an investigation", () => {
   });
 });
 
-describe("Agents page", () => {
+describe("Automation page", () => {
   it("shows each run's kind", async () => {
     mountRoutes("/agents", fakeFetch([RUN, CHECK_RUN]));
     const table = await screen.findByRole("table", { name: "Runs" });
