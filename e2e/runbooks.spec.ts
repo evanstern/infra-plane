@@ -80,9 +80,11 @@ test.describe("runbooks walk", () => {
     await expect(step(page, 3)).toHaveAttribute("data-state", "succeeded", { timeout: 40_000 });
     await openStep(page, 3);
     await expect(step(page, 3).locator("[data-slot=exit-code]")).toContainText("0");
-    await step(page, 3)
-      .getByRole("button", { name: /Output/ })
-      .click();
+    // The output opens in the step by itself once the command has run.
+    await expect(step(page, 3).getByRole("button", { name: /Output/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await expect(step(page, 3).locator("[data-slot=output-stdout]")).toContainText("load average");
     await expect(page.locator("[data-slot=run-band]")).toContainText("Run finished");
 

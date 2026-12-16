@@ -5,4 +5,4 @@
 - [x] T003 Page wiring: auto-preview, propose → approve → apply, refresh, reads continue (SC1)
 - [x] T004 SC2 test: two plans, each with approval and apply audit entries
 - [x] T005 Docs: runbooks.md, help notes, ADR index; e2e walk (SC5)
-- [ ] T006 Checks green; screenshots (SC5, SC6)
+- [x] T006 Checks green; screenshots (SC5, SC6)
