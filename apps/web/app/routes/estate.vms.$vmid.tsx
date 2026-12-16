@@ -21,6 +21,7 @@ import { getRunbooks } from "~/lib/runbooks";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
+import { vmTabFlags } from "~/lib/vm-overview";
 import { getVmCapabilities } from "~/lib/vm-resources";
 import type { Route } from "./+types/estate.vms.$vmid";
 
@@ -55,8 +56,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       ),
       // A VM is a backup subject once the backups list names it; a failed read hides the tab.
       getBackups().then(
-        (b) => b.subjects.map((s) => s.subject.key),
-        () => [] as string[],
+        (b) => b.subjects.map((s) => ({ key: s.subject.key, flags: s.flags })),
+        () => [] as { key: string; flags: readonly string[] }[],
       ),
       // Without a runtime (none configured, or a failed read) the VM simply has no stacks.
       getRuntimeHosts().catch(() => []),
@@ -94,9 +95,17 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
           "changes",
           ...(logStore ? ["logs"] : []),
           ...(runbooks ? ["docs"] : []),
-          ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
+          ...(subjects.some((s) => s.key === `vm:${vm.vmid}`) ? ["backups"] : []),
         ]
       : [];
+    // The dots on the Health and Backups tabs (spec 160): the VM's own checks and backup flags, from
+    // the reads above; a flag shows only where `needsAttention` says so.
+    const tabFlags = vm
+      ? vmTabFlags({
+          checkStates: health?.checks.map((c) => c.state) ?? [],
+          backupFlags: subjects.find((s) => s.key === `vm:${vm.vmid}`)?.flags ?? [],
+        })
+      : {};
     const stacks: VmStackRow[] = vm
       ? hosts
           .filter((h) => h.vmid === vm.vmid)
@@ -121,6 +130,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canConsole: caps?.console === true,
       diskForecast,
       needsYou,
+      tabFlags,
     };
   });
 }
@@ -149,6 +159,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     canConsole,
     diskForecast,
     needsYou = [],
+    tabFlags,
   } = loaderData;
 
   if (!vm) {
@@ -181,6 +192,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
         stale={stale}
         confirmedAt={confirmedAt}
         tabs={tabs}
+        flags={tabFlags}
         stackCount={stacks.length}
         canBackUp={canBackUp}
         canConsole={canConsole}
