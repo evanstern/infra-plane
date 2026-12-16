@@ -10,14 +10,16 @@ import { backupFlagWords, backupProofWords } from "~/lib/backup-flags-words";
 
 /**
  * Where a row opens: the subject's own Backups tab when it has an entity page (a VM in the
- * inventory, a declared service), else the report's subject page. The key holds a colon, so the
- * fallback encodes it.
+ * inventory, a service the catalog has), else the report's subject page. "Declared" only says the
+ * backup subjects file names it, so a service links to its tab only when `serviceName` (the
+ * catalog service that answers to the subject) is given. The key holds a colon, so the fallback
+ * encodes it.
  */
-export function backupRowPath(subject: SubjectView): string {
+export function backupRowPath(subject: SubjectView, serviceName?: string | null): string {
   const vm = /^vm:(\d+)$/.exec(subject.key);
   if (vm && subject.origin === "inventory") return `/estate/vms/${vm[1]}/backups`;
-  if (subject.kind === "service" && subject.origin === "declared") {
-    return `/estate/services/${encodeURIComponent(subject.key.slice("service:".length))}/backups`;
+  if (subject.kind === "service" && serviceName) {
+    return `/estate/services/${encodeURIComponent(serviceName)}/backups`;
   }
   return `/estate/reports/backups/${encodeURIComponent(subject.key)}`;
 }
@@ -32,11 +34,14 @@ export function BackupReportRow({
   nowMs,
   readAt,
   showWhy,
+  serviceName = null,
 }: {
   row: SubjectStateView;
   nowMs: number;
   readAt: string | null;
   showWhy: boolean;
+  /** The catalog service that answers to this subject, when there is one. */
+  serviceName?: string | null;
 }) {
   const { subject, newest, proof, flags } = row;
   const why = showWhy ? backupFlagWords(row, nowMs) : "";
@@ -46,7 +51,7 @@ export function BackupReportRow({
   return (
     <li>
       <Link
-        to={backupRowPath(subject)}
+        to={backupRowPath(subject, serviceName)}
         data-slot="backup-row"
         data-subject={subject.key}
         data-flagged={flags.length > 0 ? "true" : undefined}

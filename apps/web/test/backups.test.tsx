@@ -35,11 +35,15 @@ class FakeEventSource {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Backups page", () => {
-  const renderPage = (data: unknown = backupState, entry = "/estate/reports/backups") => {
+  const renderPage = (
+    data: unknown = backupState,
+    entry = "/estate/reports/backups",
+    services: Record<string, string> = {},
+  ) => {
     vi.stubGlobal("EventSource", FakeEventSource);
     return render(
       <MemoryRouter initialEntries={[entry]}>
-        <BackupsPage loaderData={data} />
+        <BackupsPage loaderData={{ state: data, services }} />
       </MemoryRouter>,
     );
   };
@@ -103,20 +107,30 @@ describe("Backups page", () => {
     expect(subjectKeys().length).toBe(backupSubjects.length);
   });
 
-  it("links a declared service to its own Backups tab", () => {
-    const service = {
-      ...backupSubjects[0],
-      subject: {
-        ...(backupSubjects[0]?.subject as object),
-        key: "service:db",
-        kind: "service",
-        name: "db",
-        origin: "declared",
-      },
-    };
-    renderPage({ ...backupState, subjects: [service] });
+  const declaredService = () => ({
+    ...backupSubjects[0],
+    subject: {
+      ...(backupSubjects[0]?.subject as object),
+      key: "service:db",
+      kind: "service",
+      name: "db",
+      origin: "declared",
+    },
+  });
+
+  it("links a service the catalog has to its own Backups tab", () => {
+    renderPage({ ...backupState, subjects: [declaredService()] }, undefined, {
+      "service:db": "db",
+    });
     expect(document.querySelector('[data-subject="service:db"]')?.getAttribute("href")).toBe(
       "/estate/services/db/backups",
+    );
+  });
+
+  it("links a declared service the catalog lacks to the report's subject page", () => {
+    renderPage({ ...backupState, subjects: [declaredService()] });
+    expect(document.querySelector('[data-subject="service:db"]')?.getAttribute("href")).toBe(
+      "/estate/reports/backups/service%3Adb",
     );
   });
 
