@@ -1,9 +1,10 @@
 import type { ReconcileView } from "@infra-plane/contracts";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
+import { DisclosureLine } from "~/components/disclosure-line";
 import { useState } from "react";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError, setReconcile } from "~/lib/api";
 import { reconcileSourceSentence } from "~/lib/drift-checks";
+import { reconcileLine } from "~/lib/stack-overview";
 
 /**
  * The stack's Reconcile switch (spec 073, US4). On, a scheduled drift check that finds the stack
@@ -39,42 +40,44 @@ export function ReconcileSwitch({
     }
   }
 
+  const line = reconcileLine(view);
   return (
-    <Card data-slot="reconcile">
-      <CardHeader>
-        <CardTitle>
-          <h2>Reconcile</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            role="switch"
-            aria-checked={view.effective}
-            aria-label="Reconcile"
-            checked={view.effective}
-            disabled={busy}
-            onChange={(e) => void toggle(e.target.checked)}
-          />
-          Propose a deploy plan when a check finds this stack drifted
-        </label>
-        <p
-          data-slot="reconcile-source"
-          data-source={view.source}
-          className="text-sm text-muted-foreground"
-        >
-          {reconcileSourceSentence(view)}
+    <DisclosureLine
+      slot="reconcile"
+      summary={
+        <>
+          <span className="font-medium">{line.title}</span>
+          <span className="text-xs text-muted-foreground">{line.sub}</span>
+        </>
+      }
+    >
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={view.effective}
+          aria-label="Reconcile"
+          checked={view.effective}
+          disabled={busy}
+          onChange={(e) => void toggle(e.target.checked)}
+        />
+        Propose a deploy plan when a check finds this stack drifted
+      </label>
+      <p
+        data-slot="reconcile-source"
+        data-source={view.source}
+        className="text-sm text-muted-foreground"
+      >
+        {reconcileSourceSentence(view)}
+      </p>
+      <p className="text-sm text-muted-foreground">
+        The plan waits in the Inbox; nothing is applied until an operator approves it.
+      </p>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
         </p>
-        <p className="text-sm text-muted-foreground">
-          The plan waits in the Inbox; nothing is applied until an operator approves it.
-        </p>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+      ) : null}
+    </DisclosureLine>
   );
 }

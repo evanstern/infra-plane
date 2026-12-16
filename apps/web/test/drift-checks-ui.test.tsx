@@ -305,6 +305,17 @@ describe("Reconcile switch on the stack page", () => {
     expect(screen.queryByRole("switch", { name: "Reconcile" })).toBeNull();
   });
 
+  it("is one line that says whether it is on, and opens to the switch", async () => {
+    renderAt(BASE, withReconcile(view({ source: "config", effective: true })) as never);
+    const line = await screen.findByText(/^Reconcile is on/);
+    const details = line.closest("details");
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('input[role="switch"]')).toBeTruthy();
+    cleanup();
+    renderAt(BASE, withReconcile(view()) as never);
+    expect(await screen.findByText("Reconcile is off")).toBeTruthy();
+  });
+
   it("says where the effective value comes from", async () => {
     renderAt(BASE, withReconcile(view({ source: "config", effective: true })) as never);
     const sw = (await screen.findByRole("switch", { name: "Reconcile" })) as HTMLInputElement;

@@ -81,9 +81,18 @@ describe("Stack overview", () => {
     expect(document.querySelectorAll('[data-slot="container"]')).toHaveLength(2);
   });
 
-  it("lists volumes and networks as rows, naming the workloads that use them", async () => {
+  it("folds volumes and networks into one line that opens to the two lists", async () => {
     renderAt(BASE);
-    const volumes = await screen.findByRole("table", { name: "Volumes" });
+    const user = userEvent.setup();
+    const line = await screen.findByText("1 volume, 1 network");
+    const details = line.closest("details");
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector("summary")?.textContent).toContain("all in use");
+    const summary = details?.querySelector("summary");
+    if (!summary) throw new Error("no summary");
+    await user.click(summary);
+    expect(details?.open).toBe(true);
+    const volumes = screen.getByRole("table", { name: "Volumes" });
     expect(within(volumes).getByText("shop-data")).toBeTruthy();
     expect(within(volumes).getByText(/demo-shop-db/)).toBeTruthy();
     expect(within(volumes).getByText("/var/lib/data")).toBeTruthy();
@@ -92,12 +101,27 @@ describe("Stack overview", () => {
     expect(within(networks).getByText(/demo-shop-web/)).toBeTruthy();
   });
 
-  it("omits the volumes and networks sections when the host does not declare them", async () => {
+  it("says what nothing uses, from the data", async () => {
+    renderAt(
+      BASE,
+      layoutData({
+        detail: detail({
+          volumes: [{ host: "docker-example-01", name: "spare", driver: "local", mounts: [] }],
+          networks: [],
+        }),
+      }),
+    );
+    const line = await screen.findByText("1 volume, no networks");
+    expect(line.closest("summary")?.textContent).toContain("1 not in use");
+    expect(screen.getByText("no container mounts it")).toBeTruthy();
+  });
+
+  it("omits the storage line when the host does not declare volumes or networks", async () => {
     renderAt(BASE, layoutData({ detail: detail({ volumes: undefined, networks: undefined }) }));
     await screen.findByRole("list", { name: "Containers" });
+    expect(document.querySelector('[data-slot="storage-line"]')).toBeNull();
     expect(screen.queryByRole("table", { name: "Volumes" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Networks" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Volumes" })).toBeNull();
   });
 
   it("shows an unreachable notice with the time of the last read, and no actions", async () => {
