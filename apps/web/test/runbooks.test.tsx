@@ -1000,7 +1000,13 @@ describe("planMatchesPreview", () => {
     effect: "change" as const,
     records: [],
     reasonRequired: false,
-    command: { host: "vm:9004", account: "ip-runbook", timeoutSec: 30, text: "uptime" },
+    command: {
+      host: "vm:9004",
+      account: "ip-runbook",
+      timeoutSec: 30,
+      text: "uptime",
+      commandSha256: null,
+    },
   };
   const step = cmdStep(0, "uptime");
   const plan = (over: Record<string, unknown> = {}) =>
