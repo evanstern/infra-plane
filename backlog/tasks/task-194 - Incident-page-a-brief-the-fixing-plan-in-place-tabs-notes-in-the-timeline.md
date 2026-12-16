@@ -1,9 +1,11 @@
 ---
 id: TASK-194
 title: 'Incident page: a brief, the fixing plan in place, tabs, notes in the timeline'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T06:26:31Z'
+updated_date: '2026-12-16T19:20:19Z'
 labels:
   - declutter
 dependencies:
@@ -23,3 +25,9 @@ The incident page opens with a brief: the title and state, one sentence on where
 - [ ] #2 A note appears as a timeline entry in order, and the Notes section is gone
 - [ ] #3 A linked plan that waits shows as its block; a non-destructive plan can be approved there
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 165 (specs/165-incident-page). Lane D. Build waits for TASK-177 (phase 2 plan block) to merge; then one sonnet-implementer dispatch. Phases: helpers; page (brief, tabs, notes in What happened, plan block); e2e, docs, screens.
+<!-- SECTION:PLAN:END -->
