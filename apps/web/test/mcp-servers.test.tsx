@@ -17,6 +17,7 @@ import {
   parseHeaderRows,
   parseKeyUpstreams,
 } from "../app/lib/mcp-upstreams";
+import { renderSection } from "./settings-harness";
 
 const getMcpUpstreams = vi.fn();
 const putMcpUpstream = vi.fn();
@@ -147,8 +148,7 @@ const checked: McpUpstreamCheckResult = {
 
 async function show(l: McpUpstreamList) {
   getMcpUpstreams.mockResolvedValue(l);
-  render(<McpServersSection csrf="tok-1" />);
-  await screen.findByRole("heading", { name: "MCP servers" });
+  await renderSection("mcp-servers", <McpServersSection csrf="tok-1" />);
 }
 const rowOf = (name: string) => screen.getByTestId(`mcp-row-${name}`);
 

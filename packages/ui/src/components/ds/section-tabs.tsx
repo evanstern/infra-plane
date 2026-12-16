@@ -1,37 +1,22 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 
-/** One tab: its id (also its URL hash), its label, an optional count and what it holds. */
 export interface SectionTab {
   id: string;
-  label: string;
-  /** A count shown beside the label, for example the number of steps. */
+  label: ReactNode;
+  /** Shown only when something in the tab needs the operator; omit (or 0) for no count. */
   count?: number;
+  /** The tab's panel. */
   content: ReactNode;
 }
 
-export interface SectionTabsProps {
-  tabs: readonly SectionTab[];
-  /** The label of the tab bar for assistive technology. */
-  label: string;
-  /** The selected tab when the caller controls it. */
-  value?: string;
-  /** The tab selected at first when uncontrolled; the first tab otherwise. */
-  defaultValue?: string;
-  onValueChange?: (id: string) => void;
-  /**
-   * Keeps the selected tab in the URL hash (`#checks`), so a link opens one. A hash that names no
-   * tab present on the page is ignored.
-   */
-  hashSync?: boolean;
-  className?: string;
-}
-
 /**
- * The sections of a page as a tab bar (TASK-158, round 2): an ARIA tablist with arrow-key,
- * Home and End movement, one panel shown at a time. A tab with nothing behind it is left out by
- * the caller. Rows that open in place are a different kind of thing; this is for sections of a
- * different purpose.
+ * Sections of one page as a WAI-ARIA tablist: one panel shows at a time. Left/Right/Home/End move
+ * and select; only the selected tab is in the tab order. A count is a small mono number with an
+ * accessible phrase ("3 need you"). Every panel stays mounted and the unselected ones are hidden,
+ * so a section keeps its state while another tab is open. Controlled via `value`, or uncontrolled
+ * via `defaultValue` (first tab by default). With `hashSync`, the tab matching `location.hash`
+ * (`#<id>`) is selected on mount and on `hashchange`, and choosing a tab replaces the hash.
  */
 export function SectionTabs({
   tabs,
@@ -41,72 +26,70 @@ export function SectionTabs({
   onValueChange,
   hashSync = false,
   className,
-}: SectionTabsProps) {
-  const base = useId();
-  const [inner, setInner] = useState(defaultValue);
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const wanted = value ?? inner;
-  const selected = tabs.find((t) => t.id === wanted) ?? tabs[0];
-  const ids = tabs.map((t) => t.id).join("|");
-  // Hold the latest callback so the listeners below never go stale.
-  const onChange = useRef(onValueChange);
-  onChange.current = onValueChange;
+}: {
+  tabs: readonly SectionTab[];
+  /** The aria-label of the tablist. */
+  label: string;
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (id: string) => void;
+  hashSync?: boolean;
+  className?: string;
+}) {
+  const [inner, setInner] = useState(defaultValue ?? tabs[0]?.id ?? "");
+  const current = value ?? inner;
 
+  function select(id: string) {
+    if (value === undefined) setInner(id);
+    onValueChange?.(id);
+    if (hashSync && typeof window !== "undefined" && window.location.hash !== `#${id}`) {
+      const url = `${window.location.pathname}${window.location.search}#${id}`;
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-reads the hash only when hashSync flips or the tab set changes
   useEffect(() => {
     if (!hashSync) return;
-    const fromHash = () => {
+    const sync = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
-      if (id !== "" && ids.split("|").includes(id)) {
-        setInner(id);
-        onChange.current?.(id);
-      }
+      if (!tabs.some((t) => t.id === id)) return;
+      if (value === undefined) setInner(id);
+      onValueChange?.(id);
     };
-    fromHash();
-    window.addEventListener("hashchange", fromHash);
-    window.addEventListener("popstate", fromHash);
-    return () => {
-      window.removeEventListener("hashchange", fromHash);
-      window.removeEventListener("popstate", fromHash);
-    };
-  }, [hashSync, ids]);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [hashSync, tabs.map((t) => t.id).join("|")]);
 
-  if (!selected) return null;
+  const base = useId();
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tabId = (id: string) => `${base}-tab-${id}`;
+  const panelId = (id: string) => `${base}-panel-${id}`;
 
-  const select = (id: string) => {
-    setInner(id);
-    onValueChange?.(id);
-    // replaceState keeps the history clean (a tab is not a page) and does not scroll.
-    if (hashSync) window.history.replaceState(window.history.state, "", `#${id}`);
-  };
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const i = tabs.findIndex((t) => t.id === selected.id);
-    const next =
-      e.key === "ArrowRight"
-        ? (i + 1) % tabs.length
-        : e.key === "ArrowLeft"
-          ? (i - 1 + tabs.length) % tabs.length
-          : e.key === "Home"
-            ? 0
-            : e.key === "End"
-              ? tabs.length - 1
-              : -1;
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next = -1;
+    if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
     const target = tabs[next];
     if (!target) return;
-    e.preventDefault();
     select(target.id);
     refs.current[target.id]?.focus();
-  };
+  }
 
   return (
-    <div data-slot="section-tabs" className={cn("flex flex-col gap-4", className)}>
+    <div data-slot="section-tabs" className={className}>
       <div
         role="tablist"
         aria-label={label}
-        onKeyDown={onKeyDown}
-        className="flex gap-1 overflow-x-auto border-b border-border"
+        className="mb-4 flex gap-0.5 overflow-x-auto border-b border-[var(--border-strong)]"
       >
-        {tabs.map((t) => {
-          const on = t.id === selected.id;
+        {tabs.map((t, i) => {
+          const selected = t.id === current;
           return (
             <button
               key={t.id}
@@ -115,33 +98,48 @@ export function SectionTabs({
               }}
               type="button"
               role="tab"
-              id={`${base}-tab-${t.id}`}
-              aria-selected={on}
-              aria-controls={`${base}-panel-${t.id}`}
-              tabIndex={on ? 0 : -1}
+              id={tabId(t.id)}
+              aria-selected={selected}
+              aria-controls={panelId(t.id)}
+              tabIndex={selected ? 0 : -1}
               onClick={() => select(t.id)}
+              onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
-                "-mb-px inline-flex min-h-9 items-center gap-1.5 border-b-2 px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                on ? "border-fg text-fg" : "border-transparent text-fg-muted hover:text-fg",
+                "-mb-px inline-flex h-9 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap border-0 border-b-2 bg-transparent px-3 text-[13px] font-medium text-[var(--fg-muted)] hover:text-[var(--fg)] focus-visible:outline-offset-[-2px]",
+                selected
+                  ? "border-b-[var(--ring)] font-semibold text-[var(--fg)]"
+                  : "border-b-transparent",
               )}
             >
               {t.label}
-              {t.count !== undefined ? (
-                <span className="mono text-xs text-fg-muted tabular-nums">{t.count}</span>
+              {t.count ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    data-slot="section-tab-count"
+                    className="font-mono text-xs tabular-nums text-[var(--fg-muted)]"
+                  >
+                    {t.count}
+                  </span>
+                  <span className="sr-only">{`${t.count} need you`}</span>
+                </>
               ) : null}
             </button>
           );
         })}
       </div>
-      <div
-        role="tabpanel"
-        id={`${base}-panel-${selected.id}`}
-        aria-labelledby={`${base}-tab-${selected.id}`}
-        data-tab={selected.id}
-        className="flex flex-col gap-5"
-      >
-        {selected.content}
-      </div>
+      {tabs.map((t) => (
+        <div
+          key={t.id}
+          role="tabpanel"
+          id={panelId(t.id)}
+          aria-labelledby={tabId(t.id)}
+          hidden={t.id !== current}
+          data-slot="section-tab-panel"
+        >
+          {t.content}
+        </div>
+      ))}
     </div>
   );
 }

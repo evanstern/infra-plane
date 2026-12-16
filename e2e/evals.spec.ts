@@ -17,7 +17,7 @@ test.describe("answer quality", () => {
   test("runs the demo set from Settings and shows its metrics and cases", async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=answer-quality");
 
     await expect(page.getByRole("heading", { name: "Answer quality", level: 2 })).toBeVisible();
 

@@ -13,6 +13,7 @@ import { ApiError, SIGNED_OUT } from "../app/lib/api";
 import { REPORTS } from "../app/lib/command-sources";
 import ExpiryReportPage from "../app/routes/estate.reports.expiry";
 import { expiryReport, expiryWindows, item, tunnel } from "./expiry-fixtures";
+import { renderSection } from "./settings-harness";
 
 const getExpiryReport = vi.fn();
 const getExpiryWindows = vi.fn();
@@ -249,8 +250,7 @@ describe("Settings → Expiry windows", () => {
 
   async function show(view = withFile) {
     getExpiryWindows.mockResolvedValue(view);
-    render(<ExpiryWindowsSection csrf="tok-1" />);
-    await screen.findByRole("heading", { name: "Expiry windows" });
+    await renderSection("expiry-windows", <ExpiryWindowsSection csrf="tok-1" />);
   }
 
   it("shows the file value as the baseline beside each override field", async () => {
@@ -307,11 +307,11 @@ describe("Settings → Expiry windows", () => {
     expect((screen.getByLabelText("Domain notice days") as HTMLInputElement).value).toBe("60");
   });
 
-  it("is absent when no source is configured", async () => {
+  it("says it is not set up, and shows no form, when no source is configured", async () => {
     getExpiryWindows.mockResolvedValue(expiryWindows({ configured: false }));
-    render(<ExpiryWindowsSection csrf="tok-1" />);
-    await waitFor(() => expect(getExpiryWindows).toHaveBeenCalled());
-    expect(screen.queryByRole("heading", { name: "Expiry windows" })).toBeNull();
+    await renderSection("expiry-windows", <ExpiryWindowsSection csrf="tok-1" />);
+    expect(screen.getByText("Not set up.")).toBeTruthy();
+    expect(screen.queryByRole("form", { name: "Expiry windows" })).toBeNull();
   });
 });
 

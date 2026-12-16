@@ -253,10 +253,10 @@ describe("run helpers", () => {
 });
 
 describe("Automation page", () => {
-  it("lists runs with the Run pill, the agent, what was asked and the tool call count", async () => {
+  it("lists runs as one line each: the Run pill, what was asked, one fact, the agent and when", async () => {
     mount("/agents", fakeApi());
-    const table = await screen.findByRole("table", { name: "Runs" });
-    const row = within(table).getAllByRole("row")[1] as HTMLElement;
+    const list = await screen.findByRole("list", { name: "Runs" });
+    const row = within(list).getAllByRole("listitem")[0] as HTMLElement;
     expect(row.querySelector("[data-slot=status-badge]")?.textContent).toBe("input required");
     expect(row.querySelector("[data-slot=actor-tag]")?.textContent).toContain("demo-agent");
     expect(
@@ -264,16 +264,20 @@ describe("Automation page", () => {
         .getByRole("link", { name: /Check VM vm-example-01/ })
         .getAttribute("href"),
     ).toBe("/agents/runs/run-1");
-    expect(within(row).getByText("1 tool call")).toBeTruthy();
+    expect(within(row).getByText("Check · waits for your approval")).toBeTruthy();
   });
 
-  it("puts Runs before Schedules and keeps Runs when the schedules API fails", async () => {
+  it("gives a run that does not wait its kind and tool call count as its one fact", async () => {
+    mount("/agents", fakeApi({ runs: [{ ...RUN, state: "completed", waitingOnPlanId: null }] }));
+    const list = await screen.findByRole("list", { name: "Runs" });
+    expect(within(list).getByText("Check · 1 tool call")).toBeTruthy();
+  });
+
+  it("keeps Runs when the schedules API fails, and says so in the Schedules tab", async () => {
     mount("/agents", fakeApi());
-    const runs = await screen.findByRole("heading", { level: 2, name: "Runs" });
-    const schedules = screen.getByRole("heading", { level: 2, name: "Schedules" });
-    expect(runs.compareDocumentPosition(schedules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const list = await screen.findByRole("list", { name: "Runs" });
+    expect(within(list).getByRole("link", { name: /Check VM vm-example-01/ })).toBeTruthy();
     expect(screen.getByText(/Schedules could not be loaded/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Check VM vm-example-01/ })).toBeTruthy();
   });
 
   it("says there are no runs and points to the VM page, or to Settings without a runtime", async () => {

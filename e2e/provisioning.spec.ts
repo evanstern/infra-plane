@@ -102,7 +102,7 @@ test.describe
       const merged = await page.request.post(`${CONTROL}/pulls/${prNumber}/merge`);
       expect(merged.ok()).toBe(true);
 
-      await signIn(page, "/agents");
+      await signIn(page, "/agents#schedules");
       await page.getByRole("button", { name: "New schedule" }).click();
       const form = page.getByRole("form", { name: "New schedule" });
       await form.getByLabel("Title").fill(TITLE);

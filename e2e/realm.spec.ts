@@ -13,7 +13,7 @@ async function signIn(page: Page): Promise<void> {
 test.describe("realm view", () => {
   test("Settings > Realm lists sources and secrets by name, never a value", async ({ page }) => {
     await signIn(page);
-    await page.goto("/settings");
+    await page.goto("/settings?open=realm");
     const section = page.locator("#realm");
     await expect(section.getByRole("heading", { name: "Realm" })).toBeVisible();
     await expect(section.getByText(/No manifest/)).toBeVisible();

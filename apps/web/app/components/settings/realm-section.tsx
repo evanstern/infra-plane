@@ -3,7 +3,6 @@
 // editing stays in the manifest and the app overlays. A secret shows its name and set or missing, never a value.
 import type { RealmView } from "@infra-plane/contracts";
 import { Badge } from "@infra-plane/ui/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import {
   Table,
   TableBody,
@@ -14,6 +13,8 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useEffect, useState } from "react";
 import { getRealm } from "~/lib/api";
+import { COULD_NOT_BE_READ, realmState } from "~/lib/settings-states";
+import { useReportSettingsSection } from "./settings-shell";
 
 const SOURCE_LABEL = {
   realm: "Manifest",
@@ -121,22 +122,16 @@ export function RealmSection() {
       live = false;
     };
   }, []);
+  useReportSettingsSection(view ? realmState(view) : failed ? COULD_NOT_BE_READ : null);
   return (
-    <Card id="realm">
-      <CardHeader>
-        <CardTitle>
-          <h2>Realm</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {view !== null ? (
-          <RealmPanel view={view} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {failed ? "The configuration view could not be loaded." : "Loading..."}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <div>
+      {view !== null ? (
+        <RealmPanel view={view} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {failed ? "The configuration view could not be loaded." : "Loading..."}
+        </p>
+      )}
+    </div>
   );
 }

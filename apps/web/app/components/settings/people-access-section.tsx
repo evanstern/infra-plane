@@ -12,7 +12,6 @@ import {
   type CheckAccessResult,
 } from "@infra-plane/contracts";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import {
@@ -31,6 +30,8 @@ import {
   getAuthz,
   updateAuthzBinding,
 } from "~/lib/api";
+import { COULD_NOT_BE_READ, peopleState } from "~/lib/settings-states";
+import { useReportSettingsSection } from "./settings-shell";
 
 type Kind = AuthzBindingInput["principal"]["kind"];
 
@@ -408,24 +409,18 @@ export function PeopleAccessSection({ csrf }: { csrf: string | null }) {
   useEffect(() => {
     void load();
   }, [load]);
+  useReportSettingsSection(overview ? peopleState(overview) : error ? COULD_NOT_BE_READ : null);
   return (
-    <Card data-slot="people-access">
-      <CardHeader>
-        <CardTitle>
-          <h2>People and access</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : overview === null ? (
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        ) : (
-          <PeopleAccessCard overview={overview} csrf={csrf} onChanged={() => void load()} />
-        )}
-      </CardContent>
-    </Card>
+    <div data-slot="people-access">
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : overview === null ? (
+        <p className="text-sm text-muted-foreground">Loading...</p>
+      ) : (
+        <PeopleAccessCard overview={overview} csrf={csrf} onChanged={() => void load()} />
+      )}
+    </div>
   );
 }

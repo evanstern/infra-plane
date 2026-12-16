@@ -76,8 +76,8 @@ test.describe("investigator", () => {
 
     // The Automation page lists it with its kind.
     await page.goto("/agents");
-    const row = page.getByRole("table", { name: "Runs" }).getByRole("row").nth(1);
-    await expect(row.locator("[data-slot=run-kind]")).toHaveText("Investigation");
+    const row = page.getByRole("list", { name: "Runs" }).getByRole("listitem").first();
+    await expect(row.locator("[data-slot=run-fact]")).toContainText("Investigation");
 
     // Approve the plan, and the run completes, as in the 052 walk.
     await page.goto(`/agents/runs/${encodeURIComponent(runId)}`);
@@ -96,13 +96,13 @@ test.describe("investigator", () => {
     page,
   }) => {
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=agent-runtimes");
     const table = page.getByRole("table", { name: "Agent runtimes" });
     await expect(table.getByRole("row", { name: /demo-agent/ })).toContainText("General");
     await expect(table.getByRole("row", { name: /demo-investigator/ })).toContainText(
       "Investigator",
     );
-    const role = page.getByLabel("Role", { exact: true });
+    const role = page.locator("#agent-runtimes").getByLabel("Role", { exact: true });
     await expect(role.locator("option")).toHaveText(["General", "Investigator"]);
   });
 });

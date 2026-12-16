@@ -15,7 +15,7 @@ on the forge, not in the Inbox. Spec 117, ADR-0073.
    requests are not configured"). Entries are `owner/name`; a malformed or repeated one refuses
    start-up.
 3. Optionally set `IP_AGENT_PR_DAILY_MAX` (default `10`, `0` is no cap).
-4. To narrow one key, fill **Pull request repositories** on the Agent keys page, or send
+4. To narrow one key, fill **Pull request repositories** in the Agent keys section of Settings, or send
    `{"name": "...", "prRepos": ["example/infra"]}` to `POST /api/agent-keys`. Each entry must be in
    `IP_AGENT_PR_REPOS`; a key with an entry outside the list is refused when saved. No `prRepos` means
    the whole deployment list. Operators are held to the deployment list only.

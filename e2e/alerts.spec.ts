@@ -116,7 +116,7 @@ test.describe("alerts and detectors walk", () => {
   test("quickstart 6: Settings lists the notifier, route, sender and detectors; a test push is recorded", async ({
     page,
   }) => {
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=notifications");
     const section = page.getByTestId("notifications");
     await expect(section.getByRole("heading", { name: "Notifications", level: 2 })).toBeVisible();
     await expect(

@@ -4,6 +4,7 @@ import type { RealmView } from "@infra-plane/contracts";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RealmSection } from "../app/components/settings/realm-section";
+import { renderSection } from "./settings-harness";
 
 const getRealm = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
@@ -54,8 +55,7 @@ const view: RealmView = {
 describe("Settings > Realm", () => {
   it("shows sources, the manifest path, and secrets by name with set or missing", async () => {
     getRealm.mockResolvedValue(view);
-    render(<RealmSection />);
-    await screen.findByRole("heading", { name: "Realm", level: 2 });
+    await renderSection("realm", <RealmSection />);
     await screen.findByText("/config/realm.yaml");
     const sections = within(await screen.findByRole("table", { name: "Configuration sections" }));
     const storage = sections.getByText("storage").closest("tr");

@@ -17,6 +17,11 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
 }
 
 const step = (page: Page, n: number) => page.locator("[data-slot=runbook-step]").nth(n);
+// A step is one line; this opens it in place (a step the run waits on is open already).
+const openStep = async (page: Page, n: number) => {
+  const toggle = step(page, n).getByRole("button").first();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+};
 
 test.describe("runbooks walk", () => {
   test("run the demo runbook from a VM's Docs tab to a finished run", async ({ page }) => {
@@ -38,21 +43,27 @@ test.describe("runbooks walk", () => {
     await form.getByLabel("snapshot").fill(SNAPSHOT);
     await form.getByRole("button", { name: "Start run" }).click();
 
-    // The run page: four runnable steps and the one that cannot run.
+    // The run page: four runnable steps and the one that cannot run, one line each.
     await expect(page).toHaveURL(/\/agents\/runbooks\/.+\?run=/);
     await expect(page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
     await expect(page.locator("[data-slot=runbook-step]")).toHaveCount(5);
+    await openStep(page, 4);
     await expect(step(page, 4)).toContainText("This step cannot run");
+    await openStep(page, 3);
     await expect(step(page, 3).locator("[data-slot=command-text]")).toContainText("uptime");
 
-    // Consecutive reads run on and stop before the write.
-    await page.getByRole("button", { name: "Run to next write" }).click();
+    // The reads ran on their own and the run stopped before the write; there is no button to run
+    // a step or to run to the next write.
+    await expect(page.locator("[data-slot=run-band]")).toContainText(
+      "Step 3 of 5 is waiting for you",
+    );
     await expect(step(page, 0)).toHaveAttribute("data-state", "succeeded");
     await expect(step(page, 1)).toHaveAttribute("data-state", "succeeded");
     await expect(step(page, 2)).toHaveAttribute("data-state", "pending");
+    await expect(page.getByRole("button", { name: /^Run step|Run to next write/ })).toHaveCount(0);
 
     // The write previews first; confirming proposes the plan and the step waits for it.
-    await step(page, 2).getByRole("button", { name: "Run step" }).click();
+    await step(page, 2).getByRole("button", { name: "Review this step" }).click();
     await expect(step(page, 2).locator("[data-slot=step-preview]")).toContainText(
       "snapshot.create",
     );
@@ -74,7 +85,7 @@ test.describe("runbooks walk", () => {
     await expect(step(page, 2)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
 
     // The host command previews its host, account and exact text; confirming proposes a plan.
-    await step(page, 3).getByRole("button", { name: "Run step" }).click();
+    await step(page, 3).getByRole("button", { name: "Review this step" }).click();
     const preview = step(page, 3).locator("[data-slot=command-preview]");
     await expect(preview).toContainText("uptime");
     await expect(preview).toContainText("vm:9004");
@@ -90,9 +101,13 @@ test.describe("runbooks walk", () => {
     // The run shows the exit code and the output, and is finished.
     await page.goto(runUrl);
     await expect(step(page, 3)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
+    await openStep(page, 3);
     await expect(step(page, 3).locator("[data-slot=exit-code]")).toContainText("0");
+    await step(page, 3)
+      .getByRole("button", { name: /Output/ })
+      .click();
     await expect(step(page, 3).locator("[data-slot=output-stdout]")).toContainText("load average");
-    await expect(page.locator("[data-slot=run-banner]")).toContainText("Run finished");
+    await expect(page.locator("[data-slot=run-band]")).toContainText("Run finished");
 
     // The Timeline shows the run as one item.
     await page.goto("/timeline?kind=runbook.run");
@@ -101,8 +116,8 @@ test.describe("runbooks walk", () => {
     ).toBeVisible();
 
     // The Automation page lists the runbook with its last run.
-    await page.goto("/agents");
-    const table = page.getByRole("table", { name: "Runbooks" });
-    await expect(table.getByRole("row", { name: new RegExp(TITLE) })).not.toContainText("never");
+    await page.goto("/agents#runbooks");
+    const rows = page.getByRole("list", { name: "Runbooks" });
+    await expect(rows.getByRole("listitem").filter({ hasText: TITLE })).not.toContainText("never");
   });
 });
