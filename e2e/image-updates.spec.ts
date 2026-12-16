@@ -151,14 +151,16 @@ test.describe
       await expect(page.getByRole("article")).toHaveCount(1);
       await page.getByLabel("Update type").selectOption("");
 
-      // The stack page lists a known update in "Needs you" and links here (spec 161).
+      // The stack page lists a known update in "Needs you" (spec 161). The update has its Inbox
+      // item (quickstart 1), so the head lists it through that item once, linking to the Inbox
+      // where it is acted on, not a second "Image update: " line to /updates.
       await page.goto(`/estate/stacks/${encodeURIComponent("docker-example-01/shop")}`);
       const needs = page.getByRole("region", { name: "Needs you" });
       await expect(needs).toContainText("registry.example.internal/shop/worker");
+      await expect(needs.getByRole("link", { name: /^Image update: / })).toHaveCount(0);
       await needs
-        .getByRole("link", { name: /^Image update: / })
-        .first()
+        .getByRole("link", { name: /^registry\.example\.internal\/shop\/worker 4\.2\.0/ })
         .click();
-      await expect(page).toHaveURL(/\/updates\?update=/);
+      await expect(page).toHaveURL((url) => url.pathname === itemHref(PATCH_ID));
     });
   });
