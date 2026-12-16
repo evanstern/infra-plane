@@ -115,7 +115,7 @@ describe("EntityFrame brief (spec 142)", () => {
           sentence="Running on node-example-01 for 12 days."
           facts={[
             { label: "CPU", value: "12%", note: "of 4 cores", bar: { value: 12, max: 100 } },
-            { label: "Memory", value: "97%", bar: { value: 97, max: 100, warn: true } },
+            { label: "Memory", value: "97%", bar: { value: 97, max: 100, high: true } },
             { label: "Disk", value: "38 of 64 GB", bar: { value: 38, max: 64 } },
             { label: "Fourth", value: "ignored" },
           ]}

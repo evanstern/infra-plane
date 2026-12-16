@@ -37,7 +37,7 @@ const pct = (value: number, max: number): number =>
   max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
 
 /** A bar fills amber from this share of its maximum. */
-const WARN_AT = 90;
+const HIGH_AT = 90;
 
 /**
  * The VM's brief. `stackCount` is the stacks that run on it. `diskUsedBytes` is the adapter's
@@ -70,7 +70,7 @@ export function vmBrief(
           label: "CPU",
           value: `${cpuPct}%`,
           note: `of ${cores}`,
-          bar: { value: cpuPct, max: 100, warn: cpuPct >= WARN_AT },
+          bar: { value: cpuPct, max: 100, high: cpuPct >= HIGH_AT },
         }
       : { label: "CPU", value: cores },
     running
@@ -78,7 +78,7 @@ export function vmBrief(
           label: "Memory",
           value: `${memPct}%`,
           note: `of ${formatBytes(vm.memory.max)}`,
-          bar: { value: memPct, max: 100, warn: memPct >= WARN_AT },
+          bar: { value: memPct, max: 100, high: memPct >= HIGH_AT },
         }
       : { label: "Memory", value: formatBytes(vm.memory.max) },
     diskUsed !== null && vm.disk.max > 0
@@ -88,7 +88,7 @@ export function vmBrief(
           bar: {
             value: diskUsed,
             max: vm.disk.max,
-            warn: pct(diskUsed, vm.disk.max) >= WARN_AT,
+            high: pct(diskUsed, vm.disk.max) >= HIGH_AT,
           },
         }
       : { label: "Disk", value: formatBytes(vm.disk.max) },
@@ -148,7 +148,7 @@ export function stackBrief(
       {
         label: "Running",
         value: `${running} of ${total}`,
-        bar: { value: running, max: total, warn: total > 0 && running < total },
+        bar: { value: running, max: total, high: total > 0 && running < total },
       },
       { label: "Host", value: host.name },
       { label: "Unhealthy", value: unhealthy === 0 ? "none" : String(unhealthy) },
@@ -210,7 +210,7 @@ export function shareBrief(detail: Pick<ShareDetail, "share" | "forecast">): Bri
         ? {
             label: "Used",
             value: `${formatBytes(used)} of ${formatBytes(total)}`,
-            bar: { value: used, max: total, warn: pct(used, total) >= WARN_AT },
+            bar: { value: used, max: total, high: pct(used, total) >= HIGH_AT },
           }
         : { label: "Used", value: used === null ? "not reported" : formatBytes(used) },
       { label: "Volume", value: s.volume?.name ?? "none" },

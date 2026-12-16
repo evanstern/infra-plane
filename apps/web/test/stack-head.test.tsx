@@ -99,7 +99,8 @@ describe("the stack head", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/plans/plan-1"));
     const call = vi.mocked(fetch).mock.calls[0];
     expect(call?.[0]).toBe("/api/plans");
-    expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({
+    const init = call?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({
       action: "workload.restart",
       workloadId: "web",
     });

@@ -46,16 +46,16 @@ describe("vmBrief", () => {
     expect(vmBrief(vm, { stackCount: 0 }).sentence).toBe("Running on node-example-01 for 12 days.");
   });
 
-  it("has CPU, memory and disk, with a bar each where the VM runs; memory warns from 90%", () => {
+  it("has CPU, memory and disk, with a bar each where the VM runs; memory is marked high from 90%", () => {
     const { facts } = vmBrief(
       { ...vm, memory: { used: 3.9 * GiB, max: 4 * GiB } },
       { stackCount: 0, diskForecast: forecast(38 * GiB) },
     );
     expect(facts.map((f) => f.label)).toEqual(["CPU", "Memory", "Disk"]);
     expect(facts[0]).toMatchObject({ value: "12%", note: "of 4 cores" });
-    expect(facts[1]?.bar?.warn).toBe(true);
+    expect(facts[1]?.bar?.high).toBe(true);
     expect(facts[2]).toMatchObject({ value: "38.0 GiB of 64.0 GiB" });
-    expect(facts[2]?.bar?.warn).toBe(false);
+    expect(facts[2]?.bar?.high).toBe(false);
   });
 
   it("shows the disk's size alone, with no bar, when no use is known", () => {
@@ -106,7 +106,7 @@ describe("the other kinds", () => {
       "Runs on docker-example-01 (VM vm-example-01). 2 of 3 containers running.",
     );
     expect(b.facts.map((f) => f.label)).toEqual(["Running", "Host", "Unhealthy"]);
-    expect(b.facts[0]?.bar).toEqual({ value: 2, max: 3, warn: true });
+    expect(b.facts[0]?.bar).toEqual({ value: 2, max: 3, high: true });
     expect(
       stackBrief({ ...host, reachable: false }, { name: "photos", workloads: [] }, null).sentence,
     ).toContain("not answering");

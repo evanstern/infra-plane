@@ -45,7 +45,7 @@ export interface HeadFact {
   value: string;
   /** A quieter phrase after the value, for example "of 4 cores". */
   note?: string;
-  bar?: { value: number; max: number; warn?: boolean };
+  bar?: { value: number; max: number; high?: boolean };
 }
 
 /** An identifier or rarely needed fact, one click away behind the head's "Details". */
@@ -67,7 +67,7 @@ function FactBar({ bar }: { bar: NonNullable<HeadFact["bar"]> }) {
       className="mr-2.5 inline-block h-1.5 w-[72px] overflow-hidden rounded-sm bg-border align-middle"
     >
       <span
-        className={cn("block h-full", bar.warn ? "bg-fg-warn" : "bg-fg-muted")}
+        className={cn("block h-full", bar.high ? "bg-foreground" : "bg-fg-muted")}
         style={{ width: `${barPercent(bar)}%` }}
       />
     </span>
@@ -239,7 +239,7 @@ export function EntityFrame({
                 <dt className="text-xs text-muted-foreground">{fact.label}</dt>
                 <dd>
                   {fact.bar ? <FactBar bar={fact.bar} /> : null}
-                  <span className={cn(fact.bar?.warn && "font-semibold")}>{fact.value}</span>
+                  <span className={cn(fact.bar?.high && "font-semibold")}>{fact.value}</span>
                   {fact.note ? <span className="text-muted-foreground"> {fact.note}</span> : null}
                 </dd>
               </div>
