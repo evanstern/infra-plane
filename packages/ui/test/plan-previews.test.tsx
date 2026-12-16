@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { PlanBlock } from "../src/components/ds/plan-block";
@@ -78,7 +79,7 @@ describe("PlanPreviews", () => {
 });
 
 describe("PlanCard, stack.deploy", () => {
-  it("shows the revision pair, the previews, the command and no destructive band", () => {
+  it("shows the revision pair, the previews, the command and no destructive band", async () => {
     render(
       <MemoryRouter>
         <PlanCard plan={planStackDeploy as never} nowMs={NOW} />
@@ -87,11 +88,13 @@ describe("PlanCard, stack.deploy", () => {
     expect(document.querySelector('[data-slot="revision-pair"]')?.textContent).toBe(
       "9f2c41ab77d0 → 3c7d09e8f1a2",
     );
+    await userEvent.click(screen.getByRole("tab", { name: "Exactly what will run" }));
     expect(screen.getByRole("region", { name: "Compose diff" })).toBeTruthy();
     expect(
       screen.getByText("demo-runner deploy demo-docker-01/shop at 3c7d09e8f1a24b56"),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Destructive action" })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: /^Checks/ }));
     expect(
       screen.getByText("Apply is refused if the stack no longer matches this state."),
     ).toBeTruthy();

@@ -70,12 +70,15 @@ test.describe("expiry watch", () => {
     await expect(page).toHaveURL(/\/estate\/reports\/expiry$/);
     await expect(page.getByRole("heading", { name: "Expiry", level: 1 })).toBeVisible();
 
-    const items = page.getByRole("table", { name: "Expiry items" });
-    await expect(
-      items
-        .locator("[data-item]")
-        .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-item"))),
-    ).resolves.toEqual([
+    // The report opens on Needs you; every item and tunnel is under All, soonest first (spec 159).
+    await page.getByRole("tab", { name: /All/ }).click();
+    const rows = page.locator('[data-slot="report-row"]');
+    await expect(rows).toHaveCount(8);
+    const subjects = await rows.evaluateAll((all) =>
+      all.map((r) => r.getAttribute("data-subject") ?? ""),
+    );
+    // Items are soonest first; tunnels follow the items, in the order the source reports them.
+    expect(subjects.slice(0, 6)).toEqual([
       "demo:certificate:old.example.internal:443",
       "demo:certificate:wiki.example.internal:443",
       "demo:vpn-key:docker-example-01",
@@ -83,29 +86,32 @@ test.describe("expiry watch", () => {
       "demo:certificate:www.example.internal:443",
       "demo:domain:example.internal",
     ]);
-    const row = (id: string) => items.locator(`[data-item="${id}"]`);
-    await expect(
-      row("demo:certificate:old.example.internal:443").locator('[data-family="Expiry"]'),
-    ).toHaveAttribute("data-state", "expired");
-    await expect(
-      row("demo:certificate:wiki.example.internal:443").locator('[data-family="Expiry"]'),
-    ).toHaveAttribute("data-state", "expiring");
-    await expect(
-      row("demo:certificate:www.example.internal:443").locator('[data-family="Expiry"]'),
-    ).toHaveAttribute("data-state", "valid");
-    // Entity link on the placed certificate; days left as text.
-    await expect(
-      row("demo:certificate:wiki.example.internal:443").getByRole("link", { name: "VM 9001" }),
-    ).toHaveAttribute("href", "/estate/vms/9001");
-    await expect(row("demo:certificate:wiki.example.internal:443")).toContainText("5 days");
+    expect(subjects.slice(6).sort()).toEqual([
+      "demo:tunnel:docker-example-01",
+      "demo:tunnel:laptop-example",
+    ]);
+    const row = (id: string) => page.locator(`[data-slot="report-row"][data-subject="${id}"]`);
+    await expect(row("demo:certificate:old.example.internal:443")).toContainText("Expired");
+    await expect(row("demo:certificate:wiki.example.internal:443")).toHaveAttribute(
+      "data-flagged",
+      "true",
+    );
+    await expect(row("demo:certificate:www.example.internal:443")).not.toHaveAttribute(
+      "data-flagged",
+      "true",
+    );
+    // The placed certificate's row opens its VM's Health tab; the end is in words.
+    await expect(row("demo:certificate:wiki.example.internal:443")).toHaveAttribute(
+      "href",
+      "/estate/vms/9001/health",
+    );
+    await expect(row("demo:certificate:wiki.example.internal:443")).toContainText(
+      "Expires in 5 days",
+    );
 
-    const tunnels = page.getByRole("table", { name: "Tunnels" });
-    await expect(
-      tunnels.locator('[data-tunnel="demo:tunnel:laptop-example"] [data-family="Check"]'),
-    ).toHaveAttribute("data-state", "down");
-    await expect(
-      tunnels.locator('[data-tunnel="demo:tunnel:docker-example-01"] [data-family="Check"]'),
-    ).toHaveAttribute("data-state", "up");
+    await expect(row("demo:tunnel:laptop-example")).toContainText("Down");
+    await expect(row("demo:tunnel:laptop-example")).toHaveAttribute("data-flagged", "true");
+    await expect(row("demo:tunnel:docker-example-01")).toContainText("Up");
 
     // The placed certificate also shows on its VM's Health tab.
     await page.goto("/estate/vms/9001/health");
@@ -169,25 +175,26 @@ test.describe("expiry watch", () => {
     await expect(form.locator('[data-baseline="noticeDays"]').first()).toHaveText("30");
 
     // The www certificate is about 69 days out: valid at 30 days notice, expiring at 100.
-    const www = '[data-item="demo:certificate:www.example.internal:443"] [data-family="Expiry"]';
-    await page.goto("/estate/reports/expiry");
-    await expect(page.locator(www)).toHaveAttribute("data-state", "valid");
+    const www =
+      '[data-slot="report-row"][data-subject="demo:certificate:www.example.internal:443"]';
+    await page.goto("/estate/reports/expiry?tab=all");
+    await expect(page.locator(www)).not.toHaveAttribute("data-flagged", "true");
 
     await page.goto("/settings?open=expiry-windows");
     await form.getByLabel("Certificate notice days").fill("100");
     await form.getByRole("button", { name: "Save windows" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 
-    await page.goto("/estate/reports/expiry");
-    await expect(page.locator(www)).toHaveAttribute("data-state", "expiring");
+    await page.goto("/estate/reports/expiry?tab=all");
+    await expect(page.locator(www)).toHaveAttribute("data-flagged", "true");
 
     // Reload keeps it; clearing the override puts the baseline back.
     await page.goto("/settings?open=expiry-windows");
     await expect(form.getByLabel("Certificate notice days")).toHaveValue("100");
     await form.getByRole("button", { name: "Clear overrides" }).click();
     await expect(form.getByLabel("Certificate notice days")).toHaveValue("");
-    await page.goto("/estate/reports/expiry");
-    await expect(page.locator(www)).toHaveAttribute("data-state", "valid");
+    await page.goto("/estate/reports/expiry?tab=all");
+    await expect(page.locator(www)).not.toHaveAttribute("data-flagged", "true");
   });
 
   test.afterAll(async () => {

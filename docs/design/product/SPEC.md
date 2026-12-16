@@ -536,6 +536,19 @@ opens the subject's own page. A Backups row is the kind as an icon, the subject,
 with its size, and its restore proof; the store's check and the schedule are on the subject's
 Backups tab. The coverage matrix is unchanged. (Operator.)
 
+The other five reports take the same shape (TASK-191, spec 159). Each opens with its sentence:
+Health "2 of 5 checks are up. 4 need you.", Storage "N of T stores have room.", Drift "N of T
+stacks match what is declared.", Hygiene "N of T hosts are tidy.", Expiry "N of T items are not
+due soon." Needs you holds what the report's own data names as wrong: Health, checks that are down,
+flapping or silent and the findings about checks; Storage, stores that are full, will fill (with
+the date) or are read from an instance that is down; Drift, stacks whose declaration, host files or
+running state differ, or whose config check found changes or failed; Hygiene, hosts with security
+updates, a reboot needed or no good collection; Expiry, items inside their notice window or
+expired, and tunnels that are not up. A row is one line and opens the subject's own page (a stack
+opens its Changes tab, a host or entity its Health tab); the detail columns of the old tables
+leave the report. Hygiene's SSH keys table, Drift's Infrastructure section and Health's host
+metrics sit under All. (Operator.)
+
 ### 7.4 Context engines
 
 Decided in TASK-135, against the decision record
@@ -776,8 +789,14 @@ Built; extended by TASK-86, TASK-47 and TASK-64. The plan card as built (`PlanCa
 
 - **Blast radius**: the affected entities, each with its relation and what happens to it
   (TASK-47).
-- **The raw change**: the diff, the exact command and the raw action, always in view
-  (TASK-86, I7).
+- **The raw change**: the diff, the exact command and the raw action as formatted JSON
+  (TASK-86, I7). On a plan that is not destructive it is the tab "Exactly what will run"; on a
+  destructive plan it stays open in view above the tabs. Every approval reaches it in one click
+  (principle 4; TASK-158 Q1, TASK-160).
+- **The page order**: the brief (title, state, who proposed it, expiry, one sentence, key facts),
+  the buttons of the plan's state, then tabs: Steps, Checks, Exactly what will run, What it
+  touches, History. A tab with nothing behind it is hidden; the selected tab is in the URL hash.
+  Steps are one line each, in words; only a step opens in place (TASK-160).
 - **The snapshot guard**: a risky plan states that its first step is a safety snapshot
   (TASK-64).
 - Who proposed it (an actor tag; "via assistant" when the assistant drafted it for the
@@ -1336,7 +1355,7 @@ and far.
 | Screen or part                                               | Cards            | Milestone |
 | ------------------------------------------------------------ | ---------------- | --------- |
 | Plans list (built)                                           | TASK-97 (frame)  | m-1       |
-| Plan page: raw change always in view                         | TASK-86          | m-6       |
+| Plan page: raw change (a tab; in view if destructive)        | TASK-86          | m-6       |
 | Plan page: blast radius                                      | TASK-47          | m-1       |
 | Plan page: snapshot guard                                    | TASK-64          | m-4       |
 | Plan page: typed task-log stream                             | TASK-37          | none      |

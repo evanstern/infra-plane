@@ -15,8 +15,9 @@ You approve a plan yourself, on its page ([[plan-page]]). Nothing runs before yo
 ## Steps
 
 1. Open the plan from the [[plans]] page, or from the link the assistant gives.
-2. Read it: the target, the steps, any warnings and the raw change. Opening the raw change is not
-   required, but it is there to check.
+2. Read it: the sentence and the facts at the top, then the tabs: the steps, any warnings under
+   Checks, and the raw change under "Exactly what will run". Opening the raw change is not
+   required, but it is one click away to check.
 3. Choose "Approve". If you disagree, choose "Reject".
 4. Choose "Apply". Approving and applying are separate steps.
 

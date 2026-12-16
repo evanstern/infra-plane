@@ -195,18 +195,19 @@ describe("PlanCard raw change", () => {
     params: {},
     steps: [{ index: 0, kind: "vm.reboot" as const, params: {} }],
   };
-  it("shows the raw change in view on the plan page", () => {
+  it("shows the raw change in the Exactly what will run tab on the plan page", async () => {
     render(
       <MemoryRouter>
         <PlanCard plan={{ ...planReboot, rawChange: raw }} nowMs={NOW} />
       </MemoryRouter>,
     );
+    await userEvent.click(screen.getByRole("tab", { name: "Exactly what will run" }));
     const section = screen.getByRole("heading", { name: "The raw change" }).closest("section");
     expect(section).toBeTruthy();
     expect(within(section as HTMLElement).getByText(/Raw action:/)).toBeTruthy();
   });
 
-  it("says approved in chat when the approval came from chat", () => {
+  it("says approved in chat when the approval came from chat", async () => {
     const approval = {
       id: "a",
       version: 1,
@@ -223,6 +224,7 @@ describe("PlanCard raw change", () => {
         <PlanCard plan={{ ...planReboot, status: "approved", approval }} nowMs={NOW} />
       </MemoryRouter>,
     );
+    await userEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(screen.getByText(/approved in chat/)).toBeTruthy();
   });
 });
