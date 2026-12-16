@@ -1,11 +1,11 @@
 ---
 id: TASK-192
 title: 'Settings: five tabs, a sentence on top, each section one line that opens'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:21:20Z'
-updated_date: '2026-12-16T16:54:57Z'
+updated_date: '2026-12-16T17:29:59Z'
 labels:
   - declutter
 dependencies: []
@@ -20,10 +20,10 @@ The Settings page groups its seventeen sections under five tabs (Q1): General (A
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Settings shows five tabs with the sections grouped as decided
-- [ ] #2 A section is one line with its state in words and opens in place
-- [ ] #3 Deep links into a section select its tab and open it
-- [ ] #4 Agent keys are a section under Access
+- [x] #1 Settings shows five tabs with the sections grouped as decided
+- [x] #2 A section is one line with its state in words and opens in place
+- [x] #3 Deep links into a section select its tab and open it
+- [x] #4 Agent keys are a section under Access
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -31,3 +31,17 @@ The Settings page groups its seventeen sections under five tabs (Q1): General (A
 <!-- SECTION:PLAN:BEGIN -->
 Spec 163 (specs/163-settings-tabs). Lane D of the declutter build sweep. Phases: registry and shell; sections and agent keys; docs and e2e. One sonnet-implementer dispatch. Closes TASK-184.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(served= from the implementer's report; the subagent transcript is not readable on this host.)
+T001-T007 built. T008 screenshots not taken: the app needs the Docker compose stack (OIDC) to start, which the container lacks; CI e2e walks the page. pnpm check: 387/388 green, store-postgres needs Docker (CI proves it). Logs and Storage placed under Sources (decision card to Evan, recommended option).
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Settings is five tabs (General, Access, Sources, Assistant, Alerts and audit) with a sentence on top; each section is one line with its state in words and opens in place; tabs carry attention counts; ?open=, #id and old anchors select the tab and open the section. Agent keys are a section under Access; /agent-keys redirects there; the Automation head link and the user-menu entry are gone (closes TASK-184). Spec 163.
+<!-- SECTION:FINAL_SUMMARY:END -->

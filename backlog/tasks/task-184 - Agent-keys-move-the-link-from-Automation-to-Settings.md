@@ -1,11 +1,11 @@
 ---
 id: TASK-184
 title: 'Agent keys: move the link from Automation to Settings'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T05:44:48Z'
-updated_date: '2026-12-16T16:54:57Z'
+updated_date: '2026-12-16T17:30:00Z'
 labels:
   - declutter
 dependencies: []
@@ -20,8 +20,8 @@ Agent keys sit with the rest of access in Settings (Q4). The Settings pages are 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Agent keys are reached from Settings
-- [ ] #2 The Automation page head no longer carries the link
+- [x] #1 Agent keys are reached from Settings
+- [x] #2 The Automation page head no longer carries the link
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -31,3 +31,9 @@ Agent keys sit with the rest of access in Settings (Q4). The Settings pages are 
 
 Built by TASK-192 (spec 163, D7).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by TASK-192 (spec 163 D7): agent keys are a section under Settings > Access; the Automation page head no longer links to them.
+<!-- SECTION:FINAL_SUMMARY:END -->
