@@ -55,7 +55,10 @@ const shell = app({ home: o.home, views: o.views, treeHtml: "", profiles: o.prof
   .replaceAll('href="#plan" data-navkey="plans"', 'href="#review" data-navkey="plans"')
   .replaceAll('href="#" data-inert data-navkey="agents"', 'href="#runbook" data-navkey="agents"')
   .replaceAll('href="#" data-inert data-navkey="inbox"', 'href="#inbox" data-navkey="inbox"')
-  .replaceAll('href="#" data-inert data-navkey="timeline"', 'href="#timeline" data-navkey="timeline"')
+  .replaceAll(
+    'href="#" data-inert data-navkey="timeline"',
+    'href="#timeline" data-navkey="timeline"',
+  )
   .replaceAll('href="#review" data-navkey="plans"', 'href="#plans" data-navkey="plans"')
   .replaceAll("Agents", "Automation");
 

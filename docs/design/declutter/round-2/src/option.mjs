@@ -19,7 +19,11 @@ function plan([s, title]) {
 function runbook([screen, title]) {
   const before = screen === "runbook";
   const secs = [
-    ["steps", `Steps <span class="n mono">4</span>`, R.rbSteps(screen, { openOutput: R.justRan(screen) })],
+    [
+      "steps",
+      `Steps <span class="n mono">4</span>`,
+      R.rbSteps(screen, { openOutput: R.justRan(screen) }),
+    ],
     ["about", "About this runbook", `<p class="brief-s">${K.RB.intro}</p>`],
     ["runs", `Earlier runs <span class="n mono">3</span>`, HIST],
   ];

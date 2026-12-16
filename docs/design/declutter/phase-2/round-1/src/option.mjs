@@ -11,7 +11,10 @@ const note = (t) => `<p class="mock-note"><span>Mock-up note</span> ${t}</p>`;
 // ---- The plan block ------------------------------------------------------------------------------------
 const FACTS = [
   ["Backup", `<span class="strong">Tue 15 Dec, 11:18 PM</span> <span class="muted">· 38 GB</span>`],
-  ["Into", `<span class="strong">Temporary VM 9901</span> <span class="muted">· network off</span>`],
+  [
+    "Into",
+    `<span class="strong">Temporary VM 9901</span> <span class="muted">· network off</span>`,
+  ],
   ["Touches", `Nothing on ${mono(VM)}`],
 ];
 const foot = `<footer class="pb-foot">${inert("5 steps")}<span aria-hidden="true">·</span>${inert("Exactly what will run")}<span class="grow"></span>${inert("Open the plan")}</footer>`;
@@ -31,7 +34,12 @@ export function block(state, opts = {}) {
     body = `<div class="progress"><p class="progress-h"><span class="strong">Step 3 of 5: running the checks</span><span class="muted">2 of 3 passed</span></p>${K.bar(67, "Checks passed: 2 of 3")}</div><p class="muted">It keeps running if you leave. The result will appear here.</p>`;
   else
     body = `<p><span class="strong">The backup restores and boots.</span> 3 of 3 checks passed in 11 min 42 s. Temporary VM 9901 was removed.</p><div class="acts">${btn("See the restore proof", "")}</div>`;
-  const m = { review: "plan:pending", approved: "plan:approved", running: "plan:running", done: "proof:passed" }[state];
+  const m = {
+    review: "plan:pending",
+    approved: "plan:approved",
+    running: "plan:running",
+    done: "proof:passed",
+  }[state];
   return `<section class="pblock" data-state="${state}">${opts.bare ? "" : head(title, mark(m))}<div class="pb-body">${body}</div>${foot}</section>`;
 }
 const destructive = `<section class="pblock" data-state="destructive">${head("Roll back vm-example-02 to “before-upgrade”", mark("plan:pending"))}<div class="pb-body">${band("warn", `${icon("TriangleAlert")}<div><p class="strong">Destructive. Everything on the VM since Sun 13 Dec, 9:02 AM is lost.</p><p class="muted">A destructive plan is reviewed and approved on its own page.</p></div>`)}<div class="acts"><a class="btn primary" href="#" data-inert>Review on the plan page</a></div></div></section>`;
@@ -57,17 +65,21 @@ const group = (label, n, items) =>
 const inbox = view(
   "inbox",
   { here: "plan", tree: false, nav: "inbox", title: "In the Inbox" },
-  `<div class="col-a">${note("A plan that waits for you is one Inbox item, and it opens in place to the same block. An approved plan that has not run is an item too, so it cannot be forgotten.")}<header class="brief-head"><h1>Inbox</h1></header>${group("Cannot wait", 1, [
-    {
-      icon: "plan",
-      title: `Restore drill: ${VM}`,
-      sub: "Approved, not run yet. The approval lapses in 9 min.",
-      mark: mark("plan:approved", { compact: true }),
-      since: "4 min",
-      open: true,
-      body: block("approved", { bare: true }),
-    },
-  ])}${group("This week", 3, [
+  `<div class="col-a">${note("A plan that waits for you is one Inbox item, and it opens in place to the same block. An approved plan that has not run is an item too, so it cannot be forgotten.")}<header class="brief-head"><h1>Inbox</h1></header>${group(
+    "Cannot wait",
+    1,
+    [
+      {
+        icon: "plan",
+        title: `Restore drill: ${VM}`,
+        sub: "Approved, not run yet. The approval lapses in 9 min.",
+        mark: mark("plan:approved", { compact: true }),
+        since: "4 min",
+        open: true,
+        body: block("approved", { bare: true }),
+      },
+    ],
+  )}${group("This week", 3, [
     {
       icon: "runbook",
       title: "Reclaim Docker disk space: step 3 waits for you",
@@ -98,16 +110,52 @@ const inbox = view(
 const prow = (m, title, fact, by, when) =>
   `<li><a href="#" data-inert class="prow">${m}<span class="prow-t"><span class="it-t">${title}</span><span class="muted it-s">${fact}</span></span><span class="muted prow-by">${by}</span><span class="muted prow-when">${when}</span></a></li>`;
 const NEEDS = [
-  prow(mark("plan:approved"), `Restore drill: ${VM}`, "Backup of Tue 15 Dec, 11:18 PM into temporary VM 9901", "operator", "4 min ago"),
-  prow(mark("plan:pending"), "Patch vm-example-03", "14 packages, no reboot expected", "schedule", "2 h ago"),
+  prow(
+    mark("plan:approved"),
+    `Restore drill: ${VM}`,
+    "Backup of Tue 15 Dec, 11:18 PM into temporary VM 9901",
+    "operator",
+    "4 min ago",
+  ),
+  prow(
+    mark("plan:pending"),
+    "Patch vm-example-03",
+    "14 packages, no reboot expected",
+    "schedule",
+    "2 h ago",
+  ),
 ];
 const RUNNING = [
-  prow(mark("plan:running", { label: "step 2 of 3" }), "Back up vm-example-01", "To backup-store-01, about 40 min left", "schedule", "started 11:00 PM"),
+  prow(
+    mark("plan:running", { label: "step 2 of 3" }),
+    "Back up vm-example-01",
+    "To backup-store-01, about 40 min left",
+    "schedule",
+    "started 11:00 PM",
+  ),
 ];
 const FINISHED = [
-  prow(mark("plan:done"), "Run a command on vm-example-03", `${mono("docker system df")} · exit code 0`, "operator", "11:03 PM"),
-  prow(mark("proof:passed"), "Restore drill: vm-example-04", "Backup of Mon 14 Dec, 11:16 PM restores and boots", "operator", "yesterday"),
-  prow(mark("plan:done"), "Snapshot vm-example-02 “before-upgrade”", "Taken before the upgrade plan", "assistant", "Sun 13 Dec"),
+  prow(
+    mark("plan:done"),
+    "Run a command on vm-example-03",
+    `${mono("docker system df")} · exit code 0`,
+    "operator",
+    "11:03 PM",
+  ),
+  prow(
+    mark("proof:passed"),
+    "Restore drill: vm-example-04",
+    "Backup of Mon 14 Dec, 11:16 PM restores and boots",
+    "operator",
+    "yesterday",
+  ),
+  prow(
+    mark("plan:done"),
+    "Snapshot vm-example-02 “before-upgrade”",
+    "Taken before the upgrade plan",
+    "assistant",
+    "Sun 13 Dec",
+  ),
 ];
 const plist = (rows) => `<ul class="plist">${rows.join("")}</ul>`;
 const ptabs = [
@@ -130,7 +178,44 @@ const dot = `<span class="pill compact" data-hue="neutral" data-rung="pale" aria
 const timeline = view(
   "timeline",
   { here: "plan", tree: false, nav: "timeline", title: "On the Timeline" },
-  `<div class="col-a">${note("One row for one plan, showing where it ended. Today a plan is three or four rows: proposed, approved, applied. Those open in place (question Q3).")}<header class="brief-head"><h1>Timeline</h1></header><h2 class="sec-h">Tue 15 Dec</h2><ol class="stps">${trow("11:44 PM", mark("proof:passed", { compact: true }), `Restore drill: ${VM} passed`, "11 min 42 s · operator", { open: true, rows: [["11:29 PM", "operator proposed the plan from the Backups tab"], ["11:31 PM", "operator approved version 1"], ["11:32 PM", "operator started the run"], ["11:44 PM", "infra-plane recorded the proof: passed"]] })}${trow("11:18 PM", dot, `Backup of ${VM} finished`, "38 GB · schedule")}${trow("11:03 PM", mark("plan:done", { compact: true }), "Ran a command on vm-example-03", "exit code 0 · operator", { rows: [["11:02 PM", "the runbook Reclaim Docker disk space proposed the plan"], ["11:03 PM", "operator approved and ran it"], ["11:03 PM", "finished, exit code 0"]] })}${trow("9:40 PM", dot, "Image update found for stack-example", "1 image · registry check")}${trow("6:12 PM", mark("plan:rejected", { compact: true }), "Reboot vm-example-01 was rejected", "operator", { rows: [["6:10 PM", "assistant proposed the plan for operator"], ["6:12 PM", "operator rejected it; nothing ran"]] })}</ol></div>`,
+  `<div class="col-a">${note("One row for one plan, showing where it ended. Today a plan is three or four rows: proposed, approved, applied. Those open in place (question Q3).")}<header class="brief-head"><h1>Timeline</h1></header><h2 class="sec-h">Tue 15 Dec</h2><ol class="stps">${trow(
+    "11:44 PM",
+    mark("proof:passed", { compact: true }),
+    `Restore drill: ${VM} passed`,
+    "11 min 42 s · operator",
+    {
+      open: true,
+      rows: [
+        ["11:29 PM", "operator proposed the plan from the Backups tab"],
+        ["11:31 PM", "operator approved version 1"],
+        ["11:32 PM", "operator started the run"],
+        ["11:44 PM", "infra-plane recorded the proof: passed"],
+      ],
+    },
+  )}${trow("11:18 PM", dot, `Backup of ${VM} finished`, "38 GB · schedule")}${trow(
+    "11:03 PM",
+    mark("plan:done", { compact: true }),
+    "Ran a command on vm-example-03",
+    "exit code 0 · operator",
+    {
+      rows: [
+        ["11:02 PM", "the runbook Reclaim Docker disk space proposed the plan"],
+        ["11:03 PM", "operator approved and ran it"],
+        ["11:03 PM", "finished, exit code 0"],
+      ],
+    },
+  )}${trow("9:40 PM", dot, "Image update found for stack-example", "1 image · registry check")}${trow(
+    "6:12 PM",
+    mark("plan:rejected", { compact: true }),
+    "Reboot vm-example-01 was rejected",
+    "operator",
+    {
+      rows: [
+        ["6:10 PM", "assistant proposed the plan for operator"],
+        ["6:12 PM", "operator rejected it; nothing ran"],
+      ],
+    },
+  )}</ol></div>`,
 );
 
 export const option = () => ({

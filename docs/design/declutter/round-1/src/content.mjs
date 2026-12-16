@@ -69,19 +69,28 @@ const targetFact = `<span class="strong">Temporary VM 9901</span> <span class="m
 
 export function planFacts(state, cls = "") {
   if (state === "done")
-    return facts([
-      ["Result", `<span class="strong">The backup restores and boots.</span> 3 of 3 checks passed.`],
+    return facts(
+      [
+        [
+          "Result",
+          `<span class="strong">The backup restores and boots.</span> 3 of 3 checks passed.`,
+        ],
+        ["Backup", backupFact],
+        ["Took", "11 min 42 s"],
+        ["Left behind", `A restore proof on ${mono(VM)}. Temporary VM 9901 was removed.`],
+      ],
+      cls,
+    );
+  return facts(
+    [
       ["Backup", backupFact],
-      ["Took", "11 min 42 s"],
-      ["Left behind", `A restore proof on ${mono(VM)}. Temporary VM 9901 was removed.`],
-    ], cls);
-  return facts([
-    ["Backup", backupFact],
-    ["Restores into", targetFact],
-    ["Touches", `Nothing on ${mono(VM)}`],
-    ["Takes", `About 12 min <span class="muted">· the last drill took 11 min</span>`],
-    ["Leaves", "A restore proof. The temporary VM is removed at the end."],
-  ], cls);
+      ["Restores into", targetFact],
+      ["Touches", `Nothing on ${mono(VM)}`],
+      ["Takes", `About 12 min <span class="muted">· the last drill took 11 min</span>`],
+      ["Leaves", "A restore proof. The temporary VM is removed at the end."],
+    ],
+    cls,
+  );
 }
 
 export const planMeta = {
@@ -177,7 +186,10 @@ const STEPS = [
       kv([
         ["On", mono(VM)],
         ["Says", "passed or failed, with each check's result"],
-      ]) + rawStep(`{ "kind": "drill.record", "subject": "vm:105",\n  "backupAt": "2026-12-15T23:18:04" }`),
+      ]) +
+      rawStep(
+        `{ "kind": "drill.record", "subject": "vm:105",\n  "backupAt": "2026-12-15T23:18:04" }`,
+      ),
   },
   {
     text: "Remove the temporary VM and its disks",
@@ -243,7 +255,8 @@ export const planTouches = () =>
 export function planHistory(state) {
   const rows = [["11:29 PM", "operator", "proposed the plan from the Backups tab"]];
   if (state !== "review") rows.push(["11:31 PM", "operator", "approved version 1"]);
-  if (state === "running" || state === "done") rows.push(["11:32 PM", "operator", "started the run"]);
+  if (state === "running" || state === "done")
+    rows.push(["11:32 PM", "operator", "started the run"]);
   if (state === "done") rows.push(["11:44 PM", "infra-plane", "recorded the proof: passed"]);
   return `<ul class="hist">${rows.map(([t, who, what]) => `<li><span class="mono muted">${t}</span><span>${who} ${what}</span></li>`).join("")}</ul><p>${inert("Open the full audit trail")}</p>`;
 }
@@ -342,8 +355,14 @@ export function rbApproval(screen, i) {
   const s = RB_STEPS[i];
   return `<div class="inplan"><p class="inplan-h">${mark("step:needs")}<span class="strong">Run this command on ${mono(HOST)}?</span></p>${pre(s.cmd, "cmdtext")}${facts(
     [
-      ["Runs as", `${mono("runbook")} on ${mono(HOST)} <span class="muted">· stops after 30 s</span>`],
-      ["Changes", i === 2 ? "Deletes unused images. They can be pulled again." : "Nothing. It only lists."],
+      [
+        "Runs as",
+        `${mono("runbook")} on ${mono(HOST)} <span class="muted">· stops after 30 s</span>`,
+      ],
+      [
+        "Changes",
+        i === 2 ? "Deletes unused images. They can be pulled again." : "Nothing. It only lists.",
+      ],
     ],
     "tight",
   )}<div class="acts">${btn("Approve and run", rbNext[screen], "primary")}${btn("Skip this step", "", "ghost")}${more("plan details", `Plan ${mono("pl-example-0412")}, version 1, action ${mono("host.command")}. ${inert("Open the plan page")}`)}</div></div>`;

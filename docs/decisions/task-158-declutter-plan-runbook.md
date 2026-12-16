@@ -1,4 +1,5 @@
 ---
+
 task: TASK-158
 title: Declutter, phase 1 — the plan page and the runbook page are a brief, then tabs
 date: 2026-12-16
@@ -47,27 +48,27 @@ place are one kind of thing; sections of different purpose are tabs.**
 
 ## The eight proposals, all accepted
 
-| #  | What is built | Live-test finding it settles |
-| -- | ------------- | ---------------------------- |
-| P1 | A plan brief: title, one sentence and key facts, declared by each action family | The title "drill.run"; the temp VM id missing before Apply |
-| P2 | Things named the way a person names them; a backup is its time and size, its file name one click away | The backup shown only as a long file name, in several places |
-| P3 | Steps one line each, in words, with state and time; parameters, raw JSON and output on click | Raw JSON steps taking most of the page |
-| P4 | Real progress: "Step 3 of 5", the step's own figure when its source reports one, elapsed time otherwise | The bar fixed at 30% |
-| P5 | Output lives with its step, on the plan page and the runbook page | Host command output missing from the plan page |
-| P6 | "Approved, not run yet" is a state with its own band and one button | An approved plan that nobody applies |
-| P7 | A run has one main button; steps that only read run on their own up to the next command; an open run says it is waiting and the page offers to continue it | "Run step 1" and "Run step"; "Run to next write"; the accidental second run |
-| P8 | A runbook command's plan is shown in the step: exact text, where it runs, approve, output | Two commands, three plans, three pages |
+| #   | What is built                                                                                                                                              | Live-test finding it settles                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| P1  | A plan brief: title, one sentence and key facts, declared by each action family                                                                            | The title "drill.run"; the temp VM id missing before Apply                  |
+| P2  | Things named the way a person names them; a backup is its time and size, its file name one click away                                                      | The backup shown only as a long file name, in several places                |
+| P3  | Steps one line each, in words, with state and time; parameters, raw JSON and output on click                                                               | Raw JSON steps taking most of the page                                      |
+| P4  | Real progress: "Step 3 of 5", the step's own figure when its source reports one, elapsed time otherwise                                                    | The bar fixed at 30%                                                        |
+| P5  | Output lives with its step, on the plan page and the runbook page                                                                                          | Host command output missing from the plan page                              |
+| P6  | "Approved, not run yet" is a state with its own band and one button                                                                                        | An approved plan that nobody applies                                        |
+| P7  | A run has one main button; steps that only read run on their own up to the next command; an open run says it is waiting and the page offers to continue it | "Run step 1" and "Run step"; "Run to next write"; the accidental second run |
+| P8  | A runbook command's plan is shown in the step: exact text, where it runs, approve, output                                                                  | Two commands, three plans, three pages                                      |
 
 ## The four answers
 
 The operator confirmed each as recommended (decision card, 2026-12-16).
 
-| #  | Question | Answer | What it changes |
-| -- | -------- | ------ | --------------- |
-| Q1 | Fold the raw change when a plan is not destructive? | Yes. It is the tab "Exactly what will run". On a destructive plan it stays open in view, with the amber band, the loss list and the two-step guard, as built | SPEC.md §8.1, which says the raw change is "always in view" (TASK-86, I7). SPEC.md §3 principle 4 stands: every approval can reach the raw change in one click |
-| Q2 | Summary from the plan's data, or written by a model? | From the data. The brief is built by the gate from the plan's own parameters, so it cannot disagree with what runs. The assistant may explain a plan when asked, marked as its own words | A new part of the plan contract: each action family declares its brief |
-| Q3 | "Approve and run" as one button when a plan is not destructive? | Yes. Approve and apply are still two gate steps and two audit entries. "Approve only" stays. A destructive plan keeps two separate steps | How ADR-0009's approve and apply are offered. Needs an ADR |
-| Q4 | One approval covering all of a run's commands? | Offered as a choice when the run starts: every command is shown in full first. Commands only, never a destructive step. A failed command stops the run | What one approval covers. Needs an ADR before any build |
+| #   | Question                                                        | Answer                                                                                                                                                                                   | What it changes                                                                                                                                                |
+| --- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Fold the raw change when a plan is not destructive?             | Yes. It is the tab "Exactly what will run". On a destructive plan it stays open in view, with the amber band, the loss list and the two-step guard, as built                             | SPEC.md §8.1, which says the raw change is "always in view" (TASK-86, I7). SPEC.md §3 principle 4 stands: every approval can reach the raw change in one click |
+| Q2  | Summary from the plan's data, or written by a model?            | From the data. The brief is built by the gate from the plan's own parameters, so it cannot disagree with what runs. The assistant may explain a plan when asked, marked as its own words | A new part of the plan contract: each action family declares its brief                                                                                         |
+| Q3  | "Approve and run" as one button when a plan is not destructive? | Yes. Approve and apply are still two gate steps and two audit entries. "Approve only" stays. A destructive plan keeps two separate steps                                                 | How ADR-0009's approve and apply are offered. Needs an ADR                                                                                                     |
+| Q4  | One approval covering all of a run's commands?                  | Offered as a choice when the run starts: every command is shown in full first. Commands only, never a destructive step. A failed command stops the run                                   | What one approval covers. Needs an ADR before any build                                                                                                        |
 
 ## One rule from round 2
 
@@ -86,16 +87,16 @@ JSON view in the app, not only the plan page.
 
 Cards, in dependency order. Each is specified at sweep time against the round 2 mock-up.
 
-| Card | Builds | Needs first |
-| ---- | ------ | ----------- |
-| TASK-159 | The plan brief in the plan contract, declared per action family (P1, P2, Q2) | — |
-| TASK-160 | The plan page: brief, buttons, tabs; steps one line each; formatted JSON; the raw change as a tab, open on a destructive plan; SPEC.md §8.1 amended (P3, Q1) | TASK-159 |
-| TASK-161 | Real progress and each step's output on the plan page; the fixed bar removed (P4, P5) | TASK-160 |
-| TASK-162 | ADR, then build: "Approved, not run yet" band and "Approve and run" (P6, Q3) | TASK-160 |
-| TASK-163 | The runbook page: tabs, one main button, reads run on their own, the open-run guard (P7) | — |
-| TASK-164 | A runbook command's plan in its step: approve, run and output in place (P8) | TASK-159, TASK-162, TASK-163 |
-| TASK-165 | ADR, then build: one approval for a run's commands (Q4) | TASK-164 |
-| TASK-166 | The top bar's "Agents" renamed "Automation" | — |
+| Card     | Builds                                                                                                                                                       | Needs first                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| TASK-159 | The plan brief in the plan contract, declared per action family (P1, P2, Q2)                                                                                 | —                            |
+| TASK-160 | The plan page: brief, buttons, tabs; steps one line each; formatted JSON; the raw change as a tab, open on a destructive plan; SPEC.md §8.1 amended (P3, Q1) | TASK-159                     |
+| TASK-161 | Real progress and each step's output on the plan page; the fixed bar removed (P4, P5)                                                                        | TASK-160                     |
+| TASK-162 | ADR, then build: "Approved, not run yet" band and "Approve and run" (P6, Q3)                                                                                 | TASK-160                     |
+| TASK-163 | The runbook page: tabs, one main button, reads run on their own, the open-run guard (P7)                                                                     | —                            |
+| TASK-164 | A runbook command's plan in its step: approve, run and output in place (P8)                                                                                  | TASK-159, TASK-162, TASK-163 |
+| TASK-165 | ADR, then build: one approval for a run's commands (Q4)                                                                                                      | TASK-164                     |
+| TASK-166 | The top bar's "Agents" renamed "Automation"                                                                                                                  | —                            |
 
 ## Next
 

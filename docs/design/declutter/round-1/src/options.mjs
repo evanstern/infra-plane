@@ -25,19 +25,21 @@ export const rbView = (id, title, body) =>
   view(id, { here: "runbook", tree: false, nav: "agents", title }, body);
 
 export const planCrumbs = crumbs([to("review", "Plans"), K.PLAN.title]);
-export const rbCrumbs = crumbs([to("runbook", "Automation"), to("runbook", "Runbooks"), K.RB.title]);
+export const rbCrumbs = crumbs([
+  to("runbook", "Automation"),
+  to("runbook", "Runbooks"),
+  K.RB.title,
+]);
 export const planHead = (s) =>
   `<header class="brief-head"><h1>${K.PLAN.title}</h1>${K.planMark[s]}</header><p class="brief-meta muted">${K.planMeta[s]}</p>`;
 export const rbHead = (screen) =>
   `<header class="brief-head"><h1>${K.RB.title}</h1>${K.rbStatus(screen).mark}</header><p class="brief-meta muted">${K.RB.sub}</p>`;
 export const sentence = (s) =>
-  s === "done" || s === "running" ? "" : `<p class="brief-s">${K.PLAN.sentence} ${K.PLAN.untouched}</p>`;
+  s === "done" || s === "running"
+    ? ""
+    : `<p class="brief-s">${K.PLAN.sentence} ${K.PLAN.untouched}</p>`;
 const stepsMeta = (s) =>
-  s === "done"
-    ? "5 of 5 done"
-    : s === "running"
-      ? `${K.LIVE} of 5 done`
-      : "5 steps, about 12 min";
+  s === "done" ? "5 of 5 done" : s === "running" ? `${K.LIVE} of 5 done` : "5 steps, about 12 min";
 const sectionDrawers = (s) =>
   K.planSections(s)
     .map(([, t, m, b]) => drawer(t, m, b))
@@ -58,8 +60,7 @@ export const panels = (group, items, sel) =>
 function rbStepRow(screen, i, opts = {}) {
   const s = K.RB_STEPS[i];
   const st = K.rbStepState(screen, i);
-  const right =
-    st === "done" ? `<span class="stp-time">${s.result}</span>` : K.effectTag(s);
+  const right = st === "done" ? `<span class="stp-time">${s.result}</span>` : K.effectTag(s);
   const body =
     st === "needs"
       ? `<p class="muted">${s.note}</p>${K.rbApproval(screen, i)}`
@@ -179,7 +180,11 @@ function cRunbook([screen, title]) {
         : state === "done"
           ? `<p class="result">${mark("step:done")}<span>${s.result}</span></p>${s.cmd ? K.pre(s.cmd, "cmdtext") : ""}${K.rbOutput(i, true)}`
           : `${s.cmd ? K.pre(s.cmd, "cmdtext") : ""}<p class="muted">${s.kind === "command" ? "Waits for your approval when the run reaches it." : "Runs on its own when the run reaches it."}</p>`;
-    return [String(i), "", `<h2 class="pane-h">Step ${i + 1}: ${s.text}</h2><p class="muted">${s.note}</p>${body}`];
+    return [
+      String(i),
+      "",
+      `<h2 class="pane-h">Step ${i + 1}: ${s.text}</h2><p class="muted">${s.note}</p>${body}`,
+    ];
   };
   const items = K.RB_STEPS.map(stepPanel);
   const railTop =

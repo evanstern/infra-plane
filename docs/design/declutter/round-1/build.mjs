@@ -171,21 +171,69 @@ const CMP = [
   ],
 ];
 const PROPOSALS = [
-  ["P1", "A plan brief", "A plain-words title, one sentence and three to six key facts, declared by each kind of action. A drill says which backup, which temporary VM, what it touches, how long, what it leaves."],
-  ["P2", "Named the way you'd say it", "A backup is its time and size. The file name is one click away, beside it."],
-  ["P3", "Steps are one line each", "In words, with state and time. Parameters, raw JSON and output open on click."],
-  ["P4", "Real progress", "“Step 3 of 5”, plus what the step itself reports. No bar without a number behind it."],
+  [
+    "P1",
+    "A plan brief",
+    "A plain-words title, one sentence and three to six key facts, declared by each kind of action. A drill says which backup, which temporary VM, what it touches, how long, what it leaves.",
+  ],
+  [
+    "P2",
+    "Named the way you'd say it",
+    "A backup is its time and size. The file name is one click away, beside it.",
+  ],
+  [
+    "P3",
+    "Steps are one line each",
+    "In words, with state and time. Parameters, raw JSON and output open on click.",
+  ],
+  [
+    "P4",
+    "Real progress",
+    "“Step 3 of 5”, plus what the step itself reports. No bar without a number behind it.",
+  ],
   ["P5", "Output lives with its step", "On the plan page and the runbook page alike."],
-  ["P6", "“Approved, not run yet” is loud", "Its own band and one button. For a plan that is not destructive the main button is “Approve and run”."],
-  ["P7", "One main button on a run", "Steps that only read run on their own up to the next command. An open run says it is waiting for you."],
-  ["P8", "The plan is in the step", "A runbook command shows its exact text, where it runs, Approve and its output in place. No second page."],
+  [
+    "P6",
+    "“Approved, not run yet” is loud",
+    "Its own band and one button. For a plan that is not destructive the main button is “Approve and run”.",
+  ],
+  [
+    "P7",
+    "One main button on a run",
+    "Steps that only read run on their own up to the next command. An open run says it is waiting for you.",
+  ],
+  [
+    "P8",
+    "The plan is in the step",
+    "A runbook command shows its exact text, where it runs, Approve and its output in place. No second page.",
+  ],
 ];
 const QUESTIONS = [
-  ["Q1", "Fold the raw change by default when a plan is not destructive?", "Yes. It stays one click away on every approval, and opens by itself on a destructive plan. This changes one line of the product spec, which says “always in view”."],
-  ["Q2", "Build the summary from the plan's own data, or have AI write it?", "From the data. Then the summary can never disagree with what runs. The assistant can still explain a plan when asked, marked as its own words."],
-  ["Q3", "One “Approve and run” button for plans that are not destructive?", "Yes. Both audit entries are still written. “Approve only” stays for approving now and running later. Destructive plans keep two steps."],
-  ["Q4", "May a run ask for one approval covering all its commands, shown in full up front?", "Offer it as a choice when the run starts (it is drawn on the “before a run” screen). Commands only, never a destructive step, and a failed command stops the run. It needs an ADR, because it changes what one approval covers."],
-  ["Q5", "Which option for the plan page, and which for the runbook page?", "A for both. It is the least to build, the same brief works in chat and inside a runbook step, and it holds up on a phone. C's runbook is worth a look if your runbooks get long."],
+  [
+    "Q1",
+    "Fold the raw change by default when a plan is not destructive?",
+    "Yes. It stays one click away on every approval, and opens by itself on a destructive plan. This changes one line of the product spec, which says “always in view”.",
+  ],
+  [
+    "Q2",
+    "Build the summary from the plan's own data, or have AI write it?",
+    "From the data. Then the summary can never disagree with what runs. The assistant can still explain a plan when asked, marked as its own words.",
+  ],
+  [
+    "Q3",
+    "One “Approve and run” button for plans that are not destructive?",
+    "Yes. Both audit entries are still written. “Approve only” stays for approving now and running later. Destructive plans keep two steps.",
+  ],
+  [
+    "Q4",
+    "May a run ask for one approval covering all its commands, shown in full up front?",
+    "Offer it as a choice when the run starts (it is drawn on the “before a run” screen). Commands only, never a destructive step, and a failed command stops the run. It needs an ADR, because it changes what one approval covers.",
+  ],
+  [
+    "Q5",
+    "Which option for the plan page, and which for the runbook page?",
+    "A for both. It is the least to build, the same brief works in chat and inside a runbook step, and it holds up on a phone. C's runbook is worth a look if your runbooks get long.",
+  ],
 ];
 
 function indexPage() {

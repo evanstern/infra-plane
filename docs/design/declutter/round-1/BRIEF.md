@@ -57,16 +57,16 @@ Runbook page (`apps/web/app/components/runbooks/runbook-page.tsx`):
 
 These are drawn the same way in A, B and C. The operator can accept or refuse each on its own.
 
-| #  | Proposal | Fixes |
-| -- | -------- | ----- |
-| P1 | **A plan brief**: a plain-words title, one sentence, and three to six key facts. Each action family declares its facts (a drill: which backup, which temporary VM, what it touches, how long, what it leaves). | "drill.run" title; backup as a file name; temp VM id missing |
-| P2 | **Things are named the way a person names them.** A backup is its time and size; the file name is one click away. | Long file names in several places |
-| P3 | **Steps are one line each**, in words, with state and time. Parameters, raw JSON and output open on click. | Raw JSON steps filling the page |
-| P4 | **Real progress**: "Step 3 of 5", the step's own percent when the source reports one, elapsed time otherwise. No bar without a number behind it. | The fixed 30% bar |
-| P5 | **Output lives with its step**, on the plan page and the runbook page: the last lines shown, the rest on click. | Command output missing from the plan page |
-| P6 | **"Approved, not run yet" is a state with its own band and one button.** For a plan that is not destructive, the main button is "Approve and run" (question Q3). | Approved plans that nobody applies |
-| P7 | **A runbook run has one main button**, and reads run on their own up to the next change. A run that is open says so, and the page offers "Continue", not a second "Run". | Duplicate buttons; "Run to next write"; the accidental second run |
-| P8 | **A runbook step's plan is shown in the step**: the exact command, where it runs, approve, output. No second page. | Three plans across three pages |
+| #   | Proposal                                                                                                                                                                                                       | Fixes                                                             |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| P1  | **A plan brief**: a plain-words title, one sentence, and three to six key facts. Each action family declares its facts (a drill: which backup, which temporary VM, what it touches, how long, what it leaves). | "drill.run" title; backup as a file name; temp VM id missing      |
+| P2  | **Things are named the way a person names them.** A backup is its time and size; the file name is one click away.                                                                                              | Long file names in several places                                 |
+| P3  | **Steps are one line each**, in words, with state and time. Parameters, raw JSON and output open on click.                                                                                                     | Raw JSON steps filling the page                                   |
+| P4  | **Real progress**: "Step 3 of 5", the step's own percent when the source reports one, elapsed time otherwise. No bar without a number behind it.                                                               | The fixed 30% bar                                                 |
+| P5  | **Output lives with its step**, on the plan page and the runbook page: the last lines shown, the rest on click.                                                                                                | Command output missing from the plan page                         |
+| P6  | **"Approved, not run yet" is a state with its own band and one button.** For a plan that is not destructive, the main button is "Approve and run" (question Q3).                                               | Approved plans that nobody applies                                |
+| P7  | **A runbook run has one main button**, and reads run on their own up to the next change. A run that is open says so, and the page offers "Continue", not a second "Run".                                       | Duplicate buttons; "Run to next write"; the accidental second run |
+| P8  | **A runbook step's plan is shown in the step**: the exact command, where it runs, approve, output. No second page.                                                                                             | Three plans across three pages                                    |
 
 ## The options
 
