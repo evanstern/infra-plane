@@ -5,7 +5,6 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StackUpdatesSection } from "../app/components/image-updates/stack-updates-section";
 import { evidenceBodyFor } from "../app/components/inbox/evidence-bodies";
 import { SIGNED_OUT } from "../app/lib/api";
 import UpdatesPage, { handle } from "../app/routes/updates";
@@ -320,41 +319,20 @@ describe("image.update evidence body", () => {
   });
 });
 
-describe("stack page Updates section", () => {
-  const inRouter = (ui: React.ReactNode) =>
-    render(
-      <RouterProvider
-        router={createMemoryRouter([{ path: "/", element: ui }], { initialEntries: ["/"] })}
-      />,
-    );
-
-  it("lists the stack's pending updates with their next action", () => {
-    inRouter(<StackUpdatesSection updates={[MAJOR, PATCH]} />);
-    const list = screen.getByRole("list", { name: "Pending image updates" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(
-      within(list).getAllByRole("link", { name: "Open bump PR" })[0]?.getAttribute("href"),
-    ).toBe(`/updates?update=${encodeURIComponent(MAJOR.id)}`);
-    expect(screen.getByRole("link", { name: "All updates" }).getAttribute("href")).toBe("/updates");
-  });
-
-  it("says so when none is pending", () => {
-    inRouter(<StackUpdatesSection updates={[]} />);
-    expect(screen.getByText("No image update is pending for this stack.")).toBeTruthy();
-  });
-});
-
 describe("stack page with image updates", () => {
-  it("shows the Updates section on the Overview where a source is configured", async () => {
+  it("lists a known update in Needs you, linking to where it is acted on", async () => {
     renderAt(BASE, { ...layoutData(), updates: [MAJOR] } as ReturnType<typeof layoutData>);
-    const section = await screen.findByRole("heading", { name: "Updates", level: 2 });
-    expect(section).toBeTruthy();
-    expect(screen.getByRole("list", { name: "Pending image updates" })).toBeTruthy();
+    const section = within(await screen.findByRole("region", { name: "Needs you" }));
+    const link = section.getByRole("link", { name: /^Image update: / });
+    expect(link.getAttribute("href")).toBe(`/updates?update=${encodeURIComponent(MAJOR.id)}`);
+    // The separate block on the Overview is gone.
+    expect(screen.queryByRole("heading", { name: "Updates", level: 2 })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Pending image updates" })).toBeNull();
   });
 
-  it("leaves the section out where no source is configured", async () => {
+  it("shows no Needs you where no source is configured", async () => {
     renderAt(BASE, { ...layoutData(), updates: null } as ReturnType<typeof layoutData>);
     await screen.findByRole("heading", { name: "Containers", level: 2 });
-    expect(screen.queryByRole("heading", { name: "Updates", level: 2 })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
   });
 });

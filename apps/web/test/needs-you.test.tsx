@@ -68,4 +68,24 @@ describe("loadNeedsYou", () => {
     );
     expect(await loadNeedsYou("vm:9001")).toEqual([]);
   });
+
+  it("lists known image updates after the items, sharing the limit", () => {
+    const updates = [{ id: "u1", title: "Image update: web 1.2 → 1.3", href: "/updates?update=u1" }];
+    wrap(<NeedsYou items={[PLAN_ITEM]} updates={updates} nowMs={NOW.getTime()} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      screen.getByRole("link", { name: "Image update: web 1.2 → 1.3" }).getAttribute("href"),
+    ).toBe("/updates?update=u1");
+  });
+
+  it("shows when there are only updates", () => {
+    wrap(
+      <NeedsYou
+        items={[]}
+        updates={[{ id: "u1", title: "Image update: a 1 → 2", href: "/updates?update=u1" }]}
+        nowMs={NOW.getTime()}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Needs you" })).toBeTruthy();
+  });
 });

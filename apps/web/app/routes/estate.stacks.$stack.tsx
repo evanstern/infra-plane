@@ -8,18 +8,21 @@ import {
   getLogStore,
   getRuntimeHosts,
   getStackDetail,
+  getStackDrift,
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
 import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { loadDeploysOrNull } from "~/lib/deploys";
-import { loadReconcileOrNull } from "~/lib/drift-checks";
+import { loadConfigCheckOrNull, loadReconcileOrNull } from "~/lib/drift-checks";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { loadImageUpdatesOrNull, updatesForStack } from "~/lib/image-updates";
 import { loadNeedsYou } from "~/lib/needs-you";
 import { parseStackKey, stackFlagPill } from "~/lib/runtime";
 import { hasSecretRows, loadSecretsOrNull } from "~/lib/secrets";
 import type { StackLayoutData } from "~/lib/stack-layout";
+import { stackTabFlags, updateNeeds } from "~/lib/stack-overview";
+import type { TreeFlag } from "~/lib/tree";
 import { stackView } from "~/lib/views";
 import type { Route } from "./+types/estate.stacks.$stack";
 
@@ -45,6 +48,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         deploys: null,
         reconcile: null,
         updates: null,
+        flags: {} as Record<string, TreeFlag>,
         needsYou: [] as Awaited<ReturnType<typeof loadNeedsYou>>,
         tabs: [] as string[],
       };
@@ -61,6 +65,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       reconcile,
       imageUpdates,
       needsYou,
+      drift,
+      configCheck,
     ] = await Promise.all([
       getRuntimeHosts(),
       getStackDetail(parsed.host, parsed.stack),
@@ -81,6 +87,9 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       loadImageUpdatesOrNull(),
       // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
       loadNeedsYou(`stack:${key}`),
+      // The Changes tab's dot: drift found, by the three-way view or the latest check (spec 161).
+      getStackDrift(parsed.host, parsed.stack).catch(() => null),
+      loadConfigCheckOrNull(parsed.host, parsed.stack),
     ]);
     const host = hosts.find((h) => h.name === parsed.host) ?? null;
     const vm = inventory?.vms.find((v) => v.vmid === host?.vmid) ?? null;
@@ -94,6 +103,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       deploys,
       reconcile,
       needsYou,
+      flags: stackTabFlags({ health, drift, config: configCheck }),
       // A read with no source configured has no sources; the section is then left out.
       updates:
         imageUpdates !== null && imageUpdates.sources.length > 0
@@ -135,6 +145,7 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
     reconcile = null,
     updates = null,
     needsYou = [],
+    flags = {},
   } = loaderData;
   const logStore = "logStore" in loaderData ? loaderData.logStore : null;
 
@@ -175,7 +186,8 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
         tabs={tabs}
         deploys={deploys}
         entityKey={key}
-        needsYou={<NeedsYou items={needsYou} />}
+        needsYou={<NeedsYou items={needsYou} updates={updateNeeds(updates)} />}
+        flags={flags}
       />
       <Outlet context={context} />
     </div>

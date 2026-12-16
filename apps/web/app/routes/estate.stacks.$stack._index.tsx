@@ -2,7 +2,6 @@ import { formatTime } from "@infra-plane/ui/lib/format";
 import { useOutletContext } from "react-router";
 import { DeployHint } from "~/components/deploy/deploy-hint";
 import { ReconcileSwitch } from "~/components/drift/reconcile-switch";
-import { StackUpdatesSection } from "~/components/image-updates/stack-updates-section";
 import { StackContainers } from "~/components/stack-containers";
 import { StackStorageLine } from "~/components/stack-storage-line";
 import type { StackLayoutData } from "~/lib/stack-layout";
@@ -19,7 +18,6 @@ export default function StackOverview() {
     detail,
     deploys,
     reconcile = null,
-    updates = null,
   } = useOutletContext<StackLayoutData>();
   return (
     <div className="space-y-6">
@@ -35,8 +33,6 @@ export default function StackOverview() {
       )}
 
       {deploys && deploys.runner === null ? <DeployHint /> : null}
-
-      {updates ? <StackUpdatesSection updates={updates} /> : null}
 
       <section aria-labelledby="containers-heading" className="space-y-2">
         <h2 id="containers-heading" className="text-base font-semibold">

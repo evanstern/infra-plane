@@ -30,6 +30,23 @@ describe("Stack page header and tabs", () => {
     expect(tabs.map((t) => t.textContent)).toEqual(["Overview"]);
   });
 
+  it("puts a dot on Health and Changes only where the flags say so", async () => {
+    renderAt(BASE, {
+      ...layoutData({ tabs: ["overview", "health", "changes", "logs"] }),
+      flags: {
+        health: { family: "Check", state: "down" },
+        changes: { family: "Drift", state: "drifted" },
+      },
+    } as never);
+    await screen.findByRole("heading", { name: "demo-shop", level: 1 });
+    const nav = within(screen.getByRole("navigation", { name: "Tabs" }));
+    const dotted = nav
+      .getAllByRole("link")
+      .filter((l) => l.querySelector('[data-slot="attention-dot"]'))
+      .map((l) => l.textContent?.replace("needs attention", ""));
+    expect(dotted).toEqual(["Changes", "Health"]);
+  });
+
   it("says when the stack is not found", async () => {
     renderAt(BASE, { ...layoutData(), detail: null, host: null } as never);
     await screen.findByRole("heading", { name: "Stack not found" });
