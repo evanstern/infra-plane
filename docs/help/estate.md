@@ -51,6 +51,11 @@ wrong in words and opens the subject's own page.
   the ones that will fill (with the date, such as "Fills around 2026-12-21") and the ones read from
   a storage instance that cannot be reached. A row is a share, volume or VM disk, shown by an icon,
   with its use. A share opens its page and a VM disk opens its VM.
+- **Drift.** "3 of 4 stacks match what is declared. 1 needs you." "Needs you" holds the stacks whose
+  declaration, host files or running containers differ, and those whose config check found changes
+  or failed. A row says what differs in words, for example "web: declared image 1.4, running
+  image 1.5", and opens the stack's Changes tab, which has the findings and the config diff.
+  "All" lists every stack, then the Infrastructure workspaces and when the last check ran.
 
 ## Context engines
 
