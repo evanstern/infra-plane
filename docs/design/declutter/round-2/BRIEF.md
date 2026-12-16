@@ -24,3 +24,8 @@ five steps. A row that opens in place should mean one thing only.
 
 Proposals P1 to P8 and questions Q1 to Q4 of round 1 stand. Q1 now reads: the raw change is a tab
 on a plan that is not destructive, and stays open in view on a destructive one.
+
+## The operator's answer to round 2 (2026-12-16)
+
+"I like it." One change: JSON is shown formatted, with two-space indents and every brace on its
+own line. The mock-up now draws it so, and the build must format every JSON view the same way.

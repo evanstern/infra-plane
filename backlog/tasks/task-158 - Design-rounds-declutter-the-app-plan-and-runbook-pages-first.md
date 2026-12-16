@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T05:01:45Z'
+updated_date: '2026-12-16T05:03:47Z'
 labels:
   - design
 dependencies: []
@@ -33,4 +33,6 @@ Operator checkpoint (2026-12-16 04:39Z, live-test thread): the operator asked th
 Round 1 (2026-12-16): docs/design/declutter/round-1/ holds BRIEF.md, three options (A Drawers, B Focus, C Rail), each drawing the same drill plan and runbook in four states, and index.html with proposals P1 to P8 and questions Q1 to Q5. Recommendation: A for both pages. Phases of the full-app run-through: docs/design/declutter/PHASES.md. The pdlc plugin is not installed in the cloud session, so the design-rounds convention was followed by hand. Live-test findings outside phase 1 are listed per phase in PHASES.md. Awaiting the operator's pick.
 
 Round 1 answer (operator, 2026-12-16 05:00Z): A Drawers is the base, but the stacked closed sections read as more steps, not as sections with different purposes; he suggested tabs. Round 2 (docs/design/declutter/round-2/): A with the sections as tabs (Steps selected; only steps open in place), plan and runbook pages. Q1 to Q4 of round 1 still open.
+
+Round 2 answer (operator, 2026-12-16 05:03Z): 'I like it.' One change: every JSON view is pretty-printed, two-space indents, braces on their own lines. Drawn in the mock-up; recorded in round-2/BRIEF.md.
 <!-- SECTION:NOTES:END -->

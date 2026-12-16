@@ -126,7 +126,10 @@ const LOG_CHECK_DONE = `11:41:40  boot: guest agent answered after 38 s
 
 const kv = (rows) =>
   `<dl class="kvs">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
-const rawStep = (json) => drawer("As sent", "the step's raw parameters", pre(json), { cls: "sub" });
+/** JSON as the app will show it: two-space indents, every brace on its own line. */
+const pretty = (json) => JSON.stringify(JSON.parse(json), null, 2);
+const rawStep = (json) =>
+  drawer("As sent", "the step's raw parameters", pre(pretty(json)), { cls: "sub" });
 
 const STEPS = [
   {
@@ -233,7 +236,7 @@ backup   ${STORE}:backup/${FILE}
 target   vmid 9901 · pool drill · links down
 checks   boot (300 s) · guest-agent · http :8080 (advisory)
 always   drill.teardown removes vmid 9901 and its disks`,
-  )}${drawer("As JSON", "5 steps", pre(`{ "action": "drill.run", "version": 1,\n  "params": { "subject": "vm:105" },\n  "fingerprint": { "backupExists": true, "targetCounter": 1 },\n  "steps": [ "drill.restore", "drill.start", "drill.check", "drill.record", "drill.teardown" ] }`), { cls: "sub" })}`;
+  )}${drawer("As JSON", "5 steps", pre(pretty(`{ "action": "drill.run", "version": 1,\n  "params": { "subject": "vm:105" },\n  "fingerprint": { "backupExists": true, "targetCounter": 1 },\n  "steps": [ "drill.restore", "drill.start", "drill.check", "drill.record", "drill.teardown" ] }`)), { cls: "sub" })}`;
 export const planTouches = () =>
   `<ul class="touch"><li>${icon("vm")}<span>${mono(VM)}</span><span class="muted">read only: its backup is copied, the VM is not changed</span></li><li>${icon("vm")}<span class="mono">VM 9901</span><span class="muted">created, started, then removed</span></li><li>${icon("backup")}<span>${mono(STORE)}</span><span class="muted">read only</span></li></ul><p class="muted">The plan is refused at run time if the backup has gone or another drill took VM 9901.</p>`;
 export function planHistory(state) {
