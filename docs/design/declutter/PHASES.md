@@ -17,3 +17,28 @@ The order follows where the live test of 2026-12-15 and 16 hurt most. The operat
 
 Each phase starts from a walk of the built screens, so its brief lists what is on screen today
 before it proposes what to fold.
+
+## Outcome
+
+Every phase was decided by the operator on 2026-12-16. The records are in `docs/decisions/`.
+
+| Phase | Record                                  | Build cards          |
+| ----- | --------------------------------------- | -------------------- |
+| 1     | `task-158-declutter-plan-runbook.md`    | TASK-159 to TASK-166 |
+| 2     | `task-158-declutter-plans-elsewhere.md` | TASK-177 to TASK-180 |
+| 3     | `task-158-declutter-automation.md`      | TASK-181 to TASK-184 |
+| 4     | `task-158-declutter-estate-pages.md`    | TASK-185 to TASK-189 |
+| 5     | `task-158-declutter-reports.md`         | TASK-190, TASK-191   |
+| 6     | `task-158-declutter-settings.md`        | TASK-192, TASK-193   |
+| 7     | `task-158-declutter-incident.md`        | TASK-194             |
+
+Rules the rounds settled, for every build card:
+
+- A page opens with a brief: a plain title, the state, one sentence, a few key facts.
+- Sections of different purpose are tabs. Only one kind of row on a page opens in place.
+- A row is one line, in words. A mark shows only where something needs attention.
+- What needs the operator is said first, and a plan is approved where the operator already is,
+  unless it is destructive.
+- JSON is shown formatted, two-space indents, braces on their own lines.
+- A mock-up draws the whole page. A part that changes is outlined; a page that changes as a whole
+  is drawn twice, as proposed and as it is today.

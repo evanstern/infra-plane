@@ -1,10 +1,10 @@
 ---
 id: TASK-158
 title: 'Design rounds: declutter the app, plan and runbook pages first'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T06:23:11Z'
+updated_date: '2026-12-16T06:26:59Z'
 labels:
   - design
 dependencies: []
@@ -21,8 +21,8 @@ Operator (2026-12-16, live testing): pages are too busy. Rule: hide as much as p
 <!-- AC:BEGIN -->
 - [x] #1 Phase 1 round 1 brief and comparable mock-up options for the plan page and the runbook flow are in docs/design/declutter/round-1/
 - [x] #2 The operator has picked for phase 1 and docs/decisions/ holds the decision record
-- [ ] #3 The full-app run-through is phased, each phase with mock-ups and an operator pick
-- [ ] #4 Build work from each pick is carded as sweepable tasks; this card builds nothing
+- [x] #3 The full-app run-through is phased, each phase with mock-ups and an operator pick
+- [x] #4 Build work from each pick is carded as sweepable tasks; this card builds nothing
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -63,4 +63,12 @@ Phase 2 round 1 (2026-12-16): docs/design/declutter/phase-2/round-1/ draws the p
 2026-12-16 06:21Z phase 6 DECIDED by the operator (decision card): Settings as drawn, Q1..Q4 as recommended. Record: docs/decisions/task-158-declutter-settings.md. Build cards TASK-192, TASK-193. Next: phase 7, the Inbox, Timeline, incidents and assistant panel.
 
 2026-12-16 phase 7 round 1 drawn (the incident page, as proposed and as built): docs/design/declutter/phase-7/round-1/. Questions Q1..Q4 in its BRIEF.md; Q4 asks whether the Inbox, Timeline and assistant panel stay as built. Awaiting the operator.
+
+2026-12-16 06:26Z phase 7 DECIDED by the operator (decision card): the incident page as drawn, Q1..Q4 as recommended; the Inbox, Timeline and assistant panel stay as built. Record: docs/decisions/task-158-declutter-incident.md. Build card TASK-194. The run-through is complete: outcome table in docs/design/declutter/PHASES.md.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Seven phases of design rounds, each picked by the operator on 2026-12-16 from mock-ups under docs/design/declutter/. Seven decision records in docs/decisions/task-158-declutter-*.md. Build carded as TASK-159..166 and TASK-177..194. Nothing was built on this card. Three decisions need an ADR before their build (TASK-162, TASK-165).
+<!-- SECTION:FINAL_SUMMARY:END -->
