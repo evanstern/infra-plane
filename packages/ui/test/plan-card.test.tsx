@@ -180,6 +180,38 @@ describe("PlanCard, backup warnings and disks (spec 081)", () => {
     expect(document.body.textContent).not.toContain("/dev/");
   });
 
+  it("approves and runs from the main button, and shows the band for an approved plan (ADR-0130)", async () => {
+    const onApprove = vi.fn();
+    const onApproveAndRun = vi.fn();
+    const onRun = vi.fn();
+    const { unmount } = renderCard({ plan: planReboot as never, onApprove, onApproveAndRun });
+    await userEvent.click(screen.getByRole("button", { name: /^Approve and run/ }));
+    expect(onApproveAndRun).toHaveBeenCalledExactlyOnceWith(3);
+    await userEvent.click(screen.getByRole("button", { name: "Approve only" }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(3);
+    unmount();
+    renderCard({
+      plan: { ...planReboot, status: "approved" } as never,
+      onApprove,
+      onRun,
+      runRefusal: "Reason.",
+    });
+    expect(screen.getByText("Approved. Nothing has run yet.")).toBeTruthy();
+    expect(screen.getByText(/It was not run: Reason\./)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Run now" }));
+    expect(onRun).toHaveBeenCalledOnce();
+  });
+
+  it("never offers Approve and run on a destructive plan, even when the screen can run", () => {
+    renderCard({
+      plan: planRollback as never,
+      onApprove: vi.fn(),
+      onApproveAndRun: vi.fn(),
+    });
+    expect(screen.queryByRole("button", { name: /Approve and run/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve rollback" })).toBeTruthy();
+  });
+
   it("keeps Approve disabled until the warning box is checked, then sends the code", async () => {
     const onApprove = vi.fn();
     renderCard({ plan: warned as never, onApprove });

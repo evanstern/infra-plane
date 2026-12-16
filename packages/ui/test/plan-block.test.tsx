@@ -123,9 +123,68 @@ describe("PlanBlock", () => {
     );
     const line = screen.getByText(/approved plan-demo-0041 version 1 in chat/);
     expect(line.textContent).toContain("at ");
-    expect(screen.getByText(/Not applied yet/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Apply on the plan page" })).toBeTruthy();
+    expect(screen.getByText("Approved. Nothing has run yet.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+  });
+
+  it("offers Approve and run, Approve only and Reject on a pending plan (ADR-0130)", async () => {
+    const onApprove = vi.fn();
+    const onApproveAndRun = vi.fn();
+    render(
+      <PlanBlock
+        plan={chatPlanFull}
+        nowMs={NOW}
+        onApprove={onApprove}
+        onApproveAndRun={onApproveAndRun}
+        onReject={noop}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Approve and run" }));
+    expect(onApproveAndRun).toHaveBeenCalledExactlyOnceWith(chatPlanFull.version);
+    await userEvent.click(screen.getByRole("button", { name: "Approve only" }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(chatPlanFull.version);
+    expect(screen.queryByText(/second step, on the plan page/)).toBeNull();
+  });
+
+  it("shows the band with Run now for an approved plan, and the refusal's reason", async () => {
+    const onRun = vi.fn();
+    const approval = {
+      id: "approval-1",
+      decision: "approve",
+      operator: { subject: "demo-operator", issuer: "x", displayName: "demo-operator" },
+      planVersion: 1,
+      decidedAt: "2026-12-09T12:04:00Z",
+      via: "chat",
+    } as unknown as ApprovalView;
+    render(
+      <PlanBlock
+        plan={chatPlanFull}
+        current={{ status: "approved", version: 1, approval }}
+        nowMs={NOW}
+        onApprove={noop}
+        onRun={onRun}
+        runRefusal="The VM changed after this plan was made."
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByText(/It was not run: The VM changed/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Run now" }));
+    expect(onRun).toHaveBeenCalledOnce();
+  });
+
+  it("sends a destructive approved plan to its plan page to run", () => {
+    render(
+      <PlanBlock
+        plan={{ ...chatPlanFull, destructive: true }}
+        current={{ status: "approved", version: 1, approval: null }}
+        nowMs={NOW}
+        onApprove={noop}
+        onRun={vi.fn()}
+        onReject={noop}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Run it on the plan page" })).toBeTruthy();
   });
 });
 

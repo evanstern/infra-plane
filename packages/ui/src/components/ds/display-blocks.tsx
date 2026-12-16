@@ -233,6 +233,12 @@ export interface PlanHooks {
   busyOf?: (planId: string) => boolean;
   errorOf?: (planId: string) => string | null;
   onApprove?: (planId: string, planVersion: number) => void;
+  /** Approve, then apply (ADR-0130). */
+  onApproveAndRun?: (planId: string, planVersion: number) => void;
+  /** Run an approved plan nothing has applied. */
+  onRun?: (planId: string) => void;
+  /** Why the apply half of the last Approve and run was refused. */
+  refusalOf?: (planId: string) => string | null;
   onReject?: (planId: string) => void;
   /** A plan row opened: the page reads the plan it expands into. */
   onOpenRow?: (planId: string) => void;
@@ -301,6 +307,9 @@ export const displayRegistry: Readonly<Record<string, Entry>> = {
               busy={hooks.busyOf?.(p.planId) ?? false}
               error={hooks.errorOf?.(p.planId) ?? null}
               onApprove={(v) => hooks.onApprove?.(p.planId, v)}
+              onApproveAndRun={(v) => hooks.onApproveAndRun?.(p.planId, v)}
+              onRun={() => hooks.onRun?.(p.planId)}
+              runRefusal={hooks.refusalOf?.(p.planId) ?? null}
               onReject={() => hooks.onReject?.(p.planId)}
             />
           );
