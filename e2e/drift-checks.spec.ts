@@ -239,8 +239,9 @@ test.describe
       expect(await pendingShopPlans(page)).toHaveLength(0);
       await signIn(page, "/agents#schedules");
       await rowOf(page)
-        .getByRole("button", { name: /^Delete/ })
+        .getByRole("button", { name: /^More actions/ })
         .click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
       await expect(rowOf(page)).toHaveCount(0);
     });
