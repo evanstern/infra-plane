@@ -1,16 +1,15 @@
 // Settings, "Storage" (spec 060, FR-009): each storage instance with its adapter, last report and
 // whether it answered, and each mount probe with the mounts it covers. Nothing is shown without
 // storage: the section is absent, as the routes are.
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
+import { Button } from "@infra-plane/ui/components/ui/button";
 import { formatAgo, formatTime } from "@infra-plane/ui/lib/format";
 import { useCallback, useEffect, useState } from "react";
+import {
+  DetailList,
+  RowDialog,
+  SettingsRow,
+  SettingsRows,
+} from "~/components/settings/settings-row";
 import { useReportSettingsSection } from "~/components/settings/settings-shell";
 import { AddShareForm, RescanButton, ShareEntriesTable } from "~/components/storage/share-parts";
 import {
@@ -39,11 +38,26 @@ function lastRead(at: string | null, nowMs: number): string {
 const yesNo = (ok: boolean, error: string | null): string =>
   ok ? "yes" : `no${error ? ` (${error})` : ""}`;
 
+/** "Reachable, last report 2h 5m ago" / "Unreachable: the reason". */
+export function reachState(
+  ok: boolean,
+  error: string | null,
+  at: string | null,
+  nowMs: number,
+): string {
+  const last =
+    at === null
+      ? "never reported"
+      : `last report ${nowMs > 0 ? formatAgo(at, nowMs) : formatTime(at)}`;
+  return ok ? `Reachable, ${last}.` : `Unreachable${error ? `: ${error}` : ""}, ${last}.`;
+}
+
 export function StorageSettings() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const nowMs = useNowMs();
   const [reload, setReload] = useState(0);
+  const [details, setDetails] = useState<{ kind: "instance" | "probe"; name: string } | null>(null);
   const changed = useCallback(() => setReload((n) => n + 1), []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` is the refresh trigger
   useEffect(() => {
@@ -84,6 +98,13 @@ export function StorageSettings() {
     );
   }
 
+  const detailInstance =
+    details?.kind === "instance"
+      ? (loaded.instances.find((i) => i.name === details.name) ?? null)
+      : null;
+  const detailProbe =
+    details?.kind === "probe" ? (loaded.probes.find((p) => p.name === details.name) ?? null) : null;
+
   return (
     <div data-slot="storage-settings" className="space-y-6">
       <section className="space-y-2">
@@ -91,35 +112,28 @@ export function StorageSettings() {
           <h3 className="text-sm font-medium">Instances</h3>
           <RescanButton instance={null} onDone={changed} />
         </div>
-        <div className="relative overflow-x-auto">
-          <Table aria-label="Storage instances">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Adapter</TableHead>
-                <TableHead>Last report</TableHead>
-                <TableHead>Reachable</TableHead>
-                <TableHead>Scan</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loaded.instances.map((i) => (
-                <TableRow key={i.name}>
-                  <TableCell className="mono font-medium">{i.name}</TableCell>
-                  <TableCell>{i.kind}</TableCell>
-                  <TableCell>{lastRead(i.lastReadAt, nowMs)}</TableCell>
-                  <TableCell>{yesNo(i.reachable, i.error)}</TableCell>
-                  <TableCell>
-                    <span className="mr-2 text-xs text-muted-foreground">
-                      {lastScannedText(i.lastScanAt, nowMs)}
-                    </span>
-                    <RescanButton instance={i.name} onDone={changed} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <SettingsRows label="Storage instances">
+          {loaded.instances.map((i) => (
+            <SettingsRow
+              key={i.name}
+              name={i.name}
+              mono
+              state={reachState(i.reachable, i.error, i.lastReadAt, nowMs)}
+              mark={i.reachable ? null : "fail"}
+              actions={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Details of ${i.name}`}
+                  onClick={() => setDetails({ kind: "instance", name: i.name })}
+                >
+                  Details
+                </Button>
+              }
+            />
+          ))}
+        </SettingsRows>
       </section>
       <section className="space-y-3" data-slot="declared-shares">
         <h3 className="text-sm font-medium">Declared shares</h3>
@@ -153,34 +167,61 @@ export function StorageSettings() {
             No mount probe is configured, so client mounts are not checked.
           </p>
         ) : (
-          <div className="relative overflow-x-auto">
-            <Table aria-label="Mount probes">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Adapter</TableHead>
-                  <TableHead>Mounts</TableHead>
-                  <TableHead>Remount</TableHead>
-                  <TableHead>Last read</TableHead>
-                  <TableHead>Reachable</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loaded.probes.map((p) => (
-                  <TableRow key={p.name}>
-                    <TableCell className="mono font-medium">{p.name}</TableCell>
-                    <TableCell>{p.kind}</TableCell>
-                    <TableCell>{p.mounts}</TableCell>
-                    <TableCell>{p.remount ? "can remount" : "read only"}</TableCell>
-                    <TableCell>{lastRead(p.lastReadAt, nowMs)}</TableCell>
-                    <TableCell>{yesNo(p.reachable, p.error)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <SettingsRows label="Mount probes">
+            {loaded.probes.map((p) => (
+              <SettingsRow
+                key={p.name}
+                name={p.name}
+                mono
+                state={reachState(p.reachable, p.error, p.lastReadAt, nowMs)}
+                mark={p.reachable ? null : "fail"}
+                actions={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Details of ${p.name}`}
+                    onClick={() => setDetails({ kind: "probe", name: p.name })}
+                  >
+                    Details
+                  </Button>
+                }
+              />
+            ))}
+          </SettingsRows>
         )}
       </section>
+      <RowDialog
+        open={detailInstance !== null || detailProbe !== null}
+        onClose={() => setDetails(null)}
+        title={`Details of ${(detailInstance ?? detailProbe)?.name ?? ""}`}
+      >
+        {detailInstance ? (
+          <>
+            <DetailList
+              items={[
+                ["Adapter", detailInstance.kind],
+                ["Last report", lastRead(detailInstance.lastReadAt, nowMs)],
+                ["Reachable", yesNo(detailInstance.reachable, detailInstance.error)],
+                ["Scan", lastScannedText(detailInstance.lastScanAt, nowMs)],
+              ]}
+            />
+            <div>
+              <RescanButton instance={detailInstance.name} onDone={changed} />
+            </div>
+          </>
+        ) : detailProbe ? (
+          <DetailList
+            items={[
+              ["Adapter", detailProbe.kind],
+              ["Mounts", detailProbe.mounts],
+              ["Remount", detailProbe.remount ? "can remount" : "read only"],
+              ["Last read", lastRead(detailProbe.lastReadAt, nowMs)],
+              ["Reachable", yesNo(detailProbe.reachable, detailProbe.error)],
+            ]}
+          />
+        ) : null}
+      </RowDialog>
     </div>
   );
 }

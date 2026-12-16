@@ -46,6 +46,7 @@ export function SettingsRow({
   markText,
   actions,
   ariaLabel,
+  testId,
 }: {
   name: ReactNode;
   mono?: boolean;
@@ -56,11 +57,13 @@ export function SettingsRow({
   /** At most the section's check verb and Edit (or Details). */
   actions?: ReactNode;
   ariaLabel?: string;
+  testId?: string;
 }) {
   return (
     <li
       aria-label={ariaLabel}
       data-slot="settings-row"
+      {...(testId ? { "data-testid": testId } : {})}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2"
     >
       <span className={`text-sm font-medium sm:w-48 ${mono ? "mono" : ""}`}>{name}</span>

@@ -92,34 +92,52 @@ async function show(l: WikiList) {
   getWikis.mockResolvedValue(l);
   await renderSection("wikis", <WikisSection csrf="tok-1" />);
 }
-const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(name) });
+const rowOf = (name: string) => screen.getByRole("listitem", { name });
+async function openEdit(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(within(rowOf(name)).getByRole("button", { name: "Edit" }));
+  return screen.findByRole("dialog");
+}
 
-describe("the table", () => {
-  it("shows name, label, origin, notes, version and problems per wiki", async () => {
+describe("the rows", () => {
+  it("shows the label and a state in words per wiki; the rest is in Edit or Details", async () => {
+    const user = userEvent.setup();
     await show(list());
-    const b = within(rowOf("app-docs"));
+    expect(within(rowOf("app-docs")).getByText("No problems.")).toBeTruthy();
+    expect(within(rowOf("lab-wiki")).getByText("Lab wiki")).toBeTruthy();
+    expect(within(rowOf("notes-wiki")).getByText("1 problem.")).toBeTruthy();
+    expect(within(rowOf("notes-wiki")).queryByText("bad.md: no front matter")).toBeNull();
+    expect(
+      within(rowOf("notes-wiki")).queryByRole("button", { name: /Disable|Remove|Reset/ }),
+    ).toBeNull();
+    expect(within(rowOf("app-docs")).queryByRole("button", { name: "Edit" })).toBeNull();
+
+    await user.click(within(rowOf("app-docs")).getByRole("button", { name: "Details" }));
+    const b = within(await screen.findByRole("dialog"));
     expect(b.getByText("bundled")).toBeTruthy();
     expect(b.getByText("40")).toBeTruthy();
     expect(b.getByText("1.4.0")).toBeTruthy();
-    expect(b.queryByRole("button", { name: /Edit/ })).toBeNull();
+    await user.click(b.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    const f = within(rowOf("lab-wiki"));
+    const f = within(await openEdit(user, "lab-wiki"));
     expect(f.getByText("wikis file")).toBeTruthy();
     expect(f.getByText("lab-1")).toBeTruthy();
+    await user.click(f.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    const a = within(rowOf("notes-wiki"));
-    expect(a.getByText("app")).toBeTruthy();
+    const a = within(await openEdit(user, "notes-wiki"));
     expect(a.getByText("bad.md: no front matter")).toBeTruthy();
-    expect(a.getByText(/1 problem/)).toBeTruthy();
+    expect(a.getAllByText("app").length).toBeGreaterThan(0);
   });
 
   it("lists an unreadable wiki with its problem, beside the wikis that work", async () => {
+    const user = userEvent.setup();
     await show(list());
-    const g = within(rowOf("gone-wiki"));
-    expect(g.getByText(/cannot be read/)).toBeTruthy();
+    expect(within(rowOf("gone-wiki")).getByText("Cannot be read.")).toBeTruthy();
+    expect(within(rowOf("lab-wiki")).getByText("No problems.")).toBeTruthy();
+    const g = within(await openEdit(user, "gone-wiki"));
     expect(g.getByText(/cannot read the wiki folder/)).toBeTruthy();
     expect(g.getByText("not read")).toBeTruthy();
-    expect(within(rowOf("lab-wiki")).getByText("lab-1")).toBeTruthy();
   });
 
   it("says no other wiki is set up when only the bundled one exists", async () => {
@@ -179,7 +197,7 @@ describe("the add form", () => {
     const user = userEvent.setup();
     await show(list());
     putWiki.mockRejectedValue(new ApiError("conflict", 409, "wiki.conflict"));
-    await user.click(within(rowOf("notes-wiki")).getByRole("button", { name: "Edit" }));
+    await openEdit(user, "notes-wiki");
     const label = screen.getByLabelText("Label");
     await user.clear(label);
     await user.type(label, "Renamed");
@@ -202,7 +220,9 @@ describe("row actions", () => {
     const user = userEvent.setup();
     await show(list());
     putWiki.mockResolvedValue({ ...appWiki, enabled: false, status: "disabled" });
-    await user.click(within(rowOf("notes-wiki")).getByRole("button", { name: "Disable" }));
+    await user.click(
+      within(await openEdit(user, "notes-wiki")).getByRole("button", { name: "Disable" }),
+    );
     await waitFor(() =>
       expect(putWiki).toHaveBeenCalledWith(
         "notes-wiki",
@@ -217,18 +237,21 @@ describe("row actions", () => {
     const user = userEvent.setup();
     await show(list());
     putWiki.mockResolvedValue({ ...fileWiki, enabled: false, status: "disabled" });
-    await user.click(within(rowOf("lab-wiki")).getByRole("button", { name: "Disable" }));
+    const dialog = await openEdit(user, "lab-wiki");
+    await user.click(within(dialog).getByRole("button", { name: "Disable" }));
     await waitFor(() =>
       expect(putWiki).toHaveBeenCalledWith("lab-wiki", { enabled: false }, null, "tok-1"),
     );
-    expect(within(rowOf("lab-wiki")).queryByRole("button", { name: /Remove|Reset/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Remove|Reset/ })).toBeNull();
   });
 
   it("removes an app wiki after a confirm that says the folder is not touched", async () => {
     const user = userEvent.setup();
     await show(list());
     removeWiki.mockResolvedValue({ name: "notes-wiki", removed: appWiki.overrides, wiki: null });
-    await user.click(within(rowOf("notes-wiki")).getByRole("button", { name: "Remove" }));
+    await user.click(
+      within(await openEdit(user, "notes-wiki")).getByRole("button", { name: "Remove" }),
+    );
     expect(screen.getByText(/The folder is not touched/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Remove wiki" }));
     await waitFor(() => expect(removeWiki).toHaveBeenCalledWith("notes-wiki", 2, "tok-1"));
@@ -242,8 +265,9 @@ describe("row actions", () => {
       overrides: { label: "Lab (app)" },
     };
     await show(list([bundled, overridden]));
-    expect(within(rowOf("lab-wiki")).getByText("app override")).toBeTruthy();
-    await user.click(within(rowOf("lab-wiki")).getByRole("button", { name: "Reset" }));
+    const edit = await openEdit(user, "lab-wiki");
+    expect(within(edit).getByText("app override")).toBeTruthy();
+    await user.click(within(edit).getByRole("button", { name: "Reset" }));
     expect(screen.getByText(/goes back to its entry in the wikis file/)).toBeTruthy();
     expect(screen.getByText(/The app drops label\./)).toBeTruthy();
   });
