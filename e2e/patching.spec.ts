@@ -36,8 +36,9 @@ async function collectOnce(page: Page): Promise<void> {
   const pill = rowOf(page).locator('[data-slot="status-badge"][data-family="Step"]');
   await expect(pill).toHaveAttribute("data-state", "succeeded", { timeout: 60_000 });
   await rowOf(page)
-    .getByRole("button", { name: /^Delete/ })
+    .getByRole("button", { name: /^More actions/ })
     .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete schedule" }).click();
   await expect(rowOf(page)).toHaveCount(0);
 }

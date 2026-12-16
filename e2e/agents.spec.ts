@@ -27,8 +27,10 @@ test.describe("agent runs", () => {
     await signIn(page, "/estate/vms/9001");
     await expect(page.getByRole("heading", { name: "demo-web", level: 1 })).toBeVisible();
 
-    // The button carries the "starts a run" mark and is enabled: the demo has a runtime.
-    const check = page.getByRole("button", { name: "Check this VM" });
+    // The item carries the "starts a run" mark and is enabled: the demo has a runtime. It sits in
+    // the head's Actions menu (spec 142).
+    await page.getByRole("button", { name: "Actions for demo-web" }).click();
+    const check = page.getByRole("menuitem", { name: /Check this VM/ });
     await expect(check).toBeEnabled();
     await expect(page.locator("[data-slot=effect-mark][data-effect=run]")).toContainText(
       "starts a run",
@@ -81,7 +83,7 @@ test.describe("agent runs", () => {
 
   test("Settings lists the demo runtime with its key prefix and no secret", async ({ page }) => {
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=agent-runtimes");
     const table = page.getByRole("table", { name: "Agent runtimes" });
     await expect(table.getByRole("row", { name: /demo-agent/ })).toContainText("fake");
     await expect(page.getByLabel("API key variable name")).toBeVisible();

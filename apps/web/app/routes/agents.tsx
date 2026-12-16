@@ -140,12 +140,6 @@ function AgentsView({
       <div className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-2xl font-semibold">Automation</h1>
-          <Link
-            to="/agent-keys"
-            className="text-sm text-fg-accent underline-offset-2 hover:underline"
-          >
-            Agent keys
-          </Link>
         </div>
         <p data-slot="agents-subtitle" className="text-sm text-fg-muted">
           Runs, schedules, runbooks and reports

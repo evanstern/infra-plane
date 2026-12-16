@@ -383,6 +383,28 @@ export const createStackFamily = (
       ],
       fingerprint,
       destructive: false,
+      brief: {
+        title: rollback ? `Roll ${stack} back on ${host}` : `Deploy ${stack} on ${host}`,
+        sentence: rollback
+          ? `Returns the stack ${stack} on ${host} to an earlier revision through ${runnerId}.`
+          : `Deploys the declared revision of the stack ${stack} on ${host} through ${runnerId}.`,
+        facts: [
+          { label: "Stack", value: stack, detail: `On ${host}` },
+          {
+            label: rollback ? "Rolls back to" : "Deploys",
+            value: `Revision ${short(target)}`,
+          },
+          {
+            label: "Now running",
+            value: deployed === null ? "Nothing deployed yet" : `Revision ${short(deployed)}`,
+          },
+          { label: "Runner", value: runnerId },
+          {
+            label: "Effect",
+            value: "Services whose definition changed are recreated; connections to them drop",
+          },
+        ],
+      },
       expectedResult:
         `Stack ${stack} on ${host} is ${verb} revision ${short(target)}` +
         `${deployed === null ? "" : ` (now ${short(deployed)})`} by runner ${runnerId}. ` +

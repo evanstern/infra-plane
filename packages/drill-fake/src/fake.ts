@@ -134,7 +134,7 @@ export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillT
     kind: "fake",
     capabilities: () => CAPABILITIES,
 
-    async prepare(backup: DrillBackup, _opts: DrillPrepareOptions): Promise<DrillTarget> {
+    async prepare(backup: DrillBackup, popts: DrillPrepareOptions): Promise<DrillTarget> {
       if (backup.kind !== "hypervisor-vm") {
         throw new PortError("Invalid", `cannot restore a ${String(backup.kind)} backup`);
       }
@@ -143,7 +143,16 @@ export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillT
         SCENARIOS[backup.id] ??
         (named === undefined ? undefined : SCENARIOS[FAKE_DRILL_BACKUPS[named]]);
       if (!scenario) throw new PortError("NotFound", "the backup does not exist");
-      const free = pool.find((id) => !live.has(id) && !foreign.has(id));
+      const isFree = (id: string): boolean => !live.has(id) && !foreign.has(id);
+      if (popts.targetId !== undefined) {
+        if (!pool.includes(popts.targetId)) {
+          throw new PortError("Forbidden", `target ${popts.targetId} is outside the drill pool`);
+        }
+        if (!isFree(popts.targetId)) {
+          throw new PortError("Conflict", `the drill VM id ${popts.targetId} is taken`);
+        }
+      }
+      const free = popts.targetId ?? pool.find(isFree);
       if (free === undefined) throw new PortError("Conflict", "no free drill VM id");
       live.set(free, { scenario, started: false, used: new Map() });
       return label(free);
@@ -202,6 +211,14 @@ export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillT
 
     async listLeftovers() {
       return [...live.keys()].map(label);
+    },
+
+    async freeId() {
+      return pool.find((id) => !live.has(id) && !foreign.has(id)) ?? null;
+    },
+
+    async isIdFree(id: string) {
+      return pool.includes(id) && !live.has(id) && !foreign.has(id);
     },
 
     async hasFreeId() {

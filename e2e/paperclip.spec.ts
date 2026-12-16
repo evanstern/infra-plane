@@ -31,7 +31,8 @@ test.describe("agent runs on Paperclip", () => {
     test.skip(!(await onPaperclipStack(page)), "the stack's runtime is not Paperclip");
     await expect(page.getByRole("heading", { name: "demo-web", level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "Check this VM" }).click();
+    await page.getByRole("button", { name: "Actions for demo-web" }).click();
+    await page.getByRole("menuitem", { name: /Check this VM/ }).click();
     await page.waitForURL(/\/agents\/runs\/[^/]+$/);
     await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
 
@@ -65,7 +66,7 @@ test.describe("agent runs on Paperclip", () => {
     page,
   }) => {
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=agent-runtimes");
     test.skip(!(await onPaperclipStack(page)), "the stack's runtime is not Paperclip");
     const table = page.getByRole("table", { name: "Agent runtimes" });
     const row = table.getByRole("row", { name: /paperclip/ });

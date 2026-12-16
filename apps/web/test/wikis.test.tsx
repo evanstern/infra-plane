@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WikisSection } from "../app/components/settings/wikis-section";
 import { ApiError } from "../app/lib/api";
 import { fieldsFromForm, formFromWiki } from "../app/lib/wikis";
+import { renderSection } from "./settings-harness";
 
 const getWikis = vi.fn();
 const putWiki = vi.fn();
@@ -89,8 +90,7 @@ const list = (wikis: WikiView[] = [bundled, fileWiki, appWiki, goneWiki]): WikiL
 
 async function show(l: WikiList) {
   getWikis.mockResolvedValue(l);
-  render(<WikisSection csrf="tok-1" />);
-  await screen.findByRole("heading", { name: "Wikis" });
+  await renderSection("wikis", <WikisSection csrf="tok-1" />);
 }
 const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(name) });
 

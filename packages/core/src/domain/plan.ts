@@ -23,6 +23,7 @@ import {
   type NodePlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
+  type PlanBrief,
   type PlanOutcome,
   type PlanStatus,
   type PlanStepKind,
@@ -158,6 +159,8 @@ export interface PlanRecord {
   readonly backupDisks?: BackupPlanDisks;
   /** A backup plan's size estimate (spec 081 D7). */
   readonly backupEstimate?: BackupEstimateView;
+  /** The plan's brief (spec 140), built by the gate's family at plan time; absent on older plans. */
+  readonly brief?: PlanBrief;
   readonly [field: string]: unknown;
 }
 

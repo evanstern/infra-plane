@@ -379,10 +379,21 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
       }
       const used = new Set((await resources()).map((r) => r.vmid));
       let vmid: number | undefined;
-      for (let id = range.from; id <= range.to; id++) {
-        if (!used.has(id)) {
-          vmid = id;
-          break;
+      if (o.targetId !== undefined) {
+        const want = Number(o.targetId);
+        if (!Number.isInteger(want) || want < range.from || want > range.to) {
+          throw new PortError("Forbidden", `target ${o.targetId} is outside the drill pool`);
+        }
+        if (used.has(want)) {
+          throw new PortError("Conflict", `the drill VM id ${want} is taken`);
+        }
+        vmid = want;
+      } else {
+        for (let id = range.from; id <= range.to; id++) {
+          if (!used.has(id)) {
+            vmid = id;
+            break;
+          }
         }
       }
       if (vmid === undefined) throw new PortError("Conflict", "no free drill VM id");
@@ -487,6 +498,18 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
         await waitTask(await client.post(`${vmPath(vmid)}/status/stop`), "stop");
       }
       await destroy(vmid);
+    },
+
+    async freeId() {
+      const used = new Set((await resources()).map((r) => r.vmid));
+      for (let id = range.from; id <= range.to; id++) if (!used.has(id)) return String(id);
+      return null;
+    },
+
+    async isIdFree(id: string) {
+      const want = Number(id);
+      if (!Number.isInteger(want) || want < range.from || want > range.to) return false;
+      return !(await resources()).some((r) => r.vmid === want);
     },
 
     async hasFreeId() {

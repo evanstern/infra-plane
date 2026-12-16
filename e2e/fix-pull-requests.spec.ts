@@ -50,7 +50,8 @@ test.describe("agent fix pull requests", () => {
 
     // A run to attach the pull request to; cancelled again so it does not wait on the walk.
     await signIn(page, "/estate/vms/9003");
-    await page.getByRole("button", { name: "Check this VM" }).click();
+    await page.getByRole("button", { name: /^Actions for / }).click();
+    await page.getByRole("menuitem", { name: /Check this VM/ }).click();
     await page.waitForURL(/\/agents\/runs\/[^/]+$/);
     const runId = decodeURIComponent(page.url().split("/agents/runs/")[1] ?? "");
     await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
@@ -58,12 +59,13 @@ test.describe("agent fix pull requests", () => {
 
     // A key limited to the demo repository.
     await page.goto("/agent-keys");
-    await page.getByLabel("Name", { exact: true }).fill(`fix-pr-e2e-${stamp}`);
-    await page.getByLabel("Pull request repositories (optional)").fill(REPO);
-    await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
+    const keys = page.locator("#agent-keys");
+    await keys.getByLabel("Name", { exact: true }).fill(`fix-pr-e2e-${stamp}`);
+    await keys.getByLabel("Pull request repositories (optional)").fill(REPO);
+    await keys.getByLabel("Tier", { exact: true }).selectOption("destructive");
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByText(`Key created: fix-pr-e2e-${stamp}`)).toBeVisible();
-    const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+    const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
     expect(key.length).toBeGreaterThan(16);
     await expect(page.getByRole("row", { name: new RegExp(`fix-pr-e2e-${stamp}`) })).toContainText(
       REPO,
