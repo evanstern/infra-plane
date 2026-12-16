@@ -265,7 +265,7 @@ describe("Automation page", () => {
         .getByRole("link", { name: /Check VM vm-example-01/ })
         .getAttribute("href"),
     ).toBe("/agents/runs/run-1");
-    expect(within(row).getByText("Waits for your approval")).toBeTruthy();
+    expect(within(row).getByText("Check · waits for your approval")).toBeTruthy();
   });
 
   it("gives a run that does not wait its kind and tool call count as its one fact", async () => {

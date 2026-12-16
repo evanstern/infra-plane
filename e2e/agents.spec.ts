@@ -51,8 +51,8 @@ test.describe("agent runs", () => {
       .getByRole("link", { name: /^Automation/ })
       .click();
     await expect(page).toHaveURL(/\/agents$/);
-    const table = page.getByRole("table", { name: "Runs", exact: true });
-    const row = table.getByRole("row").nth(1);
+    const list = page.getByRole("list", { name: "Runs", exact: true });
+    const row = list.getByRole("listitem").first();
     await expect(row).toContainText("Check VM demo-web");
     await expect(row.locator("[data-slot=status-badge]")).toHaveText("input required");
 
@@ -89,23 +89,27 @@ test.describe("agent runs", () => {
 });
 
 test.describe("agents page sections (spec 100)", () => {
-  test("the subtitle and section nav lead to Schedules and Reports; deep links focus the heading", async ({
+  test("the four sections are tabs; deep links select one and focus its heading", async ({
     page,
   }) => {
     await page.setViewportSize(WIDE);
     await signIn(page, "/agents");
     await expect(page.getByText("Runs, schedules, runbooks and reports")).toBeVisible();
-    const nav = page.getByRole("navigation", { name: "Automation sections" });
-    await nav.getByRole("link", { name: "Reports" }).click();
+    const tabs = page.getByRole("tablist", { name: "Automation sections" });
+    await expect(tabs.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true");
+    await tabs.getByRole("tab", { name: "Reports" }).click();
     await expect(page).toHaveURL(/\/agents#reports$/);
-    await expect(page.getByRole("heading", { name: "Reports", level: 2 })).toBeFocused();
-    await nav.getByRole("link", { name: "Schedules" }).click();
-    await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Reports", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeHidden();
+    await tabs.getByRole("tab", { name: "Schedules" }).click();
+    await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeVisible();
 
     await page.goto("/agents?new=schedule");
     await expect(page.getByRole("form", { name: "New schedule" })).toBeVisible();
     await page.goto("/agents#schedules");
     await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeFocused();
+    await page.goto("/agents#runbooks");
+    await expect(page.getByRole("heading", { name: "Runbooks", level: 2 })).toBeFocused();
   });
 
   test("the Automation link in the top bar is described", async ({ page }) => {

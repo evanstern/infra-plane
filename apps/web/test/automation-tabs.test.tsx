@@ -249,7 +249,7 @@ describe("Automation page tabs (spec 151)", () => {
       .closest("li") as HTMLElement;
     expect(row.querySelector("[data-slot=status-badge]")?.textContent).toBe("input required");
     expect(row.querySelector("[data-slot=actor-tag]")?.textContent).toContain("demo-agent");
-    expect(within(row).getByText(/Waits for your approval/)).toBeTruthy();
+    expect(within(row).getByText(/waits for your approval/)).toBeTruthy();
     expect(screen.queryByRole("table", { name: "Runs" })).toBeNull();
   });
 

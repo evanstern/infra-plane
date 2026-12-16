@@ -33,7 +33,7 @@ async function readAt(page: Page): Promise<string | null> {
 /** Runs the seeded `expiry.collect` schedule now and waits for the newer reading. */
 async function collectNow(page: Page): Promise<void> {
   const before = await readAt(page);
-  await page.goto("/agents");
+  await page.goto("/agents#schedules");
   const row = page
     .getByRole("list", { name: "Schedules" })
     .getByRole("listitem")

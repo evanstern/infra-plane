@@ -55,8 +55,8 @@ test.describe("agent runs on Paperclip", () => {
       .getByRole("navigation", { name: "Main", exact: true })
       .getByRole("link", { name: /^Automation/ })
       .click();
-    const table = page.getByRole("table", { name: "Runs", exact: true });
-    const row = table.getByRole("row").nth(1);
+    const list = page.getByRole("list", { name: "Runs", exact: true });
+    const row = list.getByRole("listitem").first();
     await expect(row).toContainText("Check VM demo-web");
     await expect(row.locator("[data-slot=status-badge]")).toHaveText("completed");
   });

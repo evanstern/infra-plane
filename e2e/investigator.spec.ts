@@ -76,8 +76,8 @@ test.describe("investigator", () => {
 
     // The Automation page lists it with its kind.
     await page.goto("/agents");
-    const row = page.getByRole("table", { name: "Runs" }).getByRole("row").nth(1);
-    await expect(row.locator("[data-slot=run-kind]")).toHaveText("Investigation");
+    const row = page.getByRole("list", { name: "Runs" }).getByRole("listitem").first();
+    await expect(row.locator("[data-slot=run-fact]")).toContainText("Investigation");
 
     // Approve the plan, and the run completes, as in the 052 walk.
     await page.goto(`/agents/runs/${encodeURIComponent(runId)}`);

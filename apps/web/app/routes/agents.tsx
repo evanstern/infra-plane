@@ -120,6 +120,8 @@ function useAgentTab(): [AgentTab, (id: string) => void] {
   const { hash, search, key } = useLocation();
   const navigate = useNavigate();
   const [tab, setTab] = useState<AgentTab>(() => tabFor(hash, search) ?? "runs");
+  // A deep link asks for focus; it is given once the tab's panel is shown, not before.
+  const [focusAsk, setFocusAsk] = useState<{ id: AgentTab; anchor: string } | null>(null);
   const chosen = useRef<AgentTab | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` re-runs this for a repeated link.
   useEffect(() => {
@@ -131,11 +133,20 @@ function useAgentTab(): [AgentTab, (id: string) => void] {
       return;
     }
     chosen.current = null;
-    const anchor =
-      hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
-    (anchor ?? document.getElementById(id))?.scrollIntoView?.({ block: "start" });
-    document.getElementById(`${id}-heading`)?.focus({ preventScroll: true });
+    setFocusAsk({ id, anchor: hash.length > 1 ? decodeURIComponent(hash.slice(1)) : id });
   }, [hash, search, key]);
+  useEffect(() => {
+    if (!focusAsk) return;
+    // A fragment navigation (a typed address, Back) scrolls to the target and clears focus after
+    // the location changed; a frame later the heading keeps it.
+    const t = window.setTimeout(() => {
+      (
+        document.getElementById(focusAsk.anchor) ?? document.getElementById(focusAsk.id)
+      )?.scrollIntoView?.({ block: "start" });
+      document.getElementById(`${focusAsk.id}-heading`)?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [focusAsk]);
   const choose = useCallback(
     (id: string) => {
       const next = AGENT_TABS.find((t) => t.id === id)?.id;
@@ -294,12 +305,13 @@ function AgentsView({
 
 const REFRESH_MS = 3000;
 
-/** The one fact of a run row: what it waits for, else its kind and tool calls (the mock-up's). */
+/** The one fact of a run row, as the mock-up has it: its kind, then what it waits for or its tool calls. */
 function runFact(r: RunList["runs"][number]): string {
+  const kind = runKindLabel(r.kind);
   if (r.state === "input-required") {
-    return r.waitingOnPlanId ? "Waits for your approval" : "Waits for input";
+    return `${kind} · ${r.waitingOnPlanId ? "waits for your approval" : "waits for input"}`;
   }
-  return `${runKindLabel(r.kind)} · ${toolCallsText(r.toolCalls)}`;
+  return `${kind} · ${toolCallsText(r.toolCalls)}`;
 }
 
 function RunsSection({ initial }: { initial: RunsData }) {

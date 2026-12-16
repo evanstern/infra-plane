@@ -99,15 +99,15 @@ test("typing digest lists the Weekly digest and opens the latest one (spec 100)"
   page,
 }) => {
   test.setTimeout(120_000);
-  await signIn(page, "/agents");
+  await signIn(page, "/agents#reports");
   // The demo may have no digest yet: write one so there is a latest to open.
-  const table = page.getByRole("table", { name: "Reports", exact: true });
-  if ((await table.count()) === 0) {
+  const list = page.getByRole("list", { name: "Reports", exact: true });
+  if ((await list.count()) === 0) {
     await page.getByRole("button", { name: "Write now" }).click();
     await page.waitForURL(/\/agents\/reports\/[^/]+$/);
-    await page.goto("/agents");
+    await page.goto("/agents#reports");
   }
-  const latest = await table
+  const latest = await list
     .getByRole("link", { name: "Weekly digest" })
     .first()
     .getAttribute("href");
