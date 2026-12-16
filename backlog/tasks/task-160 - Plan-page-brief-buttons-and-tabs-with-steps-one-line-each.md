@@ -1,10 +1,10 @@
 ---
 id: TASK-160
 title: 'Plan page: brief, buttons and tabs, with steps one line each'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-16T05:06:31Z'
-updated_date: '2026-12-16T16:54:03Z'
+updated_date: '2026-12-16T17:38:31Z'
 labels:
   - declutter
 dependencies:
@@ -20,8 +20,8 @@ Rebuild the plan page and PlanCard to the round 2 mock-up: brief, buttons, then 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The plan page matches the round 2 mock-up in light and dark, at 1440 and 390
-- [ ] #2 A destructive plan still shows its band, loss list, guard and raw change open; SPEC.md 8.1 is amended
+- [x] #1 The plan page matches the round 2 mock-up in light and dark, at 1440 and 390
+- [x] #2 A destructive plan still shows its band, loss list, guard and raw change open; SPEC.md 8.1 is amended
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -29,3 +29,17 @@ Rebuild the plan page and PlanCard to the round 2 mock-up: brief, buttons, then 
 <!-- SECTION:PLAN:BEGIN -->
 Spec 143 (specs/143-plan-page-tabs). Stacked on TASK-159's branch until it merges. Dispatch sonnet-implementer.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+served= is from the implementer's report (subagent transcript not readable on this host).
+Calls made by the implementer: on a destructive plan the raw change comes before the approve guard, and there is no 'Exactly what will run' tab; warnings to accept stay in Checks, with a note above Approve that switches to that tab; SectionTabs is built by hand (packages/ui has no shadcn Tabs) and lane B uses the same API; step labels are mapped in packages/ui/src/lib/step-labels.ts. Screenshots: /mnt/project-files/declutter-build/task-160/.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The plan page is the brief, the buttons of the state, then tabs (Steps, Checks, Exactly what will run, What it touches, History), chosen by the URL hash. Steps are one line each and open in place. A destructive plan keeps its band, loss list, guard and raw change in view. Every JSON view uses formatJson (two-space indent). SPEC.md 8.1 amended (spec 143).
+<!-- SECTION:FINAL_SUMMARY:END -->
