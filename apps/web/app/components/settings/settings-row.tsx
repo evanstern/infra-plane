@@ -47,6 +47,7 @@ export function SettingsRow({
   actions,
   ariaLabel,
   testId,
+  attrs,
 }: {
   name: ReactNode;
   mono?: boolean;
@@ -58,12 +59,15 @@ export function SettingsRow({
   actions?: ReactNode;
   ariaLabel?: string;
   testId?: string;
+  /** Extra data attributes (existing hooks for tests and e2e). */
+  attrs?: Record<string, string>;
 }) {
   return (
     <li
       aria-label={ariaLabel}
       data-slot="settings-row"
       {...(testId ? { "data-testid": testId } : {})}
+      {...attrs}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2"
     >
       <span className={`text-sm font-medium sm:w-48 ${mono ? "mono" : ""}`}>{name}</span>

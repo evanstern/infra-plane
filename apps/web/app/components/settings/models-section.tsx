@@ -35,6 +35,7 @@ import {
   toolCallingText,
 } from "~/lib/models";
 import { COULD_NOT_BE_READ, modelsState } from "~/lib/settings-states";
+import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
 import { useReportSettingsSection } from "./settings-shell";
 
 const ROLE_HELP: Record<ModelRoleName, string> = {
@@ -252,7 +253,18 @@ function ProviderForm_({
   );
 }
 
-function RoleRow({
+/** The row's state in words: which model does the job, and the judge's warning if it has one. */
+export function roleRowState(role: ModelRoleView, list: ModelList): string {
+  const base = role.fallback
+    ? "Not set: uses the answer role."
+    : role.provider && role.model
+      ? `${role.model} on ${role.provider}.`
+      : "Not set.";
+  const warning = role.role === "judge" ? judgeWarning(list.judge.check) : null;
+  return warning ? `${base} ${warning}` : base;
+}
+
+function RoleEditor({
   role,
   list,
   csrf,
@@ -267,8 +279,8 @@ function RoleRow({
   const [model, setModel] = useState(role.model ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A change from outside (a reload) replaces what the row shows.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only the stored choice resets the row
+  // A change from outside (a reload) replaces what the editor shows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the stored choice resets the form
   useEffect(() => {
     setProvider(role.provider ?? list.providers[0]?.name ?? "");
     setModel(role.model ?? "");
@@ -292,16 +304,14 @@ function RoleRow({
 
   const warning = role.role === "judge" ? judgeWarning(list.judge.check) : null;
   return (
-    <TableRow data-slot="model-role" data-role={role.role}>
-      <TableCell className="whitespace-normal">
-        <span className="font-medium">{role.role}</span>
-        <br />
-        <span className="text-xs text-muted-foreground">{ROLE_HELP[role.role]}</span>
-      </TableCell>
-      <TableCell>
+    <div data-slot="model-role-editor" className="grid gap-3">
+      <p className="text-xs text-muted-foreground">{ROLE_HELP[role.role]}</p>
+      <div className="grid gap-1">
+        <Label htmlFor={`role-${role.role}-provider`}>Provider</Label>
         <select
+          id={`role-${role.role}-provider`}
           aria-label={`${role.role} provider`}
-          className="h-9 rounded border bg-bg px-2 text-sm"
+          className="h-9 max-w-xs rounded border bg-bg px-2 text-sm"
           value={provider}
           onChange={(e) => setProvider(e.target.value)}
         >
@@ -311,70 +321,99 @@ function RoleRow({
             </option>
           ))}
         </select>
-      </TableCell>
-      <TableCell>
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor={`role-${role.role}-model`}>Model</Label>
         <Input
+          id={`role-${role.role}-model`}
           aria-label={`${role.role} model`}
           value={model}
           onChange={(e) => setModel(e.target.value)}
-          className="mono min-w-40"
+          className="mono max-w-xs"
         />
         {role.fallback ? (
-          <p className="mt-1 text-xs text-muted-foreground">Not set: uses the answer role.</p>
+          <p className="text-xs text-muted-foreground">Not set: uses the answer role.</p>
         ) : (
           <SourceMark source={role.source} />
         )}
-      </TableCell>
-      <TableCell className="whitespace-normal text-sm" data-slot="role-tools">
-        {toolCallingText(role)}
-        {role.probe?.detail ? (
-          <span className="block text-xs text-muted-foreground">{role.probe.detail}</span>
-        ) : null}
-      </TableCell>
-      <TableCell className="whitespace-normal text-sm" data-slot="role-judge">
-        {role.role === "judge" ? (
-          warning ? (
-            <span className="font-medium text-destructive">{warning}</span>
-          ) : list.judge.check ? (
-            `${Math.round(list.judge.check.agreement * 100)}% agreement${list.judge.check.stale ? " (stale)" : ""}`
-          ) : (
-            "Not checked yet"
-          )
-        ) : (
-          "-"
-        )}
-      </TableCell>
-      <TableCell>
-        <div className="flex flex-wrap gap-2">
+      </div>
+      <DetailList
+        items={[
+          [
+            "Tool calling",
+            <span key="t" data-slot="role-tools">
+              {toolCallingText(role)}
+              {role.probe?.detail ? (
+                <span className="block text-xs text-muted-foreground">{role.probe.detail}</span>
+              ) : null}
+            </span>,
+          ],
+          ...(role.role === "judge"
+            ? ([
+                [
+                  "Judge check",
+                  <span key="j" data-slot="role-judge">
+                    {warning ? (
+                      <span className="font-medium text-destructive">{warning}</span>
+                    ) : list.judge.check ? (
+                      `${Math.round(list.judge.check.agreement * 100)}% agreement${list.judge.check.stale ? " (stale)" : ""}`
+                    ) : (
+                      "Not checked yet"
+                    )}
+                  </span>,
+                ],
+              ] as Array<[string, React.ReactNode]>)
+            : []),
+        ]}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy || !dirty || provider === "" || model.trim() === ""}
+          onClick={() => save({ provider, model: model.trim() })}
+        >
+          Save role
+        </Button>
+        {role.source === "app" ? (
           <Button
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy || !dirty || provider === "" || model.trim() === ""}
-            onClick={() => save({ provider, model: model.trim() })}
+            disabled={busy}
+            onClick={() => save(null)}
           >
-            Save role
+            {role.fileValue ? "Use the file's choice" : "Clear"}
           </Button>
-          {role.source === "app" ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => save(null)}
-            >
-              {role.fileValue ? "Use the file's choice" : "Clear"}
-            </Button>
-          ) : null}
-        </div>
-        {error ? (
-          <p role="alert" className="mt-1 text-xs text-destructive">
-            {error}
-          </p>
         ) : null}
-      </TableCell>
-    </TableRow>
+      </div>
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
+}
+
+/** The provider's row sentence and mark: the last test in words, or a key that is not available. */
+export function providerRowState(
+  p: ModelProviderView,
+  result: string | undefined,
+): { text: string; mark: "pass" | "fail" | null } {
+  if (p.key && p.keyAvailable === false) {
+    return { text: `Key not available: ${p.key.name}.`, mark: "fail" };
+  }
+  const shown =
+    result ??
+    (p.lastTest
+      ? p.lastTest.ok
+        ? `Answered, ${formatTime(p.lastTest.at)}`
+        : `Test failed: ${p.lastTest.detail ?? "no answer"}`
+      : null);
+  if (shown === null) return { text: "Not tested yet.", mark: null };
+  return { text: `${shown}.`, mark: shown.startsWith("Test failed") ? "fail" : "pass" };
 }
 
 export function ModelsCard({
@@ -391,6 +430,11 @@ export function ModelsCard({
   const [failure, setFailure] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, string>>({});
   const [localError, setLocalError] = useState<string | null>(null);
+  const [editingRole, setEditingRole] = useState<ModelRoleName | null>(null);
+  const editedRole = list.roles.find((x) => x.role === editingRole) ?? null;
+  const editingProvider = editing?.provider
+    ? (list.providers.find((x) => x.name === editing.provider?.name) ?? editing.provider)
+    : null;
 
   function run(name: string, action: () => Promise<unknown>) {
     setBusy(name);
@@ -445,111 +489,53 @@ export function ModelsCard({
         {list.providers.length === 0 ? (
           <p className="text-sm text-muted-foreground">No provider is set up yet.</p>
         ) : (
-          <div className="relative overflow-x-auto">
-            <Table aria-label="Model providers">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Provider</TableHead>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Key</TableHead>
-                  <TableHead>Tool calling</TableHead>
-                  <TableHead>Where</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.providers.map((p) => (
-                  <TableRow key={p.name} data-slot="model-provider" data-provider={p.name}>
-                    <TableCell className="whitespace-normal">
-                      <span className="mono font-medium">{p.name}</span>
-                      <SourceMark source={p.source} />
-                      {p.overridden ? (
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          overrides the file
-                        </span>
-                      ) : null}
-                      <br />
-                      <span className="text-xs text-muted-foreground">{p.adapter}</span>
-                    </TableCell>
-                    <TableCell className="mono whitespace-normal text-xs">{p.url}</TableCell>
-                    <TableCell className="whitespace-normal text-xs">
-                      {p.key ? (
-                        <>
-                          <span className="mono">{p.key.name}</span>
-                          {p.keyAvailable === false ? (
-                            <span className="block text-destructive">
-                              key not available: {p.key.name}
-                            </span>
-                          ) : null}
-                        </>
-                      ) : (
-                        "no key"
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm">{p.toolCalling}</TableCell>
-                    <TableCell className="whitespace-normal text-sm" data-slot="provider-where">
-                      {p.local ? "On the local network" : "Off the local network"}
-                      <span className="block text-xs text-muted-foreground">{p.addressNote}</span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={busy !== null}
-                          onClick={() => test(p)}
-                        >
-                          Test
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={busy !== null}
-                          onClick={() => setEditing({ provider: p })}
-                        >
-                          Edit
-                        </Button>
-                        {p.version !== null ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busy !== null}
-                            onClick={() =>
-                              run(p.name, () => removeModelProvider(p.name, p.version, csrf))
-                            }
-                          >
-                            {p.overridden ? "Use the file's entry" : "Remove"}
-                          </Button>
-                        ) : null}
-                      </div>
-                      {(results[p.name] ?? p.lastTest) ? (
-                        <p role="status" className="mt-1 text-xs">
-                          {results[p.name] ??
-                            (p.lastTest?.ok
-                              ? `Answered, ${formatTime(p.lastTest.at)}`
-                              : `Test failed: ${p.lastTest?.detail ?? "no answer"}`)}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <SettingsRows label="Model providers">
+            {list.providers.map((p) => {
+              const { text, mark } = providerRowState(p, results[p.name]);
+              return (
+                <SettingsRow
+                  key={p.name}
+                  name={p.name}
+                  mono
+                  state={text}
+                  mark={mark}
+                  attrs={{ "data-slot": "model-provider", "data-provider": p.name }}
+                  actions={
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy !== null}
+                        onClick={() => test(p)}
+                      >
+                        Test
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy !== null}
+                        aria-label={`Edit ${p.name}`}
+                        onClick={() => setEditing({ provider: p })}
+                      >
+                        Edit
+                      </Button>
+                    </>
+                  }
+                />
+              );
+            })}
+          </SettingsRows>
         )}
         {editing === null ? (
           <Button type="button" onClick={() => setEditing({ provider: null })}>
             Add provider
           </Button>
-        ) : (
+        ) : editing.provider === null ? (
           <ProviderForm_
-            key={editing.provider?.name ?? "new"}
-            initial={editing.provider}
+            key="new"
+            initial={null}
             csrf={csrf}
             onSaved={() => {
               setEditing(null);
@@ -557,35 +543,136 @@ export function ModelsCard({
             }}
             onCancel={() => setEditing(null)}
           />
-        )}
+        ) : null}
+        <RowDialog
+          open={editingProvider !== null}
+          onClose={() => setEditing(null)}
+          title={editingProvider ? `Edit ${editingProvider.name}` : "Edit provider"}
+        >
+          {editingProvider ? (
+            <>
+              <DetailList
+                items={[
+                  [
+                    "Source",
+                    <span key="s">
+                      <SourceMark source={editingProvider.source} />
+                      {editingProvider.overridden ? (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          overrides the file
+                        </span>
+                      ) : null}
+                    </span>,
+                  ],
+                  ["Adapter", editingProvider.adapter],
+                  [
+                    "Address",
+                    <span key="a" className="mono text-xs">
+                      {editingProvider.url}
+                    </span>,
+                  ],
+                  [
+                    "Key",
+                    editingProvider.key ? (
+                      <span key="k" className="text-xs">
+                        <span className="mono">{editingProvider.key.name}</span>
+                        {editingProvider.keyAvailable === false ? (
+                          <span className="block text-destructive">
+                            key not available: {editingProvider.key.name}
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      "no key"
+                    ),
+                  ],
+                  ["Tool calling", editingProvider.toolCalling],
+                  [
+                    "Where",
+                    <span key="w" data-slot="provider-where">
+                      {editingProvider.local ? "On the local network" : "Off the local network"}
+                      <span className="block text-xs text-muted-foreground">
+                        {editingProvider.addressNote}
+                      </span>
+                    </span>,
+                  ],
+                ]}
+              />
+              <ProviderForm_
+                key={editingProvider.name}
+                initial={editingProvider}
+                csrf={csrf}
+                onSaved={() => {
+                  setEditing(null);
+                  onChanged();
+                }}
+                onCancel={() => setEditing(null)}
+              />
+              {editingProvider.version !== null ? (
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      const p = editingProvider;
+                      setEditing(null);
+                      run(p.name, () => removeModelProvider(p.name, p.version, csrf));
+                    }}
+                  >
+                    {editingProvider.overridden ? "Use the file's entry" : "Remove"}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </RowDialog>
       </section>
 
       <section className="space-y-2" aria-label="Roles">
         <h3 className="text-base font-semibold">Roles</h3>
-        <div className="relative overflow-x-auto">
-          <Table aria-label="Model roles">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Role</TableHead>
-                <TableHead>Provider</TableHead>
-                <TableHead>Model</TableHead>
-                <TableHead>Tool calling</TableHead>
-                <TableHead>Judge check</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {MODEL_ROLES.map((r) => {
-                const role = list.roles.find((x) => x.role === r);
-                return role ? (
-                  <RoleRow key={r} role={role} list={list} csrf={csrf} onChanged={onChanged} />
-                ) : null;
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <SettingsRows label="Model roles">
+          {MODEL_ROLES.map((r) => {
+            const role = list.roles.find((x) => x.role === r);
+            return role ? (
+              <SettingsRow
+                key={r}
+                name={r}
+                state={roleRowState(role, list)}
+                mark={r === "judge" && judgeWarning(list.judge.check) ? "fail" : null}
+                markText="Below the bar"
+                attrs={{ "data-slot": "model-role", "data-role": r }}
+                actions={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Edit ${r} role`}
+                    onClick={() => setEditingRole(r)}
+                  >
+                    Edit
+                  </Button>
+                }
+              />
+            ) : null;
+          })}
+        </SettingsRows>
+        <RowDialog
+          open={editedRole !== null}
+          onClose={() => setEditingRole(null)}
+          title={editedRole ? `Edit the ${editedRole.role} role` : "Edit role"}
+        >
+          {editedRole ? (
+            <RoleEditor
+              key={editedRole.role}
+              role={editedRole}
+              list={list}
+              csrf={csrf}
+              onChanged={onChanged}
+            />
+          ) : null}
+        </RowDialog>
       </section>
 
       <section className="space-y-2" aria-label="Local only">
