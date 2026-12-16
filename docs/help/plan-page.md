@@ -22,8 +22,8 @@ A plan made before plans had a brief shows its target and its expected result in
 Below the buttons, the detail is in tabs. A tab with nothing behind it is not shown. The address
 carries the tab (`#checks`), so a link can open one.
 
-- **Steps**: one line per step, in words, with its state and its time. Choose a step to open its
-  parameters and its raw JSON in place.
+- **Steps**: one line per step, in words, with its state, its time and, once it has run, a short
+  result. Choose a step to open its parameters, its output and its raw JSON in place.
 - **Checks**: the drift check, the checks a drill will run, and any warnings you must accept.
 - **Exactly what will run**: the raw change read from the stored plan: the command or diff, the
   action and its parameters as formatted JSON.
@@ -32,6 +32,20 @@ carries the tab (`#checks`), so a link can open one.
 
 A destructive plan shows its amber band, what will be lost and the raw change above the tabs, so
 you read them before you decide.
+
+## While a plan runs
+
+A running plan shows where it is: "Step 3 of 5", the step in words and how long it has run. A
+bar appears only when the running task itself reports a percentage, such as a backup's progress;
+otherwise you see the time alone, never a made-up figure. The running step is open, and its
+output follows the task log as it arrives.
+
+## A step's output
+
+Open a step to read what it wrote: the last 10 lines of its task log, with "Show all N lines"
+for the rest. For a runbook's host command the step shows what the command wrote to standard
+output and to standard error, each labelled, with its exit code. That output is for you, the
+operator: it is already scrubbed of secrets, and it is never put in the plan or the audit trail.
 
 ## Read the outcome and the trail
 

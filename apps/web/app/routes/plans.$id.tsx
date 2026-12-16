@@ -288,7 +288,10 @@ function PlanView({
 
       {hasLog ? (
         <div className="space-y-2">
-          <LogStream lines={lines} running={plan.status === "applying" || applyRequested} />
+          <LogStream
+            lines={lines}
+            running={plan.status === "applying" || (applyRequested && plan.status !== "applied")}
+          />
           {truncatedAfter.map((after) => (
             <p key={after} data-slot="log-truncated-note" className="text-sm text-fg-muted">
               Times stop after line {after}; later lines come straight from the hypervisor.
