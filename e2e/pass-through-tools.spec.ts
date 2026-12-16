@@ -153,10 +153,10 @@ test.describe("pass-through MCP tools", () => {
       block.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }),
     ).toBeEnabled();
     await expect(block.locator("[data-slot=raw-change]")).toHaveCount(0);
-    await expect(block.getByRole("link", { name: "Exactly what will run" })).toHaveAttribute(
-      "href",
-      /\/plans\/[^#]+#raw$/,
-    );
+    // The links sit in the block's foot, beside the plan-block body (ADR-0130), so look in the turn.
+    await expect(
+      turn(page, 0).getByRole("link", { name: "Exactly what will run" }),
+    ).toHaveAttribute("href", /\/plans\/[^#]+#raw$/);
 
     const plans = await pendingExtPlans(page);
     expect(plans.length).toBe(before + 1);
