@@ -1,9 +1,11 @@
 ---
 id: TASK-188
 title: 'Backups tab: one sentence, one list of backups with their restore proofs'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T05:49:57Z'
+updated_date: '2026-12-16T16:54:47Z'
 labels:
   - declutter
 dependencies: []
@@ -22,3 +24,9 @@ The Backups tab of a subject opens with one sentence: whether it is backed up an
 - [ ] #2 One list shows each backup with its restore proof inside; the separate proofs table is gone
 - [ ] #3 The record-by-hand form, the drill's checks and the schedule details are closed by default and one click away
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 157 (specs/157-backups-tab-one-list): tasks.md phases, dispatched to sonnet-implementer in .worktrees/task-188; orchestrator reviews screenshots against the mock-up, merges main in, pnpm check, PR, merge on green.
+<!-- SECTION:PLAN:END -->
