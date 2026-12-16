@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:08:15Z'
-updated_date: '2026-12-16T19:26:29Z'
+updated_date: '2026-12-16T21:58:12Z'
 labels:
   - declutter
 dependencies:
@@ -41,6 +41,8 @@ Spec 161 (specs/161-stack-page-one-line); branch cut from task-186-wip (TASK-185
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (served= from the implementer's report; the subagent transcript is not readable on this host.)
 Local gate green except store-postgres testcontainers suites (no docker; CI runs them). Reconcile line says what the data says (a deploy plan is proposed when a check finds drift); ReconcileView has no interval. Volume data has no reason field for unknown state, so none is shown. Node, service and share heads/tabs already match from TASK-185/186; their Overviews unchanged.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5 (e2e run: full suite locally, 268 passed; fixed a duplicate image-update line in the stack head's Needs you; help note linked from estate.md)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
