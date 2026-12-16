@@ -38,12 +38,16 @@ export interface DiskLine {
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 30;
 const MIN_SPAN_DAYS = 2;
+// A sample taken a moment before the window's edge still counts as the window's start.
+const EDGE_SLACK_MS = 3_600_000;
 
 function growthWords(points: readonly CapacityPoint[]): string | null {
   const last = points.at(-1);
   if (!last || points.length < 2) return null;
   const lastMs = Date.parse(last.at);
-  const inWindow = points.filter((p) => lastMs - Date.parse(p.at) <= WINDOW_DAYS * DAY_MS);
+  const inWindow = points.filter(
+    (p) => lastMs - Date.parse(p.at) <= WINDOW_DAYS * DAY_MS + EDGE_SLACK_MS,
+  );
   const first = inWindow[0];
   if (!first || first === last) return null;
   const days = Math.round((lastMs - Date.parse(first.at)) / DAY_MS);

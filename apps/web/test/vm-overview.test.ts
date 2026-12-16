@@ -60,6 +60,12 @@ describe("diskLine", () => {
       chart: true,
     });
   });
+  it("counts a sample a few minutes past the 30 day edge as the window's start", () => {
+    const edge = point(30, 31);
+    edge.at = new Date(Date.parse(edge.at) - 5 * 60_000).toISOString();
+    const line = diskLine({ disk: { max: 64 * GiB } }, { points: [edge, point(0, 38)] });
+    expect(line?.growth).toBe("grew 7.0 GiB in 30 days");
+  });
   it("leaves the growth out for too little history", () => {
     const one = diskLine({ disk: { max: 64 * GiB } }, { points: [point(0, 38)] });
     expect(one?.growth).toBeNull();
