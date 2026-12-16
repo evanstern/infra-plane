@@ -10,14 +10,7 @@ import {
 } from "@infra-plane/ui/components/ui/card";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
+import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useCallback, useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import {
@@ -30,6 +23,7 @@ import {
 import { parseKeyUpstreams } from "~/lib/mcp-upstreams";
 import { agentKeysState, COULD_NOT_BE_READ } from "~/lib/settings-states";
 import type { loader as rootLoader } from "../../root";
+import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
 import { useReportSettingsSection } from "./settings-shell";
 
 function messageOf(error: unknown): string {
@@ -38,6 +32,12 @@ function messageOf(error: unknown): string {
 
 function formatTime(value: string | null): string {
   return value ? new Date(value).toLocaleString() : "never";
+}
+
+/** "Tier read-only, last used 2h 5m ago" / "Revoked" (spec 164 D3). */
+export function keyRowState(key: AgentKey, nowMs: number): string {
+  if (key.revokedAt) return "Revoked";
+  return `Tier ${key.tier}, ${key.lastUsedAt ? `last used ${formatAgo(key.lastUsedAt, nowMs)}` : "never used"}`;
 }
 
 /** Agent keys, a section of Settings under Access (spec 163 D7): the page it used to be, without its title. */
@@ -55,6 +55,8 @@ export function AgentKeysSection() {
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = keys?.find((k) => k.id === editingId) ?? null;
 
   const refresh = useCallback(async () => {
     try {
@@ -150,7 +152,7 @@ export function AgentKeysSection() {
 
   return (
     <div className="space-y-6">
-      {error ? (
+      {error && editing === null ? (
         <p
           role="alert"
           className="rounded-md border border-destructive p-3 text-sm text-destructive"
@@ -275,78 +277,110 @@ export function AgentKeysSection() {
           ) : keys.length === 0 ? (
             <p className="text-sm text-muted-foreground">No agent keys yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Prefix</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>MCP servers</TableHead>
-                  <TableHead>Pull request repos</TableHead>
-                  <TableHead>Tier</TableHead>
-                  <TableHead>Last used</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {keys.map((key) => (
-                  <TableRow key={key.id}>
-                    <TableCell>{key.name}</TableCell>
-                    <TableCell className="font-mono">{key.prefix}</TableCell>
-                    <TableCell>{formatTime(key.createdAt)}</TableCell>
-                    <TableCell className="mono text-sm">
-                      {key.upstreams.length > 0 ? key.upstreams.join(", ") : "none"}
-                    </TableCell>
-                    <TableCell className="mono text-sm">
-                      {key.prRepos.length > 0 ? key.prRepos.join(", ") : "all allowed"}
-                    </TableCell>
-                    <TableCell>
-                      {key.revokedAt ? (
-                        key.tier
-                      ) : (
-                        <select
-                          aria-label={`Tier of ${key.name}`}
-                          value={key.tier}
-                          disabled={busy}
-                          onChange={(e) => onTier(key.id, e.target.value as AuthzTierView)}
-                          className="h-8 rounded-md border bg-background px-2 text-sm"
-                        >
-                          {AUTHZ_TIERS.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </TableCell>
-                    <TableCell>{formatTime(key.lastUsedAt)}</TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        family="Agent key"
-                        state={key.revokedAt ? "revoked" : "active"}
-                      />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {key.revokedAt ? null : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => onRevoke(key.id)}
-                        >
-                          Revoke
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <SettingsRows label="Agent keys">
+              {keys.map((key) => (
+                <SettingsRow
+                  key={key.id}
+                  name={key.name}
+                  state={keyRowState(key, Date.now())}
+                  actions={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit ${key.name}`}
+                      onClick={() => setEditingId(key.id)}
+                    >
+                      Edit
+                    </Button>
+                  }
+                />
+              ))}
+            </SettingsRows>
           )}
         </CardContent>
       </Card>
+      <RowDialog
+        open={editing !== null}
+        onClose={() => setEditingId(null)}
+        title={editing ? `Edit ${editing.name}` : "Edit key"}
+      >
+        {editing ? (
+          <>
+            <DetailList
+              items={[
+                [
+                  "Prefix",
+                  <span key="p" className="font-mono">
+                    {editing.prefix}
+                  </span>,
+                ],
+                ["Created", formatTime(editing.createdAt)],
+                [
+                  "MCP servers",
+                  <span key="u" className="mono">
+                    {editing.upstreams.length > 0 ? editing.upstreams.join(", ") : "none"}
+                  </span>,
+                ],
+                [
+                  "Pull request repos",
+                  <span key="r" className="mono">
+                    {editing.prRepos.length > 0 ? editing.prRepos.join(", ") : "all allowed"}
+                  </span>,
+                ],
+                ["Last used", formatTime(editing.lastUsedAt)],
+                [
+                  "Status",
+                  <StatusBadge
+                    key="s"
+                    family="Agent key"
+                    state={editing.revokedAt ? "revoked" : "active"}
+                  />,
+                ],
+              ]}
+            />
+            {editing.revokedAt ? (
+              <p className="text-sm">Tier: {editing.tier}</p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor={`tier-${editing.id}`}>Tier</Label>
+                <select
+                  id={`tier-${editing.id}`}
+                  aria-label={`Tier of ${editing.name}`}
+                  value={editing.tier}
+                  disabled={busy}
+                  onChange={(e) => onTier(editing.id, e.target.value as AuthzTierView)}
+                  className="h-8 rounded-md border bg-background px-2 text-sm"
+                >
+                  {AUTHZ_TIERS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Revoke ${editing.name}`}
+                  onClick={async () => {
+                    await onRevoke(editing.id);
+                    setEditingId(null);
+                  }}
+                >
+                  Revoke
+                </Button>
+              </div>
+            )}
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </RowDialog>
     </div>
   );
 }

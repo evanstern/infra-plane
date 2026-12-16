@@ -464,18 +464,22 @@ describe("Settings > Agent runtimes", () => {
     const user = userEvent.setup();
     const api = fakeApi();
     mountSettings(api);
-    const table = await screen.findByRole("table", { name: "Agent runtimes" });
-    expect(within(table).getByText("demo-agent")).toBeTruthy();
-    expect(within(table).getByText("ipk_abc")).toBeTruthy();
-    await user.click(within(table).getByRole("button", { name: "Revoke demo-agent" }));
-    await waitFor(() => expect(within(table).getByText("revoked")).toBeTruthy());
+    const list = await screen.findByRole("list", { name: "Agent runtimes" });
+    expect(within(list).getByText("demo-agent")).toBeTruthy();
+    expect(within(list).queryByText("ipk_abc")).toBeNull();
+    expect(within(list).queryByRole("button", { name: /Revoke/ })).toBeNull();
+    await user.click(within(list).getByRole("button", { name: "Edit demo-agent" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("ipk_abc")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Revoke demo-agent" }));
+    await waitFor(() => expect(within(list).getByText("Revoked")).toBeTruthy());
   });
 
   it("adds a runtime by the NAME of its key variable and shows the agent key once", async () => {
     const user = userEvent.setup();
     const api = fakeApi();
     mountSettings(api);
-    await screen.findByRole("table", { name: "Agent runtimes" });
+    await screen.findByRole("list", { name: "Agent runtimes" });
     await user.type(screen.getByLabelText("Name"), "hermes-example");
     await user.selectOptions(screen.getByLabelText("Kind"), "hermes");
     await user.type(screen.getByLabelText("Base URL"), "https://hermes.example.internal");
@@ -495,7 +499,7 @@ describe("Settings > Agent runtimes", () => {
     });
     // The key is not in the table, and Dismiss removes it for good.
     expect(
-      within(screen.getByRole("table", { name: "Agent runtimes" })).queryByText("ipk_secret_value"),
+      within(screen.getByRole("list", { name: "Agent runtimes" })).queryByText("ipk_secret_value"),
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("ipk_secret_value")).toBeNull();
@@ -504,7 +508,7 @@ describe("Settings > Agent runtimes", () => {
   it("hides the base URL for the fake kind", async () => {
     const user = userEvent.setup();
     mountSettings(fakeApi());
-    await screen.findByRole("table", { name: "Agent runtimes" });
+    await screen.findByRole("list", { name: "Agent runtimes" });
     // The first kind offered is the fake, which runs inside the server and has no URL.
     expect(screen.queryByLabelText("Base URL")).toBeNull();
     await user.selectOptions(screen.getByLabelText("Kind"), "hermes");
@@ -552,10 +556,17 @@ describe("Settings > Agent runtimes: capabilities and Check (spec 079 D4)", () =
 
   it("shows each runtime's capabilities as words", async () => {
     mountSettings(fakeApi({ runtimes: [PAPERCLIP, OPENCLAW] }));
-    const table = await screen.findByRole("table", { name: "Agent runtimes" });
-    const caps = [...table.querySelectorAll("[data-slot=runtime-capabilities]")].map(
-      (c) => c.textContent,
-    );
+    const user = userEvent.setup();
+    const list = await screen.findByRole("list", { name: "Agent runtimes" });
+    expect(list.querySelector("[data-slot=runtime-capabilities]")).toBeNull();
+    const caps: (string | null)[] = [];
+    for (const name of ["paperclip", "openclaw"]) {
+      await user.click(within(list).getByRole("button", { name: `Edit ${name}` }));
+      const dialog = await screen.findByRole("dialog");
+      caps.push(dialog.querySelector("[data-slot=runtime-capabilities]")?.textContent ?? null);
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
     expect(caps).toEqual(["polls events, cancel, resume", "streams events, cancel"]);
   });
 
