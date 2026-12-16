@@ -1,3 +1,4 @@
+import type { PlanPage } from "@infra-plane/contracts";
 import { ActorTag, toActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { SectionTabs } from "@infra-plane/ui/components/ds/section-tabs";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
@@ -15,7 +16,6 @@ import {
   listPlans,
   loadSignedIn,
   type Plan,
-  type PlanPage,
   planPath,
   type SignedOut,
 } from "~/lib/api";
