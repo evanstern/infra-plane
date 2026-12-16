@@ -464,3 +464,37 @@ describe("recovery", () => {
     expect(drill.live.size).toBe(0);
   });
 });
+
+describe("drill.run brief (spec 140)", () => {
+  it("names the backup by time and size and the temporary VM id before approval; apply uses it", async () => {
+    const { h, drill } = setup();
+    h.hv.backupList = [
+      backupOf("store1:vzdump-101-new", "2025-12-31T02:00:00Z", { sizeBytes: 18.4e9 }),
+    ];
+    const plan = await planRun(h);
+    const brief = plan.brief;
+    expect(brief).toBeDefined();
+    expect(brief?.title).not.toContain("drill.run");
+    const facts = Object.fromEntries((brief?.facts ?? []).map((f) => [f.label, f]));
+    expect(facts.Backup?.value).toBe("Wed 31 Dec, 02:00 \u00b7 18.4 GB");
+    expect(facts.Backup?.detail).toBe("store1:vzdump-101-new");
+    const temp = String(plan.params.targetId);
+    expect(temp).toMatch(/^99\d\d$/);
+    expect(facts["Restores into"]?.value).toBe(`Temporary VM ${temp}`);
+    expect(facts.Touches?.value).toMatch(/^Nothing on /);
+    const done = await run(h, plan);
+    expect(done.status).toBe("applied");
+    expect(drill.calls).toContain(`start ${temp}`);
+  });
+
+  it("drifts when the temporary VM id is taken before apply", async () => {
+    const { h, drill } = setup();
+    const plan = await planRun(h);
+    const temp = String(plan.params.targetId);
+    drill.live.set(temp, { id: temp, label: `drill-${temp}` });
+    const approved = await h.gate.approve(operator, "Op", plan.id, plan.version);
+    const code = await codeOf(h.gate.applyChange(opCaller, approved.id, { waitSec: 5 }));
+    expect(code).not.toBe("no error");
+    expect(drill.calls.some((c) => c.startsWith("prepare"))).toBe(false);
+  });
+});
