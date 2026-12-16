@@ -1,16 +1,8 @@
 import { planLogLineFrameSchema, planLogTruncatedFrameSchema } from "@infra-plane/contracts";
-import { AuditRow } from "@infra-plane/ui/components/ds/audit-row";
 import { type LogLine, LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { ACTION_TEXT, PlanCard, patchOutcomeOf } from "@infra-plane/ui/components/ds/plan-card";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useRebootPlan } from "~/components/health/patch-links";
@@ -94,6 +86,7 @@ function PlanView({
   }, []);
 
   const patched = patchOutcomeOf(plan);
+  const title = plan.brief?.title ?? `Plan: ${ACTION_TEXT[plan.action] ?? plan.action}`;
   const hasLog = applyRequested || plan.status === "applying" || plan.status === "applied";
 
   // Live task log. The stream replays from line 0, so a reopened page shows the whole log.
@@ -198,7 +191,14 @@ function PlanView({
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Plan: {ACTION_TEXT[plan.action] ?? plan.action}</h1>
+      <nav aria-label="Breadcrumb" className="text-sm text-fg-muted">
+        <Link to="/plans" className="underline-offset-2 hover:underline">
+          Plans
+        </Link>
+        <span aria-hidden="true"> / </span>
+        <span>{title}</span>
+      </nav>
+      <h1 className="text-2xl font-semibold">{title}</h1>
 
       {fromIncident ? (
         <p className="text-sm">
@@ -317,40 +317,6 @@ function PlanView({
           </CardContent>
         </Card>
       ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Trail</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {plan.trail.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No entries yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>#</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Actor</TableHead>
-                  <TableHead>Surface</TableHead>
-                  <TableHead>Tool</TableHead>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Outcome</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Hash</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {plan.trail.map((entry) => (
-                  <AuditRow key={entry.id} entry={entry} />
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
     </section>
   );
 }

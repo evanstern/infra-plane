@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T05:49:53Z'
-updated_date: '2026-12-16T19:24:31Z'
+updated_date: '2026-12-16T21:56:13Z'
 labels:
   - declutter
 dependencies:
@@ -37,6 +37,8 @@ Spec 160 (specs/160-vm-overview-one-line); branch cut from task-186-wip (TASK-18
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (served= from the implementer's report; the subagent transcript is not readable on this host.)
 Local gate green except store-postgres testcontainers suites (no docker here; CI runs them). The State card held Node, State, Lock, CPU, Memory, Disk, Uptime; all are in the TASK-185 head (pills, facts, Details), so nothing moved. Stack rows show the runtime host's flags (unhealthy, stopped, unknown); pending plans and updates are not in that data, so they are not shown on the row.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5 (e2e run: full suite locally on the task-189 branch; two walks follow the Health tab dot)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

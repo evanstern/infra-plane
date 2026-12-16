@@ -13,39 +13,61 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
 }
 
 test.describe("unified health walk", () => {
-  test("quickstart 2: the report lists checks by entity with the down check first", async ({
+  test("quickstart 2: the report opens on Needs you with the down check first, and All lists every check", async ({
     page,
   }) => {
     await signIn(page, "/estate/reports/health");
     await expect(
       page.getByRole("heading", { name: "Health", exact: true, level: 1 }),
     ).toBeVisible();
-    const checks = page.getByRole("region", { name: "Checks", exact: true });
-    const pills = checks.locator('[data-slot="status-badge"][data-family="Check"]');
-    await expect(pills.first()).toHaveAttribute("data-state", "down");
-    await expect(checks.getByRole("row", { name: /cache demo-checks/ })).toBeVisible();
-    await expect(checks.locator('[data-state="flapping"]').first()).toBeVisible();
-    await expect(checks.getByText("Cannot be placed")).toBeVisible();
-    await expect(page.getByTestId("health-sources")).toContainText("demo-checks");
+    await expect(page.getByTestId("report-sentence")).toContainText(
+      /\d+ of \d+ checks? (is|are) up/,
+    );
+    const rows = page.locator('[data-slot="report-row"]');
+    // Down checks come first, ahead of the one that flaps. The server sorts by state, then entity
+    // and name, so other down checks (the housekeeping ones) may sit before `cache`.
+    const cacheRow = page.locator(
+      '[data-slot="report-row"][data-subject="demo-checks:demo_cache"]',
+    );
+    await expect(cacheRow).toContainText("Down for");
+    await expect(rows.first()).toContainText("Down for");
+    const subjects = await rows.evaluateAll((all) =>
+      all.map((r) => r.getAttribute("data-subject")),
+    );
+    expect(subjects.indexOf("demo-checks:demo_cache")).toBeLessThan(
+      subjects.indexOf("demo-checks:demo_metrics"),
+    );
+    await expect(rows.filter({ hasText: "Going up and down" }).first()).toBeVisible();
+    const sources = page.getByTestId("health-sources");
+    await sources.getByText(/from \d+ sources?/).click();
+    await expect(sources).toContainText("demo-checks");
+
+    // Every check, including the ones that are up, is under All; a check no entity owns is named.
+    await page.getByRole("tab", { name: /All/ }).click();
+    await expect(page).toHaveURL(/tab=all/);
+    await expect(
+      page.locator('[data-slot="report-row"][data-subject="demo-checks:demo_orphan"]', {
+        hasText: "Cannot be placed",
+      }),
+    ).toBeVisible();
   });
 
-  test("quickstart 3: a silent check is listed under 'Checks that need attention'", async ({
+  test("quickstart 3: a silent check is a row on Needs you, with the finding in words", async ({
     page,
   }) => {
     await signIn(page, "/estate/reports/health");
-    const attention = page.getByRole("region", { name: "Checks that need attention", exact: true });
-    await expect(attention.getByText("Never runs").first()).toBeVisible();
-    await expect(attention.getByText(/scratch/).first()).toBeVisible();
-    // "Open check" jumps to the check's own row in the report.
-    await attention.getByRole("link", { name: "Open check" }).first().click();
-    await expect(page).toHaveURL(/\/estate\/reports\/health#/);
+    const row = page.locator('[data-slot="report-row"]', { hasText: /scratch/ }).first();
+    await expect(row).toContainText("Never runs");
+    // The row opens the Health tab of the entity the check is about.
+    await row.click();
+    await expect(page).toHaveURL(/\/health$/);
   });
 
-  test("quickstart 4: a host at 91% disk is a critical finding", async ({ page }) => {
+  test("quickstart 4: a host at 91% disk is a Needs you row, in words", async ({ page }) => {
     await signIn(page, "/estate/reports/health");
-    const attention = page.getByRole("region", { name: "Checks that need attention", exact: true });
-    await expect(attention.getByText("Critical").first()).toBeVisible();
-    await expect(attention.getByText("Disk pressure").first()).toBeVisible();
+    const row = page.locator('[data-slot="report-row"]', { hasText: "Disk pressure" }).first();
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(/Disk on demo-web is \d+(\.\d+)?% full/);
   });
 
   test("quickstart 6: a VM's Health tab shows its checks, metrics and findings only", async ({

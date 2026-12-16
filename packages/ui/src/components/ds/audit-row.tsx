@@ -2,6 +2,7 @@ import type { AuditEntryView as AuditEntry, VerifyResult } from "@infra-plane/co
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
 import { formatTime, planPath, useTimeFormat } from "../../lib/format";
+import { formatJson } from "../../lib/format-json";
 import { cn } from "../../lib/utils";
 import { TableCell, TableRow } from "../ui/table";
 import { ActorTag, toActorTag } from "./actor-tag";
@@ -41,10 +42,7 @@ export function AuditRow({ entry, broken = false }: { entry: AuditEntry; broken?
         </span>
       </TableCell>
       <TableCell className="mono">{entry.tool}</TableCell>
-      <TableCell
-        className="mono max-w-[22ch] truncate text-sm"
-        title={JSON.stringify(entry.target)}
-      >
+      <TableCell className="mono max-w-[22ch] truncate text-sm" title={formatJson(entry.target)}>
         {entry.target ? JSON.stringify(entry.target) : "-"}
       </TableCell>
       <TableCell className="space-x-1">

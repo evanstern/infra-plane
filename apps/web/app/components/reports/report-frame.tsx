@@ -33,6 +33,7 @@ export function ReportFrame({
   emptyAll,
   aside,
   sourcesTestId = "report-sources",
+  noSourcesText = "No sources configured",
 }: {
   title: string;
   sentence: string;
@@ -50,6 +51,8 @@ export function ReportFrame({
   /** Anything that sits between the sentence and the tabs, such as an assistant filter line. */
   aside?: ReactNode;
   sourcesTestId?: string;
+  /** The sources line for a report with no sources of its own (Hygiene reads hosts, not sources). */
+  noSourcesText?: string;
 }) {
   const [search, setSearch] = useSearchParams();
   const tab = reportTab(search, needsCount);
@@ -57,7 +60,7 @@ export function ReportFrame({
   const count = sources.length;
   const summary =
     count === 0
-      ? "No sources configured"
+      ? noSourcesText
       : `${readAt ? `Read ${formatAgo(readAt, nowMs)}` : "Not read yet"} from ${count} ${count === 1 ? "source" : "sources"}`;
 
   return (
