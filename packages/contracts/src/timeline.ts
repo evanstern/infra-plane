@@ -66,7 +66,7 @@ export const TIMELINE_SUMMARY_MAX = 160;
 export const TIMELINE_SEARCH_SCAN_MAX = 2000;
 export const TIMELINE_QUERY_MAX = 200;
 
-export const timelineEventSchema = z.object({
+const timelineEventBase = z.object({
   id: z.string(),
   at: z.string(),
   kind: timelineKindSchema,
@@ -84,8 +84,31 @@ export const timelineEventSchema = z.object({
   params: z.record(z.string(), z.string()).optional(),
   /** The incident this event belongs to, when it is a member's or the incident's own (spec 066 D8). */
   incident: z.object({ id: z.string(), title: z.string(), link: z.string() }).optional(),
+  /** The plan an audit event of a plan belongs to (spec 145); absent on every other event. */
+  planId: z.string().optional(),
+});
+
+/**
+ * One timeline event. With `group=plan` (spec 145) a plan's events come as one entry, placed at the
+ * plan's newest matching event: `summary` says where the plan ended and `plan.events` holds every
+ * recorded event of the plan, oldest first. The audit trail itself is unchanged.
+ */
+export const timelineEventSchema = timelineEventBase.extend({
+  plan: z
+    .object({
+      id: z.string(),
+      /** The plan's brief title, else the action in words. */
+      title: z.string(),
+      events: z.array(timelineEventBase),
+    })
+    .optional(),
 });
 export type TimelineEventView = z.infer<typeof timelineEventSchema>;
+/** An event without a plan group: what `plan.events` holds. */
+export type TimelinePlanEventView = z.infer<typeof timelineEventBase>;
+
+/** The value of `group` that folds a plan's events into one entry (spec 145). */
+export const TIMELINE_GROUP_PLAN = "plan";
 
 /** GET /api/timeline. Query values are strings; the timeline service checks their values. */
 export const timelineQuerySchema = z.object({
@@ -97,6 +120,8 @@ export const timelineQuerySchema = z.object({
   actor: z.string().optional(),
   /** Case-insensitive text search over summary, entity and parameters (spec 099 D3). */
   q: z.string().optional(),
+  /** `plan`: one entry per plan, at its newest matching event (spec 145). Other values are refused. */
+  group: z.string().optional(),
   limit: z.string().optional(),
   cursor: z.string().optional(),
 });

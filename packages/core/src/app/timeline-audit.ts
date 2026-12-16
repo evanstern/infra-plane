@@ -11,10 +11,17 @@ import type { AuditEntry } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";
 import { type PlanRecord, planTargetName } from "../domain/plan.js";
 import { redact } from "../domain/redact.js";
-import { entityKeyOfVm, isBefore, parseEntityKey, type TimelineEvent } from "../domain/timeline.js";
+import {
+  compareNewestFirst,
+  entityKeyOfVm,
+  isBefore,
+  parseEntityKey,
+  type TimelineEvent,
+} from "../domain/timeline.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import { scheduleAnchor } from "./inbox/kinds/schedule-failed.js";
 import type { EventSource, SourceQuery, SourceResult } from "./timeline.js";
+import type { PlanGroup } from "./timeline-plan-group.js";
 import { planPhrase } from "./timeline-plan-words.js";
 
 export const AUDIT_SOURCE_NAME = "audit";
@@ -397,13 +404,56 @@ const mapEntry = (entry: AuditEntry, plan: PlanRecord | null = null): TimelineEv
     outcome,
     link,
     source: AUDIT_SOURCE_NAME,
+    ...(entry.planId !== null && PLAN_TOOLS.has(tool) ? { planId: entry.planId } : {}),
     ...withParams(paramsOfEntry(tool, entry, plan)),
   };
+};
+
+/** `Restore drill of demo-web` from `Proposed restore drill of demo-web` / `Applied …: ok`. */
+const titleFromSummary = (summary: string): string => {
+  const bare = summary
+    .replace(/^(Proposed|Approved|Rejected|Applied)\s+/, "")
+    .replace(/:\s*(ok|failed|unknown)$/, "");
+  return bare === "" ? summary : `${bare.charAt(0).toUpperCase()}${bare.slice(1)}`;
 };
 
 export const createAuditEventSource = (store: RecordStorePort): EventSource => ({
   name: AUDIT_SOURCE_NAME,
   kinds: KINDS,
+
+  /** Every plan event of the given plans, unfiltered, with each plan's title (spec 145). */
+  async planGroups(planIds) {
+    const out = new Map<string, PlanGroup>();
+    if (planIds.length === 0) return out;
+    const entries: AuditEntry[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const res = await store.query<AuditEntry>(
+        "audit",
+        { where: { planId: [...planIds], tool: [...PLAN_TOOLS], outcome: WANTED_OUTCOMES } },
+        { limit: PAGE, ...(cursor !== undefined ? { cursor } : {}) },
+      );
+      entries.push(...res.items);
+      if (res.nextCursor === null) break;
+      cursor = res.nextCursor;
+    }
+    const plans = new Map<string, PlanRecord | null>();
+    const events = new Map<string, TimelineEvent[]>();
+    for (const entry of entries) {
+      const id = entry.planId;
+      if (id === null) continue;
+      if (!plans.has(id)) plans.set(id, await store.get<PlanRecord>("plan", id).catch(() => null));
+      const e = mapEntry(entry, plans.get(id) ?? null);
+      if (!e) continue;
+      events.set(id, [...(events.get(id) ?? []), e]);
+    }
+    for (const [id, list] of events) {
+      const oldest = [...list].sort(compareNewestFirst).pop();
+      const title = plans.get(id)?.brief?.title ?? titleFromSummary(oldest?.summary ?? "A plan");
+      out.set(id, { title, events: list });
+    }
+    return out;
+  },
 
   async list(q: SourceQuery): Promise<SourceResult> {
     const tools = (Object.keys(TOOL_KINDS) as MappedTool[]).filter(
