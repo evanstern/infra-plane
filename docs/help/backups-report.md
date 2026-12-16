@@ -27,7 +27,8 @@ On the VM page choose "Back up now". See [[vm-page#Back up a VM now]].
 ## Prove a restore works
 
 "Restore proof" shows whether a backup was ever restored for real. To get one, run a drill:
-[[run-a-restore-drill]].
+[[run-a-restore-drill]]. To record a restore you did by hand, open the subject's Backups tab and
+choose "Record a restore you did by hand". The proof shows inside the backup it proved.
 
 ## Leave a disk out of backups
 

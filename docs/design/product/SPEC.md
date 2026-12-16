@@ -447,7 +447,7 @@ tabs.)
 | Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
 | ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                              | TASK-97, TASK-46                   |
-| Backups      |      | yes |       | yes     |       | The built subject page: backups, verification, size trend, proofs, the proof form                                | Built; TASK-40                     |
+| Backups      |      | yes |       | yes     |       | One sentence and two buttons; one list of backups with each restore proof inside it; a footer of closed items (spec 157) | Built; TASK-40                     |
 | Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                           | Built; TASK-64                     |
 | Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity | TASK-66, TASK-41, TASK-42, TASK-43 |
 | Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                     | TASK-65; TASK-85                   |
@@ -482,6 +482,20 @@ ways: its column heading, the command bar under "Reports", and its line in the Q
 | Updates | Images: current, available, held; unpinned images                                                                                                                            | TASK-61                 | The Update state is "held"; the matrix column stays "Image-pinned"                                           |
 | Hygiene | Two sections. Service hygiene: documented (as **Documented by**, services against context engines, §7.1), log-capped. Host hygiene: patches, reboot flags, accounts and keys | TASK-46, TASK-42; CE-9  | (Spec.)                                                                                                      |
 | Logs    | A log query across the estate                                                                                                                                                | TASK-67                 | Not a matrix column. Reached from the command bar, the Timeline and "Open full size" on a log block. (Spec.) |
+
+**The subject Backups page (spec 157).** The Backups tab of a VM or service, and the standalone
+report page of one subject, show one view. On top, one sentence built from the loaded data says
+whether the subject is backed up and how often, when the last backup was and its size, and when a
+restore was last proved; missing parts are said plainly and the flags that need attention are said
+in words. Beside it are "Run a restore drill" (the main button where drills are configured; it
+opens a plan at the gate) and "Back up now" (the main and only button where they are not). Then
+one list of backups, newest first: a row is the backup's time and size with a "restore proved" mark
+when a proof matches it, and opens in place to where it is stored, its file name, the store's check
+and its restore proof with its checks. The newest 10 show; "Show older backups" reveals the rest.
+There is no separate restore proofs table: a proof that matches no listed backup shows as a line
+under the list. A short footer holds "What a drill checks", "The schedule" and "Record a restore
+you did by hand", closed by default; `#restore-proof` and `#drills` open their item. Drills not
+configured show as one muted line. (Spec 157; decision task-158 Q3, Q4.)
 
 **Subjects and services.** The built Backups page lists subjects (every VM and every declared
 service), so it has more rows than the matrix has services. Opened from the matrix's column
