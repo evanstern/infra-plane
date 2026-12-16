@@ -457,6 +457,13 @@ the rest, in the order of the table below.
   table to the danger or action hue. The dot has the title and screen-reader text "needs
   attention"; a More item with a dot puts a dot on the More button. No tab carries a pill.
 - Every tab keeps its address; a tab under More opens by deep link and Back returns to the tab before.
+- **VM Overview** (spec 160, TASK-187). The VM's Overview is "What runs here" (one line per stack on
+  the VM: state mark, name linking to the stack, the running count in words, its top flag; with none,
+  "Nothing is known to run on this VM.") and "Disk" (one line, "used of size", with the growth over
+  the disk history when there is enough; it opens to the capacity chart). The State card and the
+  "Check this VM" card are gone: the head's brief and Details hold every fact the State card showed.
+  The VM's Health tab takes a dot while one of its checks is down or flapping, and its Backups tab
+  while it has a backup flag in the action hue (no backup, restore failed, verification failed).
 
 | Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
 | ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |

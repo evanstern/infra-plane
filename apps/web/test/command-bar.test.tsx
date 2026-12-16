@@ -479,7 +479,7 @@ describe("VM Overview ?run= (D2)", () => {
 
   it("shows nothing without ?run=", async () => {
     overview("");
-    await screen.findByRole("heading", { name: "State" });
+    await screen.findByRole("heading", { name: "What runs here" });
     expect(screen.queryByText(/Plan a/)).toBeNull();
   });
 

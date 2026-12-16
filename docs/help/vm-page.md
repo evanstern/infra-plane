@@ -24,6 +24,17 @@ only when a log store is set up. A small dot on a tab (or on More) means somethi
 attention. Every tab keeps its own address, so a link to the Logs tab opens Logs. On a narrow screen
 the tabs are one "Section" menu with the same tabs, More ones after a line.
 
+## Overview
+
+The Overview tab has two parts. "What runs here" lists the stacks on the VM, one line each: a state
+mark, the stack's name (a link to its page), how many of its containers are running in words, and
+its top flag if there is one, such as "unhealthy". With none it says "Nothing is known to run on this
+VM." "Disk" is one line, for example "38.0 GiB of 64.0 GiB used · grew 7.0 GiB in 30 days"; choose it
+to open the disk chart. The growth words are left out when there is too little history. The VM's
+state, node, lock, uptime, CPU, memory and disk are in the head and its "Details", so the Overview has
+no State card. The Health tab shows a dot when a check on the VM is failing, and the Backups tab when
+the VM has a backup flag that needs you.
+
 ## Start, shut down or reboot
 
 Open the "Actions" menu in the head and choose "Start", "Shut down" or "Reboot". See
