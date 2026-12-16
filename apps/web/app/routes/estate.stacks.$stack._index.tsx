@@ -13,12 +13,7 @@ export function meta() {
 }
 
 export default function StackOverview() {
-  const {
-    host,
-    detail,
-    deploys,
-    reconcile = null,
-  } = useOutletContext<StackLayoutData>();
+  const { host, detail, deploys, reconcile = null } = useOutletContext<StackLayoutData>();
   return (
     <div className="space-y-6">
       {detail.reachable ? null : (

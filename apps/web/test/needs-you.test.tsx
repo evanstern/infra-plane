@@ -70,7 +70,9 @@ describe("loadNeedsYou", () => {
   });
 
   it("lists known image updates after the items, sharing the limit", () => {
-    const updates = [{ id: "u1", title: "Image update: web 1.2 → 1.3", href: "/updates?update=u1" }];
+    const updates = [
+      { id: "u1", title: "Image update: web 1.2 → 1.3", href: "/updates?update=u1" },
+    ];
     wrap(<NeedsYou items={[PLAN_ITEM]} updates={updates} nowMs={NOW.getTime()} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(

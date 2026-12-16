@@ -56,7 +56,8 @@ export function storageLine(
     (volumes?.filter((v) => v.mounts.length === 0).length ?? 0) +
     (networks?.filter((n) => n.workloadIds.length === 0).length ?? 0);
   const total = (volumes?.length ?? 0) + (networks?.length ?? 0);
-  const sub = total === 0 ? "nothing declared" : unused === 0 ? "all in use" : `${unused} not in use`;
+  const sub =
+    total === 0 ? "nothing declared" : unused === 0 ? "all in use" : `${unused} not in use`;
   const title = parts.join(", ");
   return { title: title.charAt(0).toUpperCase() + title.slice(1), sub };
 }

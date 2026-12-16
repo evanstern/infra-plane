@@ -164,6 +164,8 @@ test.describe
       test.setTimeout(150_000);
       await clearPendingShopPlans(page);
       await signIn(page, stackPath("shop"));
+      // Reconcile is one line that opens to its switch (spec 161).
+      await page.locator('[data-slot="reconcile"] summary').click();
       const sw = page.getByRole("switch", { name: "Reconcile" });
       await expect(sw).not.toBeChecked();
       await expect(page.locator('[data-slot="reconcile-source"]')).toHaveAttribute(
@@ -214,6 +216,7 @@ test.describe
       // Switch reconcile off, so the check below does not propose a plan for the stack drift the
       // fake runtime keeps (D14), then check again.
       await page.goto(stackPath("shop"));
+      await page.locator('[data-slot="reconcile"] summary').click();
       const sw = page.getByRole("switch", { name: "Reconcile" });
       await expect(sw).toBeChecked();
       await sw.click();

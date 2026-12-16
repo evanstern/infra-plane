@@ -1,6 +1,6 @@
 import type { ReconcileView } from "@infra-plane/contracts";
-import { DisclosureLine } from "~/components/disclosure-line";
 import { useState } from "react";
+import { DisclosureLine } from "~/components/disclosure-line";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError, setReconcile } from "~/lib/api";
 import { reconcileSourceSentence } from "~/lib/drift-checks";

@@ -151,12 +151,14 @@ test.describe
       await expect(page.getByRole("article")).toHaveCount(1);
       await page.getByLabel("Update type").selectOption("");
 
-      // The stack page shows its pending updates and links here.
+      // The stack page lists a known update in "Needs you" and links here (spec 161).
       await page.goto(`/estate/stacks/${encodeURIComponent("docker-example-01/shop")}`);
-      const section = page.locator('[data-slot="stack-updates"]');
-      await expect(section.getByRole("heading", { name: "Updates", level: 2 })).toBeVisible();
-      await expect(section).toContainText("registry.example.internal/shop/worker");
-      await section.getByRole("link", { name: "All updates" }).click();
-      await expect(page).toHaveURL(/\/updates$/);
+      const needs = page.getByRole("region", { name: "Needs you" });
+      await expect(needs).toContainText("registry.example.internal/shop/worker");
+      await needs
+        .getByRole("link", { name: /^Image update: / })
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/updates\?update=/);
     });
   });

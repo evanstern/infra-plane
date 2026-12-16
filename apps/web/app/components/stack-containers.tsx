@@ -26,7 +26,9 @@ export function StackContainers({
         const row = containerRow(w);
         const health = workloadHealthPill(w.health);
         const storage = (detail.volumes ?? []).flatMap((v) =>
-          v.mounts.filter((m) => m.workloadId === w.id).map((m) => ({ name: v.name, path: m.path })),
+          v.mounts
+            .filter((m) => m.workloadId === w.id)
+            .map((m) => ({ name: v.name, path: m.path })),
         );
         return (
           <li key={w.id}>
