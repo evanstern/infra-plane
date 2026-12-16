@@ -1,9 +1,10 @@
 ---
 id: TASK-177
 title: 'Plan block: the brief in chat, with the buttons of its state and run in place'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T05:37:48Z'
+updated_date: '2026-12-16T19:23:42Z'
 labels:
   - declutter
 dependencies:
@@ -25,3 +26,9 @@ Replace the chat plan block (packages/ui plan-block) with the phase 2 block: the
 - [ ] #3 A destructive plan's block offers no approve or run control
 - [ ] #4 SPEC.md §8.2 is amended
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 147 (specs/147-plan-block). Stacked on TASK-162. Dispatch sonnet-implementer.
+<!-- SECTION:PLAN:END -->
