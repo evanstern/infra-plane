@@ -65,7 +65,8 @@ test("Run reboot lands on the prompt and sends nothing but reads", async ({ page
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/estate\/vms\/9001\?run=reboot$/);
   await expect(page.getByText("Plan a reboot of demo-web?")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reboot demo-web" })).toBeFocused();
+  // The action sits in the head's Actions menu (spec 142), so the menu's button takes the focus.
+  await expect(page.getByRole("button", { name: "Actions for demo-web" })).toBeFocused();
   expect(writes).toEqual([]);
 });
 

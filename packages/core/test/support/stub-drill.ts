@@ -55,12 +55,18 @@ export const createStubDrill = (): StubDrill => {
       exec: stub.exec,
     }),
     hasFreeId: async () => stub.live.size < stub.poolSize,
-    async prepare(backup) {
+    freeId: async () => (stub.live.size < stub.poolSize ? String(9900 + seq) : null),
+    isIdFree: async (id) => !stub.live.has(id),
+    async prepare(backup, o) {
       stub.calls.push(`prepare ${backup.id}`);
       stub.onCall?.("prepare");
       if (stub.failRestore) throw new PortError("Invalid", "restore failed (stub)");
       if (stub.live.size >= stub.poolSize) throw new PortError("Conflict", "no free drill VM id");
-      const t = { id: String(9900 + seq++), label: `drill-${9900 + seq - 1}` };
+      if (o.targetId !== undefined && stub.live.has(o.targetId)) {
+        throw new PortError("Conflict", "the drill VM id is taken (stub)");
+      }
+      const id = o.targetId ?? String(9900 + seq++);
+      const t = { id, label: `drill-${id}` };
       stub.live.set(t.id, t);
       return t;
     },

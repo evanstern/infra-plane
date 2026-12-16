@@ -33,7 +33,7 @@ unverified and went unhealthy.
 ## Follow a run
 
 "Runs" lists agent runs with their state, kind, agent, what was asked, tool calls and start time.
-Open one to see what the agent did. To start a run, open a VM and choose "Check this VM"
+Open one to see what the agent did. To start a run, open a VM, open its "Actions" menu and choose "Check this VM"
 ([[vm-page]]), or choose "Investigate" on an Inbox item ([[investigate-an-inbox-item]]). If the
 page says no agent runtime is configured, use "Add one in Settings".
 

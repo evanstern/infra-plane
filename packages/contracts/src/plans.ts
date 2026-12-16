@@ -274,6 +274,30 @@ export type BackupEstimateView = z.infer<typeof backupEstimateSchema>;
 export const planWarningSchema = z.object({ code: z.string().min(1), message: z.string() });
 export type PlanWarning = z.infer<typeof planWarningSchema>;
 
+/** One fact of a plan's brief (spec 140): a label, a value in words, and optional fine print. */
+export const planBriefFactSchema = z.object({
+  label: z.string().min(1),
+  /** Words a person uses: a backup is its time and size, not its file name. */
+  value: z.string().min(1),
+  /** The fine print: identifiers, file names, volume ids. */
+  detail: z.string().min(1).optional(),
+});
+export type PlanBriefFact = z.infer<typeof planBriefFactSchema>;
+
+/**
+ * A plan's brief (spec 140): what a person reads before approving. Built by the gate from the
+ * plan's own params and what its family read while planning; never written by a model.
+ */
+export const planBriefSchema = z.object({
+  /** Plain words, no action id: "Restore drill of web-01". */
+  title: z.string().min(1),
+  /** One sentence on what will happen. */
+  sentence: z.string().min(1),
+  /** Three to six key facts. */
+  facts: z.array(planBriefFactSchema).min(3).max(6),
+});
+export type PlanBrief = z.infer<typeof planBriefSchema>;
+
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
 export const planSchema = z.object({
   id: z.string(),
@@ -306,6 +330,8 @@ export const planSchema = z.object({
   backupDisks: backupPlanDisksSchema.optional(),
   /** A backup plan's size estimate (spec 081 D7); absent when none is known. */
   backupEstimate: backupEstimateSchema.optional(),
+  /** The plan's brief (spec 140); absent on plans made before it. */
+  brief: planBriefSchema.optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 

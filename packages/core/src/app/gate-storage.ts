@@ -132,6 +132,20 @@ export const createStorageFamily = (
         steps: [newStep(0, "storage.remount", { host, mountPoint, share })],
         fingerprint: captureMountFingerprint({ host, mountPoint, share }, probed, counter),
         destructive: false,
+        brief: {
+          title: `Remount ${mountPoint} on ${host}`,
+          sentence: `Unmounts ${mountPoint} on ${host} and mounts it again, then probes it to see that it reads ok.`,
+          facts: [
+            { label: "Mount", value: mountPoint, detail: `Share ${share}` },
+            { label: "On", value: host },
+            { label: "Now", value: `It reads ${probed.state}` },
+            {
+              label: "Risk",
+              value: "Processes holding files open on it may see errors for a moment",
+            },
+            { label: "Done when", value: "The mount reads ok afterwards" },
+          ],
+        },
         expectedResult:
           `Mount ${mountPoint} on ${host} (share ${share}) is unmounted lazily and mounted again ` +
           `through the ${declared.probe.name} mount probe (storage.remount). Processes holding files ` +
