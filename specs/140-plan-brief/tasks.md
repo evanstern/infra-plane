@@ -10,5 +10,5 @@
 - [x] T005 Drill run and cleanup briefs; temporary VM id chosen at plan time (SC2)
 
 ## Phase 3: Serve and test
-- [ ] T006 Gate stores the brief; API and MCP `plan_change` serve it
-- [ ] T007 All-actions coverage test, older-plan load test; `pnpm check` (SC1, SC3, SC4)
+- [x] T006 Gate stores the brief; API and MCP `plan_change` serve it
+- [x] T007 All-actions coverage test, older-plan load test; `pnpm check` (SC1, SC3, SC4)

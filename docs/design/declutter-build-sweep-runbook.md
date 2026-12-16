@@ -28,12 +28,12 @@ does not change. This file adds the scope, order, numbers, checkpoints and log.
 
 ## Scope and lanes
 
-| Lane                     | Cards, in order                                              | Waits on                                 |
-| ------------------------ | ------------------------------------------------------------ | ---------------------------------------- |
-| A. Plans                 | 159, 160, 179, 180, 161, 162, 177, 178                       | —                                        |
-| B. Automation, runbooks  | 166, 182, 181, 163, 164, 165, 183                            | 164 on 159 and 162; 183 on 177           |
-| C. Estate pages, reports | 185, 186, 188, 187, 189, 190, 191                            | —                                        |
-| D. Settings, incident    | 192 (closes 184), 193, 194                                   | 194 on 177                               |
+| Lane                     | Cards, in order                        | Waits on                       |
+| ------------------------ | -------------------------------------- | ------------------------------ |
+| A. Plans                 | 159, 160, 179, 180, 161, 162, 177, 178 | —                              |
+| B. Automation, runbooks  | 166, 182, 181, 163, 164, 165, 183      | 164 on 159 and 162; 183 on 177 |
+| C. Estate pages, reports | 185, 186, 188, 187, 189, 190, 191      | —                              |
+| D. Settings, incident    | 192 (closes 184), 193, 194             | 194 on 177                     |
 
 **Waves** follow the dependencies. A card starts when the cards it waits on are merged.
 
