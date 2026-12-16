@@ -58,7 +58,7 @@ const SUMMARY = {
     { id: "changed", total: 4 },
     { id: "failed", total: 0 },
   ],
-  headline: "Changed vm-example-01: memory raised to 8 GB",
+  headline: "Changed vm-example-01: memory raised to 8 GB" as string | null,
   model: null,
   note: REPORT.note,
   createdAt: REPORT.createdAt,

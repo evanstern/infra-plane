@@ -5,4 +5,4 @@
 - [x] T003 Rebuild `agents.tsx`: Needs you, tabs, hash sync, Agent keys at the foot (SC1-SC4)
 - [x] T004 One-line rows for runs, runbooks and reports (SC4)
 - [x] T005 Update e2e walks and help notes (SC5)
-- [ ] T006 `pnpm check` green; screenshots (SC6)
+- [x] T006 `pnpm check` green; screenshots (SC6)
