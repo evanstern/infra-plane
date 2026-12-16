@@ -194,6 +194,13 @@ test.describe("storage health walk", () => {
     await page.goto(MEDIA);
     await page.getByRole("button", { name: /^Remount \/mnt\/media/ }).click();
     await expect(page).toHaveURL(/\/plans\//);
+    await expect(
+      page.getByRole("heading", {
+        name: "Remount /mnt/media on web-01.example.internal",
+        level: 1,
+      }),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Exactly what will run" }).click();
     await expect(page.getByText("storage.remount").first()).toBeVisible();
     await page.getByRole("button", { name: "Approve" }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();

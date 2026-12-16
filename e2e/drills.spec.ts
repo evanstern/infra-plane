@@ -89,8 +89,8 @@ test.describe("restore drills", () => {
     // The preview names the scratch folder, the archive and the unpack tool, and starts nothing.
     await expect(page.getByText(/scratch folder/).first()).toBeVisible();
     await expect(page.getByText(/db-2026-12-01\.tar\.zst/).first()).toBeVisible();
-    await page.getByRole("tab", { name: "Exactly what will run" }).click();
-    await expect(page.getByText(/No service is started/)).toBeVisible();
+    // The brief's "Touches" fact says nothing of the service is touched or started.
+    await expect(page.getByText(/no service is started/i)).toBeVisible();
     await page.getByRole("tab", { name: /^Checks/ }).click();
     const planChecks = page.getByRole("list", { name: "Drill checks" });
     await expect(planChecks.getByText("the archive into the scratch folder")).toBeVisible();
@@ -131,6 +131,6 @@ test.describe("restore drills", () => {
     await page.goto("/estate/reports/backups/service:db?plan=drill.run#drills");
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
-    await expect(page.getByText(/No service is started/)).toBeVisible();
+    await expect(page.getByText(/no service is started/i)).toBeVisible();
   });
 });

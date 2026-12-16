@@ -106,6 +106,6 @@ test.describe("patch a VM through a gated plan", () => {
     await result.getByRole("button", { name: "Plan a reboot" }).click();
 
     await page.waitForURL(/\/plans\/[^/]+$/);
-    await expect(page.getByRole("heading", { name: "Restart demo-web", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Restart demo-db", level: 1 })).toBeVisible();
   });
 });
