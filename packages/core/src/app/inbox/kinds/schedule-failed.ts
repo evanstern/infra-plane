@@ -8,7 +8,7 @@ import type { InboxKind } from "../types.js";
 const PAGE = 100;
 const MAX_PAGES = 50;
 
-/** The anchor the Agents page gives a schedule's row; phase 3 uses the same format. */
+/** The anchor the Automation page gives a schedule's row; phase 3 uses the same format. */
 export const scheduleAnchor = (id: string): string => `schedule-${id}`;
 
 const asDate = (v: Date | string): Date => (v instanceof Date ? v : new Date(v));

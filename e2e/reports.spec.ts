@@ -1,6 +1,6 @@
 // End-to-end walk of the weekly digest (specs/054-weekly-digest, SC2), against the demo stack:
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
-// Write now from Agents > Reports, see the sections on the report page, then open the same report
+// Write now from Automation > Reports, see the sections on the report page, then open the same report
 // again from its Timeline row. The demo's fake model may or may not write overviews, so the walk
 // checks the sections and the facts structure and leaves the overview text alone. CI only.
 import { expect, type Page, test } from "@playwright/test";
@@ -9,7 +9,7 @@ const WIDE = { width: 1440, height: 900 };
 
 async function signIn(page: Page, returnTo: string): Promise<void> {
   await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-  await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
 }
 
 const SECTIONS = ["Changed", "Failed", "Drifted", "Unverified", "Health"];

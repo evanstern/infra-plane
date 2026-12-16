@@ -8,7 +8,7 @@ import { getImageUpdates, type ImageUpdatesResponse, type ImageUpdateView } from
 export const NO_SOURCE_HINT =
   "No image-update source is configured. List one in the file IP_IMAGE_UPDATES_FILE points to (see docs/image-updates.md).";
 export const NO_READ_HINT =
-  'No read has run yet. Add a schedule of kind "Read available image updates" on Agents and press Run now (see docs/image-updates.md).';
+  'No read has run yet. Add a schedule of kind "Read available image updates" on Automation and press Run now (see docs/image-updates.md).';
 
 const TYPE_ORDER: readonly ImageUpdateType[] = ["major", "minor", "patch", "digest", "other"];
 export const UPDATE_TYPES = TYPE_ORDER;

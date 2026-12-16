@@ -35,13 +35,13 @@ export function reportTargets(): GoTarget[] {
   }));
 }
 
-/** Where the Agents page's sections live (spec 100 D2, D3). */
+/** Where the Automation page's sections live (spec 100 D2, D3). */
 export const AGENTS_SCHEDULES_PATH = "/agents#schedules";
 export const AGENTS_REPORTS_PATH = "/agents#reports";
 export const AGENTS_NEW_SCHEDULE_PATH = "/agents?new=schedule";
 
 /**
- * Schedules, New schedule, Weekly digest and Reports (spec 100 D1): pages inside the Agents page
+ * Schedules, New schedule, Weekly digest and Reports (spec 100 D1): pages inside the Automation page
  * that no top bar link names. The weekly digest opens the latest report, or the Reports section
  * (its empty state) when none exists.
  */

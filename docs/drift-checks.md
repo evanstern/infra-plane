@@ -30,7 +30,7 @@ workspace (`IP_IAC_FILE`), or both. With neither, the **Drift check** job kind i
 
 ## Schedule it
 
-1. Open **Agents**, then **New schedule**.
+1. Open **Automation**, then **New schedule**.
 2. Title it (for example "Drift check"), choose the job **Drift check**, and a cadence. Daily is a
    good start; the shortest cadence the scheduler allows is 5 minutes, but a check of many
    stacks or a slow IaC tool deserves hours, not minutes.
@@ -102,7 +102,7 @@ value and its source (`setting`, `config` or `off`); `GET` on the same path read
 
 ## Verify, step by step
 
-1. **Schedule**: Agents lists the schedule; **Run now**; the run's summary starts with
+1. **Schedule**: Automation lists the schedule; **Run now**; the run's summary starts with
    `checked N stacks`.
 2. **Last checked**: the Drift report shows it, with an **Open the run** link, within a minute.
    `GET /api/drift-checks?limit=1` answers `outcome: "succeeded"`.

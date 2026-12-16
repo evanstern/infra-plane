@@ -123,7 +123,7 @@ export function HygieneView({ view, nowMs }: { view: HygieneEntityView; nowMs: n
         <p className="text-sm text-muted-foreground">
           No hygiene facts yet. Add a schedule for Collect host hygiene on{" "}
           <Link to="/agents" className="underline underline-offset-2">
-            Agents
+            Automation
           </Link>
           .
         </p>
