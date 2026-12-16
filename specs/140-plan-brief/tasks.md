@@ -1,7 +1,7 @@
 # Tasks: The plan brief
 
 ## Phase 1: Contract and helpers
-- [ ] T001 Contract `planBriefSchema` + optional `brief` on `planSchema`; `PlanRecord.brief?`; `PlannedChange.brief` (SC1, SC3)
+- [x] T001 Contract `planBriefSchema` + optional `brief` on `planSchema`; `PlanRecord.brief?`; `PlannedChange.brief` (SC1, SC3)
 - [ ] T002 `brief-words.ts` helpers with unit tests
 
 ## Phase 2: Families

@@ -180,6 +180,8 @@ export interface GateOptions {
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
   readonly clock?: () => Date;
+  /** IANA zone the plan briefs write times in (IP_TIMEZONE, spec 140); UTC when absent. */
+  readonly timeZone?: string;
   /** Adapter name recorded in plan targets and counter ids (for example "proxmox"). */
   readonly adapter: string;
   /** Plan time to live in minutes, 1–120 (FR-010). Default 15. */
@@ -1407,6 +1409,7 @@ export const createGate = (opts: GateOptions): Gate => {
     clock,
     iso,
     stepDeadlineMs,
+    timeZone: opts.timeZone ?? "UTC",
     readCounter,
     ensureCounter,
     setStep,
@@ -1650,6 +1653,7 @@ export const createGate = (opts: GateOptions): Gate => {
         steps: [...planned.steps],
         destructive: planned.destructive,
         expectedResult: planned.expectedResult,
+        brief: planned.brief,
         status: "pending",
         expiresAt: new Date(now.getTime() + ttl * 60_000).toISOString(),
         updatedAt: now.toISOString(),
