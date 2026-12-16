@@ -949,7 +949,7 @@ function StepRows({ plan }: { plan: PlanDetail }) {
 }
 
 /** The brief's facts: label, value in words, the fine print under it. */
-function BriefFacts({ facts }: { facts: NonNullable<PlanDetail["brief"]>["facts"] }) {
+export function BriefFacts({ facts }: { facts: NonNullable<PlanDetail["brief"]>["facts"] }) {
   return (
     <dl
       data-slot="brief-facts"
