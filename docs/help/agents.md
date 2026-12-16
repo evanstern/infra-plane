@@ -10,9 +10,19 @@ related: [create-a-schedule, schedules-vs-agents, investigate-an-inbox-item]
 
 # Automation page
 
-The Automation page (called Agents before 2026-12-16) has four sections: Runs, Schedules, Runbooks
-and Reports. The keys agents use are in [[settings]], on the Access tab, under "Agent keys". How
-the four differ: [[schedules-vs-agents]].
+The Automation page (called Agents before 2026-12-16) has four tabs: Runs, Schedules, Runbooks and Reports. One tab shows at a
+time, and the page opens on Runs. Choosing a tab puts its name in the address (`#runs`, `#schedules`, `#runbooks`,
+`#reports`), so you can share the link. How the four differ: [[schedules-vs-agents]].
+
+## Needs you
+
+When something waits for you, a short list headed "Needs you" sits above the tabs. It names each run that waits for
+your approval ("... waits for you") and each schedule whose last run failed ("<title>: last run failed ..."), one line each,
+with a link. Choose a line to open the run, or to jump to the schedule. A tab shows a number only when something in it
+needs you: Runs counts the runs that wait, Schedules counts the schedules whose last run failed. When nothing needs you,
+the list and the numbers are not there.
+
+The keys agents use are in [[settings]], on the Access tab, under "Agent keys".
 
 ## Schedules
 
@@ -20,23 +30,27 @@ To make a job repeat, see [[create-a-schedule]].
 
 ## Edit, pause or delete a schedule
 
-Each schedule row offers "Pause" (and then "Resume"), "Run now", "Edit schedule" and "Delete". An
-edit ends with "Save changes". "Run now" starts the job at once; it is not started if the previous
+Each schedule row is one line; choose the line to open its last runs. The row shows one button,
+"Run now" (or "Resume" when the schedule is paused). The "More actions" menu holds "Edit", "Pause"
+(only while the schedule runs) and "Delete", which still asks before it deletes. An edit ends with "Save changes". "Run now" starts the job at once; it is not started if the previous
 run is still running.
 
 ## Read a report
 
-The "Reports" section lists digests with their "Facts" and when they were "Written". Choose "Write
+The "Reports" tab lists digests, each with one line of what it found (its first finding) and when it was written. Choose "Write
 now" for a digest of the last seven days. A weekly digest gathers what changed, failed, drifted, is
 unverified and went unhealthy.
 
 ## Follow a run
 
-"Runs" lists agent runs with their state, kind, agent, what was asked, tool calls and start time.
+The "Runs" tab lists agent runs, one line each: the state, what was asked, its kind and tool calls (or what it waits for),
+the agent and when it started.
 Open one to see what the agent did. To start a run, open a VM, open its "Actions" menu and choose "Check this VM"
 ([[vm-page]]), or choose "Investigate" on an Inbox item ([[investigate-an-inbox-item]]). If the
 page says no agent runtime is configured, use "Add one in Settings".
 
 ## Run a runbook
 
-"Runbooks" lists runbooks with their runnable steps. Open one and choose "Run runbook".
+The "Runbooks" tab lists runbooks and says in words whether each can be run from here ("Can be run from here", "Read only,
+no steps run from here", or how many steps cannot run), with its last run. The source path is on the runbook's own page.
+Open one and choose "Run runbook".

@@ -289,9 +289,9 @@ describe("run page of an investigation", () => {
 describe("Automation page", () => {
   it("shows each run's kind", async () => {
     mountRoutes("/agents", fakeFetch([RUN, CHECK_RUN]));
-    const table = await screen.findByRole("table", { name: "Runs" });
-    const kinds = [...table.querySelectorAll("[data-slot=run-kind]")].map((c) => c.textContent);
-    expect(kinds).toEqual(["Investigation", "Check"]);
+    const list = await screen.findByRole("list", { name: "Runs" });
+    const facts = [...list.querySelectorAll("[data-slot=run-fact]")].map((c) => c.textContent);
+    expect(facts.map((f) => f?.split(" · ")[0])).toEqual(["Investigation", "Check"]);
   });
 });
 

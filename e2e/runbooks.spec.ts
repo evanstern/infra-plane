@@ -101,8 +101,8 @@ test.describe("runbooks walk", () => {
     ).toBeVisible();
 
     // The Automation page lists the runbook with its last run.
-    await page.goto("/agents");
-    const table = page.getByRole("table", { name: "Runbooks" });
-    await expect(table.getByRole("row", { name: new RegExp(TITLE) })).not.toContainText("never");
+    await page.goto("/agents#runbooks");
+    const rows = page.getByRole("list", { name: "Runbooks" });
+    await expect(rows.getByRole("listitem").filter({ hasText: TITLE })).not.toContainText("never");
   });
 });
