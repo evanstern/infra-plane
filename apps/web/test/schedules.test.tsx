@@ -28,7 +28,7 @@ function withLoaderData(Page: unknown): React.ComponentType {
   };
 }
 
-function mount(fake: FakeSchedules, path = "/agents") {
+function mount(fake: FakeSchedules, path = "/agents#schedules") {
   vi.stubGlobal("fetch", fake.fetch);
   const router = createMemoryRouter(
     [
@@ -69,19 +69,22 @@ const openMenu = async (row: HTMLElement, title: string) => {
 const writes = (fake: FakeSchedules) => fake.calls.filter((c) => c.method !== "GET");
 
 describe("Automation page", () => {
-  it("shows Runs first, then Schedules, as two sections of one page", async () => {
-    mount(createFakeSchedules());
+  it("shows Runs and Schedules as tabs of one page, one panel at a time", async () => {
+    mount(createFakeSchedules(), "/agents");
     expect(await screen.findByRole("heading", { level: 1, name: "Automation" })).toBeTruthy();
-    const runs = screen.getByRole("heading", { level: 2, name: "Runs" });
-    const schedules = screen.getByRole("heading", { level: 2, name: "Schedules" });
-    expect(runs.compareDocumentPosition(schedules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs.slice(0, 2)).toEqual(["Runs", "Schedules"]);
+    expect(screen.getByRole("tab", { name: "Runs" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("heading", { level: 2, name: "Schedules" })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "Schedules" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
     expect(screen.queryByText(/arrive with the agent runtime/)).toBeNull();
   });
 
   it("keeps Schedules when the runs API fails", async () => {
     mount(createFakeSchedules());
     expect(await screen.findByText(/Runs could not be loaded/)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
   });
 
   it("names the Automation view for the assistant panel", () => {
@@ -104,19 +107,16 @@ describe("Automation page", () => {
 });
 
 describe("Agents page sections (spec 100 D2, D3)", () => {
-  it("says what lives on the page and links Runs, Schedules and Reports by anchor", async () => {
-    mount(createFakeSchedules());
+  it("says what lives on the page and names the four sections as tabs", async () => {
+    mount(createFakeSchedules(), "/agents");
     await screen.findByRole("heading", { level: 1, name: "Automation" });
     expect(screen.getByText("Runs, schedules, runbooks and reports")).toBeTruthy();
-    const nav = screen.getByRole("navigation", { name: "Automation sections" });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Runs", "Schedules", "Reports"]);
-    expect(links.map((l) => l.getAttribute("href"))).toEqual([
-      "/agents#runs",
-      "/agents#schedules",
-      "/agents#reports",
-    ]);
-    for (const id of ["runs", "schedules", "reports"]) {
+    const tabs = within(screen.getByRole("tablist", { name: "Automation sections" })).getAllByRole(
+      "tab",
+    );
+    expect(tabs.map((t) => t.textContent)).toEqual(["Runs", "Schedules", "Runbooks", "Reports"]);
+    expect(screen.queryByRole("navigation", { name: "Automation sections" })).toBeNull();
+    for (const id of ["runs", "schedules", "runbooks", "reports"]) {
       expect(document.getElementById(id)).toBeTruthy();
     }
   });
@@ -138,13 +138,13 @@ describe("Agents page sections (spec 100 D2, D3)", () => {
     await waitFor(() => expect(document.activeElement).toBe(schedules));
   });
 
-  it("moves focus when the section nav is used", async () => {
-    mount(createFakeSchedules());
+  it("keeps focus on the tab when one is chosen, and shows its panel", async () => {
+    mount(createFakeSchedules(), "/agents");
     await screen.findByRole("heading", { level: 1, name: "Automation" });
-    const nav = screen.getByRole("navigation", { name: "Automation sections" });
-    await userEvent.click(within(nav).getByRole("link", { name: "Reports" }));
-    const reports = screen.getByRole("heading", { level: 2, name: "Reports" });
-    await waitFor(() => expect(document.activeElement).toBe(reports));
+    const reportsTab = screen.getByRole("tab", { name: "Reports" });
+    await userEvent.click(reportsTab);
+    expect(screen.getByRole("heading", { level: 2, name: "Reports" })).toBeTruthy();
+    expect(document.activeElement).toBe(reportsTab);
   });
 });
 

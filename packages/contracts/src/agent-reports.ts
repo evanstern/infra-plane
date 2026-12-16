@@ -105,6 +105,8 @@ export const agentReportSummarySchema = z.object({
   kind: reportKindSchema,
   period: reportPeriodSchema,
   counts: z.array(reportSectionCountSchema),
+  /** The text of the report's first fact, for the Reports list; null when it found nothing. */
+  headline: z.string().nullable(),
   model: z.string().nullable(),
   note: z.string().nullable(),
   createdAt: z.string(),

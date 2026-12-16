@@ -1,17 +1,9 @@
 import { Button } from "@infra-plane/ui/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
 import { formatTime, listReports, type ReportList, reportPath, writeReport } from "~/lib/api";
-import { countsText, periodText } from "~/lib/reports";
+import { periodText } from "~/lib/reports";
 
 /**
  * The Reports section of the Automation page (spec 054 D5): digests newest first with their period,
@@ -85,36 +77,31 @@ export function ReportsSection({ initial }: { initial: ReportList }) {
           </p>
         </div>
       ) : (
-        <Table aria-label="Reports">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Digest</TableHead>
-              <TableHead>Facts</TableHead>
-              <TableHead>Written</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {page.reports.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell className="whitespace-normal">
-                  <Link
-                    to={reportPath(r.id)}
-                    className="text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
-                  >
-                    Weekly digest
-                  </Link>
-                  <p className="text-sm text-fg-muted">{periodText(r.period)}</p>
-                </TableCell>
-                <TableCell className="whitespace-normal text-sm tabular-nums">
-                  {countsText(r.counts)}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-fg-muted">
-                  {formatTime(r.createdAt)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ul aria-label="Reports" className="divide-y rounded-md border">
+          {page.reports.map((r) => (
+            <li
+              key={r.id}
+              data-slot="report-row"
+              className="grid gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+            >
+              <span className="min-w-0">
+                <Link
+                  to={reportPath(r.id)}
+                  className="text-fg-accent underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+                >
+                  Weekly digest
+                </Link>
+                <span className="ml-2 text-xs text-fg-muted">{periodText(r.period)}</span>
+                <span data-slot="report-headline" className="block truncate text-sm text-fg-muted">
+                  {r.headline ?? "Nothing found"}
+                </span>
+              </span>
+              <span className="whitespace-nowrap text-sm text-fg-muted">
+                {formatTime(r.createdAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       {page.nextCursor ? (
         <Button type="button" variant="outline" disabled={busy} onClick={() => void more()}>

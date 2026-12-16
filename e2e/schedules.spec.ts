@@ -6,7 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 const TITLE = "E2E check sources";
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/auth/sign-in?returnTo=/agents");
+  await page.goto("/auth/sign-in?returnTo=/agents%23schedules");
   await expect(page.getByRole("heading", { name: "Automation", level: 1 })).toBeVisible();
 }
 
