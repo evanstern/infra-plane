@@ -169,11 +169,16 @@ export const createDiscoveryFamily = (kit: GateKit, opts: DiscoveryGateOptions):
           {
             label: "Probes",
             value: probes
-              .map((x) => (x === "ping" ? "A ping to each address" : "A TCP attempt on the configured ports"))
+              .map((x) =>
+                x === "ping" ? "A ping to each address" : "A TCP attempt on the configured ports",
+              )
               .join("; "),
           },
           { label: "Scanner", value: target.subnet.instance, detail: target.port.kind },
-          { label: "Sends", value: "Traffic onto the network; others' security tools may notice it" },
+          {
+            label: "Sends",
+            value: "Traffic onto the network; others' security tools may notice it",
+          },
           { label: "Changes", value: "Nothing on any host" },
         ],
       },

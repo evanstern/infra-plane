@@ -8,7 +8,6 @@
 // Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
 // Date, so a Date field would compare as a string on one store and a Date on another.
 import {
-  type PlanBrief,
   type BackupEstimateView,
   type BackupPlanDisks,
   type BlastRadiusView,
@@ -24,6 +23,7 @@ import {
   type NodePlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
+  type PlanBrief,
   type PlanOutcome,
   type PlanStatus,
   type PlanStepKind,

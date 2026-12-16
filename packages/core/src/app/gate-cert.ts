@@ -29,6 +29,7 @@ import {
 import { redactSecrets } from "../domain/redact.js";
 import type { CertRenewalPort, CertRenewalTarget } from "../ports/cert-renewal.js";
 import { isPortError } from "../ports/errors.js";
+import { wordsTime } from "./brief-words.js";
 import type { ExpiryService } from "./expiry/service.js";
 import type {
   ActionFamily,
@@ -37,7 +38,6 @@ import type {
   PlannedChange,
   TargetCounterRef,
 } from "./gate-family.js";
-import { wordsTime } from "./brief-words.js";
 import { storeResultLine } from "./gate-family.js";
 
 /** What the family needs: the renewal port and the expiry service it re-checks through. */

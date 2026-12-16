@@ -116,7 +116,9 @@ export const createExtFamily = (kit: GateKit, opts: ExtGateOptions): ActionFamil
                 Object.keys(safeArgs).length === 0
                   ? "None"
                   : `${Object.keys(safeArgs).length} given`,
-              ...(Object.keys(safeArgs).length > 0 ? { detail: Object.keys(safeArgs).join(", ") } : {}),
+              ...(Object.keys(safeArgs).length > 0
+                ? { detail: Object.keys(safeArgs).join(", ") }
+                : {}),
             },
             { label: "Cannot be undone", value: "infra-plane cannot undo what that server does" },
           ],

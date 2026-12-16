@@ -119,9 +119,7 @@ export const vmBrief = (i: VmBriefInput): PlanBrief => {
         { label: "Saved to", value: storage },
         {
           label: "Size",
-          value: i.estimate
-            ? `About ${wordsSize(i.estimate.bytes)}`
-            : "Not known before it runs",
+          value: i.estimate ? `About ${wordsSize(i.estimate.bytes)}` : "Not known before it runs",
           detail: i.estimate
             ? i.estimate.basis === "last-backup"
               ? "From the newest backup"

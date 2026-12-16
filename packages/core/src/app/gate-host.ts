@@ -300,7 +300,14 @@ export const createHostFamily = (
           {
             label: "Installs",
             value: `${pending.count} ${what}${pending.count === 1 ? "" : "s"}`,
-            ...(listed > 0 ? { detail: pending.packages.slice(0, 20).map((p) => p.name).join(", ") } : {}),
+            ...(listed > 0
+              ? {
+                  detail: pending.packages
+                    .slice(0, 20)
+                    .map((p) => p.name)
+                    .join(", "),
+                }
+              : {}),
           },
           { label: "Scope", value: scope === "security" ? "Security updates only" : "All updates" },
           { label: "Safety", value: "A snapshot of the VM is taken first" },
