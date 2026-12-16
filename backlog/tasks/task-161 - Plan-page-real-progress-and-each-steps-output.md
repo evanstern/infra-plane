@@ -1,9 +1,10 @@
 ---
 id: TASK-161
 title: 'Plan page: real progress and each step''s output'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T05:06:34Z'
+updated_date: '2026-12-16T19:23:43Z'
 labels:
   - declutter
 dependencies:
@@ -22,3 +23,9 @@ Replace the bar fixed at 30% with real progress: step n of m, the step's own fig
 - [ ] #1 No progress bar is drawn without a number behind it
 - [ ] #2 A host.command plan shows its output on the plan page
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 148 (specs/148-plan-progress-output). Stacked on TASK-162. Dispatch sonnet-implementer.
+<!-- SECTION:PLAN:END -->
