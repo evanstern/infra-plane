@@ -3,6 +3,7 @@
 // Addresses (old ones redirect, the rest still resolve), the header at five widths, the estate
 // tree column and drawer, the user menu and the entity tabs with Back.
 import { expect, type Page, test } from "@playwright/test";
+import { clickMoreTab } from "./entity-more";
 
 async function signIn(page: Page, returnTo = "/"): Promise<void> {
   await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
@@ -264,12 +265,11 @@ test.describe("entity tabs", () => {
       "Overview",
       "Backups",
       "Snapshots",
-      "Resources",
-      "Health",
       "Changes",
-      "Logs",
-      "Docs",
+      "Health",
     ]);
+    // Resources, Logs and Docs are under More (spec 156).
+    await expect(tabs.getByRole("button", { name: "More" })).toBeVisible();
 
     await tabs.getByRole("link", { name: "Snapshots" }).click();
     await expect(page).toHaveURL(/\/estate\/vms\/9001\/snapshots$/);
@@ -286,6 +286,27 @@ test.describe("entity tabs", () => {
     await expect(page).toHaveURL(/\/estate\/vms\/9001$/);
   });
 
+  test("a tab under More opens by its address and marks the More button current", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/estate/vms/9001/logs");
+    const tabs = page.getByRole("navigation", { name: "Tabs" });
+    const more = tabs.getByRole("button", { name: "More: Logs" });
+    await expect(more).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // The menu lists the More tabs and opens each by its own address.
+    await clickMoreTab(page, "Resources");
+    await expect(page).toHaveURL(/\/estate\/vms\/9001\/resources$/);
+    await expect(tabs.getByRole("button", { name: "More: Resources" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/estate\/vms\/9001\/logs$/);
+  });
+
   test("arrow keys, Home and End move focus along the tabs", async ({ page }) => {
     await signIn(page);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -295,8 +316,8 @@ test.describe("entity tabs", () => {
     await page.keyboard.press("ArrowRight");
     await expect(tabs.getByRole("link", { name: "Backups" })).toBeFocused();
     await page.keyboard.press("End");
-    // Docs is the last tab of a VM once a runbook exists (spec 118).
-    await expect(tabs.getByRole("link", { name: "Docs", exact: true })).toBeFocused();
+    // The More button is the last stop of a VM's tab row (spec 156).
+    await expect(tabs.getByRole("button", { name: "More" })).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tabs.getByRole("link", { name: "Overview" })).toBeFocused();
   });
