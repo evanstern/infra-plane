@@ -64,10 +64,10 @@ const rowOf = async (title: string) =>
   (await screen.findByRole("heading", { name: title })).closest("li") as HTMLElement;
 const writes = (fake: FakeSchedules) => fake.calls.filter((c) => c.method !== "GET");
 
-describe("Agents page", () => {
+describe("Automation page", () => {
   it("shows Runs first, then Schedules, as two sections of one page", async () => {
     mount(createFakeSchedules());
-    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Automation" })).toBeTruthy();
     const runs = screen.getByRole("heading", { level: 2, name: "Runs" });
     const schedules = screen.getByRole("heading", { level: 2, name: "Schedules" });
     expect(runs.compareDocumentPosition(schedules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -80,31 +80,31 @@ describe("Agents page", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
   });
 
-  it("names the Agents view for the assistant panel", () => {
+  it("names the Automation view for the assistant panel", () => {
     const view = viewFromMatches(
       [{ pathname: "/agents", params: {}, data: {}, handle: AgentsRoute.handle }],
       "/agents",
     );
-    expect(view).toMatchObject({ key: "agents:schedules", name: "Agents · Schedules" });
+    expect(view).toMatchObject({ key: "agents:schedules", name: "Automation · Schedules" });
   });
 
-  it("makes the Agents link available in the top bar and command bar sources", () => {
+  it("makes the Automation link available in the top bar and command bar sources", () => {
     expect(availableSections().map((s) => s.to)).toContain("/agents");
   });
 
-  it("describes the Agents top bar item as runs, schedules and reports (spec 100 D2)", () => {
+  it("describes the Automation top bar item as runs, schedules and reports (spec 100 D2)", () => {
     const agents = availableSections().find((s) => s.id === "agents");
-    expect(agents?.label).toBe("Agents");
-    expect(agents?.description).toBe("Agent runs, schedules and reports");
+    expect(agents?.label).toBe("Automation");
+    expect(agents?.description).toBe("Runs, schedules, runbooks and reports");
   });
 });
 
 describe("Agents page sections (spec 100 D2, D3)", () => {
   it("says what lives on the page and links Runs, Schedules and Reports by anchor", async () => {
     mount(createFakeSchedules());
-    await screen.findByRole("heading", { level: 1, name: "Agents" });
-    expect(screen.getByText("Agent runs, schedules and reports")).toBeTruthy();
-    const nav = screen.getByRole("navigation", { name: "Agents sections" });
+    await screen.findByRole("heading", { level: 1, name: "Automation" });
+    expect(screen.getByText("Runs, schedules, runbooks and reports")).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Automation sections" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual(["Runs", "Schedules", "Reports"]);
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
@@ -136,8 +136,8 @@ describe("Agents page sections (spec 100 D2, D3)", () => {
 
   it("moves focus when the section nav is used", async () => {
     mount(createFakeSchedules());
-    await screen.findByRole("heading", { level: 1, name: "Agents" });
-    const nav = screen.getByRole("navigation", { name: "Agents sections" });
+    await screen.findByRole("heading", { level: 1, name: "Automation" });
+    const nav = screen.getByRole("navigation", { name: "Automation sections" });
     await userEvent.click(within(nav).getByRole("link", { name: "Reports" }));
     const reports = screen.getByRole("heading", { level: 2, name: "Reports" });
     await waitFor(() => expect(document.activeElement).toBe(reports));

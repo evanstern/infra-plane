@@ -139,7 +139,7 @@ export function VmSnapshots({
                   This VM has no safety snapshots. To clean them up on a schedule, add a schedule
                   for Propose safety snapshot clean-up on{" "}
                   <Link to="/agents" className="underline underline-offset-2">
-                    Agents
+                    Automation
                   </Link>
                   .
                 </p>

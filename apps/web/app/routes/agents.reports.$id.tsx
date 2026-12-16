@@ -42,7 +42,7 @@ function ReportPageView({ report }: { report: Report }) {
     <section className="space-y-6">
       <div className="space-y-1">
         <Link to="/agents" className="text-sm text-fg-accent underline-offset-2 hover:underline">
-          Agents
+          Automation
         </Link>
         <h1 className="text-2xl font-semibold">Weekly digest</h1>
       </div>
