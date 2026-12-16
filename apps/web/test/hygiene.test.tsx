@@ -68,7 +68,7 @@ const view = (over: Partial<HygieneEntityView> = {}): HygieneEntityView => ({
   ...over,
 });
 
-function renderIn(ui: React.ReactNode, path = "/x") {
+function renderIn(ui: React.ReactNode, path = "/x", entry = path) {
   const router = createMemoryRouter(
     [
       {
@@ -78,7 +78,7 @@ function renderIn(ui: React.ReactNode, path = "/x") {
         children: [{ path: path.slice(1), element: ui }],
       },
     ],
-    { initialEntries: [path] },
+    { initialEntries: [entry] },
   );
   return render(<RouterProvider router={router} />);
 }
@@ -232,22 +232,32 @@ type Loose = (props: { loaderData: unknown }) => React.ReactNode;
 const Page = HygieneReportPage as unknown as Loose;
 
 describe("Hygiene report", () => {
-  it("lists a row per host with its pill and counts, then the key table by host count", async () => {
+  it("opens on Needs you with the sentence and what is pending on each host in words", async () => {
     renderIn(<Page loaderData={REPORT} />, "/estate/reports/hygiene");
     await screen.findByRole("heading", { name: "Hygiene", level: 1 });
-    const hosts = screen.getByRole("table", { name: "Hosts" });
-    const pills = Array.from(hosts.querySelectorAll('[data-family="Hygiene"]'));
-    expect(pills.map((p) => p.getAttribute("data-state"))).toEqual(["security", "unknown"]);
-    const row = within(hosts).getByRole("row", { name: /demo-web/ });
-    expect(within(row).getByRole("link", { name: "demo-web" }).getAttribute("href")).toBe(
-      "/estate/vms/9001/health",
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "0 of 2 hosts are tidy. 2 need you.",
     );
-    const cells = Array.from(row.querySelectorAll("td")).map((c) => c.textContent);
-    expect(cells.slice(2, 7)).toEqual(["12", "3", "yes", "4", "2"]);
-    expect(within(hosts).getByRole("row", { name: /demo-old/ }).textContent).toContain(
-      "last try: unreachable",
-    );
+    const web = document.querySelector('[data-subject="vm:9001"]') as HTMLElement;
+    expect(web.getAttribute("href")).toBe("/estate/vms/9001/health");
+    expect(web.textContent).toContain("3 security updates are waiting.");
+    expect(web.textContent).toContain("A reboot is needed");
+    const old = document.querySelector('[data-subject="vm:9004"]') as HTMLElement;
+    expect(old.textContent).toContain("Not collected: the host could not be reached.");
+    expect(old.textContent).toContain("Never collected.");
+    // The eight columns are gone: no table on Needs you.
+    expect(screen.queryByRole("table")).toBeNull();
+  });
 
+  it("lists every host under All with its pill, then the key table by host count", async () => {
+    renderIn(
+      <Page loaderData={REPORT} />,
+      "/estate/reports/hygiene",
+      "/estate/reports/hygiene?tab=all",
+    );
+    await screen.findByRole("heading", { name: "Hygiene", level: 1 });
+    const pills = Array.from(document.querySelectorAll('[data-family="Hygiene"]'));
+    expect(pills.map((p) => p.getAttribute("data-state"))).toEqual(["security", "unknown"]);
     const keys = screen.getByRole("table", { name: "SSH keys across hosts" });
     const bodyRows = within(keys).getAllByRole("row").slice(1);
     expect(bodyRows[0]?.textContent).toContain(FP1);

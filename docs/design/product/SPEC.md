@@ -529,6 +529,19 @@ opens the subject's own page. A Backups row is the kind as an icon, the subject,
 with its size, and its restore proof; the store's check and the schedule are on the subject's
 Backups tab. The coverage matrix is unchanged. (Operator.)
 
+The other five reports take the same shape (TASK-191, spec 159). Each opens with its sentence:
+Health "2 of 5 checks are up. 4 need you.", Storage "N of T stores have room.", Drift "N of T
+stacks match what is declared.", Hygiene "N of T hosts are tidy.", Expiry "N of T items are not
+due soon." Needs you holds what the report's own data names as wrong: Health, checks that are down,
+flapping or silent and the findings about checks; Storage, stores that are full, will fill (with
+the date) or are read from an instance that is down; Drift, stacks whose declaration, host files or
+running state differ, or whose config check found changes or failed; Hygiene, hosts with security
+updates, a reboot needed or no good collection; Expiry, items inside their notice window or
+expired, and tunnels that are not up. A row is one line and opens the subject's own page (a stack
+opens its Changes tab, a host or entity its Health tab); the detail columns of the old tables
+leave the report. Hygiene's SSH keys table, Drift's Infrastructure section and Health's host
+metrics sit under All. (Operator.)
+
 ### 7.4 Context engines
 
 Decided in TASK-135, against the decision record
