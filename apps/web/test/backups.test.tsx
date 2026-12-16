@@ -3,9 +3,18 @@ import { backupRecent, backupState, backupSubjects } from "@infra-plane/ui/lib/f
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Backups from "../app/routes/estate.reports.backups";
 import Subject from "../app/routes/estate.reports.backups.$key";
+
+// The view reads the subject's drills; these tests are about the rest of the tab.
+const getDrills = vi.fn();
+vi.mock("../app/lib/api", async (orig) => ({
+  ...(await orig<typeof import("../app/lib/api")>()),
+  getDrills: (...args: unknown[]) => getDrills(...args),
+}));
+const notConfigured = { configured: false, declared: [], drills: [], leftovers: [] };
+beforeEach(() => getDrills.mockResolvedValue(notConfigured));
 
 type Loose = (props: { loaderData: unknown }) => React.ReactNode;
 const BackupsPage = Backups as unknown as Loose;
@@ -282,5 +291,36 @@ describe("Backup subject page", () => {
     expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
     page(true);
     expect((await screen.findAllByRole("button", { name: "Back up now" })).length).toBe(1);
+  });
+
+  it("opens with one sentence and the two buttons: the drill is the main one when drills are configured (spec 157 SC1)", async () => {
+    getDrills.mockResolvedValue({ ...notConfigured, configured: true });
+    page(true);
+    const brief = await waitFor(() => {
+      const el = document.querySelector("[data-slot=backup-brief]");
+      if (!el) throw new Error("no brief");
+      return el as HTMLElement;
+    });
+    expect(brief.querySelector("p")?.textContent).toContain("Backed up on a schedule: 02:00.");
+    expect(brief.querySelector("p")?.textContent).toContain("The last backup is from ");
+    expect(brief.querySelector("p")?.textContent).toContain("No restore has been proved yet.");
+    await within(brief).findByRole("button", { name: "Run a restore drill" });
+    const buttons = within(brief).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Run a restore drill", "Back up now"]);
+    expect(buttons[0]?.getAttribute("class")).toContain("bg-primary");
+    expect(buttons[1]?.getAttribute("class")).not.toContain("bg-primary");
+  });
+
+  it("makes Back up now the main and only button when drills are not configured (spec 157 SC1)", async () => {
+    page(true);
+    const brief = await waitFor(() => {
+      const el = document.querySelector("[data-slot=backup-brief]");
+      if (!el) throw new Error("no brief");
+      return el as HTMLElement;
+    });
+    await waitFor(() => expect(getDrills).toHaveBeenCalled());
+    const buttons = within(brief).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Back up now"]);
+    expect(buttons[0]?.getAttribute("class")).toContain("bg-primary");
   });
 });

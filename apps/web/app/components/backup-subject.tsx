@@ -20,6 +20,13 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useState } from "react";
 import { Link, useNavigate, useRevalidator } from "react-router";
+import { useDrillPlan } from "~/components/backups/drill-links";
+import {
+  DRILLS_NOT_CONFIGURED,
+  DrillChecks,
+  latestDrillProof,
+  useDrills,
+} from "~/components/backups/drills-section";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { useCsrf } from "~/components/vm-actions";
 import {
@@ -30,6 +37,8 @@ import {
   recordRestoreProof,
   type SubjectDetail,
 } from "~/lib/api";
+import { backupSentence } from "~/lib/backup-sentence";
+import { useNowMs } from "~/lib/use-now";
 
 export interface BackupSubjectData {
   key: string;
@@ -50,33 +59,56 @@ export function BackupSubjectView({
   embedded?: boolean;
 }) {
   const { key, detail, canBackUp } = loaderData;
+  if (detail) return <LoadedSubject detail={detail} canBackUp={canBackUp} embedded={embedded} />;
+  return (
+    <section className="space-y-4">
+      {embedded ? null : <TreeButton />}
+      {embedded ? (
+        <h2 className="text-xl font-semibold">Subject not found</h2>
+      ) : (
+        <h1 className="text-2xl font-semibold">Subject not found</h1>
+      )}
+      <p className="text-sm text-muted-foreground">No backup subject has the key {key}.</p>
+      <Link to="/estate/reports/backups" className="text-sm underline">
+        Back to backups
+      </Link>
+    </section>
+  );
+}
+
+function LoadedSubject({
+  detail,
+  canBackUp,
+  embedded,
+}: {
+  detail: SubjectDetail;
+  canBackUp: boolean;
+  embedded: boolean;
+}) {
   const csrf = useCsrf();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const nowMs = useNowMs() || Date.now();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
   const [recorded, setRecorded] = useState(false);
-
-  if (!detail) {
-    return (
-      <section className="space-y-4">
-        {embedded ? null : <TreeButton />}
-        {embedded ? (
-          <h2 className="text-xl font-semibold">Subject not found</h2>
-        ) : (
-          <h1 className="text-2xl font-semibold">Subject not found</h1>
-        )}
-        <p className="text-sm text-muted-foreground">No backup subject has the key {key}.</p>
-        <Link to="/estate/reports/backups" className="text-sm underline">
-          Back to backups
-        </Link>
-      </section>
-    );
-  }
-
   const { subject, state, recent, proofs } = detail;
+  // Drills belong to a VM that is in the inventory and to a service; an orphaned VM has none.
+  const drills = useDrills(
+    subject.kind === "vm" && subject.origin === "orphaned" ? null : subject.key,
+  );
+  const drillsConfigured = drills?.configured === true;
   const vmid = subject.kind === "vm" ? Number(subject.key.slice("vm:".length)) : null;
+  const drillPlan = useDrillPlan(vmid ?? subject.key, drillsConfigured);
+  const sentence = backupSentence({
+    subject,
+    state,
+    recent,
+    proofs,
+    drillProof: latestDrillProof(drills),
+    nowMs,
+  });
   const showBackUp = canBackUp && vmid !== null && subject.origin !== "orphaned";
 
   async function backUp() {
@@ -119,30 +151,63 @@ export function BackupSubjectView({
         ) : (
           state.flags.map((f) => <BackupFlagBadge key={f} flag={f} />)
         )}
-        <div className="ml-auto flex items-center gap-3">
-          {!embedded && vmid !== null && subject.origin !== "orphaned" ? (
-            <Link to={`/estate/vms/${vmid}`} className="text-sm underline">
-              VM details
-            </Link>
+        {!embedded && vmid !== null && subject.origin !== "orphaned" ? (
+          <Link to={`/estate/vms/${vmid}`} className="ml-auto text-sm underline">
+            VM details
+          </Link>
+        ) : null}
+      </div>
+
+      <div data-slot="backup-brief" className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <p className="min-w-0 flex-1 basis-96 text-base">
+          {sentence.map((part, i) =>
+            part.strong ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed sentence, rebuilt whole
+              <span key={i} className="font-semibold">
+                {part.text}
+              </span>
+            ) : (
+              part.text
+            ),
+          )}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {drillsConfigured ? (
+            <Button type="button" disabled={drillPlan.busy} onClick={() => void drillPlan.plan()}>
+              Run a restore drill
+            </Button>
           ) : null}
           {showBackUp ? (
-            <Button type="button" size="sm" disabled={busy} onClick={() => void backUp()}>
+            <Button
+              type="button"
+              variant={drillsConfigured ? "outline" : "default"}
+              disabled={busy}
+              onClick={() => void backUp()}
+            >
               Back up now
             </Button>
           ) : null}
         </div>
       </div>
 
-      {error ? (
+      {error || drillPlan.error ? (
         <p
           role="alert"
           className="rounded-md border border-destructive p-3 text-sm text-destructive"
         >
-          {error}
+          {error ?? drillPlan.error}
         </p>
       ) : null}
-      {subject.notBackedUp ? (
-        <p className="text-sm text-muted-foreground">Not backed up: {subject.notBackedUp}</p>
+
+      {drills !== null ? (
+        <section id="drills" aria-label="Drills" className="scroll-mt-20 space-y-2">
+          <h2 className="text-lg font-semibold">Drills</h2>
+          {drills.configured ? (
+            <DrillChecks view={drills} subject={subject.key} nowMs={nowMs} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{DRILLS_NOT_CONFIGURED}</p>
+          )}
+        </section>
       ) : null}
 
       {subject.kind === "vm" && subject.origin !== "orphaned" ? (

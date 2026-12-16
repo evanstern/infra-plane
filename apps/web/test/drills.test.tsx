@@ -9,9 +9,10 @@ import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackupSubjectView } from "../app/components/backup-subject";
 import { useDrillCleanupLink } from "../app/components/backups/drill-links";
-import { DrillsSection } from "../app/components/backups/drills-section";
 import { DrillLeftoverBody } from "../app/components/inbox/drill-leftover-body";
 import { evidenceBodyFor } from "../app/components/inbox/evidence-bodies";
+
+vi.mock("../app/lib/use-now", () => ({ useNowMs: () => Date.parse("2026-12-11T12:00:00Z") }));
 
 const getDrills = vi.fn();
 const createDrillPlan = vi.fn();
@@ -27,13 +28,12 @@ vi.mock("../app/lib/api", async (orig) => ({
 
 beforeEach(() => {
   getDrills.mockReset();
+  getDrills.mockResolvedValue(response());
   createDrillPlan.mockReset();
   createDrillCleanupPlan.mockReset();
   createServiceDrillPlan.mockReset();
 });
 afterEach(cleanup);
-
-const NOW_MS = Date.parse("2026-12-11T12:00:00Z");
 
 const drill = (over: Partial<DrillView> = {}): DrillView => ({
   planId: "urn:example:plan:d1",
@@ -82,12 +82,40 @@ function renderAt(ui: React.ReactNode, path: string) {
   return render(<RouterProvider router={router} />);
 }
 
-const section = () => screen.findByRole("region", { name: "Drills" });
+/** The Backups view for a subject; the drills read is mocked. */
+function DrillsTab({ subject }: { subject: string }) {
+  const base = backupSubjects[2];
+  const isService = subject.startsWith("service:");
+  const subj = isService
+    ? { ...base?.subject, key: subject, kind: "service", name: subject.slice(8) }
+    : base?.subject;
+  const detail = {
+    subject: subj,
+    state: { ...base, subject: subj },
+    recent: backupRecent,
+    proofs: [],
+  };
+  return (
+    <BackupSubjectView
+      loaderData={{ key: subject, detail: detail as never, canBackUp: false }}
+      embedded
+    />
+  );
+}
+
+/** The drills part of the view: its checks and latest drill. */
+const section = async () => {
+  return waitFor(() => {
+    const el = document.getElementById("drills");
+    if (!el) throw new Error("no drills part yet");
+    return el;
+  });
+};
 
 describe("Drills section", () => {
   it("shows the latest drill with a passed pill, when it ran, and a link to its plan", async () => {
     getDrills.mockResolvedValue(response());
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(s.id).toBe("drills");
     expect(getDrills).toHaveBeenCalledWith("vm:9001");
@@ -110,7 +138,7 @@ describe("Drills section", () => {
         ],
       }),
     );
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(s.querySelector('[data-family="Restore proof"]')?.getAttribute("data-state")).toBe(
       "failed",
@@ -131,14 +159,14 @@ describe("Drills section", () => {
         ],
       }),
     );
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(within(s).getByText("/etc/hostname")).toBeTruthy();
     expect(within(s).getByText("/srv/data.db")).toBeTruthy();
     cleanup();
 
     getDrills.mockResolvedValue(response());
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     expect(await screen.findByText(/boot and guest agent only/i)).toBeTruthy();
   });
 
@@ -174,7 +202,7 @@ describe("Drills section", () => {
         ],
       }),
     );
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(within(s).queryByText(/boot and guest agent only/i)).toBeNull();
     const items = within(within(s).getByRole("list", { name: "Declared checks" })).getAllByRole(
@@ -216,7 +244,7 @@ describe("Drills section", () => {
         ],
       }),
     );
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     const rows = within(within(s).getByRole("list", { name: "Latest drill checks" })).getAllByRole(
       "listitem",
@@ -230,43 +258,43 @@ describe("Drills section", () => {
     expect(rows[1]?.textContent).toContain("exit 3, expected 0");
   });
 
-  it("shows an empty state when nothing has run, and still offers Plan a drill", async () => {
+  it("shows an empty state when nothing has run, and still offers Run a restore drill", async () => {
     getDrills.mockResolvedValue(response({ drills: [] }));
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(within(s).getByText(/No drill has run for this VM yet/)).toBeTruthy();
-    expect(within(s).getByRole("button", { name: "Plan a drill" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Run a restore drill" })).toBeTruthy();
   });
 
   it("points to the docs when drills are not configured, with no button", async () => {
     getDrills.mockResolvedValue(response({ configured: false, drills: [] }));
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(within(s).getByText(/docs\/restore-drills\.md/)).toBeTruthy();
-    expect(within(s).queryByRole("button", { name: "Plan a drill" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run a restore drill" })).toBeNull();
   });
 
   it("shows nothing when the read fails", async () => {
     getDrills.mockImplementation(() => Promise.reject(new Error("boom")));
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     await waitFor(() => expect(getDrills).toHaveBeenCalled());
-    expect(screen.queryByRole("region", { name: "Drills" })).toBeNull();
+    expect(document.getElementById("drills")).toBeNull();
   });
 
   it("links to Agents to add a Propose restore drills schedule", async () => {
     getDrills.mockResolvedValue(response());
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
     const s = await section();
     expect(within(s).getByText(/Propose restore drills/)).toBeTruthy();
     expect(within(s).getByRole("link", { name: "Agents" }).getAttribute("href")).toBe("/agents");
   });
 
-  it("Plan a drill creates a drill.run plan for the VM and lands on the plan page", async () => {
+  it("Run a restore drill creates a drill.run plan for the VM and lands on the plan page", async () => {
     getDrills.mockResolvedValue(response());
     createDrillPlan.mockResolvedValue({ id: "urn:example:plan:new" });
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
-    const s = await section();
-    await userEvent.click(within(s).getByRole("button", { name: "Plan a drill" }));
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
+    await section();
+    await userEvent.click(screen.getByRole("button", { name: "Run a restore drill" }));
     await waitFor(() =>
       expect(screen.getByTestId("where").textContent).toBe("/plans/urn%3Aexample%3Aplan%3Anew"),
     );
@@ -276,23 +304,23 @@ describe("Drills section", () => {
   it("shows the error when the plan cannot be created", async () => {
     getDrills.mockResolvedValue(response());
     createDrillPlan.mockImplementation(() => Promise.reject(new Error("No drill pool")));
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
-    const s = await section();
-    await userEvent.click(within(s).getByRole("button", { name: "Plan a drill" }));
-    expect((await within(s).findByRole("alert")).textContent).toContain("No drill pool");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x");
+    await section();
+    await userEvent.click(screen.getByRole("button", { name: "Run a restore drill" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("No drill pool");
   });
 
   it("?plan=drill.run plans the drill once on arrival", async () => {
     getDrills.mockResolvedValue(response());
     createDrillPlan.mockResolvedValue({ id: "p9" });
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x?plan=drill.run");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x?plan=drill.run");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/plans/p9"));
     expect(createDrillPlan).toHaveBeenCalledTimes(1);
   });
 
   it("does not plan on arrival when drills are not configured", async () => {
     getDrills.mockResolvedValue(response({ configured: false, drills: [] }));
-    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x?plan=drill.run");
+    renderAt(<DrillsTab subject="vm:9001" />, "/x?plan=drill.run");
     await section();
     expect(createDrillPlan).not.toHaveBeenCalled();
   });
@@ -312,8 +340,7 @@ describe("Drills section on a service's Backups view (spec 082 D7)", () => {
       drills: [drill({ subject: "service:wiki" })],
       ...over,
     });
-  const serviceSection = () =>
-    renderAt(<DrillsSection subject="service:wiki" nowMs={NOW_MS} />, "/x");
+  const serviceSection = () => renderAt(<DrillsTab subject="service:wiki" />, "/x");
 
   it("reads the service's drills and lists unpack first, then its files and commands", async () => {
     getDrills.mockResolvedValue(wiki());
@@ -341,12 +368,12 @@ describe("Drills section on a service's Backups view (spec 082 D7)", () => {
     expect(within(s).getByText(/No drill has run for this service yet/)).toBeTruthy();
   });
 
-  it("Plan a drill creates a drill.run plan for the service subject", async () => {
+  it("Run a restore drill creates a drill.run plan for the service subject", async () => {
     getDrills.mockResolvedValue(wiki());
     createServiceDrillPlan.mockResolvedValue({ id: "urn:example:plan:svc" });
     serviceSection();
-    const s = await section();
-    await userEvent.click(within(s).getByRole("button", { name: "Plan a drill" }));
+    await section();
+    await userEvent.click(screen.getByRole("button", { name: "Run a restore drill" }));
     await waitFor(() =>
       expect(screen.getByTestId("where").textContent).toBe("/plans/urn%3Aexample%3Aplan%3Asvc"),
     );
@@ -357,7 +384,7 @@ describe("Drills section on a service's Backups view (spec 082 D7)", () => {
   it("?plan=drill.run plans the service drill once on arrival (the inbox action)", async () => {
     getDrills.mockResolvedValue(wiki());
     createServiceDrillPlan.mockResolvedValue({ id: "s9" });
-    renderAt(<DrillsSection subject="service:wiki" nowMs={NOW_MS} />, "/x?plan=drill.run");
+    renderAt(<DrillsTab subject="service:wiki" />, "/x?plan=drill.run");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/plans/s9"));
     expect(createServiceDrillPlan).toHaveBeenCalledTimes(1);
   });
