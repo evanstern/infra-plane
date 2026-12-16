@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T05:48:20Z'
+updated_date: '2026-12-16T05:50:23Z'
 labels:
   - design
 dependencies: []
@@ -47,4 +47,6 @@ Phase 2 round 1 (2026-12-16): docs/design/declutter/phase-2/round-1/ draws the p
 2026-12-16 05:44Z phase 3 DECIDED by the operator (decision card): the design as drawn, Q1..Q4 as recommended. Record: docs/decisions/task-158-declutter-automation.md. Build cards TASK-181..184. Next: phase 4, the Estate entity pages.
 
 2026-12-16 phase 4 round 1 drawn (the VM page: Overview and Backups, each as proposed and as built): docs/design/declutter/phase-4/round-1/. Questions Q1..Q4 in its BRIEF.md. Node, stack, service and share pages follow in round 2 of the phase. Awaiting the operator.
+
+2026-12-16 05:49Z phase 4 round 1 DECIDED by the operator (decision card): the VM page as drawn, Q1..Q4 as recommended. Record: docs/decisions/task-158-declutter-estate-pages.md. Build cards TASK-185..188. Next: round 2 of phase 4, the node, stack, service and share pages.
 <!-- SECTION:NOTES:END -->
