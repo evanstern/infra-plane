@@ -40,9 +40,13 @@ describe("PluginsSection", () => {
     render(<PluginsSection csrf="t" />);
     const row = await screen.findByTestId("plugin-row-example");
     expect(within(row).getByText("out of process")).toBeTruthy();
-    expect(within(row).getByText("plugin.example.internal:8787")).toBeTruthy();
-    expect(within(row).getByText("example-checks")).toBeTruthy();
-    expect(within(row).getByText("Not checked")).toBeTruthy();
+    expect(within(row).getByText("Not checked yet.")).toBeTruthy();
+    expect(within(row).queryByText("plugin.example.internal:8787")).toBeNull();
+    expect(within(row).queryByText("example-checks")).toBeNull();
+    await userEvent.click(within(row).getByRole("button", { name: "Details" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("plugin.example.internal:8787")).toBeTruthy();
+    expect(within(dialog).getByText("example-checks")).toBeTruthy();
   });
 
   it("Check shows the version the plugin describes, or the reason it failed", async () => {
@@ -59,9 +63,12 @@ describe("PluginsSection", () => {
     render(<PluginsSection csrf="t" />);
     const row = await screen.findByTestId("plugin-row-example");
     await userEvent.click(within(row).getByRole("button", { name: "Check" }));
-    await waitFor(() => expect(within(row).getAllByText("1.0.0").length).toBe(2));
+    await waitFor(() => expect(within(row).getByText("Reached, v1.0.0.")).toBeTruthy());
     expect(checkPlugin).toHaveBeenCalledWith("example", "t");
-    expect(row.textContent).toContain("protocol 1");
+    await userEvent.click(within(row).getByRole("button", { name: "Details" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("protocol 1");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     checkPlugin.mockResolvedValueOnce({
       ok: false,
@@ -74,6 +81,7 @@ describe("PluginsSection", () => {
     });
     await userEvent.click(within(row).getByRole("button", { name: "Check" }));
     await waitFor(() => expect(row.textContent).toContain("plugin example is unreachable"));
+    expect(within(row).getByText("Fails")).toBeTruthy();
   });
 
   it("renders nothing when no plugin is configured", async () => {

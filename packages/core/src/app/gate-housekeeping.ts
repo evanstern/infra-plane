@@ -130,6 +130,19 @@ export const createHousekeepingFamily = (
         steps: [newStep(0, "node.updates.refresh", { node })],
         fingerprint: fingerprintOf(node, pending, counter),
         destructive: false,
+        brief: {
+          title: `Refresh the update list of ${node}`,
+          sentence: `Asks the hypervisor to refresh its package lists on ${node}; nothing is installed.`,
+          facts: [
+            { label: "Node", value: node },
+            {
+              label: "Listed now",
+              value: `${pending.packages.length} update${pending.packages.length === 1 ? "" : "s"}`,
+            },
+            { label: "Installs", value: "Nothing" },
+            { label: "Afterwards", value: "The list shows what the hypervisor finds" },
+          ],
+        },
         expectedResult:
           `the hypervisor refreshes its package lists on ${node}; nothing is installed. ` +
           `${pending.packages.length} update${pending.packages.length === 1 ? " is" : "s are"} listed now; ` +

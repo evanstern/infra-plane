@@ -58,6 +58,7 @@ const SUMMARY = {
     { id: "changed", total: 4 },
     { id: "failed", total: 0 },
   ],
+  headline: "Changed vm-example-01: memory raised to 8 GB" as string | null,
   model: null,
   note: REPORT.note,
   createdAt: REPORT.createdAt,
@@ -161,29 +162,31 @@ describe("report helpers", () => {
 });
 
 describe("Reports section", () => {
-  it("lists digests with period, counts and a link, after Schedules", async () => {
-    mount("/agents");
-    const table = await screen.findByRole("table", { name: "Reports" });
-    const row = within(table).getAllByRole("row")[1] as HTMLElement;
-    expect(within(row).getByText("Changed 4 · Failed 0")).toBeTruthy();
+  it("lists digests as one line each: period, what it found, a link and when it was written", async () => {
+    mount("/agents#reports");
+    const list = await screen.findByRole("list", { name: "Reports" });
+    const row = within(list).getAllByRole("listitem")[0] as HTMLElement;
+    expect(within(row).getByText("Changed vm-example-01: memory raised to 8 GB")).toBeTruthy();
+    expect(within(row).queryByText("Changed 4 · Failed 0")).toBeNull();
     expect(within(row).getByText(/2026-12-04 07:00 to 2026-12-11 07:00/)).toBeTruthy();
     expect(within(row).getByRole("link", { name: "Weekly digest" }).getAttribute("href")).toBe(
       `/agents/reports/${encodeURIComponent(REPORT.id)}`,
     );
-    const schedules = screen.getByRole("heading", { level: 2, name: "Schedules" });
-    const reports = screen.getByRole("heading", { level: 2, name: "Reports" });
-    expect(
-      schedules.compareDocumentPosition(reports) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(row.querySelector("[data-slot=report-headline]")).toBeTruthy();
+  });
+
+  it("says when a report found nothing", async () => {
+    mount("/agents#reports", { reports: [{ ...SUMMARY, headline: null }] });
+    expect(await screen.findByText("Nothing found")).toBeTruthy();
   });
 
   it("has an empty state", async () => {
-    mount("/agents", { reports: [] });
+    mount("/agents#reports", { reports: [] });
     expect(await screen.findByText("No reports yet.")).toBeTruthy();
   });
 
   it("writes now and opens the new report", async () => {
-    const { router, fake } = mount("/agents");
+    const { router, fake } = mount("/agents#reports");
     await userEvent.click(await screen.findByRole("button", { name: "Write now" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
@@ -197,7 +200,7 @@ describe("Reports section", () => {
   });
 
   it("suggests the weekly schedule until one exists, and adds it with one click", async () => {
-    const { fake } = mount("/agents");
+    const { fake } = mount("/agents#schedules");
     expect(await screen.findByText("Weekly digest — Mondays 07:00")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(screen.queryByText("Weekly digest — Mondays 07:00")).toBeNull());

@@ -48,7 +48,6 @@ test.describe("address walk", () => {
     "/ask",
     "/conversations",
     "/audit",
-    "/agent-keys",
     "/settings",
     "/design",
   ];
@@ -60,6 +59,15 @@ test.describe("address walk", () => {
       await expectWorkingPage(page);
     });
   }
+
+  // Agent keys became a section of Settings (spec 163): the old address leads there.
+  test("/agent-keys leads to the Agent keys section of Settings", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/agent-keys");
+    await expect(page).toHaveURL(/\/settings\?open=agent-keys$/);
+    await expect(page.getByRole("button", { name: "Agent keys", expanded: true })).toBeVisible();
+    await expectWorkingPage(page);
+  });
 
   // A page for an id that does not exist still lives at its address: no redirect.
   for (const address of [
@@ -106,7 +114,6 @@ test.describe("header", () => {
     await expect(items).toHaveText([
       "Audit",
       "Secrets",
-      "Agent keys",
       "Household status",
       "Settings",
       "Sign out",

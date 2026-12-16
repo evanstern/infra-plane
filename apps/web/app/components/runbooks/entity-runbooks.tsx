@@ -5,7 +5,7 @@ import { Button } from "@infra-plane/ui/components/ui/button";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
-import { getRunbook, getRunbooks, runbookPath, startRunbookRun } from "~/lib/runbooks";
+import { getRunbook, getRunbooks, runbookPath, startRunWithReads } from "~/lib/runbooks";
 import { RunDialog } from "./run-dialog";
 
 export function EntityRunbooks({ entity }: { entity: string }) {
@@ -82,7 +82,7 @@ export function EntityRunbooks({ entity }: { entity: string }) {
           params={dialog.params}
           entity={entity}
           onStart={async (params) => {
-            const run = await startRunbookRun({ runbookId: dialog.id, params }, csrf);
+            const run = await startRunWithReads({ runbookId: dialog.id, params }, csrf);
             setDialog(null);
             navigate(runbookPath(dialog.id, run.id));
           }}

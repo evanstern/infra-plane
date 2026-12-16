@@ -31,5 +31,5 @@ On the VM page choose "Back up now". See [[vm-page#Back up a VM now]].
 
 ## Leave a disk out of backups
 
-A disk passed through from the host cannot be backed up. List it under "Skipped disks" in
+A disk passed through from the host cannot be backed up. List it under "Skipped disks" on the Sources tab of
 [[settings#Skip a disk in backups]] so backup plans leave it out and say so.

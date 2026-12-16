@@ -242,14 +242,23 @@ describe("Settings: Storage", () => {
       },
     ]);
     renderSettings();
-    const instances = await screen.findByRole("table", { name: "Storage instances" });
-    const rows = within(instances).getAllByRole("row").slice(1);
+    const instances = await screen.findByRole("list", { name: "Storage instances" });
+    const rows = within(instances).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("nas-a"),
-      expect.stringContaining("no (Unreachable)"),
+      expect.stringContaining("Unreachable: Unreachable"),
     ]);
-    const probes = screen.getByRole("table", { name: "Mount probes" });
-    expect(within(probes).getByText("can remount")).toBeTruthy();
+    const probes = screen.getByRole("list", { name: "Mount probes" });
+    expect(within(probes).getByText(/^Reachable, last report/)).toBeTruthy();
+    expect(within(probes).queryByText("can remount")).toBeNull();
+    await userEvent.click(within(probes).getByRole("button", { name: "Details of ssh" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("can remount")).toBeTruthy();
+    expect(within(dialog).getByText("ssh", { selector: "dd" })).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await userEvent.click(within(instances).getByRole("button", { name: "Details of nas-a" }));
+    const d2 = await screen.findByRole("dialog");
+    expect(within(d2).getByRole("button", { name: "Re-scan nas-a" })).toBeTruthy();
   });
 
   it("renders nothing without storage, and an alert when the read fails", async () => {

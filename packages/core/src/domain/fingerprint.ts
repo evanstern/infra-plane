@@ -115,6 +115,11 @@ export interface DrillFingerprint {
   /** An archive drill (spec 082): the archive's size and sidecar hash; a change is drift. */
   readonly archiveSize?: number | null;
   readonly archiveSha256?: string | null;
+  /**
+   * A VM drill (spec 140): whether the temporary VM id chosen at plan time is still free. It is
+   * `true` in the plan; taken at apply time reads `false`, which is drift.
+   */
+  readonly targetFree?: boolean;
 }
 
 /**
@@ -330,6 +335,7 @@ export const DRILL_DRIFT_FIELDS = [
   "backupExists",
   "archiveSize",
   "archiveSha256",
+  "targetFree",
   "targetCounter",
 ] as const satisfies readonly (keyof DrillFingerprint)[];
 

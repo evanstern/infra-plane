@@ -84,6 +84,7 @@ import { planResourceKey, resourceKeyOfInput } from "./authz/resources.js";
 import type { AuthorizationService } from "./authz/service.js";
 import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js";
 import type { BackupSkipService } from "./backups/skip-list.js";
+import { vmBrief } from "./brief-vm.js";
 import { type CredentialService, CredentialsUnavailableError } from "./credentials/service.js";
 import { type CertGateOptions, createCertFamily } from "./gate-cert.js";
 import { createDiscoveryFamily, type DiscoveryGateOptions } from "./gate-discovery.js";
@@ -180,6 +181,8 @@ export interface GateOptions {
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
   readonly clock?: () => Date;
+  /** IANA zone the plan briefs write times in (IP_TIMEZONE, spec 140); UTC when absent. */
+  readonly timeZone?: string;
   /** Adapter name recorded in plan targets and counter ids (for example "proxmox"). */
   readonly adapter: string;
   /** Plan time to live in minutes, 1–120 (FR-010). Default 15. */
@@ -386,6 +389,7 @@ class ClaimLost extends Error {
 export const createGate = (opts: GateOptions): Gate => {
   const { store, hypervisor, audit, adapter } = opts;
   const clock = opts.clock ?? (() => new Date());
+  const timeZone = opts.timeZone ?? "UTC";
   const ttl = opts.planTtlMinutes ?? 15;
   if (!Number.isInteger(ttl) || ttl < 1 || ttl > 120) {
     throw new Error("planTtlMinutes must be an integer from 1 to 120");
@@ -652,6 +656,8 @@ export const createGate = (opts: GateOptions): Gate => {
     readonly prepared: Prepared;
     /** Size of the VM's newest successful backup; null when it has none or the size is unknown. */
     readonly lastSizeBytes: number | null;
+    /** When the newest successful backup was taken; null when there is none. */
+    readonly lastAt: Date | null;
     readonly hasPrevious: boolean;
   }
 
@@ -684,6 +690,7 @@ export const createGate = (opts: GateOptions): Gate => {
         snapshotNames: null,
       },
       lastSizeBytes: newest?.sizeBytes ?? null,
+      lastAt: newest?.at ?? null,
       hasPrevious: newest !== null,
     };
   };
@@ -1305,6 +1312,7 @@ export const createGate = (opts: GateOptions): Gate => {
         if (!r.ok) throw new GateError("precheck-failed", redactSecrets(r.reason));
       }
       let expectedResult: string;
+      let rollbackSnapshot: { takenAt: Date; includesMemory: boolean } | null = null;
       switch (action) {
         case "workload.restart":
         case "workload.stop":
@@ -1343,6 +1351,7 @@ export const createGate = (opts: GateOptions): Gate => {
           const target = (await hv(() => hypervisor.listSnapshots(vm.ref))).find(
             (s) => s.name === prepared.snapshotName,
           );
+          rollbackSnapshot = target ?? null;
           expectedResult = target?.includesMemory
             ? `The VM returns to ${prepared.snapshotName} and resumes running (the snapshot holds memory state). Its current state is lost except for the safety snapshot.`
             : `The VM returns to ${prepared.snapshotName} and will be stopped; start it afterwards. Its current state is lost except for the safety snapshot.`;
@@ -1371,6 +1380,20 @@ export const createGate = (opts: GateOptions): Gate => {
         ),
         destructive: action === "snapshot.rollback" || action === "snapshot.delete",
         expectedResult,
+        brief: vmBrief({
+          action,
+          vmName: vm.name,
+          vmid: vm.ref.vmid,
+          status: vm.status,
+          params: prepared.params,
+          timeZone,
+          snapshot: rollbackSnapshot,
+          lastBackup:
+            backupTarget?.lastAt != null
+              ? { at: backupTarget.lastAt, sizeBytes: backupTarget.lastSizeBytes }
+              : null,
+          ...(backupEstimate ? { estimate: backupEstimate } : {}),
+        }),
         ...(backupDisks ? { backupDisks } : {}),
         ...(backupEstimate ? { backupEstimate } : {}),
         ...(warnings.length > 0 ? { warnings } : {}),
@@ -1407,6 +1430,7 @@ export const createGate = (opts: GateOptions): Gate => {
     clock,
     iso,
     stepDeadlineMs,
+    timeZone,
     readCounter,
     ensureCounter,
     setStep,
@@ -1601,8 +1625,19 @@ export const createGate = (opts: GateOptions): Gate => {
       hypervisor.precheck({ node: t.node, vmid: t.vmid }, { kind: "snapshot.create", ...safety }),
     );
     if (!r.ok) throw new GateError("precheck-failed", redactSecrets(r.reason));
+    const b = planned.brief;
     return {
       ...planned,
+      brief:
+        b.facts.length < 6
+          ? {
+              ...b,
+              facts: [
+                ...b.facts,
+                { label: "Safety", value: "A snapshot is taken first", detail: safety.name },
+              ],
+            }
+          : b,
       steps: [
         newStep(0, "snapshot.create", safety),
         ...planned.steps.map((s) => ({ ...s, index: s.index + 1 })),
@@ -1650,6 +1685,7 @@ export const createGate = (opts: GateOptions): Gate => {
         steps: [...planned.steps],
         destructive: planned.destructive,
         expectedResult: planned.expectedResult,
+        brief: planned.brief,
         status: "pending",
         expiresAt: new Date(now.getTime() + ttl * 60_000).toISOString(),
         updatedAt: now.toISOString(),

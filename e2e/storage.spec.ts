@@ -131,11 +131,11 @@ test.describe("storage health walk", () => {
     await expect(tree.getByRole("treeitem", { name: /^nas-b/ })).toBeVisible();
     await expect(tree.getByRole("treeitem", { name: /scratch/ })).toBeVisible();
 
-    await page.goto("/settings");
-    const instances = page.getByRole("table", { name: "Storage instances" });
-    await expect(instances.getByRole("row", { name: /nas-a/ })).toBeVisible();
-    await expect(instances.getByRole("row", { name: /nas-b/ })).toBeVisible();
-    await expect(page.getByRole("table", { name: "Mount probes" })).toBeVisible();
+    await page.goto("/settings?open=storage");
+    const instances = page.getByRole("list", { name: "Storage instances" });
+    await expect(instances.getByRole("listitem").filter({ hasText: "nas-a" })).toBeVisible();
+    await expect(instances.getByRole("listitem").filter({ hasText: "nas-b" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Mount probes" })).toBeVisible();
   });
 
   test("quickstart 3: the filling share shows the forecast chart and the Inbox says it will fill", async ({

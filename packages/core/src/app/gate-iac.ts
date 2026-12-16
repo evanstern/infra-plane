@@ -243,6 +243,24 @@ export const createIacFamily = (kit: GateKit, opts: IacGateOptions | undefined):
         ],
         fingerprint: fingerprintOf(basis.workspace, basis.head, basis.handle.hash, counter),
         destructive: risky,
+        brief: {
+          title: `Apply the changes to ${name}`,
+          sentence: `Applies the saved infrastructure plan of ${basis.workspace} exactly as shown.`,
+          facts: [
+            { label: "Workspace", value: basis.workspace, detail: `Revision ${basis.head}` },
+            { label: "Adds", value: `${c.add}` },
+            { label: "Changes", value: `${c.change}` },
+            {
+              label: "Destroys or replaces",
+              value: `${c.destroy + c.replace}`,
+              ...(risky && reason !== "" ? { detail: `Reason: ${reason}` } : {}),
+            },
+            {
+              label: "Checked again",
+              value: "Refused if the checkout, the plan or the workspace changes first",
+            },
+          ],
+        },
         expectedResult:
           `The saved plan of workspace ${basis.workspace} is applied at revision ${basis.head} (${counts}). ` +
           (risky
