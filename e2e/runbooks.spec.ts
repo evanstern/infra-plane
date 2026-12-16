@@ -87,6 +87,13 @@ test.describe("runbooks walk", () => {
     await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
+    // The plan page shows what the command wrote, with the step: stdout, stderr and the exit code.
+    await page.getByRole("button", { name: /Run the command on the host/ }).click();
+    const hostOutput = page.locator("[data-slot=host-output]");
+    await expect(hostOutput.locator("[data-slot=exit-code]")).toHaveText("exit code 0");
+    await expect(hostOutput.locator("[data-stream=stdout]")).toContainText("load average");
+    await expect(hostOutput.locator("[data-stream=stderr]")).toBeVisible();
+
     // The run shows the exit code and the output, and is finished.
     await page.goto(runUrl);
     await expect(step(page, 3)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
