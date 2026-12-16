@@ -3,9 +3,11 @@ id: TASK-189
 title: >-
   Stack page: containers open in place, storage, networks and Reconcile in one
   line each
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T06:08:15Z'
+updated_date: '2026-12-16T18:39:10Z'
 labels:
   - declutter
 dependencies:
@@ -26,3 +28,9 @@ The stack Overview lists its containers as one-line rows (name, state, health, u
 - [ ] #2 Volumes and networks, and Reconcile, are each one line that opens
 - [ ] #3 The node, service and share Overviews are unchanged
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 161 (specs/161-stack-page-one-line); branch cut from task-186-wip (TASK-185 on main). Dispatched to sonnet-implementer.
+<!-- SECTION:PLAN:END -->
