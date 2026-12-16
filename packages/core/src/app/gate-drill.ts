@@ -36,6 +36,7 @@ import type {
 import { isPortError } from "../ports/errors.js";
 import type { HypervisorBackup, HypervisorPort } from "../ports/hypervisor.js";
 import type { BackupService } from "./backups.js";
+import { wordsBackup, wordsDuration } from "./brief-words.js";
 import { describeCheck, isExecCheck, isRequired, labelOfCheck } from "./drills/checks.js";
 import {
   describeUnpackTools,
@@ -239,6 +240,32 @@ export const createDrillFamily = (
     }
   };
 
+  /** How long the newest finished drill of a VM took, from its plan's steps; null when unknown. */
+  const lastDrillMs = async (vmid: number): Promise<number | null> => {
+    try {
+      const page = await kit.store.query<PlanRecord & { id: string; version: number }>(
+        "plan",
+        { where: { vmid } },
+        { limit: 200 },
+      );
+      const done = page.items
+        .filter((p) => p.action === "drill.run" && p.status === "applied")
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      for (const p of done) {
+        const starts = p.steps.map((s) => s.startedAt).filter((x): x is string => x !== null);
+        const ends = p.steps.map((s) => s.endedAt).filter((x): x is string => x !== null);
+        if (starts.length === 0 || ends.length === 0) continue;
+        const ms =
+          Math.max(...ends.map((x) => Date.parse(x))) -
+          Math.min(...starts.map((x) => Date.parse(x)));
+        if (Number.isFinite(ms) && ms > 0) return ms;
+      }
+    } catch {
+      // The duration is a courtesy; a store hiccup leaves it unknown.
+    }
+    return null;
+  };
+
   const backupSource = (): string => {
     const s = opts.backups.state().sources.find((x) => x.kind === "hypervisor");
     if (!s) {
@@ -306,6 +333,14 @@ export const createDrillFamily = (
     if (!(await pool(() => port.hasFreeId()))) {
       throw new GateError("precheck-failed", "no free drill VM id: the pool is full");
     }
+    // Spec 140: the temporary VM id is chosen now, shown in the brief and used by apply.
+    const targetId = port.freeId
+      ? await pool(() => port.freeId?.() ?? Promise.resolve(null))
+      : null;
+    if (port.freeId && targetId === null) {
+      throw new GateError("precheck-failed", "no free drill VM id: the pool is full");
+    }
+    const lastMs = await lastDrillMs(vmid);
     const subject = `vm:${vmid}`;
     const { checks, bootTimeoutSec } = opts.checksFor(subject);
     const counter = await kit.ensureCounter(runCounter(vmid));
@@ -316,7 +351,13 @@ export const createDrillFamily = (
       node: backup.node,
       storage: backup.storage,
     };
-    const params = { backupId: backup.id, backupSource: source, bootTimeoutSec, checks };
+    const params = {
+      backupId: backup.id,
+      backupSource: source,
+      bootTimeoutSec,
+      checks,
+      ...(targetId === null ? {} : { targetId }),
+    };
     const names = checks
       .map((c) => (isExecCheck(c) ? describeCheck(c) : labelOfCheck(c)))
       .join("; ");
@@ -325,7 +366,10 @@ export const createDrillFamily = (
       vmid,
       params,
       steps: [
-        newStep(0, "drill.restore", { backup: restoreSpec }),
+        newStep(0, "drill.restore", {
+          backup: restoreSpec,
+          ...(targetId === null ? {} : { targetId }),
+        }),
         newStep(1, "drill.start", {}),
         newStep(2, "drill.check", { checks, bootTimeoutSec }),
         newStep(3, "drill.record", {
@@ -336,8 +380,43 @@ export const createDrillFamily = (
         }),
         newStep(4, "drill.teardown", {}),
       ],
-      fingerprint: { backupId: backup.id, backupExists: true, targetCounter: counter },
+      fingerprint: {
+        backupId: backup.id,
+        backupExists: true,
+        targetCounter: counter,
+        ...(targetId === null ? {} : { targetFree: true }),
+      },
       destructive: false,
+      brief: {
+        title: `Restore drill of ${vm.name}`,
+        sentence: `Restores a backup of ${vm.name} into a temporary VM, checks that it boots and runs its ${checks.length === 1 ? "check" : "checks"}, records the result and removes the temporary VM.`,
+        facts: [
+          {
+            label: "Backup",
+            value: wordsBackup(backup.at, backup.sizeBytes ?? null, kit.timeZone),
+            detail: backup.id,
+          },
+          {
+            label: "Restores into",
+            value:
+              targetId === null ? "A temporary VM in the drill pool" : `Temporary VM ${targetId}`,
+            detail: "Drill pool, network off",
+          },
+          { label: "Touches", value: `Nothing on ${vm.name}` },
+          {
+            label: "Takes",
+            value:
+              lastMs === null
+                ? "Not known yet; there is no earlier drill"
+                : `About ${wordsDuration(lastMs)}`,
+            ...(lastMs === null ? {} : { detail: `The last drill took ${wordsDuration(lastMs)}` }),
+          },
+          {
+            label: "Leaves",
+            value: "A restore proof. The temporary VM is removed at the end.",
+          },
+        ],
+      },
       expectedResult:
         `Backup ${backup.id} of ${vm.name} (VM ${vmid}) is restored into a throwaway VM from the ` +
         `drill pool, with its network links down, and started. These checks run: ${names}. A restore ` +
@@ -482,6 +561,21 @@ export const createDrillFamily = (
         archiveSha256: info.sha256,
       },
       destructive: false,
+      brief: {
+        title: `Restore drill of ${service}`,
+        sentence: `Unpacks the chosen archive of ${service} into a scratch folder on the drill host, checks it and removes the folder.`,
+        facts: [
+          {
+            label: "Archive",
+            value: wordsBackup(backup.at, info.sizeBytes, kit.timeZone),
+            detail: file,
+          },
+          { label: "Unpacks into", value: `A scratch folder on ${where.host}`, detail: folder },
+          { label: "Touches", value: `Nothing of ${service}; no service is started` },
+          { label: "Checks", value: `${checks.length} declared`, detail: names },
+          { label: "Leaves", value: "A restore proof. The folder is removed at the end." },
+        ],
+      },
       expectedResult:
         `Archive ${file} of ${service} (${sizeText(info.sizeBytes)}) is copied to the scratch folder ` +
         `${folder} on the drill host ${where.host}, checked against its checksum, and unpacked with ` +
@@ -523,6 +617,32 @@ export const createDrillFamily = (
       steps: [newStep(0, "drill.teardown", { targetId: left.id, label: left.label })],
       fingerprint: { backupId: null, backupExists: false, targetCounter: counter },
       destructive: false,
+      brief: {
+        title:
+          which === "archive"
+            ? `Remove a leftover scratch folder`
+            : `Remove a leftover temporary VM`,
+        sentence:
+          which === "archive"
+            ? `Removes the scratch folder ${left.label} that an earlier drill left on the drill host.`
+            : `Stops and removes the temporary VM ${left.label} that an earlier drill left behind, with its disks.`,
+        facts: [
+          {
+            label: which === "archive" ? "Folder" : "Temporary VM",
+            value: left.label,
+            detail: left.id,
+          },
+          { label: "Left by", value: "An earlier restore drill" },
+          {
+            label: "Removes",
+            value: which === "archive" ? "The folder and what it holds" : "The VM and its disks",
+          },
+          {
+            label: "Safe because",
+            value: "Only a target in the drill pool that carries the drill marker can be removed",
+          },
+        ],
+      },
       expectedResult:
         which === "archive"
           ? `The scratch folder ${left.label} left by a drill is removed from the drill host. Only a folder directly under the drill base that carries the drill marker can be removed.`
@@ -640,7 +760,19 @@ export const createDrillFamily = (
       const exists = (await hv(() => hypervisor.listBackups())).some(
         (b) => b.id === planned.backupId,
       );
-      return { backupId: planned.backupId, backupExists: exists, targetCounter: counter };
+      // Spec 140: the temporary VM id the plan names must still be free, or the plan drifts.
+      const port = opts.port;
+      const wanted = typeof plan.params.targetId === "string" ? plan.params.targetId : null;
+      const free =
+        planned.targetFree === undefined || wanted === null || !port?.isIdFree
+          ? undefined
+          : await pool(() => port.isIdFree?.(wanted) ?? Promise.resolve(true));
+      return {
+        backupId: planned.backupId,
+        backupExists: exists,
+        targetCounter: counter,
+        ...(free === undefined ? {} : { targetFree: free }),
+      };
     },
 
     driftFields: (planned, current) =>
@@ -651,9 +783,16 @@ export const createDrillFamily = (
       const live = await fresh(plan);
       switch (step.kind) {
         case "drill.restore": {
-          const backup = (step.params as { backup: DrillVmBackup | DrillArchiveBackup }).backup;
+          const sp = step.params as {
+            backup: DrillVmBackup | DrillArchiveBackup;
+            targetId?: string;
+          };
+          const backup = sp.backup;
           try {
-            const t = await portOf(plan).prepare(backup, { planId: plan.id });
+            const t = await portOf(plan).prepare(backup, {
+              planId: plan.id,
+              ...(sp.targetId === undefined ? {} : { targetId: sp.targetId }),
+            });
             const msg: DrillRestoreMessage = { targetId: t.id, label: t.label };
             return finish(plan, step, "succeeded", JSON.stringify(msg));
           } catch (e) {
