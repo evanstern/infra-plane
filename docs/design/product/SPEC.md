@@ -444,18 +444,18 @@ tab can carry a compact flag pill. No entity shows more than eight tabs; a ninth
 a section of an existing tab. (Spec: the cap answers option C's risk that entity pages accrete
 tabs.)
 
-| Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
-| ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                              | TASK-97, TASK-46                   |
+| Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                                    | Card                               |
+| ------------ | ---- | --- | ----- | ------- | ----- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                                      | TASK-97, TASK-46                   |
 | Backups      |      | yes |       | yes     |       | One sentence and two buttons; one list of backups with each restore proof inside it; a footer of closed items (spec 157) | Built; TASK-40                     |
-| Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                           | Built; TASK-64                     |
-| Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity | TASK-66, TASK-41, TASK-42, TASK-43 |
-| Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                     | TASK-65; TASK-85                   |
-| Changes      | yes  | yes | yes   | yes     | yes   | The timeline filtered to the entity; on a stack also deploy history with rollback and the three-way drift view   | TASK-69, TASK-59, TASK-48          |
-| Dependencies |      |     | yes   | yes     | yes   | What it needs and what needs it, each with its relation                                                          | TASK-47                            |
-| Logs         | yes  | yes | yes   | yes     |       | The entity's log lines with search and follow; traces later                                                      | TASK-45, TASK-67; TASK-83          |
-| Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                       | TASK-46, TASK-48, TASK-77          |
-| Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                               | TASK-44                            |
+| Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                                   | Built; TASK-64                     |
+| Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity         | TASK-66, TASK-41, TASK-42, TASK-43 |
+| Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                             | TASK-65; TASK-85                   |
+| Changes      | yes  | yes | yes   | yes     | yes   | The timeline filtered to the entity; on a stack also deploy history with rollback and the three-way drift view           | TASK-69, TASK-59, TASK-48          |
+| Dependencies |      |     | yes   | yes     | yes   | What it needs and what needs it, each with its relation                                                                  | TASK-47                            |
+| Logs         | yes  | yes | yes   | yes     |       | The entity's log lines with search and follow; traces later                                                              | TASK-45, TASK-67; TASK-83          |
+| Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                               | TASK-46, TASK-48, TASK-77          |
+| Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                                       | TASK-44                            |
 
 - A context engine is an entity with its own tab set (Overview, Corpus, Retrieval, Health,
   Changes, Settings), given in §7.4. The cap and the fixed order hold for it too.
