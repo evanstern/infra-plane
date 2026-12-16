@@ -90,7 +90,7 @@ are not relayed; if a server answers with an SSE stream, the final response is r
 ## Key scoping
 
 An agent key has an optional `upstreams` list of server names, or `*` for all. Set it on the Agent keys
-page ("MCP servers") or in `POST /api/agent-keys` as `{"name": "...", "upstreams": ["wiki"]}`. No list
+section of Settings (Access tab) ("MCP servers") or in `POST /api/agent-keys` as `{"name": "...", "upstreams": ["wiki"]}`. No list
 means no server: the gateway is closed by default. A key may reach only enabled servers it lists.
 
 A key also has an optional `prRepos` list that narrows `IP_AGENT_PR_REPOS` for `forge_open_fix_pr`; it is
@@ -140,7 +140,7 @@ An assistant helping an operator set this up should work through these steps and
 4. Press **Check** on each server. Read the tools it lists and which ones the policy allows. For a
    tool that changes state, decide with the operator whether it goes in `allowTools`; name every tool the agent may call in `allowTools`
    and keep the default `allowList` policy unless told otherwise; `readOnly` trusts the server's own marks. Do not use `all` without an explicit decision.
-5. Create one agent key per agent on the Agent keys page, listing only the servers that agent needs.
+5. Create one agent key per agent in the Agent keys section of Settings, listing only the servers that agent needs.
 6. Point the MCP client at `<IP_PUBLIC_URL>/mcp/gateway/<name>` with `Authorization: Bearer <key>`.
 7. Confirm in the Audit page (Surface: Gateway) that the first calls appear, then do the network
    isolation steps above.

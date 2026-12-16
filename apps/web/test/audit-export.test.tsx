@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuditExportSection } from "../app/components/settings/audit-export-section";
 import { ApiError } from "../app/lib/api";
 import { fieldsFromForm, formFromView } from "../app/lib/audit-export";
+import { renderSection } from "./settings-harness";
 
 const getAuditExport = vi.fn();
 const putAuditExport = vi.fn();
@@ -92,8 +93,7 @@ const appView: AuditExportView = {
 
 async function show(v: AuditExportView) {
   getAuditExport.mockResolvedValue(v);
-  render(<AuditExportSection csrf="tok-1" />);
-  await screen.findByRole("heading", { name: "Audit export" });
+  await renderSection("audit-export", <AuditExportSection csrf="tok-1" />);
 }
 
 describe("the card", () => {

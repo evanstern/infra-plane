@@ -80,7 +80,9 @@ describe("VM layout and tabs", () => {
       "/estate/vms/9001/snapshots",
     ]);
     expect(screen.getByRole("heading", { name: "State" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Shut down/ })).toBeTruthy();
+    // Spec 142: the head has Console's place and an Actions menu, not a row of buttons.
+    expect(screen.getByRole("button", { name: "Actions for vm-example-01" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Shut down/ })).toBeNull();
   });
 
   it("hides the Backups tab for a VM that is not a backup subject", async () => {

@@ -182,6 +182,11 @@ export interface DrillArchivePort extends DrillTargetPort {
 export interface DrillPrepareOptions {
   /** The plan the drill belongs to; written into the target as part of the drill marker. */
   readonly planId: string;
+  /**
+   * The target id the plan reserved at plan time (spec 140). When given, the adapter uses exactly
+   * this id and refuses with `Conflict` when it is taken; absent: it picks the first free one.
+   */
+  readonly targetId?: string;
 }
 
 /** A throwaway target: an id inside the adapter's pool and a label for the proof. */
@@ -234,6 +239,13 @@ export interface DrillTargetPort {
    * changes nothing. The write gate asks it at plan time (spec 049: "no free drill VM id").
    */
   hasFreeId(): Promise<boolean>;
+  /**
+   * The id a drill started now would use (spec 140): the first free id of the pool, or null when
+   * none is free. A read. Absent on an adapter whose ids are chosen at apply time.
+   */
+  freeId?(): Promise<string | null>;
+  /** True when `id` is in the pool and free now (spec 140). A read; absent with `freeId`. */
+  isIdFree?(id: string): Promise<boolean>;
 }
 
 /** The tag every throwaway target carries; the marker's machine-readable half. */

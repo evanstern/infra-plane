@@ -135,6 +135,40 @@ export const createNetworkFamily = (
         ],
         fingerprint: fingerprintOf(role, instance, b, counter),
         destructive: false,
+        brief: {
+          title:
+            role === "proxy"
+              ? `Sync the routes of ${instance}`
+              : `Sync the DNS records of ${instance}`,
+          sentence:
+            role === "proxy"
+              ? `Writes the managed route files of ${instance} to match the declarations.`
+              : `Makes the managed DNS records of ${instance} match the declarations.`,
+          facts: [
+            { label: role === "proxy" ? "Proxy" : "DNS", value: instance },
+            {
+              label: "Changes",
+              value: counts,
+              detail: "The exact diff is under Exactly what will run",
+            },
+            {
+              label: "Services affected",
+              value:
+                b.affectedServices.length === 0
+                  ? "None named"
+                  : `${b.affectedServices.length} service${b.affectedServices.length === 1 ? "" : "s"}`,
+              ...(b.affectedServices.length > 0 ? { detail: b.affectedServices.join(", ") } : {}),
+            },
+            {
+              label: "Leaves alone",
+              value:
+                role === "proxy"
+                  ? "Route files infra-plane does not manage"
+                  : "Records infra-plane does not manage",
+            },
+            { label: "Done when", value: "Everything reads back as declared" },
+          ],
+        },
         expectedResult:
           role === "proxy"
             ? `The managed route files of proxy ${instance} are written to match the declarations (${counts}). ` +

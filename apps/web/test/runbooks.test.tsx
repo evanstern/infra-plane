@@ -294,17 +294,16 @@ describe("runbook helpers", () => {
 });
 
 describe("Agents page runbooks", () => {
-  it("lists each runbook with its source, runnable steps and last run", async () => {
-    mount("/agents", fakeApi());
-    const table = await screen.findByRole("table", { name: "Runbooks" });
-    const rows = within(table).getAllByRole("row");
-    expect(
-      within(rows[1] as HTMLElement)
-        .getByRole("link", { name: RUNBOOK.title })
-        .getAttribute("href"),
-    ).toBe(`/agents/runbooks/${encodeURIComponent(ID)}`);
-    expect(within(rows[1] as HTMLElement).getByText(/2 \(1 cannot run\)/)).toBeTruthy();
-    expect(within(rows[1] as HTMLElement).getByText("never")).toBeTruthy();
+  it("lists each runbook as one line: title, whether it runs from here in words, last run", async () => {
+    mount("/agents#runbooks", fakeApi());
+    const list = await screen.findByRole("list", { name: "Runbooks" });
+    const row = within(list).getAllByRole("listitem")[0] as HTMLElement;
+    expect(within(row).getByRole("link", { name: RUNBOOK.title }).getAttribute("href")).toBe(
+      `/agents/runbooks/${encodeURIComponent(ID)}`,
+    );
+    expect(within(row).getByText("Can be run from here, 1 step cannot run")).toBeTruthy();
+    expect(within(row).getByText("never")).toBeTruthy();
+    expect(within(row).queryByText(/snapshot-vm\.md/)).toBeNull();
   });
 });
 

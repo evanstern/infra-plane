@@ -7,6 +7,7 @@
 // and one block that cannot run. The snapshot name is unique per run, so a
 // second walk on the same stack does not collide. CI only; not run locally.
 import { expect, type Page, test } from "@playwright/test";
+import { clickMoreTab } from "./entity-more";
 
 const TITLE = "Runbook: snapshot a VM";
 const SNAPSHOT = `e2e-rb-${Date.now().toString(36)}`;
@@ -24,10 +25,7 @@ test.describe("runbooks walk", () => {
     await signIn(page, "/estate/vms/9004");
 
     // The Docs tab lists the runbook with a Run action.
-    await page
-      .getByRole("navigation", { name: "Tabs" })
-      .getByRole("link", { name: "Docs", exact: true })
-      .click();
+    await clickMoreTab(page, "Docs");
     const list = page.getByRole("list", { name: "Runbooks" });
     await expect(list.getByRole("link", { name: TITLE })).toBeVisible();
 
@@ -101,8 +99,8 @@ test.describe("runbooks walk", () => {
     ).toBeVisible();
 
     // The Automation page lists the runbook with its last run.
-    await page.goto("/agents");
-    const table = page.getByRole("table", { name: "Runbooks" });
-    await expect(table.getByRole("row", { name: new RegExp(TITLE) })).not.toContainText("never");
+    await page.goto("/agents#runbooks");
+    const rows = page.getByRole("list", { name: "Runbooks" });
+    await expect(rows.getByRole("listitem").filter({ hasText: TITLE })).not.toContainText("never");
   });
 });

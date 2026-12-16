@@ -3,7 +3,6 @@
 // holds the overrides, saved with the version the editor saw. Absent without an expiry source.
 import { EXPIRY_KINDS, type ExpiryKind, type ExpiryWindowsView } from "@infra-plane/contracts";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import {
   Table,
@@ -24,6 +23,8 @@ import {
   type WindowsForm,
   windowsFromForm,
 } from "~/lib/expiry";
+import { COULD_NOT_BE_READ, expiryWindowsState } from "~/lib/settings-states";
+import { useReportSettingsSection } from "./settings-shell";
 
 const FIELDS: readonly WindowField[] = ["noticeDays", "soonDays"];
 
@@ -89,97 +90,90 @@ function WindowsCard({
     setForm((f) => ({ ...f, [kind]: { ...f[kind], [field]: value } }));
 
   return (
-    <Card data-testid="expiry-windows">
-      <CardHeader>
-        <CardTitle>
-          <h2>Expiry windows</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Notice days: how long before an item expires it becomes expiring and appears in the Inbox.
-          Soon days: how long before it moves to This week and a push goes out. The file's value is
-          the baseline; a value here overrides it, and a blank field uses the file's.
-        </p>
-        <form aria-label="Expiry windows" onSubmit={save} className="space-y-4">
-          <div className="relative overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Kind</TableHead>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Notice days: how long before an item expires it becomes expiring and appears in the Inbox.
+        Soon days: how long before it moves to This week and a push goes out. The file's value is
+        the baseline; a value here overrides it, and a blank field uses the file's.
+      </p>
+      <form aria-label="Expiry windows" onSubmit={save} className="space-y-4">
+        <div className="relative overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Kind</TableHead>
+                {FIELDS.map((f) => (
+                  <TableHead key={f}>{FIELD_LABEL[f]}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {EXPIRY_KINDS.map((k) => (
+                <TableRow key={k}>
+                  <TableCell className="font-medium">{KIND_LABEL[k]}</TableCell>
                   {FIELDS.map((f) => (
-                    <TableHead key={f}>{FIELD_LABEL[f]}</TableHead>
+                    <TableCell key={f} className="whitespace-normal">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={3650}
+                          className="w-24"
+                          aria-label={`${KIND_LABEL[k]} ${FIELD_LABEL[f].toLowerCase()}`}
+                          placeholder={String(view.baseline[k][f])}
+                          value={form[k][f]}
+                          onChange={(e) => set(k, f, e.target.value)}
+                        />
+                        <span className="text-xs text-muted-foreground">
+                          file value{" "}
+                          <span className="tabular-nums" data-baseline={f}>
+                            {view.baseline[k][f]}
+                          </span>
+                          , in force <span className="tabular-nums">{view.effective[k][f]}</span>
+                          <span data-source={f} className="sr-only">
+                            {view.sources[k][f]}
+                          </span>
+                          <SourceMark source={view.sources[k][f]} />
+                        </span>
+                      </div>
+                    </TableCell>
                   ))}
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {EXPIRY_KINDS.map((k) => (
-                  <TableRow key={k}>
-                    <TableCell className="font-medium">{KIND_LABEL[k]}</TableCell>
-                    {FIELDS.map((f) => (
-                      <TableCell key={f} className="whitespace-normal">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Input
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            max={3650}
-                            className="w-24"
-                            aria-label={`${KIND_LABEL[k]} ${FIELD_LABEL[f].toLowerCase()}`}
-                            placeholder={String(view.baseline[k][f])}
-                            value={form[k][f]}
-                            onChange={(e) => set(k, f, e.target.value)}
-                          />
-                          <span className="text-xs text-muted-foreground">
-                            file value{" "}
-                            <span className="tabular-nums" data-baseline={f}>
-                              {view.baseline[k][f]}
-                            </span>
-                            , in force <span className="tabular-nums">{view.effective[k][f]}</span>
-                            <span data-source={f} className="sr-only">
-                              {view.sources[k][f]}
-                            </span>
-                            <SourceMark source={view.sources[k][f]} />
-                          </span>
-                        </div>
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          {problems.length > 0 ? (
-            <div role="alert" className="space-y-1 text-sm text-destructive">
-              {problems.map((p) => (
-                <p key={p}>{p}</p>
               ))}
-            </div>
-          ) : null}
-          {saved ? (
-            <p role="status" className="text-sm">
-              Saved. The next evaluation uses these windows.
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={busy}>
-              Save windows
-            </Button>
-            {hasOverrides ? (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void send({})}>
-                Clear overrides
-              </Button>
-            ) : null}
-            {view.updatedAt ? (
-              <span className="text-xs text-muted-foreground">
-                Last changed {formatTime(view.updatedAt)}
-                {view.updatedBy ? ` by ${view.updatedBy}` : ""}
-              </span>
-            ) : null}
+            </TableBody>
+          </Table>
+        </div>
+        {problems.length > 0 ? (
+          <div role="alert" className="space-y-1 text-sm text-destructive">
+            {problems.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
           </div>
-        </form>
-      </CardContent>
-    </Card>
+        ) : null}
+        {saved ? (
+          <p role="status" className="text-sm">
+            Saved. The next evaluation uses these windows.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" disabled={busy}>
+            Save windows
+          </Button>
+          {hasOverrides ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void send({})}>
+              Clear overrides
+            </Button>
+          ) : null}
+          {view.updatedAt ? (
+            <span className="text-xs text-muted-foreground">
+              Last changed {formatTime(view.updatedAt)}
+              {view.updatedBy ? ` by ${view.updatedBy}` : ""}
+            </span>
+          ) : null}
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -197,18 +191,12 @@ export function ExpiryWindowsSection({ csrf }: { csrf: string | null }) {
     );
   }, []);
   useEffect(load, [load]);
+  useReportSettingsSection(view ? expiryWindowsState(view) : failed ? COULD_NOT_BE_READ : null);
   if (view === null) {
     return failed ? (
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Expiry windows</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">The expiry windows could not be loaded.</p>
-        </CardContent>
-      </Card>
+      <div>
+        <p className="text-sm text-muted-foreground">The expiry windows could not be loaded.</p>
+      </div>
     ) : null;
   }
   if (!view.configured) return null;

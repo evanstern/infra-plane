@@ -29,7 +29,7 @@ test.describe("short-lived credentials", () => {
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
     const planUrl = page.url();
 
-    await page.goto("/settings");
+    await page.goto("/settings?open=credentials");
     const section = page.locator("#credentials");
     await expect(section.getByRole("heading", { name: "Credentials" })).toBeVisible();
     const adapters = section.getByRole("table", { name: "Credential adapters" });

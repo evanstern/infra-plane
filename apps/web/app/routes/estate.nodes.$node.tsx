@@ -1,6 +1,7 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Link, Outlet } from "react-router";
+import { NeedsYou } from "~/components/needs-you";
 import { nodePath } from "~/components/node-vms";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
@@ -15,8 +16,10 @@ import {
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
+import { nodeBrief } from "~/lib/entity-brief";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
+import { loadNeedsYou } from "~/lib/needs-you";
 import type { NodeLayoutData } from "~/lib/node-layout";
 import { provisionPath } from "~/lib/provisioning";
 import { nodeView } from "~/lib/views";
@@ -42,6 +45,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canProvision,
       housekeeping,
       caps,
+      needsYou,
     ] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
@@ -65,6 +69,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       // The Resources tab shows only when the adapter reports node history (spec 106); a failed
       // read hides it.
       getVmCapabilities().catch(() => null),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`node:${params.node}`),
     ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
     return {
@@ -75,6 +81,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canProvision,
       housekeeping,
       name: params.node,
+      needsYou,
       tabs: node
         ? [
             "overview",
@@ -100,8 +107,17 @@ export function HydrateFallback() {
 
 export default function NodeLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { node, inventory, canBackUp, templates, canProvision, housekeeping, name, tabs } =
-    loaderData;
+  const {
+    node,
+    inventory,
+    canBackUp,
+    templates,
+    canProvision,
+    housekeeping,
+    name,
+    tabs,
+    needsYou = [],
+  } = loaderData;
   if (!node) {
     return (
       <section className="space-y-4">
@@ -114,6 +130,7 @@ export default function NodeLayout({ loaderData }: Route.ComponentProps) {
       </section>
     );
   }
+  const brief = nodeBrief(node, inventory.vms);
   const context: NodeLayoutData = {
     node,
     inventory,
@@ -135,7 +152,11 @@ export default function NodeLayout({ loaderData }: Route.ComponentProps) {
         ]}
         name={node.name}
         pills={<StatusBadge family="Node" state={node.status} />}
-        actions={
+        sentence={brief.sentence}
+        facts={brief.facts}
+        details={brief.details}
+        needsYou={<NeedsYou items={needsYou} />}
+        primary={
           canProvision ? (
             <Button asChild size="sm">
               <Link to={provisionPath(node.name)}>New VM</Link>
