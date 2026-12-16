@@ -51,10 +51,10 @@ test.describe("agent runs on Paperclip", () => {
     await expect(events).toContainText("nothing needs a change");
     await expect(page.getByRole("button", { name: "Cancel run" })).toHaveCount(0);
 
-    // The Agents page lists exactly this one run.
+    // The Automation page lists exactly this one run.
     await page
       .getByRole("navigation", { name: "Main", exact: true })
-      .getByRole("link", { name: /^Agents/ })
+      .getByRole("link", { name: /^Automation/ })
       .click();
     const table = page.getByRole("table", { name: "Runs", exact: true });
     const row = table.getByRole("row").nth(1);

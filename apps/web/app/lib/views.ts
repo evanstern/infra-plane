@@ -393,9 +393,14 @@ export const timelineView: ViewHandle = () => {
   return { key: "timeline", name: "Timeline", icon: "view", kind: "timeline" };
 };
 
-/** The Agents page: its Runs list and Schedules section (spec 047 D10, spec 052). The view kind stays "schedules", the one that carries the page's assistant context. */
+/** The Automation page: its Runs list and Schedules section (spec 047 D10, spec 052). The view kind stays "schedules", the one that carries the page's assistant context. */
 export const agentsView: ViewHandle = () => {
-  return { key: "agents:schedules", name: "Agents · Schedules", icon: "view", kind: "schedules" };
+  return {
+    key: "agents:schedules",
+    name: "Automation · Schedules",
+    icon: "view",
+    kind: "schedules",
+  };
 };
 
 export const auditView: ViewHandle = () => {

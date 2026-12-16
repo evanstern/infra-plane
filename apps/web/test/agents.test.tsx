@@ -252,7 +252,7 @@ describe("run helpers", () => {
   });
 });
 
-describe("Agents page", () => {
+describe("Automation page", () => {
   it("lists runs with the Run pill, the agent, what was asked and the tool call count", async () => {
     mount("/agents", fakeApi());
     const table = await screen.findByRole("table", { name: "Runs" });

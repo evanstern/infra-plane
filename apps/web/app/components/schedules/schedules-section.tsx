@@ -23,7 +23,7 @@ import { type RowAction, ScheduleRow } from "./schedule-row";
 const POLL_MS = 2000;
 
 /**
- * The Schedules section of the Agents page (spec 047 D10): the rows, the New schedule form and
+ * The Schedules section of the Automation page (spec 047 D10): the rows, the New schedule form and
  * the row actions. Writes go through the API and the list reloads after each. While a run is
  * running the list reloads every 2 seconds, so its pill turns to the outcome.
  */

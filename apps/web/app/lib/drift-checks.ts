@@ -14,7 +14,7 @@ import { getDriftCheck, getDriftChecks, getReconcile, getSchedules } from "~/lib
 export const IAC_CONFIG_HINT =
   "No IaC workspace is configured. Name one in the workspaces of the file IP_IAC_FILE points to (see docs/iac-runners.md).";
 export const NO_CHECK_HINT =
-  'No drift check has run yet. Add a schedule of kind "Drift check" on Agents and press Run now (see docs/drift-checks.md).';
+  'No drift check has run yet. Add a schedule of kind "Drift check" on Automation and press Run now (see docs/drift-checks.md).';
 
 /** A run as the report shows it: the stored check and the schedule that started it, when known. */
 export interface LoadedCheck {
@@ -40,7 +40,7 @@ export async function loadLatestCheck(lastCheckId: string | null): Promise<Loade
   }
 }
 
-/** Where the link to a check's run opens: the schedule on Agents, or the schedules list. */
+/** Where the link to a check's run opens: the schedule on Automation, or the schedules list. */
 export const runHref = (scheduleId: string | null): string =>
   scheduleId === null ? "/agents#schedules-heading" : `/agents#schedule-${scheduleId}`;
 
