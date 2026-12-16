@@ -849,6 +849,8 @@ export interface TimelineFilter {
   kind?: string[];
   actor?: string;
   q?: string;
+  /** `plan`: one entry per plan (spec 145). */
+  group?: "plan";
   limit?: number;
   cursor?: string | null;
 }

@@ -107,6 +107,45 @@ describe("TimelineList", () => {
     expect(within(nested).queryByText("Summary a")).toBeNull();
   });
 
+  it("draws a plan as one row that opens in place, and asks the server to group plans (spec 145)", async () => {
+    const user = userEvent.setup();
+    mount({
+      initial: page(
+        [
+          ev("a", {
+            kind: "change.applied",
+            summary: "Restore drill of demo-web — applied, succeeded",
+            plan: {
+              id: "p9",
+              title: "Restore drill of demo-web",
+              events: [
+                ev("a0", { summary: "Proposed restore drill" }),
+                ev("a", { kind: "change.applied", summary: "Applied restore drill: ok" }),
+              ],
+            },
+          }),
+        ],
+        { nextCursor: "next" },
+      ),
+    });
+    expect(screen.queryByText("Proposed restore drill")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Restore drill of demo-web — applied/ }));
+    expect(screen.getByText("Proposed restore drill")).toBeTruthy();
+    listTimeline.mockResolvedValue(page([]));
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    expect(listTimeline).toHaveBeenCalledWith(
+      expect.objectContaining({ group: "plan", cursor: "next" }),
+    );
+  });
+
+  it("does not group plans on an entity's Changes tab", async () => {
+    const user = userEvent.setup();
+    mount({ entity: "vm:101", initial: page([ev("a")], { nextCursor: "next" }) });
+    listTimeline.mockResolvedValue(page([]));
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    expect(listTimeline.mock.calls[0]?.[0]).not.toHaveProperty("group");
+  });
+
   it("offers the incident kind as a filter", async () => {
     const user = userEvent.setup();
     mount();
