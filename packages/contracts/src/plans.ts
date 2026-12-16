@@ -336,9 +336,16 @@ export const planSchema = z.object({
 export type PlanView = z.infer<typeof planSchema>;
 
 /** Where an approval was given; absent on records from before spec 040 (read as the plan page). */
-export const APPROVAL_VIA = ["chat", "plan-page"] as const;
+export const APPROVAL_VIA = ["chat", "plan-page", "runbook-run"] as const;
 export const approvalViaSchema = z.enum(APPROVAL_VIA);
 export type ApprovalVia = z.infer<typeof approvalViaSchema>;
+
+/**
+ * What a client may send as `via` on an approve or reject call. `runbook-run` is not in it: only
+ * the runbook run service sets it, after the gate has matched the plan to the run's approval
+ * (ADR-0131 decision 4).
+ */
+export const planDecisionViaSchema = z.enum(["chat", "plan-page"]);
 
 /**
  * What the plan will do, as the plan holds it (spec 040): the raw action, its parameters and each
@@ -364,6 +371,8 @@ export const approvalSchema = z.object({
   planVersion: z.number(),
   decidedAt: z.string(),
   via: approvalViaSchema.optional(),
+  /** The run approval that covered this plan (ADR-0131); set when `via` is `runbook-run`. */
+  runApprovalId: z.string().optional(),
   /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
   overriddenWarnings: z.array(z.string()).optional(),
   /** True when the proposer approved their own destructive plan because no other approver exists. */
@@ -741,7 +750,7 @@ export const planIdParamSchema = z.object({ id: planIdSchema });
 export const planDecisionRequestSchema = z.object({
   planVersion: z.number(),
   /** Where the operator decided; absent means the plan page. */
-  via: approvalViaSchema.optional(),
+  via: planDecisionViaSchema.optional(),
   /** Spec 081 D10: the codes of the plan's warnings that the operator overrides; approve only. */
   overrideWarnings: z.array(z.string().min(1)).max(20).optional(),
 });

@@ -66,7 +66,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0072](0072-more-agent-runtimes.md)                      | More agent runtimes behind an unchanged port: Paperclip polled, OpenClaw streamed                     | Accepted           |
 | [0073](0073-agent-fix-pull-requests.md)                  | Agent fix pull requests: draft only, the forge's review is the gate                                   | Accepted           |
 | [0074](0074-executable-runbooks.md)                      | Executable runbooks, Markdown cells that run infra-plane's own tools                                  | Accepted           |
-| [0075](0075-runbook-host-commands.md)                    | Runbook host commands, an operator-only exception to the no-arbitrary-command rule                    | Accepted           |
+| [0075](0075-runbook-host-commands.md)                    | Runbook host commands, an operator-only exception to the no-arbitrary-command rule                    | Amended by 0131, 0132 |
 | [0080](0080-chat-approval-without-raw-change.md)         | Chat approval of a non-destructive plan without opening the raw change                                | Amended by 0130    |
 | [0081](0081-bundled-app-docs-source.md)                  | Bundled app docs as a wiki the assistant reads through tools                                          | Accepted           |
 | [0085](0085-audit-repeated-reads-once-per-window.md)     | Audit repeated reads once per window                                                                  | Accepted           |

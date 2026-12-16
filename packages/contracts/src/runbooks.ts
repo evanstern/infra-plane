@@ -133,6 +133,8 @@ export const runbookStepPreviewSchema = z.object({
       account: z.string().nullable(),
       timeoutSec: z.number().int(),
       text: z.string(),
+      /** SHA-256 of the exact text; a run approval echoes it back (ADR-0131 decision 2). */
+      commandSha256: z.string().nullable().default(null),
     })
     .nullable()
     .default(null),
@@ -174,8 +176,30 @@ export const runbookStepSchema = z.object({
   outputTruncated: z.boolean().default(false),
   /** Why a command step cannot run now (host commands off, no runbook account); null when it can. */
   blocked: z.string().nullable().default(null),
+  /** When the run's one approval covered this step's plan (ADR-0131); null for an ordinary approval. */
+  approvedWithRun: z.string().nullable().default(null),
 });
 export type RunbookStepView = z.infer<typeof runbookStepSchema>;
+
+/** Where a run approval stands (ADR-0131 decision 7): live, lapsed with its run or window, or ended by a failure. */
+export const RUNBOOK_RUN_APPROVAL_STATES = ["live", "lapsed", "ended"] as const;
+export const runbookRunApprovalStateSchema = z.enum(RUNBOOK_RUN_APPROVAL_STATES);
+export type RunbookRunApprovalState = z.infer<typeof runbookRunApprovalStateSchema>;
+
+/** The one approval of a run's commands (ADR-0131 decision 2): who, when, and what it covers. */
+export const runbookRunApprovalSchema = z.object({
+  id: z.string(),
+  by: z.object({ subject: z.string(), issuer: z.string(), displayName: z.string() }),
+  at: z.string(),
+  /** After this the approval covers nothing (the plan expiry window from `at`). */
+  expiresAt: z.string(),
+  /** Each covered command cell and its fingerprint: a hash of the resolved text, host and account. */
+  covers: z.array(z.object({ step: z.number().int().nonnegative(), fingerprint: z.string() })),
+  state: runbookRunApprovalStateSchema,
+  /** Why it ended; set when `state` is `ended`. */
+  endedReason: z.string().nullable().default(null),
+});
+export type RunbookRunApprovalView = z.infer<typeof runbookRunApprovalSchema>;
 
 export const runbookRunSchema = z.object({
   id: z.string(),
@@ -196,6 +220,8 @@ export const runbookRunSchema = z.object({
   currentVersion: z.string().nullable(),
   /** The step the operator may run next; null when the run is finished or blocked. */
   nextStep: z.number().int().nonnegative().nullable(),
+  /** The run's one approval of its commands, or null when none was given (ADR-0131). */
+  approval: runbookRunApprovalSchema.nullable().default(null),
 });
 export type RunbookRunView = z.infer<typeof runbookRunSchema>;
 
@@ -226,8 +252,28 @@ export const runbookStepRequestSchema = z.object({
   /** `true` confirms the preview of a write step; without it a write only previews. */
   confirm: z.boolean().optional(),
   reason: z.string().min(1).max(500).optional(),
+  /**
+   * `true` is the operator's press to run the commands the run approval covers (ADR-0131
+   * decision 4); without it a covered step previews like any write.
+   */
+  useRunApproval: z.boolean().optional(),
 });
 export type RunbookStepRequest = z.infer<typeof runbookStepRequestSchema>;
+
+/** One command cell as the operator was shown it; the approval echoes it back (ADR-0131 decision 2). */
+export const runbookCommandFingerprintSchema = z.object({
+  step: z.number().int().nonnegative(),
+  commandSha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a SHA-256 hex digest"),
+  host: z.string().min(1).max(500),
+  account: z.string().min(1).max(500),
+});
+export type RunbookCommandFingerprint = z.infer<typeof runbookCommandFingerprintSchema>;
+
+/** POST /api/runbooks/runs/:runId/approval: every command cell still to run, as it was shown. */
+export const runbookRunApproveRequestSchema = z.object({
+  fingerprints: z.array(runbookCommandFingerprintSchema).min(1).max(RUNBOOK_CELLS_MAX),
+});
+export type RunbookRunApproveRequest = z.infer<typeof runbookRunApproveRequestSchema>;
 
 export const runbookSkipRequestSchema = z.object({
   step: z.number().int().nonnegative(),
