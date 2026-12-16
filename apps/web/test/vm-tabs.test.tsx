@@ -79,7 +79,10 @@ describe("VM layout and tabs", () => {
       "/estate/vms/9001/backups",
       "/estate/vms/9001/snapshots",
     ]);
-    expect(screen.getByRole("heading", { name: "State" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "What runs here" })).toBeTruthy();
+    // Spec 160: the State card and the Check this VM card are gone; the head's brief has the state.
+    expect(screen.queryByRole("heading", { name: "State" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Check this VM" })).toBeNull();
     // Spec 142: the head has Console's place and an Actions menu, not a row of buttons.
     expect(screen.getByRole("button", { name: "Actions for vm-example-01" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Shut down/ })).toBeNull();
@@ -127,8 +130,8 @@ describe("VM layout and tabs", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  // Spec 044, T018: the VM's stacks as rows linking to the Stack page.
-  it("lists the VM's stacks on the Overview as rows linking to the Stack page, with their flag", async () => {
+  // Spec 160: the VM's stacks as one-line rows linking to the Stack page.
+  it("lists the VM's stacks on the Overview as one-line rows linking to the Stack page, with their flag", async () => {
     renderAt("/estate/vms/9001", ["overview", "snapshots"], {}, [
       {
         host: "docker-example-01",
@@ -151,18 +154,68 @@ describe("VM layout and tabs", () => {
         flag: null,
       },
     ]);
-    const table = await screen.findByRole("table", { name: "Stacks" });
-    const link = within(table).getByRole("link", { name: "demo-shop" });
+    await screen.findByRole("heading", { name: "What runs here" });
+    expect(screen.queryByRole("table", { name: "Stacks" })).toBeNull();
+    const link = screen.getByRole("link", { name: /demo-shop/ });
     expect(link.getAttribute("href")).toBe("/estate/stacks/docker-example-01%2Fdemo-shop");
-    const row = link.closest("tr");
-    expect(row?.textContent).toContain("2 of 3 running");
-    expect(row?.querySelector('[data-state="stopped"]')).toBeTruthy();
-    expect(within(table).getByRole("link", { name: "demo-wiki" })).toBeTruthy();
+    expect(link.textContent).toContain("2 of 3 containers running");
+    expect(link.querySelector('[data-state="stopped"]')).toBeTruthy();
+    const wiki = screen.getByRole("link", { name: /demo-wiki/ });
+    expect(wiki.textContent).toContain("1 of 1 container running");
   });
 
-  it("shows no Stacks section for a VM with no stacks", async () => {
+  it("says nothing is known to run on a VM with no stacks", async () => {
     renderAt("/estate/vms/9001", ["overview", "snapshots"], {});
-    await screen.findByRole("heading", { name: "State" });
+    await screen.findByRole("heading", { name: "What runs here" });
+    expect(screen.getByText("Nothing is known to run on this VM.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Stacks" })).toBeNull();
+  });
+
+  it("shows the disk as one line that opens to the chart", async () => {
+    const at = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+    const GiB = 1024 ** 3;
+    const forecast = {
+      subject: "vm:9001/disk",
+      method: "linear",
+      windowDays: 30,
+      horizonDays: 90,
+      samples: 2,
+      spanDays: 30,
+      slopeBytesPerDay: null,
+      fillDate: null,
+      usedPct: 50,
+      state: "ok",
+      points: [
+        { at: at(30), usedBytes: 8 * GiB, totalBytes: 20 * GiB },
+        { at: at(0), usedBytes: 10 * GiB, totalBytes: 20 * GiB },
+      ],
+    };
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok-1" }),
+          children: [
+            {
+              path: "estate/vms/:vmid",
+              element: (
+                <Layout loaderData={{ ...layoutData(["overview"]), diskForecast: forecast }} />
+              ),
+              children: [{ index: true, element: <VmOverview /> }],
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/estate/vms/9001"] },
+    );
+    const { container } = render(<RouterProvider router={router} />);
+    await screen.findByRole("heading", { name: "Disk" });
+    const line = container.querySelector<HTMLDetailsElement>('details[data-slot="disk-line"]');
+    expect(line?.open).toBe(false);
+    expect(line?.textContent).toContain("10.0 GiB of 20.0 GiB used");
+    expect(line?.textContent).toContain("grew 2.0 GiB in 30 days");
+    expect(line?.textContent).toContain("Show the chart");
+    expect(container.querySelector('[data-slot="capacity-chart"]')).toBeTruthy();
   });
 });
