@@ -1,11 +1,11 @@
 ---
 id: TASK-129
 title: 'Inbox: name the hypervisor''s two reads so one host does not look like two'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T06:01:00Z'
-updated_date: '2026-12-12T06:50:00Z'
+updated_date: '2026-12-16T05:18:00Z'
 labels: []
 dependencies: []
 priority: medium
@@ -20,7 +20,7 @@ Found 2026-12-12 in production. The Inbox quiet panel lists two sources, both na
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With Proxmox configured the quiet panel lists Proxmox: VMs and Proxmox: backups
+- [x] #1 With Proxmox configured the quiet panel lists Proxmox: VMs and Proxmox: backups
 - [x] #2 The count says what is counted: reads that answered, not hosts
 - [x] #3 Every row has a unique key
 - [x] #4 Stored backup source names are unchanged
@@ -34,10 +34,12 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Reopened 2026-12-12: production shows Hypervisor: VMs. apps/server/src/index.ts builds its own inbox service for the production process and does not pass hypervisorLabel; only the app.ts fallback, which the tests use, does.
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Live test (2026-12-15): the production Inbox's quiet panel lists Proxmox: VMs and Proxmox: backups.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The Inbox names the two reads of one host, for example Proxmox: VMs and Proxmox: backups, and counts reads that answered. Merged in PR 81.
+Built earlier; the last criterion was seen in production on 2026-12-15.
 <!-- SECTION:FINAL_SUMMARY:END -->
