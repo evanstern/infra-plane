@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:18:58Z'
-updated_date: '2026-12-16T19:30:57Z'
+updated_date: '2026-12-16T20:35:02Z'
 labels:
   - declutter
 dependencies:
@@ -39,6 +39,8 @@ Spec 159 (specs/159-reports-report-shape), on TASK-190's ReportFrame; branch cut
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (served= from the implementer's report; the subagent transcript is not readable on this host.)
 Local gate green except store-postgres testcontainers suites (no docker; CI runs them). Judgment calls: Health filters replaced by the tabs; learned baselines stay on the entity Health tab; Storage 'failed' read as an unreachable instance; Hygiene 'unknown accounts or keys' not built (no such state in the data); Drift workspaces stay under All; Expiry tunnels count as items.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5 (CI fix: six e2e walks aligned with the report shape; run locally against a hand-built demo, 19/19)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
