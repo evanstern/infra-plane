@@ -1,24 +1,7 @@
-import type { RestoreProofView } from "@infra-plane/contracts";
-import {
-  BackupFlagBadge,
-  SourceCheckBadge,
-  SourceCheckHead,
-} from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupJobList } from "@infra-plane/ui/components/ds/backup-schedule";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
-import { formatBytes } from "@infra-plane/ui/components/ds/size-trend";
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
-import { useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useRevalidator } from "react-router";
 import { BackupList } from "~/components/backups/backup-list";
 import { useDrillPlan } from "~/components/backups/drill-links";
@@ -32,7 +15,6 @@ import { TreeButton } from "~/components/shell/tree-drawer";
 import { useCsrf } from "~/components/vm-actions";
 import {
   createBackupPlan,
-  formatTime,
   planPath,
   type RecordProofRequest,
   recordRestoreProof,
@@ -48,9 +30,10 @@ export interface BackupSubjectData {
 }
 
 /**
- * The backup subject page: recent backups, restore proofs and the proof form. Shown as a page of
- * the Backups report and as the Backups tab of a VM (`embedded`, where the VM's own header
- * already names the subject).
+ * The backup subject view (spec 157): one sentence and two buttons, one list of backups with each
+ * restore proof inside its backup, and a short footer of closed items (what a drill checks, the
+ * schedule, record a restore by hand). Shown as a page of the Backups report and as the Backups
+ * tab of a VM or a service (`embedded`, where the page's own header already names the subject).
  */
 export function BackupSubjectView({
   loaderData,
@@ -91,6 +74,7 @@ function LoadedSubject({
   const revalidator = useRevalidator();
   const nowMs = useNowMs() || Date.now();
   const { hash } = useLocation();
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
@@ -112,6 +96,18 @@ function LoadedSubject({
     nowMs,
   });
   const showBackUp = canBackUp && vmid !== null && subject.origin !== "orphaned";
+
+  // An address that names a footer item (`#restore-proof`, `#drills`) opens it and scrolls to it.
+  // Drills load after the first render, so the effect runs again when they arrive.
+  const drillsLoaded = drills !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reruns when the hash or the drills read changes
+  useEffect(() => {
+    const id = decodeURIComponent(hash.slice(1));
+    if (!FOOTER_IDS.includes(id)) return;
+    setOpen((o) => new Set(o).add(id));
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView?.(), 0);
+    return () => clearTimeout(t);
+  }, [hash, drillsLoaded]);
 
   async function backUp() {
     if (vmid === null) return;
@@ -144,21 +140,18 @@ function LoadedSubject({
   return (
     <section className="space-y-6">
       {embedded ? null : <TreeButton />}
-      <div className="flex flex-wrap items-center gap-3">
-        {embedded ? null : <h1 className="text-2xl font-semibold">{subject.name}</h1>}
-        <span className="mono text-sm text-muted-foreground">{subject.key}</span>
-        <span className="text-sm text-muted-foreground">{subject.kind}</span>
-        {state.flags.length === 0 ? (
-          <span className="text-sm text-muted-foreground">no flags</span>
-        ) : (
-          state.flags.map((f) => <BackupFlagBadge key={f} flag={f} />)
-        )}
-        {!embedded && vmid !== null && subject.origin !== "orphaned" ? (
-          <Link to={`/estate/vms/${vmid}`} className="ml-auto text-sm underline">
-            VM details
-          </Link>
-        ) : null}
-      </div>
+      {embedded ? null : (
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold">{subject.name}</h1>
+          <span className="mono text-sm text-muted-foreground">{subject.key}</span>
+          <span className="text-sm text-muted-foreground">{subject.kind}</span>
+          {vmid !== null && subject.origin !== "orphaned" ? (
+            <Link to={`/estate/vms/${vmid}`} className="ml-auto text-sm underline">
+              VM details
+            </Link>
+          ) : null}
+        </div>
+      )}
 
       <div data-slot="backup-brief" className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <p className="min-w-0 flex-1 basis-96 text-base">
@@ -201,40 +194,6 @@ function LoadedSubject({
         </p>
       ) : null}
 
-      {drills !== null ? (
-        <section id="drills" aria-label="Drills" className="scroll-mt-20 space-y-2">
-          <h2 className="text-lg font-semibold">Drills</h2>
-          {drills.configured ? (
-            <DrillChecks view={drills} subject={subject.key} nowMs={nowMs} />
-          ) : (
-            <p className="text-sm text-muted-foreground">{DRILLS_NOT_CONFIGURED}</p>
-          )}
-        </section>
-      ) : null}
-
-      {subject.kind === "vm" && subject.origin !== "orphaned" ? (
-        <Card data-slot="backup-schedule">
-          <CardHeader>
-            <CardTitle>
-              <h2>Schedule</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {state.jobs !== undefined && state.jobs.length > 0 ? (
-              <BackupJobList jobs={state.jobs} />
-            ) : state.flags.includes("unscheduled") ? (
-              <p className="text-sm text-muted-foreground">
-                Not scheduled: no enabled backup job covers this VM.
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No scheduled job is known for this VM.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
-
       <section aria-label="Backups" className="space-y-2">
         <h2 className="text-lg font-semibold">
           Backups <span className="text-sm font-normal text-muted-foreground">newest first</span>
@@ -242,26 +201,93 @@ function LoadedSubject({
         <BackupList recent={recent} proofs={proofs} nowMs={nowMs} hash={hash} />
       </section>
 
-      <Card id="restore-proof" className="scroll-mt-20">
-        <CardHeader>
-          <CardTitle>
-            <h2>Record restore proof</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {recorded ? (
-            <p role="status" className="text-sm">
-              Restore proof recorded.
+      <ul data-slot="backup-footer" className="space-y-2 text-sm">
+        {drills === null ? null : drills.configured ? (
+          <FooterItem id="drills" title="What a drill checks" open={open} setOpen={setOpen}>
+            <DrillChecks view={drills} subject={subject.key} nowMs={nowMs} />
+          </FooterItem>
+        ) : (
+          <li id="drills" className="text-muted-foreground">
+            {DRILLS_NOT_CONFIGURED}
+          </li>
+        )}
+        <FooterItem id="schedule" title="The schedule" open={open} setOpen={setOpen}>
+          {state.jobs !== undefined && state.jobs.length > 0 ? (
+            <BackupJobList jobs={state.jobs} />
+          ) : state.flags.includes("unscheduled") ? (
+            <p className="text-muted-foreground">
+              Not scheduled: no enabled backup job covers this{" "}
+              {subject.kind === "vm" ? "VM" : "service"}.
             </p>
-          ) : null}
-          <ProofForm
-            backups={recent}
-            busy={busy}
-            error={proofError}
-            onSubmit={(r) => void record(r)}
-          />
-        </CardContent>
-      </Card>
+          ) : subject.kind === "vm" ? (
+            <p className="text-muted-foreground">No scheduled job is known for this VM.</p>
+          ) : (
+            <p className="text-muted-foreground">
+              A backup is expected every {subject.intervalHours} hours.
+            </p>
+          )}
+        </FooterItem>
+        <FooterItem
+          id="restore-proof"
+          title="Record a restore you did by hand"
+          open={open}
+          setOpen={setOpen}
+        >
+          <div className="space-y-3">
+            {recorded ? (
+              <p role="status" className="text-sm">
+                Restore proof recorded.
+              </p>
+            ) : null}
+            <ProofForm
+              backups={recent}
+              busy={busy}
+              error={proofError}
+              onSubmit={(r) => void record(r)}
+            />
+          </div>
+        </FooterItem>
+      </ul>
     </section>
+  );
+}
+
+const FOOTER_IDS = ["drills", "schedule", "restore-proof"];
+
+/** One closed-by-default item of the footer: a `<details>` the address can open by its id. */
+function FooterItem({
+  id,
+  title,
+  open,
+  setOpen,
+  children,
+}: {
+  id: string;
+  title: string;
+  open: ReadonlySet<string>;
+  setOpen: (next: (o: ReadonlySet<string>) => ReadonlySet<string>) => void;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <details
+        id={id}
+        open={open.has(id)}
+        onToggle={(e) => {
+          const isOpen = e.currentTarget.open;
+          setOpen((o) => {
+            if (o.has(id) === isOpen) return o;
+            const next = new Set(o);
+            if (isOpen) next.add(id);
+            else next.delete(id);
+            return next;
+          });
+        }}
+        className="scroll-mt-20"
+      >
+        <summary className="cursor-pointer font-medium">{title}</summary>
+        <div className="pt-2 pl-4">{children}</div>
+      </details>
+    </li>
   );
 }

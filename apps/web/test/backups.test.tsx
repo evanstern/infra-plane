@@ -103,7 +103,8 @@ describe("Backup subject page", () => {
     recent: backupRecent,
     proofs: [],
   };
-  const pageWith = (d: unknown, canBackUp = false) => {
+  const pageAt = (entry: string) => pageWith(detail, false, entry);
+  const pageWith = (d: unknown, canBackUp = false, entry = "/estate/reports/backups/vm%3A9001") => {
     const router = createMemoryRouter(
       [
         {
@@ -122,7 +123,7 @@ describe("Backup subject page", () => {
           ],
         },
       ],
-      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
+      { initialEntries: [entry] },
     );
     return render(<RouterProvider router={router} />);
   };
@@ -176,7 +177,7 @@ describe("Backup subject page", () => {
       { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
     );
     render(<RouterProvider router={router} />);
-    await screen.findByRole("heading", { name: "Schedule" });
+    await screen.findByText("The schedule");
     expect(document.querySelector("[data-slot=backup-jobs]")?.textContent).toContain(
       "keep-daily=7, keep-weekly=4",
     );
@@ -202,6 +203,7 @@ describe("Backup subject page", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     page(true);
+    await userEvent.click(await screen.findByText("Record a restore you did by hand"));
     await userEvent.type(await screen.findByLabelText("Restored to"), "demo-scratch");
     await userEvent.type(screen.getByLabelText("What you checked"), "Booted it");
     await userEvent.click(screen.getByRole("button", { name: "Record restore proof" }));
@@ -385,5 +387,57 @@ describe("Backup subject page", () => {
     );
     expect(line.textContent).toContain("gone-backup");
     expect(line.closest("[id=proof-orphan]")).toBeTruthy();
+  });
+
+  const footerItem = async (title: string) => {
+    const summary = await screen.findByText(title);
+    return summary.closest("details") as HTMLDetailsElement;
+  };
+
+  it("keeps the drill's checks, the schedule and the record-by-hand form closed by default, one click away (spec 157 SC3)", async () => {
+    getDrills.mockResolvedValue({ ...notConfigured, configured: true });
+    page(true);
+    const titles = ["What a drill checks", "The schedule", "Record a restore you did by hand"];
+    const items = [];
+    for (const title of titles) items.push(await footerItem(title));
+    for (const el of items) expect(el.open).toBe(false);
+    await userEvent.click(within(items[2] as HTMLElement).getByText(titles[2] as string));
+    expect(items[2]?.open).toBe(true);
+    expect(
+      within(items[2] as HTMLElement).getByRole("form", { name: "Record restore proof" }),
+    ).toBeTruthy();
+    expect(items[0]?.open).toBe(false);
+    // The Schedule and Record restore proof cards and the Drills region are gone.
+    expect(screen.queryByRole("heading", { name: "Schedule" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Drills" })).toBeNull();
+  });
+
+  it("opens the record-by-hand form when the address names #restore-proof (spec 157 SC3)", async () => {
+    pageAt("/estate/reports/backups/vm%3A9001#restore-proof");
+    const item = await footerItem("Record a restore you did by hand");
+    await waitFor(() => expect(item.open).toBe(true));
+    expect(item.id).toBe("restore-proof");
+  });
+
+  it("opens the drill's checks when the address names #drills", async () => {
+    getDrills.mockResolvedValue({ ...notConfigured, configured: true });
+    pageAt("/estate/reports/backups/vm%3A9001#drills");
+    const item = await footerItem("What a drill checks");
+    await waitFor(() => expect(item.open).toBe(true));
+    expect(item.id).toBe("drills");
+  });
+
+  it("says in one muted line that drills are not configured, with no drills item (spec 157)", async () => {
+    page(false);
+    const line = await screen.findByText(/Restore drills are not configured/);
+    expect(line.id || line.closest("[id=drills]")?.id).toBe("drills");
+    expect(screen.queryByText("What a drill checks")).toBeNull();
+  });
+
+  it("names a VM no job covers in the schedule item", async () => {
+    const unscheduled = { ...detail.state, jobs: [], flags: ["unscheduled"] };
+    pageWith({ ...detail, state: unscheduled });
+    const item = await footerItem("The schedule");
+    expect(item.textContent).toContain("Not scheduled: no enabled backup job covers this VM.");
   });
 });
