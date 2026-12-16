@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T06:18:54Z'
-updated_date: '2026-12-16T19:26:37Z'
+updated_date: '2026-12-16T19:53:41Z'
 labels:
   - declutter
 dependencies: []
@@ -37,6 +37,8 @@ Spec 158 (specs/158-backups-report-needs-you): tasks.md phases, dispatched to so
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (served= from the implementer's report; the subagent transcript is not readable on this host.)
 Local gate green except store-postgres testcontainers suites (no docker; CI runs them). New shared ReportFrame (components/reports/report-frame.tsx) and a shadcn Tabs in packages/ui; TASK-191 reuses them.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5 (CI fix: service rows link to the service tab only when the catalog has that service)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

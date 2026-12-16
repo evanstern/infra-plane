@@ -101,8 +101,9 @@ test.describe("backup proof walk", () => {
     await signIn(page);
     await openBackups(page);
     await subjectRow(page, "service:db").click();
-    // The row opens the service's own Backups tab, where the proof form is.
-    await expect(page).toHaveURL(/\/estate\/services\/db\/backups/);
+    // The demo catalog has no "db" service, so the row opens the standalone subject page, where
+    // the proof form is.
+    await expect(page).toHaveURL(/\/estate\/reports\/backups\/service(:|%3A)db/);
     // The form is one click away, in the footer (spec 157).
     await page.getByText("Record a restore you did by hand").click();
     const form = page.getByRole("form", { name: "Record restore proof" });

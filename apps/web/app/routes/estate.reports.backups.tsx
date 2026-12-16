@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { BackupReportRow } from "~/components/backups/backup-report-row";
 import { ReportFrame, ReportRows } from "~/components/reports/report-frame";
 import { SignInCard } from "~/components/sign-in-card";
-import { getBackups, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
+import { getBackups, getServices, isSignedOut, loadSignedIn } from "~/lib/api";
 import { reportSentence } from "~/lib/report-shape";
+import { backupSubjectKey } from "~/lib/services";
 import { useUiIntentHandlers } from "~/lib/ui-intents";
 import { backupsReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.backups";
@@ -16,9 +17,28 @@ export function meta(_: Route.MetaArgs) {
   return [{ title: "Backups - infra-plane" }];
 }
 
+// Backup subject key -> the catalog service that answers to it. A failed or absent catalog is
+// empty: rows then open the report's subject page rather than a service page that may not exist.
+async function serviceNamesBySubject(): Promise<Record<string, string>> {
+  const map: Record<string, string> = {};
+  try {
+    for (const entry of (await getServices()).entries) {
+      const key = backupSubjectKey(entry);
+      if (key && !(key in map)) map[key] = entry.name;
+    }
+  } catch {
+    // No catalog to read: every service row falls back to the subject page.
+  }
+  return map;
+}
+
 // Like the inventory page: the load runs in the browser, and the event stream opens in an effect.
 export async function clientLoader() {
-  return loadSignedIn(() => getBackups());
+  const loaded = await loadSignedIn(async () => {
+    const [state, services] = await Promise.all([getBackups(), serviceNamesBySubject()]);
+    return { state, services };
+  });
+  return loaded;
 }
 clientLoader.hydrate = true as const;
 
@@ -53,13 +73,15 @@ function useLiveBackups(initial: BackupStateView): BackupStateView {
 
 export default function BackupsPage({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  return <BackupsView loaderData={loaderData} />;
+  return <BackupsView loaderData={loaderData.state} services={loaderData.services} />;
 }
 
 function BackupsView({
   loaderData,
+  services,
 }: {
-  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+  loaderData: BackupStateView;
+  services: Record<string, string>;
 }) {
   const state = useLiveBackups(loaderData);
   const [nowMs, setNowMs] = useState(0);
@@ -112,6 +134,7 @@ function BackupsView({
           nowMs={now}
           readAt={state.readAt}
           showWhy={showWhy}
+          serviceName={services[row.subject.key] ?? null}
         />
       ))}
     </ReportRows>
