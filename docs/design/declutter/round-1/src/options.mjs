@@ -19,18 +19,18 @@ const RB_SCREENS = [
   ["rb-output", "Runbook: output shown, next command"],
   ["rb-done", "Runbook: finished"],
 ];
-const planView = (id, title, body) =>
+export const planView = (id, title, body) =>
   view(id, { here: "plan", tree: false, nav: "plans", title }, body);
-const rbView = (id, title, body) =>
+export const rbView = (id, title, body) =>
   view(id, { here: "runbook", tree: false, nav: "agents", title }, body);
 
-const planCrumbs = crumbs([to("review", "Plans"), K.PLAN.title]);
-const rbCrumbs = crumbs([to("runbook", "Automation"), to("runbook", "Runbooks"), K.RB.title]);
-const planHead = (s) =>
+export const planCrumbs = crumbs([to("review", "Plans"), K.PLAN.title]);
+export const rbCrumbs = crumbs([to("runbook", "Automation"), to("runbook", "Runbooks"), K.RB.title]);
+export const planHead = (s) =>
   `<header class="brief-head"><h1>${K.PLAN.title}</h1>${K.planMark[s]}</header><p class="brief-meta muted">${K.planMeta[s]}</p>`;
-const rbHead = (screen) =>
+export const rbHead = (screen) =>
   `<header class="brief-head"><h1>${K.RB.title}</h1>${K.rbStatus(screen).mark}</header><p class="brief-meta muted">${K.RB.sub}</p>`;
-const sentence = (s) =>
+export const sentence = (s) =>
   s === "done" || s === "running" ? "" : `<p class="brief-s">${K.PLAN.sentence} ${K.PLAN.untouched}</p>`;
 const stepsMeta = (s) =>
   s === "done"
@@ -44,9 +44,9 @@ const sectionDrawers = (s) =>
     .join("");
 
 // ---- Tabs (option C). The mock-up's script shows the panel of the pressed tab. ------------------------
-const tabs = (group, items, sel, label, cls = "") =>
+export const tabs = (group, items, sel, label, cls = "") =>
   `<div class="tabs ${cls}" role="tablist" aria-label="${label}">${items.map(([k, l]) => `<button type="button" role="tab" data-tab="${group}:${k}" aria-selected="${k === sel}">${l}</button>`).join("")}</div>`;
-const panels = (group, items, sel) =>
+export const panels = (group, items, sel) =>
   items
     .map(
       ([k, , body]) =>
@@ -69,9 +69,9 @@ function rbStepRow(screen, i, opts = {}) {
   const open = st === "needs" || opts.openOutput === i;
   return `<li><details class="stp" data-state="${st}"${open ? " open" : ""}><summary><span class="stp-n mono">${i + 1}</span>${mark(`step:${st}`, { compact: true })}<span class="stp-t">${s.text}</span>${right}${icon("chevron", "dz-caret")}</summary><div class="stp-b">${body}</div></details></li>`;
 }
-const rbSteps = (screen, opts) =>
+export const rbSteps = (screen, opts) =>
   `<ol class="stps">${K.RB_STEPS.map((_, i) => rbStepRow(screen, i, opts)).join("")}</ol>`;
-const rbRunBar = (screen) => {
+export const rbRunBar = (screen) => {
   const st = K.rbStatus(screen);
   const at = K.RB_AT[screen];
   if (at.run === "none") return "";
@@ -82,7 +82,7 @@ const rbRunBar = (screen) => {
   );
 };
 // The output of the step just run stays open on the "output" screen, so the result is in view.
-const justRan = (screen) => (screen === "rb-output" ? 1 : undefined);
+export const justRan = (screen) => (screen === "rb-output" ? 1 : undefined);
 
 // ======================================================================================================
 // A. Drawers
@@ -196,7 +196,7 @@ function cRunbook([screen, title]) {
 }
 
 // ======================================================================================================
-const PROFILES = {
+export const PROFILES = {
   plan: {
     id: "plans.plan",
     icon: "plan",

@@ -1,0 +1,21 @@
+/* Round 2: the sections of option A as tabs. */
+.tabbed {
+  margin-top: 28px;
+}
+.tabbed .tabs .n {
+  color: var(--fg-muted);
+}
+.tabbed [role="tabpanel"] {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.tabbed [role="tabpanel"][hidden] {
+  display: none;
+}
+/* The frame swaps an entity page's tabs for a menu when narrow; these stay a scrolling tab bar. */
+@container frame (max-width: 699px) {
+  .tabbed .tabs {
+    display: flex;
+  }
+}

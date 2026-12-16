@@ -4,7 +4,7 @@ title: 'Design rounds: declutter the app, plan and runbook pages first'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T04:41:09Z'
-updated_date: '2026-12-16T04:49:47Z'
+updated_date: '2026-12-16T05:01:45Z'
 labels:
   - design
 dependencies: []
@@ -31,4 +31,6 @@ Operator (2026-12-16, live testing): pages are too busy. Rule: hide as much as p
 Operator checkpoint (2026-12-16 04:39Z, live-test thread): the operator asked that the design thinking for this pass run on Fable 5.2 in its own thread. The rounds (briefs, mock-ups, reports) are design work done inline by that session on his word; nothing here is implementation of a spec. Builds from each pick are carded and dispatched at tier.
 
 Round 1 (2026-12-16): docs/design/declutter/round-1/ holds BRIEF.md, three options (A Drawers, B Focus, C Rail), each drawing the same drill plan and runbook in four states, and index.html with proposals P1 to P8 and questions Q1 to Q5. Recommendation: A for both pages. Phases of the full-app run-through: docs/design/declutter/PHASES.md. The pdlc plugin is not installed in the cloud session, so the design-rounds convention was followed by hand. Live-test findings outside phase 1 are listed per phase in PHASES.md. Awaiting the operator's pick.
+
+Round 1 answer (operator, 2026-12-16 05:00Z): A Drawers is the base, but the stacked closed sections read as more steps, not as sections with different purposes; he suggested tabs. Round 2 (docs/design/declutter/round-2/): A with the sections as tabs (Steps selected; only steps open in place), plan and runbook pages. Q1 to Q4 of round 1 still open.
 <!-- SECTION:NOTES:END -->
