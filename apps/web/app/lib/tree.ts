@@ -84,6 +84,16 @@ function urgency(flag: TreeFlag): [number, number, number] | null {
 }
 
 /**
+ * Whether a tab's flag needs attention (spec 156): its state resolves, through the state table, to
+ * the danger or action hue. Any other flag, or a state the table does not know, is no reason for a dot.
+ */
+export function needsAttention(flag: TreeFlag | undefined | null): boolean {
+  if (!flag) return false;
+  const hue = findState(flag.family, flag.state)?.hue;
+  return hue === "danger" || hue === "action";
+}
+
+/**
  * The most urgent of `flags` (D7): solid rung before mid before pale; within a rung, danger before
  * action before the rest; then the server's severity order for backup flags; then input order.
  * Null for none. A state the table does not know, or that is not a flag state, never wins.
