@@ -1,6 +1,6 @@
 # Tasks: Backups tab, one list
 
-- [ ] T001 Tests first, then the sentence builder `lib/backup-sentence.ts` (SC1)
+- [x] T001 Tests first, then the sentence builder `lib/backup-sentence.ts` (SC1)
 - [ ] T002 Brief with the two buttons; drills data hook (SC1)
 - [ ] T003 One list with proofs inside, older backups, orphan proofs; proofs table gone (SC2)
 - [ ] T004 Footer: drill checks, schedule, record-by-hand form; anchors open their item (SC3)
