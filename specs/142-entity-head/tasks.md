@@ -6,4 +6,4 @@
 - [x] T003 VM: Console + Actions menu with every old action (SC3)
 ## Phase 2
 - [x] T004 Node, stack, service, share, engine, device heads use the brief; buttons beyond the first in Actions
-- [ ] T005 Tests, e2e updates, screenshots, `pnpm check` (SC4)
+- [x] T005 Tests, e2e updates, screenshots, `pnpm check` (SC4)
