@@ -83,12 +83,11 @@ test.describe("log store walk", () => {
   });
 
   test("quickstart 6: Settings shows the Logs row with the fake adapter", async ({ page }) => {
-    await signIn(page, "/settings");
-    const card = page.locator("section", {
-      has: page.getByRole("heading", { name: "Logs", level: 2 }),
-    });
-    await expect(card.last()).toContainText("fake");
-    await expect(card.last()).toContainText("FakeQL");
-    await expect(card.last()).toContainText("30 days");
+    await signIn(page, "/settings?open=logs");
+    const card = page.locator("#logs");
+    await expect(card.getByRole("heading", { name: "Logs", level: 2 })).toBeVisible();
+    await expect(card).toContainText("fake");
+    await expect(card).toContainText("FakeQL");
+    await expect(card).toContainText("30 days");
   });
 });

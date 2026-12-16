@@ -164,12 +164,13 @@ test.describe("quickstart walk", () => {
   test("agent surface: plan by key, approve in the browser, apply by key", async ({ page }) => {
     await signIn(page);
     await page.goto("/agent-keys");
+    const keys = page.locator("#agent-keys");
     const keyName = `e2e-agent-${Date.now()}`;
-    await page.getByLabel("Name", { exact: true }).fill(keyName);
-    await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
+    await keys.getByLabel("Name", { exact: true }).fill(keyName);
+    await keys.getByLabel("Tier", { exact: true }).selectOption("destructive");
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByText(`Key created: ${keyName}`)).toBeVisible();
-    const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+    const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
     expect(key.length).toBeGreaterThan(16);
 
     // The tool list has no approve tool.

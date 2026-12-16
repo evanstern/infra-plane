@@ -58,12 +58,13 @@ test.describe("agent fix pull requests", () => {
 
     // A key limited to the demo repository.
     await page.goto("/agent-keys");
-    await page.getByLabel("Name", { exact: true }).fill(`fix-pr-e2e-${stamp}`);
-    await page.getByLabel("Pull request repositories (optional)").fill(REPO);
-    await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
+    const keys = page.locator("#agent-keys");
+    await keys.getByLabel("Name", { exact: true }).fill(`fix-pr-e2e-${stamp}`);
+    await keys.getByLabel("Pull request repositories (optional)").fill(REPO);
+    await keys.getByLabel("Tier", { exact: true }).selectOption("destructive");
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByText(`Key created: fix-pr-e2e-${stamp}`)).toBeVisible();
-    const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+    const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
     expect(key.length).toBeGreaterThan(16);
     await expect(page.getByRole("row", { name: new RegExp(`fix-pr-e2e-${stamp}`) })).toContainText(
       REPO,

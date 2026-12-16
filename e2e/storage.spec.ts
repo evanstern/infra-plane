@@ -131,7 +131,7 @@ test.describe("storage health walk", () => {
     await expect(tree.getByRole("treeitem", { name: /^nas-b/ })).toBeVisible();
     await expect(tree.getByRole("treeitem", { name: /scratch/ })).toBeVisible();
 
-    await page.goto("/settings");
+    await page.goto("/settings?open=storage");
     const instances = page.getByRole("table", { name: "Storage instances" });
     await expect(instances.getByRole("row", { name: /nas-a/ })).toBeVisible();
     await expect(instances.getByRole("row", { name: /nas-b/ })).toBeVisible();

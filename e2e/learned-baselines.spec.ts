@@ -31,7 +31,7 @@ test.describe("learned baselines walk", () => {
   test("Settings shows the learned detector with its history source and the chart", async ({
     page,
   }) => {
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=notifications");
     const section = page.getByTestId("notifications");
     await expect(section.getByRole("cell", { name: DETECTOR, exact: true })).toBeVisible();
     await expect(section.getByText("History from demo-history", { exact: true })).toBeVisible();

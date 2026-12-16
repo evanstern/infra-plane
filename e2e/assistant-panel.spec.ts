@@ -159,7 +159,7 @@ test.describe("docked panel at 1440 px", () => {
   });
 
   test("Settings shows the mode choice beside the theme", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?open=appearance");
     await expect(page.getByRole("radio", { name: "Docked" })).toBeChecked();
     await page.getByRole("radio", { name: "Overlay" }).check();
     await page.reload();

@@ -29,11 +29,11 @@ async function me(page: Page): Promise<{ engine: string; settings: boolean; canC
 }
 
 test.describe("authorization", () => {
-  test("the owner manages Settings and sees People and access", async ({ page }) => {
-    await signInAs(page, "operator@example.internal", "/settings");
+  test("the owner manages Settings and sees People", async ({ page }) => {
+    await signInAs(page, "operator@example.internal", "/settings?open=people");
     expect(await me(page)).toMatchObject({ engine: "cedar", settings: true });
     const section = page.locator("[data-slot=people-access]");
-    await expect(section.getByRole("heading", { name: "People and access" })).toBeVisible();
+    await expect(section.getByRole("heading", { name: "People" })).toBeVisible();
     await expect(section.getByText("fake-viewer")).toBeVisible();
     await expect(section.getByText("stack:docker-example-01/shop")).toBeVisible();
 
@@ -105,12 +105,13 @@ test.describe("authorization", () => {
     await expect(page.getByText("authz.denied").first()).toBeVisible();
 
     await page.goto("/agent-keys");
+    const keys = page.locator("#agent-keys");
     const name = `e2e-authz-${Date.now()}`;
-    await expect(page.getByLabel("Tier", { exact: true })).toHaveValue("read-only");
-    await page.getByLabel("Name", { exact: true }).fill(name);
+    await expect(keys.getByLabel("Tier", { exact: true })).toHaveValue("read-only");
+    await keys.getByLabel("Name", { exact: true }).fill(name);
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByText(`Key created: ${name}`)).toBeVisible();
-    const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+    const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
     const res = await page.request.post("/mcp", {
       headers: {
         "content-type": "application/json",

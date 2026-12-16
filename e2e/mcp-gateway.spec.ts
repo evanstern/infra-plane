@@ -19,12 +19,13 @@ async function signIn(page: Page, returnTo = "/settings"): Promise<void> {
 /** Creates a key on the Agent keys page and returns its secret. */
 async function createKey(page: Page, name: string, upstreams: string): Promise<string> {
   await page.goto("/agent-keys");
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  if (upstreams) await page.getByLabel("MCP servers (optional)").fill(upstreams);
-  await page.getByLabel("Tier", { exact: true }).selectOption("destructive");
+  const keys = page.locator("#agent-keys");
+  await keys.getByLabel("Name", { exact: true }).fill(name);
+  if (upstreams) await keys.getByLabel("MCP servers (optional)").fill(upstreams);
+  await keys.getByLabel("Tier", { exact: true }).selectOption("destructive");
   await page.getByRole("button", { name: "Create key" }).click();
   await expect(page.getByText(`Key created: ${name}`)).toBeVisible();
-  const key = (await page.locator("code").first().textContent())?.trim() ?? "";
+  const key = (await keys.locator("code").first().textContent())?.trim() ?? "";
   expect(key.length).toBeGreaterThan(16);
   return key;
 }
@@ -130,7 +131,7 @@ test.describe("MCP auth gateway", () => {
     // The list takes one tool per line, and Save is asynchronous: wait for the form to close
     // before calling, and Reset in `finally` so a failure cannot leave the override behind for the
     // stories that follow.
-    await page.goto("/settings");
+    await page.goto("/settings?open=mcp-servers");
     await row(page, "demo").getByRole("button", { name: "Edit" }).click();
     try {
       await section(page).getByLabel("Allowed tools").fill("echo\nstats");
@@ -145,7 +146,7 @@ test.describe("MCP auth gateway", () => {
       );
       expect(errCode(blocked)).toBe("gateway.tool_not_allowed");
     } finally {
-      await page.goto("/settings");
+      await page.goto("/settings?open=mcp-servers");
       await expect(row(page, "demo")).toBeVisible();
       const reset = row(page, "demo").getByRole("button", { name: "Reset" });
       if (await reset.isVisible()) {
@@ -248,7 +249,7 @@ test.describe("MCP auth gateway", () => {
     await expect(page.getByText(/gateway\.upstream_timeout/).first()).toBeVisible();
     await expect(page.getByText(/gateway\.upstream_unreachable/).first()).toBeVisible();
 
-    await page.goto("/settings");
+    await page.goto("/settings?open=mcp-servers");
     await row(page, "e2e-slow").getByRole("button", { name: "Reset" }).click();
     await page.getByRole("button", { name: "Remove server" }).click();
     await expect(page.getByTestId("mcp-row-e2e-slow")).toHaveCount(0);
@@ -280,7 +281,7 @@ test.describe("MCP auth gateway", () => {
     });
     expect(errCode(call)).toBe("gateway.tool_not_allowed");
 
-    await page.goto("/settings");
+    await page.goto("/settings?open=mcp-servers");
     await row(page, "e2e-default").getByRole("button", { name: "Reset" }).click();
     await page.getByRole("button", { name: "Remove server" }).click();
     await expect(page.getByTestId("mcp-row-e2e-default")).toHaveCount(0);

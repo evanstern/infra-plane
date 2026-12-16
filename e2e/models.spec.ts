@@ -19,7 +19,7 @@ test.describe("models", () => {
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(WIDE);
-    await signIn(page, "/settings");
+    await signIn(page, "/settings?open=models");
 
     await expect(page.getByRole("heading", { name: "Models", level: 2 })).toBeVisible();
 
