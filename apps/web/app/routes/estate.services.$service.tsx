@@ -1,14 +1,17 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
 import { ExplainButton } from "~/components/explain-button";
+import { NeedsYou } from "~/components/needs-you";
 import { nodePath, vmPath } from "~/components/node-vms";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
-import { isSignedOut, loadSignedIn } from "~/lib/api";
+import { type InboxItem, isSignedOut, loadSignedIn } from "~/lib/api";
+import { serviceBrief } from "~/lib/entity-brief";
+import { loadNeedsYou } from "~/lib/needs-you";
 import { parseStackKey, stackAddress } from "~/lib/runtime";
 import { loadServiceLayout, type ServiceLayoutData } from "~/lib/service-layout";
-import { gapCells, placementText, serviceAddress } from "~/lib/services";
+import { gapCells, serviceAddress } from "~/lib/services";
 import { serviceView } from "~/lib/views";
 import type { Route } from "./+types/estate.services.$service";
 
@@ -21,7 +24,14 @@ export function meta({ params }: Route.MetaArgs) {
 // The service's frame: its header and tab list. Each tab is a child route (lib/entity-tabs.ts), and
 // shows only when the layout loader found content for it (Backups, Health, Logs, Docs).
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  return loadSignedIn(() => loadServiceLayout(params.service));
+  return loadSignedIn(async () => {
+    const [layout, needsYou] = await Promise.all([
+      loadServiceLayout(params.service),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`service:${params.service}`),
+    ]);
+    return { ...layout, needsYou };
+  });
 }
 clientLoader.hydrate = true as const;
 
@@ -36,7 +46,7 @@ export function HydrateFallback() {
 
 export default function ServiceLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const data: ServiceLayoutData = loaderData;
+  const { needsYou = [], ...data }: ServiceLayoutData & { needsYou?: InboxItem[] } = loaderData;
   const { name, entry, tabs, stack, vm, row } = data;
 
   if (!entry) {
@@ -55,6 +65,7 @@ export default function ServiceLayout({ loaderData }: Route.ComponentProps) {
   const base = serviceAddress(name);
   const parsed = stack ? parseStackKey(stack.key) : null;
   const gaps = row ? gapCells(row).length : 0;
+  const brief = serviceBrief(entry, { gaps, vm });
   return (
     <div className="space-y-6">
       <EntityFrame
@@ -81,13 +92,14 @@ export default function ServiceLayout({ loaderData }: Route.ComponentProps) {
             {entry.displayName ? (
               <span className="text-sm text-muted-foreground">{entry.displayName}</span>
             ) : null}
-            <span className="mono text-sm text-muted-foreground">
-              {placementText(entry.placement)}
-            </span>
             {gaps > 0 ? <StatusBadge family="Coverage" state="gap" detail={String(gaps)} /> : null}
           </>
         }
-        actions={<ExplainButton kind="service" name={entry.displayName ?? name} />}
+        sentence={brief.sentence}
+        facts={brief.facts}
+        details={brief.details}
+        needsYou={<NeedsYou items={needsYou} />}
+        primary={<ExplainButton kind="service" name={entry.displayName ?? name} />}
       />
       <Outlet context={data} />
     </div>

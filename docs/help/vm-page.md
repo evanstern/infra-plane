@@ -10,6 +10,13 @@ related: [start-shut-down-or-reboot-a-vm, take-a-snapshot, run-a-restore-drill, 
 
 # VM page
 
+The head of a VM page is a short brief: the name and its state, one sentence about where it runs,
+and CPU, memory and disk, each with a small bar. "Details" opens the VMID, the node, the uptime and
+the lock; a lock also shows as a pill in the head, only when there is one. Under the head, "Needs
+you" lists the VM's open [[inbox]] items and is absent when there are none. The head has two
+controls: "Console" and an "Actions" menu that holds "Start" or "Shut down", "Reboot", "Back up
+now", "Check this VM" and "Explain this VM".
+
 A VM page shows five tabs: Overview, Backups, Snapshots, Changes and Health. A **More** menu at the
 end of the row holds Resources, Logs and Docs; when you are on one of them the button reads
 "More: Logs" and is underlined. A tab appears only when it has something to show, for example Logs
@@ -19,12 +26,12 @@ the tabs are one "Section" menu with the same tabs, More ones after a line.
 
 ## Start, shut down or reboot
 
-On the Overview tab choose "Start", "Shut down" or "Reboot". See
+Open the "Actions" menu in the head and choose "Start", "Shut down" or "Reboot". See
 [[start-shut-down-or-reboot-a-vm]].
 
 ## Back up a VM now
 
-Choose "Back up now". This creates a plan to back the VM up to a backup storage. Approve and apply
+Open the "Actions" menu and choose "Back up now". This creates a plan to back the VM up to a backup storage. Approve and apply
 it from the plan page ([[approve-a-plan]]).
 
 ## Snapshots
@@ -43,12 +50,12 @@ See [[run-a-restore-drill]] and [[backups-report]].
 
 ## Open a console
 
-Open the Console tab and choose "Open a console". You get the keyboard, mouse and screen of the
+Choose "Console" in the head and confirm. You get the keyboard, mouse and screen of the
 VM. Choose "Close console" when done. The console is not available while the VM is stopped.
 
 ## Have an agent check the VM
 
-Choose "Check this VM" in the Agent card. The agent reads the VM's state, snapshots, backups and
+Open the "Actions" menu and choose "Check this VM". The agent reads the VM's state, snapshots, backups and
 recent timeline and reports. If a change is needed it proposes a plan for you to approve.
 
 ## See what changed

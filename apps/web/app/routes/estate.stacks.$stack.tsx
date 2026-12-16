@@ -1,12 +1,8 @@
 import { Link, Outlet } from "react-router";
-import { StackDeployAction } from "~/components/deploy/stack-deploy-action";
-import { ExplainButton } from "~/components/explain-button";
-import { nodePath, vmPath } from "~/components/node-vms";
-import { Pill } from "~/components/pill";
-import { EntityFrame } from "~/components/shell/entity-frame";
+import { NeedsYou } from "~/components/needs-you";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
-import { WorkloadActions } from "~/components/workload-actions";
+import { StackHead } from "~/components/stack-head";
 import {
   getInventory,
   getLogStore,
@@ -20,7 +16,8 @@ import { loadDeploysOrNull } from "~/lib/deploys";
 import { loadReconcileOrNull } from "~/lib/drift-checks";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { loadImageUpdatesOrNull, updatesForStack } from "~/lib/image-updates";
-import { parseStackKey, stackAddress, stackFlagPill } from "~/lib/runtime";
+import { loadNeedsYou } from "~/lib/needs-you";
+import { parseStackKey, stackFlagPill } from "~/lib/runtime";
 import { hasSecretRows, loadSecretsOrNull } from "~/lib/secrets";
 import type { StackLayoutData } from "~/lib/stack-layout";
 import { stackView } from "~/lib/views";
@@ -48,6 +45,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         deploys: null,
         reconcile: null,
         updates: null,
+        needsYou: [] as Awaited<ReturnType<typeof loadNeedsYou>>,
         tabs: [] as string[],
       };
     }
@@ -62,6 +60,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       deploys,
       reconcile,
       imageUpdates,
+      needsYou,
     ] = await Promise.all([
       getRuntimeHosts(),
       getStackDetail(parsed.host, parsed.stack),
@@ -80,6 +79,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       loadReconcileOrNull(parsed.host, parsed.stack),
       // The Updates section shows only where an image-update source is configured (spec 075).
       loadImageUpdatesOrNull(),
+      // The entity's open Inbox items for "Needs you"; a failed read shows none (spec 142).
+      loadNeedsYou(`stack:${key}`),
     ]);
     const host = hosts.find((h) => h.name === parsed.host) ?? null;
     const vm = inventory?.vms.find((v) => v.vmid === host?.vmid) ?? null;
@@ -92,6 +93,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       logStore,
       deploys,
       reconcile,
+      needsYou,
       // A read with no source configured has no sources; the section is then left out.
       updates:
         imageUpdates !== null && imageUpdates.sources.length > 0
@@ -132,6 +134,7 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
     deploys = null,
     reconcile = null,
     updates = null,
+    needsYou = [],
   } = loaderData;
   const logStore = "logStore" in loaderData ? loaderData.logStore : null;
 
@@ -152,7 +155,6 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
 
   const summary = host.stacks.find((s) => s.name === detail.name);
   const flag = summary ? stackFlagPill(host, summary) : null;
-  const base = stackAddress(host.name, detail.name);
   const context: StackLayoutData = {
     host,
     detail,
@@ -163,39 +165,17 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
     reconcile,
     updates,
   };
-  // A single-workload stack gets its workload's actions in the header (spec 044, US3).
-  const only = detail.workloads.length === 1 ? detail.workloads[0] : undefined;
   return (
     <div className="space-y-6">
-      <EntityFrame
-        kind="stack"
-        mapKey={`stack:${key}`}
-        base={base}
-        shown={tabs}
-        breadcrumb={[
-          { label: "Estate", to: "/estate" },
-          ...(vm
-            ? [
-                { label: vm.node, to: nodePath(vm.node) },
-                { label: vm.name, to: vmPath(vm.vmid) },
-              ]
-            : []),
-          { label: detail.name, to: base },
-        ]}
-        name={detail.name}
-        pills={
-          <>
-            <span className="mono text-sm text-muted-foreground">on {host.name}</span>
-            {flag ? <Pill spec={flag} /> : null}
-          </>
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <ExplainButton kind="stack" name={detail.name} />
-            <StackDeployAction host={host.name} stack={detail.name} deploys={deploys} />
-            {only ? <WorkloadActions host={host} workload={only} /> : null}
-          </div>
-        }
+      <StackHead
+        host={host}
+        detail={detail}
+        vm={vm}
+        flag={flag}
+        tabs={tabs}
+        deploys={deploys}
+        entityKey={key}
+        needsYou={<NeedsYou items={needsYou} />}
       />
       <Outlet context={context} />
     </div>
