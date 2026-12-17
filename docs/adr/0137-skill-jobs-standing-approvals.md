@@ -34,6 +34,21 @@ things are missing:
    of 2026-12-17 the operator chose "Auto-apply safe cases by policy" over "Propose, I approve" and
    "Run the skill as-is".
 
+The operator already runs a working prototype outside infra-plane: a daily headless agent run
+(Claude Code in print mode, no other settings or MCP servers loaded) whose **only** write path is
+one narrow command. That command can import one release or ask the media manager to rescan, and
+nothing else. Before any import it decides READY or HOLD in code, not in the model. It holds the
+release unless the download automation is finished with it, the media manager shows no warning,
+the release is not foreign-language, it is large enough to be real, and the resolver gives a
+confident match to a missing item in an existing library folder. A release with no title in its
+name may pass only when the media manager matched it, the show uses no scene numbering, and it
+arrived within two days of airing. The run is preflighted (shares readable, trackers and storage
+host reachable), so an unreadable folder never looks like "nothing to do". It starts with a dry
+run. It recycles, deletes and blocklists nothing; leftovers and held releases are listed for the
+operator, and only new ones notify. This ADR takes that shape into infra-plane: the narrow command
+becomes plan actions, the code rule becomes computed evidence plus a standing approval, the dry
+run becomes shadow mode, and the list becomes Needs you.
+
 ## Decision
 
 1. **Skills are read from a skill source, pinned per run.** A skill is a folder holding `SKILL.md`
@@ -50,8 +65,9 @@ things are missing:
    `skills: "native" | "inline" | "none"`. A `native` adapter installs the skill folder where its
    runtime loads skills; an `inline` adapter puts `SKILL.md` in the task's instructions and offers
    the other files as readable attachments; `none` refuses a skill job at schedule save. Hermes is
-   `native`. A new adapter over the Claude Agent SDK is added, `native`, because operators write
-   their skills for Claude.
+   `native`. A new adapter for Claude is added, `native`, because operators write their skills for Claude.
+   It runs either Claude Code in print mode with an explicit tool allow-list and no user settings
+   (as the prototype does) or the Claude Agent SDK; which one is configuration.
 4. **A skill's estate writes become infra-plane tools.** A skill job runs with only infra-plane's
    MCP tools and the files of its skill. Its scripts may run in the runtime only where they read;
    anything that changes the estate is a plan action at infra-plane's gate. The first such actions
@@ -81,19 +97,39 @@ things are missing:
 6. **Everything else still waits.** A plan that matches no standing approval pauses the run in
    `input-required` (ADR-0009) and lands in Needs you. A run never approves its own plans through
    any other path, and an agent key still cannot approve (ADR-0013).
-7. **A run stays bounded.** A skill job has a wall-clock limit and a plan cap set on its schedule. A
-   schedule does not start a run while its previous run is still working.
+7. **A run stays bounded and says why it did not run.** A skill job has a wall-clock limit and a
+   plan cap set on its schedule, and a schedule does not start a run while its previous run is still
+   working. A schedule may declare preflight reads (a folder is readable and not empty, a service
+   answers, a host is reachable). If one fails, the run ends as "did not run" with the reason and
+   notifies. It never reports "nothing to do" from a source it could not read. A run ends with a
+   status, ok or problem, and its open items. Items land in Needs you keyed by their subject, and
+   only items that were not open after the previous run notify.
 8. **First ports and actions, for the first skill.** A media-manager port (`ArrPort`) with Sonarr
-   and Radarr adapters and a fake: read the queue, resolve a release name to a series and episode
-   or a movie with a verdict, read episode files; plan actions `arr.rescan` and
-   `arr.queue.remove` (with blocklist). A library-import plan action, `library.import`, that
-   extracts a release into staging on the storage host, checks the size against the archive,
-   moves the video into an existing library folder and recycles the leftovers, through a fixed
+   and Radarr adapters and a fake. It reads the queue with each item's state, status messages,
+   languages and when it was added. It resolves a release name to a series and episode, or to a
+   movie, with a verdict and a score, and reads episode files and scene-numbering flags. It has one
+   plan action, `arr.rescan`, which is standing-approvable. A library-import plan action,
+   `library.import`, extracts a release into staging on the storage host and checks the size
+   against the archive. It then moves the video into an existing library folder through a fixed
    script on that host (ADR-0042 posture: declared script, its own account, no free shell). It never
-   creates a show or movie folder, never overwrites, and never deletes. Its evidence carries the
-   resolver verdict, whether the destination folder exists and the size check, so a standing
-   approval can admit only the case where number and title agree, the episode is missing, the
-   folder exists and the sizes match.
+   creates a show or movie folder, never overwrites, never deletes and never recycles. Its evidence
+   reproduces the operator's prototype rule as fields computed while planning:
+   - `idle`: the download automation's queue and the age filter both say it is done.
+   - `arrWarning`: any warning in the media manager's status messages, such as a scene-mapping or
+     executable-file message.
+   - `language`: languages, and a foreign-language tag found after the episode number or year.
+   - `videoBytes`: the size of the video, without samples.
+   - `verdict` and `score`: the resolver's result.
+   - `missing`: the media manager says it has no file.
+   - `folderExists`: the destination folder already exists.
+   - `sizeCheck`: the extracted size matches the archive.
+   - For a release whose name carries no title: `stuckSample`, `arrMatchedSame`,
+     `sceneNumbering` and `daysAfterAiring`.
+
+   The policy that admits a plan is written over these fields, and the prototype's rule is its first
+   example. Recycling leftovers, removing or blocklisting a queue item, and importing loose files at
+   a share root are not standing-approvable. They are listed in Needs you, as the prototype lists
+   them.
 
 ## Consequences
 

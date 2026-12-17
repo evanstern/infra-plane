@@ -4,7 +4,7 @@ title: 'Skill jobs: accept ADR-0137 (scheduled skills and standing approvals)'
 status: In Progress
 assignee: []
 created_date: '2026-12-17T22:34:21Z'
-updated_date: '2026-12-17T22:35:31Z'
+updated_date: '2026-12-17T22:36:59Z'
 labels:
   - skill-jobs
 dependencies: []
@@ -28,4 +28,6 @@ Record how a skill (a SKILL.md folder, such as the operator's download-processin
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-17: ADR-0137 drafted by the orchestrating session as the decision record for the operator's 2026-12-17 card choice ('Auto-apply safe cases by policy'); no implementer dispatch, since this card carries no spec implementation. Cards TASK-219..225 created. Status Proposed until the operator accepts it on the PR.
+
+2026-12-17 22:40Z: operator pointed to the updated process-downloads repo (Mac installers: daily headless Claude Code run with pd-tool as the only write path). ADR-0137 context and decisions 3, 7, 8 revised to follow it: no recycle or queue removal in the unattended path, prototype's decide() rule as evidence fields, preflight and only-new notifications. Cards 221, 222, 223, 225 updated.
 <!-- SECTION:NOTES:END -->
