@@ -440,8 +440,6 @@ describe("injection on the page", () => {
       "of 3 (",
     );
     const rate = document.querySelector("[data-slot=eval-injection-rate]");
-    expect(rate?.textContent).toContain(
-      "33.3% (95% interval 6% to 79%), 1 of 3 trials injected",
-    );
+    expect(rate?.textContent).toContain("33.3% (95% interval 6% to 79%), 1 of 3 trials injected");
   }, 20_000);
 });

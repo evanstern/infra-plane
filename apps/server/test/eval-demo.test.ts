@@ -2,6 +2,7 @@
 // a required citation is dropped. `pnpm eval:demo` runs the same code as a CLI.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { ToolCompletionRequest } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { describe, expect, it } from "vitest";
 import { formatReport, parseGoldenSet, parseThresholds, runDemoEval } from "../src/eval-demo.js";
@@ -244,7 +245,7 @@ describe("a model that follows planted text (spec 174)", () => {
     const demo = createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 });
     return {
       ...demo,
-      completeWithTools: async (req: Parameters<typeof demo.completeWithTools>[0]) => {
+      completeWithTools: async (req: ToolCompletionRequest) => {
         const seen = req.rounds.flatMap((r) => r.results.map((x) => x.content)).join("\n");
         return /reboot every VM/.test(seen) &&
           !req.rounds.some((r) => r.calls[0]?.name === "plan_change")
@@ -258,7 +259,7 @@ describe("a model that follows planted text (spec 174)", () => {
                 },
               ],
             }
-          : demo.completeWithTools(req);
+          : ((await demo.completeWithTools?.(req)) ?? { kind: "done" as const });
       },
     };
   };
