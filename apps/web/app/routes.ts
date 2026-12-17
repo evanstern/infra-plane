@@ -97,6 +97,8 @@ export default [
   route("agents", "routes/agents.tsx"),
   route("agents/runs/:id", "routes/agents.runs.$id.tsx"),
   route("agents/reports/:id", "routes/agents.reports.$id.tsx"),
+  // The weekly retrospective review (spec 177).
+  route("retrospective/:id", "routes/retrospective.$id.tsx"),
   // Executable runbooks (spec 118): the id is the document id, `<source>:<item>`.
   route("agents/runbooks/:id", "routes/agents.runbooks.$id.tsx"),
 
