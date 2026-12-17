@@ -13,7 +13,7 @@
     "typecheck": "turbo run typecheck build",
     "dev": "tsc -b && node apps/server/dist/dev.js",
     "test": "turbo run test",
-    "boundaries": "node scripts/check-boundaries.mjs",
+    "boundaries": "node scripts/check-boundaries.mjs && node --test scripts/check-boundaries.test.mjs",
     "tokens": "node scripts/check-tokens.mjs",
     "demo:fake": "node scripts/demo-fake.mjs",
     "demo:qa": "node scripts/demo-qa.mjs",

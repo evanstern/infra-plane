@@ -94,6 +94,13 @@
     "//#boundaries": {
       "inputs": [
         "scripts/check-boundaries.mjs",
+        "scripts/check-boundaries.test.mjs",
+        "packages/gateway/package.json",
+        "packages/gateway/src/**",
+        "packages/gateway/test/**",
+        "packages/tool-gateway-http/package.json",
+        "packages/tool-gateway-http/src/**",
+        "packages/tool-gateway-http/test/**",
         "packages/core/package.json",
         "packages/core/src/**",
         "packages/core/test/**",

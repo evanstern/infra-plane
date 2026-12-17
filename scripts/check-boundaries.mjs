@@ -210,6 +210,12 @@ PURE_ADAPTERS.push(
     extra: new Set(["@infra-plane/hypervisor-proxmox"]),
   },
   { dir: "packages/broker-github-app", testOnly: new Set(["vitest"]) },
+  // Spec 171 (ADR-0127): the HTTP adapter for the core's ToolGatewayPort reads the contracts' shapes.
+  {
+    dir: "packages/tool-gateway-http",
+    testOnly: new Set(["vitest"]),
+    extra: new Set(["@infra-plane/contracts"]),
+  },
 );
 const isAllowedForPureAdapter = (spec, extra) =>
   spec === "@infra-plane/core" || (extra?.has(spec) ?? false);
@@ -385,10 +391,65 @@ for (const APP of ["apps/api", "apps/mcp"]) {
   }
 }
 
+// Spec 171 D9, ADR-0127 decision 3: the gateway package never imports core code. It may declare and
+// import only the contract package, zod, node: built-ins and its own relative files (the shared
+// settings package and the test runner are exempt as for the core: dev-only). The MCP SDK is not
+// needed by the relay today; if it ever is, this rule names it explicitly. The directory can be
+// overridden so the self-test (scripts/check-boundaries.test.mjs) can aim the rule at a fixture.
+const GATEWAY = process.env.CHECK_BOUNDARIES_GATEWAY_DIR ?? "packages/gateway";
+const isAllowedForGateway = (spec) => spec === "@infra-plane/contracts" || spec === "zod";
+const gatewayHint = (spec) =>
+  spec.startsWith("@modelcontextprotocol/")
+    ? " (the MCP SDK is not allowed here until this rule names it, ADR-0127)"
+    : spec === "@infra-plane/core" || spec.startsWith("@infra-plane/")
+      ? " (the gateway never imports app code: share a shape through the contracts, ADR-0127)"
+      : "";
+const TEST_ONLY_GATEWAY = new Set(["vitest"]);
+const gatewayPkg = JSON.parse(readFileSync(join(GATEWAY, "package.json"), "utf8"));
+for (const field of [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+]) {
+  for (const name of Object.keys(gatewayPkg[field] ?? {})) {
+    if (isConfigDevDependency(field, name)) continue;
+    if (field === "devDependencies" && TEST_ONLY_GATEWAY.has(name)) continue;
+    if (!isAllowedForGateway(name))
+      failures.push(`${GATEWAY}/package.json ${field} declares ${name}${gatewayHint(name)}`);
+  }
+}
+for (const dir of ["src", "test"].map((d) => join(GATEWAY, d))) {
+  let files;
+  try {
+    files = [...walk(dir)];
+  } catch {
+    continue;
+  }
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(IMPORT)) {
+      const spec = m[1] ?? m[2] ?? m[3];
+      if (spec.startsWith(".")) {
+        if (!resolve(dirname(file), spec).startsWith(`${resolve(GATEWAY)}${sep}`))
+          failures.push(`${file} imports ${spec}, outside ${GATEWAY}`);
+        continue;
+      }
+      if (spec.startsWith("node:")) continue;
+      const bare = spec.startsWith("@")
+        ? spec.split("/").slice(0, 2).join("/")
+        : spec.split("/")[0];
+      const inTest = dir.endsWith("test");
+      if (!isAllowedForGateway(bare) && !(inTest && TEST_ONLY_GATEWAY.has(bare)))
+        failures.push(`${file} imports ${spec}${gatewayHint(bare)}`);
+    }
+  }
+}
+
 if (failures.length) {
   for (const f of failures) console.error(`boundary violation: ${f}`);
   console.error(
-    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021); the UI package may use only the contract package from the workspace (ADR-0020) and never the AI SDK (spec 029); apps/api and apps/mcp may use only the core and the contract package from the workspace, never an adapter, each other, the server, the web app or the UI package (spec 027).",
+    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021); the UI package may use only the contract package from the workspace (ADR-0020) and never the AI SDK (spec 029); apps/api and apps/mcp may use only the core and the contract package from the workspace, never an adapter, each other, the server, the web app or the UI package (spec 027); packages/gateway may use only the contract package, zod, node: built-ins and its own files, never the core (spec 171, ADR-0127).",
   );
   process.exit(1);
 }
