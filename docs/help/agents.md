@@ -49,6 +49,25 @@ Open one to see what the agent did. To start a run, open a VM, open its "Actions
 ([[vm-page]]), or choose "Investigate" on an Inbox item ([[investigate-an-inbox-item]]). If the
 page says no agent runtime is configured, use "Add one in Settings".
 
+### The run page
+
+The run page is a brief. The title is what was asked, with the run's state beside it, one sentence on where the run
+stands and three facts. While the run waits on a plan, the sentence says so and the facts are the agent, when it started
+and what it found. When the run has finished, the sentence is the agent's result, in its own words (the page says so), and
+the facts are the agent, how long it took and what it changed.
+
+When the run waits on a plan, the plan itself is shown under the brief, headed "It proposes this plan", with its buttons.
+A plan that is not destructive can be approved there: "Approve and run" approves it and runs it, "Approve only" approves it,
+"Reject" rejects it. A destructive plan has no approve button on the run page; it shows a link to its plan page, where you
+review and approve it ([[approve-a-plan]]). An agent can propose a plan and cannot approve it; only you do. Under the plan
+sit the run's own actions, "Cancel run".
+
+Three tabs hold the rest. "What it did" lists each tool call as one line, in words, with its number and time; choose a line
+to see the tool's name, what the agent asked with and the answer, as formatted JSON. "What it thinks" appears for an
+investigation and lists its hypotheses, with a mark for the leading one and for those ruled out. "About this run" holds the
+agent and its runtime, the kind of run, who asked and when, what it is about, the runbook it loaded, what its key allows,
+its plans, any pull requests it opened, and the run id.
+
 ## Run a runbook
 
 The "Runbooks" tab lists runbooks and says in words whether each can be run from here ("Can be run from here", "Read only,

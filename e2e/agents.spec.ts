@@ -40,11 +40,17 @@ test.describe("agent runs", () => {
     // It opens the run page; the agent reads, proposes a plan, and the run pauses on it.
     await page.waitForURL(/\/agents\/runs\/[^/]+$/);
     const runId = decodeURIComponent(page.url().split("/agents/runs/")[1] ?? "");
-    await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Check VM demo-web/, level: 1 })).toBeVisible();
     await expect(runPill(page)).toHaveText("input required", { timeout: 60_000 });
+    // The brief says it waits; the plan it proposes is shown in place, with its buttons.
+    await expect(page.locator("[data-slot=run-sentence]")).toContainText("waits for your approval");
     const waiting = page.locator("[data-slot=run-waiting]");
-    await expect(waiting).toContainText("waits on approval of the plan");
-    await expect(page.locator("[data-slot=tool-row]").first()).toContainText("get_vm");
+    await expect(waiting.getByRole("heading", { name: "It proposes this plan" })).toBeVisible();
+    await expect(waiting.getByRole("button", { name: /^Approve and run/ })).toBeVisible();
+    // A tool call is one line in words; it opens to its tool id.
+    const call = page.locator("[data-slot=run-call]").first();
+    await call.locator("summary").click();
+    await expect(call.locator("[data-slot=run-call-body]")).toContainText("get_vm");
     await expect(page.getByRole("button", { name: "Cancel run" })).toBeVisible();
 
     // The Automation page lists it, newest first, with its pill.
@@ -79,6 +85,10 @@ test.describe("agent runs", () => {
     await expect(runPill(page)).toHaveText("completed", { timeout: 60_000 });
     await expect(page.locator("[data-slot=run-waiting]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Cancel run" })).toHaveCount(0);
+    // The finished brief's sentence is the agent's own words.
+    await expect(page.locator("[data-slot=run-brief]")).toContainText(
+      "the sentence above is its own words",
+    );
   });
 
   test("Settings lists the demo runtime with its key prefix and no secret", async ({ page }) => {
