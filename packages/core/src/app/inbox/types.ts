@@ -11,6 +11,7 @@ import type {
   HealthReportView,
   HygieneReportView,
   ImageUpdateView,
+  SandboxView,
   SecretInventory,
   StorageSubject,
   VmProposalView,
@@ -85,6 +86,8 @@ export interface CollectContext {
   readonly engines?: readonly (EngineUnreachable & { readonly name: string })[];
   /** Discovered devices (spec 129); absent when discovery is not configured. */
   readonly devices?: readonly DeviceView[];
+  /** Sandboxes the adapter could not close (spec 181); absent when no sandbox is configured. */
+  readonly sandboxStuck?: readonly SandboxView[];
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

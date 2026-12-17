@@ -544,7 +544,13 @@ export const createSandboxService = (o: SandboxServiceOptions): SandboxService =
       const tracked = new Set(records.filter((r) => r.closedAt === null).map((r) => r.ref));
       for (const rec of records) {
         if (rec.closedAt !== null) continue;
-        if (now - Date.parse(rec.lastUsedAt) < rec.limits.idleSec * 1000) continue;
+        // A sandbox the adapter could not close is retried at every reap, idle or not.
+        if (
+          rec.closeError === null &&
+          now - Date.parse(rec.lastUsedAt) < rec.limits.idleSec * 1000
+        ) {
+          continue;
+        }
         try {
           await closeRecord(system, rec, "idle");
           idle += 1;

@@ -23,6 +23,7 @@ import { planPending } from "./kinds/plan-pending.js";
 import { researchOpen } from "./kinds/research-open.js";
 import { retrospectiveStopped, retrospectiveWeekly } from "./kinds/retrospective.js";
 import { runWaiting } from "./kinds/run-waiting.js";
+import { sandboxLeftover } from "./kinds/sandbox-leftover.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
 import { secretRotationOverdue } from "./kinds/secret-rotation-overdue.js";
 import { storageWillFill } from "./kinds/storage-will-fill.js";
@@ -57,6 +58,7 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   researchOpen,
   retrospectiveWeekly,
   retrospectiveStopped,
+  sandboxLeftover,
   secretRotationOverdue,
   expiryUpcoming,
   expiryExpiring,
