@@ -145,6 +145,7 @@ export const setup178 = async (o: Setup178Options = {}) => {
     return out;
   };
   return {
+    store,
     gateway,
     upstreams,
     bundles,

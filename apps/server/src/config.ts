@@ -68,6 +68,7 @@ import {
   isValidTimeZone,
   LOCAL_HTTP_HOSTS,
   parseRetroConfig,
+  parseTokenKey,
   RETRO_MINERS,
   type RetroConfig,
   type SubjectsConfig,
@@ -635,6 +636,10 @@ export interface Config {
     readonly operatorGroup: string | undefined;
     readonly operatorSubjects: readonly string[];
     readonly allowInsecureHttp: boolean;
+    /** Keep the operator's refresh token, sealed in the session record (spec 180 D7); off by default. */
+    readonly keepRefreshToken: boolean;
+    /** The variable (its NAME) holding the 32-byte key refresh tokens are sealed with. */
+    readonly tokenKeyEnv: string | null;
   };
   /** Who may do what (spec 113): the engine, deployment policies and bindings to seed. */
   readonly authz: {
@@ -1044,6 +1049,13 @@ const schema = z.object({
         .filter((s) => s !== ""),
     ),
   IP_OIDC_ALLOW_INSECURE_HTTP: bool,
+  // Keeping the operator's refresh token (spec 180 D7): nothing is stored unless asked.
+  IP_OIDC_KEEP_REFRESH_TOKEN: z
+    .enum(["on", "off"], {
+      error: `must be "on" or "off" (see ${delegationDoc("keycloak")}#operator-sign-in)`,
+    })
+    .default("off"),
+  IP_SESSION_TOKEN_KEY_ENV: optional,
   IP_PLAN_TTL_MINUTES: z.coerce
     .number({ error: "must be a whole number from 1 to 120" })
     .int({ error: "must be a whole number from 1 to 120" })
@@ -5057,6 +5069,36 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
   }
   // Keycloak (spec 180 D6): the realm, the exchange client and where its secret comes from.
+  // Operators' refresh tokens (spec 180 D7): sealed under a key by variable name, only when asked.
+  const keepDoc = `${delegationDoc("keycloak")}#operator-sign-in`;
+  const keepRefresh = e.IP_OIDC_KEEP_REFRESH_TOKEN === "on";
+  const tokenKeyEnv = e.IP_SESSION_TOKEN_KEY_ENV;
+  if (!keepRefresh) {
+    if (tokenKeyEnv !== undefined) {
+      problems.push(
+        `IP_SESSION_TOKEN_KEY_ENV: is set but IP_OIDC_KEEP_REFRESH_TOKEN is not "on" (see ${keepDoc})`,
+      );
+    }
+  } else if (tokenKeyEnv === undefined) {
+    problems.push(
+      `IP_SESSION_TOKEN_KEY_ENV: is required when IP_OIDC_KEEP_REFRESH_TOKEN=on; name the variable that holds the 32-byte key (see ${keepDoc})`,
+    );
+  } else if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenKeyEnv)) {
+    problems.push(
+      `IP_SESSION_TOKEN_KEY_ENV: must be the name of an environment variable (see ${keepDoc})`,
+    );
+  } else if ((values[tokenKeyEnv] ?? "") === "") {
+    problems.push(`IP_SESSION_TOKEN_KEY_ENV: ${tokenKeyEnv} is not set (see ${keepDoc})`);
+  } else if (parseTokenKey(values[tokenKeyEnv] ?? "") === null) {
+    problems.push(
+      `IP_SESSION_TOKEN_KEY_ENV: ${tokenKeyEnv} must hold 32 random bytes as 64 hex characters or base64 (see ${keepDoc})`,
+    );
+  }
+  if (delegationAdapters.includes("keycloak") && !keepRefresh) {
+    problems.push(
+      `IP_OIDC_KEEP_REFRESH_TOKEN: must be "on" when the keycloak delegation adapter is on, so the app can get the operator's token (see ${keepDoc})`,
+    );
+  }
   let keycloak: DelegationConfig["keycloak"] = null;
   const kcDoc = delegationDoc("keycloak");
   const kcKeys = [
@@ -5674,6 +5716,8 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       operatorGroup: e.IP_OIDC_OPERATOR_GROUP,
       operatorSubjects: e.IP_OIDC_OPERATOR_SUBJECTS,
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
+      keepRefreshToken: keepRefresh,
+      tokenKeyEnv: keepRefresh ? (tokenKeyEnv ?? null) : null,
     },
     authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
     guard,

@@ -63,6 +63,7 @@ import {
   type OperationServices,
   operationRegistry,
   type ProvisioningService,
+  parseTokenKey,
   type Qa,
   type RuntimeInventoryService,
   type StorageService,
@@ -120,6 +121,7 @@ import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
+import { createSessionSubjectTokens } from "./subject-tokens.js";
 import { mountWeb } from "./web.js";
 import { withWikis } from "./wikis-wiring.js";
 
@@ -737,9 +739,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const hostAccess = deps.hostAccess ?? domain.hostPorts?.hostAccess;
+  // Operators' refresh tokens (spec 180 D7): sealed under a key read by variable name; off unless
+  // IP_OIDC_KEEP_REFRESH_TOKEN=on. The Keycloak delegation adapter reads them through this port.
+  const tokenKeyEnv = deps.config.oidc.tokenKeyEnv;
+  const sessionTokenKey = tokenKeyEnv ? parseTokenKey(process.env[tokenKeyEnv] ?? "") : null;
+  const subjectTokens =
+    sessionTokenKey && deps.config.oidc.keepRefreshToken
+      ? createSessionSubjectTokens({
+          store: deps.store,
+          identity: deps.identity,
+          key: sessionTokenKey,
+          clock: deps.clock,
+        })
+      : undefined;
   const gateway =
     deps.gatewayService ??
     buildGateway(deps.config, {
+      ...(subjectTokens ? { subjectTokens } : {}),
       clock: deps.clock,
       store: deps.store,
       audit: deps.audit,
@@ -1001,6 +1017,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       store: deps.store,
       clock: deps.clock,
       publicUrl: deps.config.publicUrl,
+      ...(sessionTokenKey ? { tokenKey: sessionTokenKey } : {}),
     }),
     agentKeys,
     ...agent,

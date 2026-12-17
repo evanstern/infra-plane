@@ -49,6 +49,7 @@ export type RecordType =
   | "mcp-upstream"
   | "mcp-bundle"
   | "gateway-task"
+  | "delegation-signin"
   | "vm-proposal"
   | "iac-apply"
   | "engine-call"

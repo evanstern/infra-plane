@@ -7,6 +7,7 @@ import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
+import { delegationSignInNeeded } from "./kinds/delegation-sign-in-needed.js";
 import { deployFailed } from "./kinds/deploy-failed.js";
 import { deviceUnknown } from "./kinds/device-unknown.js";
 import { driftDetected } from "./kinds/drift-detected.js";
@@ -64,4 +65,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   tunnelDown,
   vmProposal,
   deviceUnknown,
+  delegationSignInNeeded,
 ];

@@ -14,6 +14,7 @@ import {
   createKnowledgeService,
   createQaReview,
   type HypervisorPort,
+  parseTokenKey,
   type Qa,
   type RecordRouting,
   recoverQa,
@@ -85,6 +86,7 @@ import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
+import { createSessionSubjectTokens } from "./subject-tokens.js";
 import { withWikis } from "./wikis-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
@@ -119,7 +121,35 @@ const mainGateway = async (config: Config): Promise<void> => {
     config.mcpUpstreams?.source === "fake" ? createFakeMcpUpstream() : undefined;
   // The gateway role has no model service, so the llm-judge adapter is left out (spec 173 D6).
   const guardChain = buildGuardChain(config.guard, { llm: () => null, withoutLlmJudge: true });
+  // The Keycloak delegation adapter reads the operator's token from the sessions the app role
+  // sealed (spec 180 D7): this role asks the provider to refresh it, so it needs the sign-in
+  // adapter (discovery only) and the sealing key. Without the adapter nothing of this is built.
+  const tokenKey = config.oidc.tokenKeyEnv
+    ? parseTokenKey(process.env[config.oidc.tokenKeyEnv] ?? "")
+    : null;
+  const subjectTokens =
+    config.delegation.adapters.includes("keycloak") && tokenKey
+      ? createSessionSubjectTokens({
+          store,
+          identity: await createOidcIdentity({
+            issuerUrl: config.oidc.issuer,
+            clientId: config.oidc.clientId,
+            clientSecret: config.oidc.clientSecret,
+            redirectUri: `${config.publicUrl}/auth/callback`,
+            groupsClaim: config.oidc.groupsClaim,
+            operatorSubjects: config.oidc.operatorSubjects,
+            allowInsecureHttp: config.oidc.allowInsecureHttp,
+            keepRefreshToken: true,
+            ...(config.oidc.operatorGroup !== undefined
+              ? { operatorGroup: config.oidc.operatorGroup }
+              : {}),
+          }),
+          key: tokenKey,
+          clock,
+        })
+      : undefined;
   const gateway = buildGateway(config, {
+    ...(subjectTokens ? { subjectTokens } : {}),
     clock,
     store,
     audit,
@@ -185,6 +215,7 @@ const main = async (): Promise<void> => {
     groupsClaim: config.oidc.groupsClaim,
     operatorSubjects: config.oidc.operatorSubjects,
     allowInsecureHttp: config.oidc.allowInsecureHttp,
+    keepRefreshToken: config.oidc.keepRefreshToken,
     ...(config.oidc.operatorGroup !== undefined
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),

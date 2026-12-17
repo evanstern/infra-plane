@@ -16,6 +16,10 @@ const base: Env = {
   IP_OIDC_OPERATOR_GROUP: "ops",
   IP_HYPERVISOR: "fake",
   IP_DELEGATION_ADAPTERS: "keycloak",
+  // the adapter needs the operator's refresh token kept (spec 180 D7)
+  IP_OIDC_KEEP_REFRESH_TOKEN: "on",
+  IP_SESSION_TOKEN_KEY_ENV: "TOKEN_KEY",
+  TOKEN_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 };
 const kcEnv: Env = {
   IP_DELEGATION_KEYCLOAK_URL: "https://auth.example.internal/realms/demo/",
