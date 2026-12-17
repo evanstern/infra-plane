@@ -3,7 +3,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { createDelegationBroker } from "@infra-plane/gateway";
 import { Hono } from "hono";
-import { createLocalJWKSet, jwtVerify } from "jose";
+import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
 import { describe, expect, it } from "vitest";
 import { ConfigError, type Env, loadConfig } from "../src/config.js";
 import { mountDelegationJwks } from "../src/gateway-oauth.js";
@@ -115,14 +115,15 @@ describe("self-issued through the gateway", () => {
     mountDelegationJwks(app, t.gateway);
     const res = await app.request("/.well-known/jwks.json");
     expect(res.status).toBe(200);
-    const jwks = createLocalJWKSet(await res.json());
+    const jwks = createLocalJWKSet((await res.json()) as JSONWebKeySet);
     const { payload } = await jwtVerify(sent.replace(/^Bearer /, ""), jwks, {
       issuer: "https://gateway.example.internal",
       audience: "https://tickets.example.internal",
     });
     expect(payload).toMatchObject({ sub: "op", act: { sub: t.keys.both.key.id }, scope: "read" });
     const e = (await t.entries()).filter((x) => x.tool === "gateway.tools/call").at(-1);
-    expect((e?.target as { delegation: { tokenId: string } }).delegation.tokenId).toBe(payload.jti);
+    const target = e?.target as { delegation: { tokenId: string } } | undefined;
+    expect(target?.delegation.tokenId).toBe(payload.jti);
   });
 
   it("serves no JWKS when no adapter signs its own tokens", async () => {

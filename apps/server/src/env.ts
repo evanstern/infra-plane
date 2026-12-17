@@ -322,6 +322,8 @@ export interface AppServices extends AppDeps {
   readonly agentPr?: AgentPrConfig;
   /** The effective configuration with each part's source (spec 125); no secret value. */
   readonly realm?: import("@infra-plane/contracts").RealmView;
+  /** Whether OAuth callers and delegation are on (spec 180); no secret. */
+  readonly callerAuth?: import("@infra-plane/contracts").GatewayCallerAuthStatus;
   /** The context engines (spec 082); absent when none is configured. */
   readonly engines?: ContextEngineService;
   /** Search and fetch over the knowledge sources (spec 120). */
