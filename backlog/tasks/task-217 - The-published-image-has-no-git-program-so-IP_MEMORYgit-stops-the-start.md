@@ -4,7 +4,7 @@ title: The published image has no git program, so IP_MEMORY=git stops the start
 status: In Progress
 assignee: []
 created_date: '2026-12-17T15:50:00Z'
-updated_date: '2026-12-17T16:36:51Z'
+updated_date: '2026-12-17T17:16:53Z'
 labels:
   - bug
   - memory
@@ -37,4 +37,7 @@ The git memory adapter (TASK-206, ADR-0134) runs the git program. The runtime st
 <!-- SECTION:NOTES:BEGIN -->
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 AC #1 and #2 are proven by CI's e2e job, which builds the image from the Dockerfile (deploy/compose.demo.yaml, now with IP_MEMORY=git on a node-owned named volume) and runs e2e/memory.spec.ts against it; docker can't run in this container. Ticked after CI e2e passes.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+CI e2e on the built image passed the memory walk; the Q&A walk then failed because memory search matched stopwords. Fixed: memory search drops stopwords/short terms; qa walk expects memory among searched sources.
 <!-- SECTION:NOTES:END -->
