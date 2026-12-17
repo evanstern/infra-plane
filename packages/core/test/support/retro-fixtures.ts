@@ -28,7 +28,7 @@ export const createRig = (start = new Date("2026-12-14T06:00:00.000Z")): Rig => 
     row: (over = {}) =>
       rig.audit.record({
         actor: operator,
-        surface: "chat",
+        surface: "ui",
         tool: "vm_status",
         target: { vmid: 900 },
         outcome: "succeeded",

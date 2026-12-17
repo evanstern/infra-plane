@@ -14,4 +14,4 @@
 
 ## Phase 3: Docs
 
-- [ ] T007 Help note, per-miner docs pages, layer pages (D10)
+- [x] T007 Help note, per-miner docs pages, layer pages (D10)

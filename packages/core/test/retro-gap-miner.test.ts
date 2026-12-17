@@ -9,6 +9,7 @@ import { createRetroRunner } from "../src/app/retrospective/runner.js";
 import { createRetroService } from "../src/app/retrospective/service.js";
 import type { MinerContext } from "../src/app/retrospective/types.js";
 import { readAuditWindow } from "../src/app/retrospective/window.js";
+import type { SentenceEntry } from "../src/domain/answer.js";
 import { ago, backupState, HOUR } from "./support/inbox-fixtures.js";
 import { makeAnswer, seedTurn } from "./support/retro-answers.js";
 import { createRig, operator } from "./support/retro-fixtures.js";
@@ -113,7 +114,7 @@ describe("knowledge-gap miner", () => {
 
   it("counts an answer with an unsupported citation, and splits by sources searched", async () => {
     const rig = createRig();
-    const unsupportedSentence = {
+    const unsupportedSentence: SentenceEntry = {
       index: 0,
       text: "See the runbook [S1].",
       uncited: false,
@@ -123,7 +124,7 @@ describe("knowledge-gap miner", () => {
       citations: [
         { handle: "S1", level1: "pass", level2: "n/a", level3: "unsupported", level3Reason: null },
       ],
-    } as const;
+    };
     await seedTurn(rig, makeAnswer({ question: RESTORE[0] as string }));
     await seedTurn(rig, makeAnswer({ question: RESTORE[1] as string }));
     await seedTurn(

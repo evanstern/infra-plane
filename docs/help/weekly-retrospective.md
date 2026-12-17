@@ -1,0 +1,56 @@
+---
+
+name: weekly-retrospective
+title: Weekly retrospective
+description: What the weekly retrospective reads, what it proposes in the Inbox, and why it never accepts anything on its own.
+kind: concept
+page: null
+related: [inbox, snooze-or-dismiss-an-inbox-item, export-audit-spans, citations-and-sources]
+---
+
+# Weekly retrospective
+
+Once a week, if your deployer turned it on, infra-plane looks back over the audit log and proposes
+things worth keeping. It files one Inbox item, "Weekly retrospective", that lists its proposals. If
+the deployer has not enabled a miner, nothing runs and there is no item.
+
+## What it reads
+
+Only the audit log, for the last seven days by default, and only rows it has not read before. Each
+row's hash is checked against the chain as it is read. If a row does not verify, the run stops, the
+Inbox shows "Weekly retrospective stopped" under "Cannot wait", and nothing is proposed from that
+log.
+
+## What it proposes
+
+Two kinds of proposal ship today.
+
+- **Add knowledge about a topic.** Several questions on one topic were not answered from the
+  sources. Accepting opens a research item in the Inbox that holds the questions and the sources
+  searched. You write the knowledge; the retrospective does not.
+- **Make an eval case.** An answer abstained although sources were found, or cited a source that did
+  not support it; or a plan you rejected, or a call that policy or the guard refused. Accepting
+  makes a draft eval case, the same as "Make eval case" on a conversation. You review and edit the
+  draft before it joins a set.
+
+Each proposal lists the audit rows it rests on by number and short hash. Choose a row to see it on
+the Audit page.
+
+## Why it never accepts on its own
+
+A proposal is only a proposal. Every one waits for you to choose "Accept" or "Dismiss", and accepting
+needs one confirmation. A model may word a proposal's title and body, but only from facts the code
+counted, such as the topic and how many questions; it never decides what is proposed and it never
+reads the text of the rows. If no model is set for drafts, a fixed wording is used.
+
+A proposal marked "Needs your review" has a source row from a conversation turn the guard marked as
+untrusted, or its wording was flagged. For these there is no one-click accept: open the full preview
+first, then accept.
+
+## Dismissing
+
+A proposal you accept or dismiss is not proposed again for 90 days, unless the log now holds at least
+twice the evidence it had then. Each run, accept and dismiss is itself an audit row, with the
+finding's key and the row numbers it cites.
+
+Where to turn it on: the deployer's guide is `docs/retrospective.md`.

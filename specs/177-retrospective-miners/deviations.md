@@ -1,0 +1,34 @@
+# Deviations from the spec (TASK-199)
+
+1. **Cron is limited.** `IP_RETRO_SCHEDULE` accepts `M H * * D` only (one minute, one hour, a
+   weekday 0-7 or `*`), because the scheduler's cadences are daily and weekly times of day. Other
+   cron lines are a start-up problem naming the variable and `docs/retrospective.md`.
+2. **Own tick as well as a job kind.** The scheduler creates schedules only for an operator or an
+   agent key, so a default weekly schedule cannot be seeded at start-up. A small tick
+   (`createRetroTick`) driven by the same 30 second ticker runs the slot; the job kind
+   `retrospective.weekly` is also registered so an operator can schedule it. A missed slot is not
+   caught up.
+3. **Two Inbox kinds.** A kind's group is fixed, so `retrospective.weekly` is "When you can" and a
+   chain-broken run files `retrospective.stopped` under "Cannot wait".
+4. **Answers are found through audit rows.** A turn enters the window through an audit row that
+   carries its `turnId` (written by the assistant's tool calls). An abstained turn that made no tool
+   call has no row to cite and is not mined. `MinerContext.records` offers only `get`.
+5. **Operator thumbs-down is not mined.** Nothing records it yet.
+6. **Taint comes from `ctx.turnTainted`, and `screenProposal` is not wired.** The guard port
+   (TASK-202, spec 173) is not on this branch, so `turnTainted` and `screenProposal` are optional
+   and the server passes neither. The runner and wording take them; wiring is a one-line change when
+   the guard merges. The guard stage `memory` is the wiring's choice: `screenProposal(text, origin)`
+   is called with origin `retrospective:<finding kind>`.
+7. **Research item shape.** `ResearchItemRecord` gains an optional `questions` list (and
+   `inbox.openResearch` an optional `questions` input); `question` is the first, so older readers
+   still work.
+8. **Audit rows.** The audit arguments name the finding as `findingKey` because the redactor
+   removes any argument called `key`. The API routes write the one row per call; the service writes
+   rows itself only for scheduled runs (and for everything when no route does).
+9. **Audit page link.** Evidence links are `/audit?seq=<n>`; the Audit page does not yet scroll to
+   that row.
+10. **Not built: the web pages.** There is no retrospective review page and no "Run now" button in
+    Settings yet. The API (`/api/retrospective`) exists and is tested, and the Inbox item's action
+    links to `/retrospective/<run id>`, which has no page. No e2e walk changed.
+11. **New record type and error codes.** `retro-run` (conditional write), and `retro.conflict`,
+    `retro.not_open`, `retro.needs_review`.

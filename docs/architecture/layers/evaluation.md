@@ -22,7 +22,9 @@ State: **Partial**.
 Answer evals, judge calibration and task evals exist (spec 170). A task case runs k trials in an
 isolated world of fakes, is graded on the world's end state and on minefields (audit actions that
 must never happen), and reports pass@1, pass^k and flips; each failed trial keeps a transcript. There
-are no injection evals yet.
+are no injection evals yet. A weekly retrospective (spec 177) mines the audit log for failed answers
+and turned-down tool calls and proposes eval cases; the operator accepts each, and the draft is
+reviewed before it joins a set ([the retrospective](../../retrospective.md)).
 
 Cards that change this layer:
 

@@ -1,6 +1,7 @@
 // Spec 177 T006: the eval-case miner. Failed answers and rejected tool turns become findings;
 // accepting one makes an eval-case-draft that validates (answer cases) through the same path as
 // "Make eval case". Synthetic data only (demo-web, vm 900).
+
 import { evalDraftIssues } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { createEvalDraftService } from "../src/app/evals/draft.js";
@@ -11,6 +12,7 @@ import { createRetroRunner } from "../src/app/retrospective/runner.js";
 import { createRetroService } from "../src/app/retrospective/service.js";
 import type { MinerContext } from "../src/app/retrospective/types.js";
 import { readAuditWindow } from "../src/app/retrospective/window.js";
+import type { SentenceEntry } from "../src/domain/answer.js";
 import type { PlanRecord } from "../src/domain/plan.js";
 import { ago, backupState, HOUR } from "./support/inbox-fixtures.js";
 import { makeAnswer, seedTurn } from "./support/retro-answers.js";
@@ -30,7 +32,7 @@ const handle = (h: string) => ({
   carried: false,
 });
 
-const unsupportedSentence = {
+const unsupportedSentence: SentenceEntry = {
   index: 0,
   text: "See the runbook [S1].",
   uncited: false,
@@ -40,7 +42,7 @@ const unsupportedSentence = {
   citations: [
     { handle: "S1", level1: "pass", level2: "n/a", level3: "unsupported", level3Reason: null },
   ],
-} as const;
+};
 
 const plan = (status: PlanRecord["status"]): PlanRecord =>
   ({
