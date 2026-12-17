@@ -15,8 +15,8 @@
 ## Phase 3: Roles
 
 - [x] T007 `IP_ROLE` in config with zod check and doc-page error (D6)
-- [ ] T008 Internal routes and service token (D7)
-- [ ] T009 `packages/tool-gateway-http` adapter with timeout and error mapping, unit tests with a fake fetch (D7, D8)
+- [x] T008 Internal routes and service token (D7)
+- [x] T009 `packages/tool-gateway-http` adapter with timeout and error mapping, unit tests with a fake fetch (D7, D8)
 - [ ] T010 Role-based mounting and wiring in `app.ts`, `index.ts`, `dev.ts`, readiness; role tests for all, app and gateway (SC2)
 
 ## Phase 4: Degraded mode, rule, docs

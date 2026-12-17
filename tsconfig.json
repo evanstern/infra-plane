@@ -17,6 +17,9 @@
       "path": "packages/gateway"
     },
     {
+      "path": "packages/tool-gateway-http"
+    },
+    {
       "path": "packages/hypervisor-proxmox"
     },
     {
