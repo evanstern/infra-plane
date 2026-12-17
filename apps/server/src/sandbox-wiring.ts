@@ -22,6 +22,7 @@ import {
 import { createPveClient } from "@infra-plane/hypervisor-proxmox";
 import { createContainerSandbox } from "@infra-plane/sandbox-container";
 import { createFakeSandbox } from "@infra-plane/sandbox-fake";
+import { createFirecrackerSandbox } from "@infra-plane/sandbox-firecracker";
 import { createProxmoxLxcSandbox } from "@infra-plane/sandbox-proxmox-lxc";
 import type { Config } from "./config.js";
 import { createSandboxHostRunner } from "./sandbox-host-runner.js";
@@ -109,6 +110,34 @@ export const buildSandbox = (config: Config, o: SandboxWiringOptions): BuiltSand
           : createLocalSandboxRunner(),
       clock: o.clock,
     });
+  } else if (sc?.adapter === "firecracker" && sc.firecracker) {
+    const fc = sc.firecracker;
+    if (fc.host !== null && !o.hostAccess) {
+      throw new Error(
+        "IP_SANDBOX_FC_HOST needs host access (IP_HYGIENE) with a drill account on that host; see docs/sandbox/firecracker.md",
+      );
+    }
+    port = createFirecrackerSandbox({
+      bin: fc.bin,
+      jailerBin: fc.jailerBin,
+      useJailer: fc.useJailer,
+      ...(fc.uid !== null ? { uid: fc.uid } : {}),
+      ...(fc.gid !== null ? { gid: fc.gid } : {}),
+      kernel: fc.kernel,
+      rootfs: fc.rootfs,
+      workdir: fc.workdir,
+      imageName: fc.imageName,
+      host:
+        fc.host !== null && o.hostAccess
+          ? createSandboxHostRunner({
+              host: fc.host,
+              hostAccess: o.hostAccess,
+              clock: o.clock,
+              doc: "docs/sandbox/firecracker.md",
+            })
+          : createLocalSandboxRunner(),
+      clock: o.clock,
+    });
   } else {
     throw new PortError("Invalid", "the sandbox adapter is not configured");
   }
@@ -160,7 +189,13 @@ export const assertSandboxHost = async (
             host: sc.container.host,
             doc: "docs/sandbox/container.md",
           }
-        : null;
+        : sc?.firecracker?.host != null
+          ? {
+              key: "IP_SANDBOX_FC_HOST",
+              host: sc.firecracker.host,
+              doc: "docs/sandbox/firecracker.md",
+            }
+          : null;
   if (!named) return;
   const docs = `see ${named.doc}`;
   if (!hostAccess) {

@@ -32,6 +32,7 @@
     "@infra-plane/drill-fake": "workspace:*",
     "@infra-plane/sandbox-container": "workspace:*",
     "@infra-plane/sandbox-fake": "workspace:*",
+    "@infra-plane/sandbox-firecracker": "workspace:*",
     "@infra-plane/sandbox-proxmox-lxc": "workspace:*",
     "@infra-plane/broker-github-app": "workspace:*",
     "@infra-plane/broker-proxmox": "workspace:*",

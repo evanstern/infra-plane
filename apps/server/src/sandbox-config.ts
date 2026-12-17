@@ -147,7 +147,10 @@ const fcId = z
   .refine((n) => n <= 4_294_967_294, "must be at most 4294967294");
 const fcSchema = z
   .object({
-    IP_SANDBOX_FC_HOST: z.string().regex(NAME, "must be a plain name (letters, digits, . _ -)").optional(),
+    IP_SANDBOX_FC_HOST: z
+      .string()
+      .regex(NAME, "must be a plain name (letters, digits, . _ -)")
+      .optional(),
     IP_SANDBOX_FC_BIN: fcBinary.default("firecracker"),
     IP_SANDBOX_FC_JAILER_BIN: fcBinary.default("jailer"),
     IP_SANDBOX_FC_USE_JAILER: fcOnOff.default("on"),
