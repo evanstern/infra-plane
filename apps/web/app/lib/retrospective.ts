@@ -5,6 +5,7 @@ const MINER_TEXT: Record<string, string> = {
   "knowledge-gap": "Knowledge gap",
   "eval-case": "Eval case",
   lesson: "Lesson",
+  "runbook-draft": "Runbook draft",
 };
 
 /** A miner or finding kind as words: known kinds named, others with dashes made spaces. */
@@ -21,14 +22,19 @@ export function acceptText(p: Pick<RetroProposalView, "action">): string {
   if (p.action.kind === "lesson-draft") {
     return "Accepting opens the lesson review, prefilled. Nothing is written until you confirm it there.";
   }
+  if (p.action.kind === "runbook-draft") {
+    return "Accepting opens the Runbook change review, prefilled. No pull request opens until you confirm it there.";
+  }
   return "Accepting creates an eval case draft.";
 }
 
-/** Where an accepted lesson proposal's review waits: the conversation holding its confirmation. */
-export const lessonReviewPath = (
+/** Where an accepted lesson or runbook proposal's review waits: the conversation holding its confirmation. */
+export const captureReviewPath = (
   p: Pick<RetroProposalView, "action" | "state" | "resultId">,
 ): string | null =>
-  p.action.kind === "lesson-draft" && p.state === "accepted" && p.resultId !== null
+  (p.action.kind === "lesson-draft" || p.action.kind === "runbook-draft") &&
+  p.state === "accepted" &&
+  p.resultId !== null
     ? `/ask/${encodeURIComponent(p.resultId)}`
     : null;
 
@@ -47,3 +53,7 @@ export function runSummary(run: RetroRunView): string {
 export function decisionText(p: Pick<RetroProposalView, "state">): string {
   return p.state === "accepted" ? "Accepted" : p.state === "dismissed" ? "Dismissed" : "Open";
 }
+
+/** The label of the link to an accepted proposal's review. */
+export const captureReviewLabel = (p: Pick<RetroProposalView, "action">): string =>
+  p.action.kind === "runbook-draft" ? "Review the runbook change" : "Review the lesson";

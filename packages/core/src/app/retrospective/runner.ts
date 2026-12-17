@@ -38,6 +38,14 @@ export interface RetroRunnerDeps {
    * finding could not be accepted, so it is not filed and the run counts it as skipped.
    */
   readonly lessonCaptureOn?: () => boolean;
+  /**
+   * Whether runbook capture is configured (spec 183 D5). Absent counts as off: a `runbook-draft`
+   * finding could not be accepted, so it is not filed and the run counts it as skipped.
+   */
+  readonly runbookCaptureOn?: () => boolean;
+  /** Whether an operation id may be a runbook cell, and the cell tools of existing runbooks. */
+  readonly cellTool?: MinerContext["cellTool"];
+  readonly runbookCellTools?: MinerContext["runbookCellTools"];
   /** Called after each run is stored; the service uses it to write the run's audit row. */
   readonly onRun?: (run: RetroRunRecord, actor: Actor) => Promise<void>;
 }
@@ -165,6 +173,8 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
             runbookGapMin: config.runbookGapMin,
             runbookMinLen: config.runbookMinLen,
             runbookMinCount: config.runbookMinCount,
+            ...(deps.cellTool ? { cellTool: deps.cellTool } : {}),
+            ...(deps.runbookCellTools ? { runbookCellTools: deps.runbookCellTools } : {}),
             ...(deps.turnTainted ? { turnTainted: deps.turnTainted } : {}),
           };
           for (const miner of enabled) {
@@ -177,10 +187,15 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
 
         const skipped: Record<string, number> = {};
         const fileable = found.filter((f) => {
-          if (f.proposal.action.kind !== "lesson-draft" || deps.lessonCaptureOn?.() === true) {
-            return true;
-          }
-          skipped["lessons: capture-off"] = (skipped["lessons: capture-off"] ?? 0) + 1;
+          const kind = f.proposal.action.kind;
+          const reason =
+            kind === "lesson-draft" && deps.lessonCaptureOn?.() !== true
+              ? "lessons: capture-off"
+              : kind === "runbook-draft" && deps.runbookCaptureOn?.() !== true
+                ? "runbook-drafts: capture-off"
+                : null;
+          if (reason === null) return true;
+          skipped[reason] = (skipped[reason] ?? 0) + 1;
           return false;
         });
 

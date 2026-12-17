@@ -19,10 +19,11 @@ import {
 } from "~/lib/api";
 import {
   acceptText,
+  captureReviewLabel,
+  captureReviewPath,
   decisionText,
   evidencePath,
   kindText,
-  lessonReviewPath,
   runSummary,
 } from "~/lib/retrospective";
 import type { Route } from "./+types/retrospective.$id";
@@ -164,13 +165,13 @@ function ProposalCard({
           ))}
         </ul>
       </details>
-      {lessonReviewPath(p) !== null ? (
+      {captureReviewPath(p) !== null ? (
         <p className="text-sm">
           <Link
-            to={lessonReviewPath(p) as string}
+            to={captureReviewPath(p) as string}
             className="text-fg-accent underline-offset-2 hover:underline"
           >
-            Review the lesson
+            {captureReviewLabel(p)}
           </Link>
         </p>
       ) : null}
