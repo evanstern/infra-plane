@@ -36,13 +36,29 @@ export interface SandboxContainerConfig {
   readonly host: string | null;
 }
 
+export interface SandboxFirecrackerConfig {
+  readonly bin: string;
+  readonly jailerBin: string;
+  readonly useJailer: boolean;
+  /** The jailer's unprivileged ids; null with the jailer off. */
+  readonly uid: number | null;
+  readonly gid: number | null;
+  readonly kernel: string;
+  readonly rootfs: string;
+  readonly workdir: string;
+  readonly imageName: string;
+  /** The host-access entity the VMM runs on; null: the app's own host. */
+  readonly host: string | null;
+}
+
 export interface SandboxConfig {
-  readonly adapter: "fake" | "proxmox-lxc" | "container";
+  readonly adapter: "fake" | "proxmox-lxc" | "container" | "firecracker";
   readonly maxOpen: number;
   readonly defaults: SandboxLimits;
   readonly execTimeoutSec: number;
   readonly proxmox: SandboxProxmoxConfig | null;
   readonly container: SandboxContainerConfig | null;
+  readonly firecracker: SandboxFirecrackerConfig | null;
   readonly checksFile: string | null;
   readonly recipes: readonly SandboxRecipe[];
 }
@@ -65,8 +81,8 @@ const int = (name: string, min: number, max: number, dflt: number) =>
     .describe(name);
 
 const schema = z.object({
-  IP_SANDBOX: z.enum(["fake", "proxmox-lxc", "container"], {
-    error: 'must be "fake", "proxmox-lxc" or "container"',
+  IP_SANDBOX: z.enum(["fake", "proxmox-lxc", "container", "firecracker"], {
+    error: 'must be "fake", "proxmox-lxc", "container" or "firecracker"',
   }),
   IP_SANDBOX_MAX_OPEN: int("max open", 1, 50, 2),
   IP_SANDBOX_CPU: int("cpu", 1, 64, 1),
@@ -94,9 +110,72 @@ const CONTAINER_KEYS = [
   "IP_SANDBOX_CONTAINER_VERIFY",
   "IP_SANDBOX_CONTAINER_HOST",
 ] as const;
+const FIRECRACKER_KEYS = [
+  "IP_SANDBOX_FC_HOST",
+  "IP_SANDBOX_FC_BIN",
+  "IP_SANDBOX_FC_JAILER_BIN",
+  "IP_SANDBOX_FC_USE_JAILER",
+  "IP_SANDBOX_FC_UID",
+  "IP_SANDBOX_FC_GID",
+  "IP_SANDBOX_FC_KERNEL",
+  "IP_SANDBOX_FC_ROOTFS",
+  "IP_SANDBOX_FC_WORKDIR",
+  "IP_SANDBOX_FC_IMAGE_NAME",
+] as const;
 const IMAGE_REF = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$/;
 const RUNTIME_NAME = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+// Spec 187 D1. A binary is a name or a path; a path is absolute and plain (no `..`, no spaces, no
+// characters a socat address or a shell could read as syntax).
+const FC_BINARY = /^[A-Za-z0-9._-]+$|^\/[A-Za-z0-9._/+-]{1,200}$/;
+const FC_PATH = /^\/[A-Za-z0-9._/+-]{1,200}$/;
+const fcPath = (what: string) =>
+  z
+    .string({ error: `is required: ${what}` })
+    .regex(FC_PATH, "must be an absolute path made of letters, digits and . _ / + -")
+    .refine((p) => !p.split("/").includes(".."), "may not hold `..`");
+const fcBinary = z
+  .string()
+  .regex(FC_BINARY, "must be a program name or an absolute path without spaces")
+  .refine((p) => !p.split("/").includes(".."), "may not hold `..`");
+const fcOnOff = z.enum(["on", "off"], { error: 'must be "on" or "off"' });
+const fcId = z
+  .string()
+  .regex(/^[1-9]\d{0,9}$/, "must be a whole number above 0")
+  .transform(Number)
+  .refine((n) => n <= 4_294_967_294, "must be at most 4294967294");
+const fcSchema = z
+  .object({
+    IP_SANDBOX_FC_HOST: z.string().regex(NAME, "must be a plain name (letters, digits, . _ -)").optional(),
+    IP_SANDBOX_FC_BIN: fcBinary.default("firecracker"),
+    IP_SANDBOX_FC_JAILER_BIN: fcBinary.default("jailer"),
+    IP_SANDBOX_FC_USE_JAILER: fcOnOff.default("on"),
+    IP_SANDBOX_FC_UID: fcId.optional(),
+    IP_SANDBOX_FC_GID: fcId.optional(),
+    IP_SANDBOX_FC_KERNEL: fcPath("the path of the guest kernel"),
+    IP_SANDBOX_FC_ROOTFS: fcPath("the path of the read-only base ext4 image"),
+    IP_SANDBOX_FC_WORKDIR: fcPath("the host directory for per-sandbox state"),
+    IP_SANDBOX_FC_IMAGE_NAME: z
+      .string()
+      .regex(IMAGE_REF, "must be an image name")
+      .default("firecracker-base"),
+  })
+  .superRefine((v, ctx) => {
+    const jailer = v.IP_SANDBOX_FC_USE_JAILER === "on";
+    for (const k of ["IP_SANDBOX_FC_UID", "IP_SANDBOX_FC_GID"] as const) {
+      if (jailer && v[k] === undefined) {
+        ctx.addIssue({ code: "custom", path: [k], message: "is required while the jailer is on" });
+      }
+      if (!jailer && v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: "is only used while IP_SANDBOX_FC_USE_JAILER is on",
+        });
+      }
+    }
+  });
 
 export type ReadFile = (path: string) => string;
 
@@ -119,7 +198,10 @@ export const parseSandboxConfig = (
   if (!parsed.success) {
     const adapter = set("IP_SANDBOX");
     const doc =
-      adapter === "fake" || adapter === "proxmox-lxc" || adapter === "container"
+      adapter === "fake" ||
+      adapter === "proxmox-lxc" ||
+      adapter === "container" ||
+      adapter === "firecracker"
         ? docOf(adapter)
         : README;
     for (const i of parsed.error.issues) {
@@ -263,6 +345,37 @@ export const parseSandboxConfig = (
         problems.push(`${k}: is only used with IP_SANDBOX=container; see ${doc}`);
     }
   }
+  let firecracker: SandboxFirecrackerConfig | null = null;
+  if (e.IP_SANDBOX === "firecracker") {
+    const given = Object.fromEntries(
+      FIRECRACKER_KEYS.flatMap((k) => (set(k) === undefined ? [] : [[k, set(k)]])),
+    );
+    const r = fcSchema.safeParse(given);
+    if (!r.success) {
+      for (const i of r.error.issues) {
+        problems.push(`${String(i.path[0] ?? "IP_SANDBOX")}: ${i.message}; see ${doc}`);
+      }
+    } else if (problems.length === start) {
+      const v = r.data;
+      firecracker = {
+        bin: v.IP_SANDBOX_FC_BIN,
+        jailerBin: v.IP_SANDBOX_FC_JAILER_BIN,
+        useJailer: v.IP_SANDBOX_FC_USE_JAILER === "on",
+        uid: v.IP_SANDBOX_FC_UID ?? null,
+        gid: v.IP_SANDBOX_FC_GID ?? null,
+        kernel: v.IP_SANDBOX_FC_KERNEL,
+        rootfs: v.IP_SANDBOX_FC_ROOTFS,
+        workdir: v.IP_SANDBOX_FC_WORKDIR,
+        imageName: v.IP_SANDBOX_FC_IMAGE_NAME,
+        host: v.IP_SANDBOX_FC_HOST ?? null,
+      };
+    }
+  } else {
+    for (const k of FIRECRACKER_KEYS) {
+      if (set(k) !== undefined)
+        problems.push(`${k}: is only used with IP_SANDBOX=firecracker; see ${doc}`);
+    }
+  }
   let recipes: SandboxRecipe[] = [];
   const checksFile = set("IP_SANDBOX_CHECKS_FILE") ?? null;
   if (checksFile !== null) {
@@ -308,6 +421,7 @@ export const parseSandboxConfig = (
     execTimeoutSec: e.IP_SANDBOX_EXEC_TIMEOUT_SEC,
     proxmox,
     container,
+    firecracker,
     checksFile,
     recipes,
   };
