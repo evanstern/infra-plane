@@ -31,6 +31,8 @@ export const createSandboxHostRunner = (o: {
   readonly exec?: SshExec;
   readonly readFile?: (path: string) => string;
   readonly clock?: () => Date;
+  /** The doc page error messages point to; default the Proxmox LXC page. */
+  readonly doc?: string;
 }): SandboxHostRunner => {
   const exec = o.exec ?? ssh2Exec;
   const readFile = o.readFile ?? ((p: string) => readFileSync(p, "utf8"));
@@ -41,7 +43,7 @@ export const createSandboxHostRunner = (o: {
       if (!t?.drill) {
         throw new PortError(
           "Forbidden",
-          `host ${o.host} has no drill account in host access; see docs/sandbox/proxmox-lxc.md`,
+          `host ${o.host} has no drill account in host access; see ${o.doc ?? "docs/sandbox/proxmox-lxc.md"}`,
         );
       }
       let known: ReturnType<typeof loadKnownHosts>;

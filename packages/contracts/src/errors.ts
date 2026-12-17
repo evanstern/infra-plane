@@ -507,6 +507,11 @@ export const ERROR_CODES = {
     retryable: true,
     message: "Too many sandboxes are open; try again shortly.",
   },
+  "sandbox.image_not_allowed": {
+    status: 422,
+    retryable: false,
+    message: "That sandbox image is not on the allowed list.",
+  },
   "sandbox.invalid": {
     status: 422,
     retryable: false,

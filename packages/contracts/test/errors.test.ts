@@ -122,6 +122,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "sandbox.limit": [429, true],
   "sandbox.invalid": [422, false],
   "sandbox.unavailable": [502, true],
+  "sandbox.image_not_allowed": [422, false],
   "guard.blocked": [422, false],
   "backup_skip.conflict": [409, false],
   "backup_skip.not_found": [404, false],

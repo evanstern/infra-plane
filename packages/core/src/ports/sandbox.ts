@@ -99,6 +99,13 @@ export interface SandboxPort {
   close(sb: SandboxRef): Promise<void>;
   /** Everything this app opened that still exists, found by label or tag. */
   listLeftovers(): Promise<SandboxRef[]>;
+  /**
+   * Optional start-up check (spec 186 D6). Throws PortError with a message naming the adapter's
+   * doc page when the adapter cannot give the isolation it promises; the app then refuses to start.
+   */
+  startupCheck?(): Promise<void>;
+  /** Optional one-line status for Settings (for example the runtime and the last verify result). */
+  detail?(): string | null;
 }
 
 /** What one command on the sandbox host returned. A command that fails is a result, not an error. */

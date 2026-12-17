@@ -267,6 +267,7 @@ export type GateErrorCode = Extract<
   | "sandbox.not_configured"
   | "sandbox.not_found"
   | "sandbox.limit"
+  | "sandbox.image_not_allowed"
   | "sandbox.invalid"
   | "sandbox.unavailable"
   | "gateway.unknown_upstream"
