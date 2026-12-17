@@ -3,7 +3,7 @@
 number: 0133
 title: Cedar decides each tool call, with its arguments, taint and a log-only mode
 date: 2026-12-17
-status: Proposed
+status: Accepted
 tags: [security, policy, authorization, mcp, gateway]
 ---
 
