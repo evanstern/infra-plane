@@ -33,6 +33,13 @@ export interface FakeHost extends SandboxHostRunner {
   readonly calls: string[][];
   /** The stdin of every socat call (request included). */
   readonly requests: string[];
+  /**
+   * Bulk guest files, by guest path. A PUT above BULK_MIN bytes lands here, and a GET for a path
+   * held here is answered from it (cut at the agent's cap + 1, as `head -c` does), both without
+   * running the shell agent: round-tripping a MiB through sh + base64 is slow on small CI runners.
+   * Small files still go through the real agent, so the protocol stays exercised end to end.
+   */
+  readonly bulk: Map<string, Uint8Array>;
   kvm: boolean;
   socat: boolean;
   /** Program versions; a program missing here does not run. */
@@ -43,6 +50,10 @@ export interface FakeHost extends SandboxHostRunner {
   nextIgnoreTerm: boolean;
   cleanup(): void;
 }
+
+const BULK_MIN = 64 * 1024;
+const AGENT_FILE_CAP = 1048576;
+const unb64 = (v: string): Buffer => Buffer.from(v, "base64");
 
 const ok = (r: Partial<HostRunResult> = {}): HostRunResult => ({
   exitCode: 0,
@@ -66,6 +77,7 @@ export const createFakeHost = (o: { kernel: string; rootfs: string }): FakeHost 
     vms: new Map(),
     calls: [],
     requests: [],
+    bulk: new Map(),
     kvm: true,
     socat: true,
     versions: { firecracker: "Firecracker v1.7.0", jailer: "Jailer v1.7.0" },
@@ -226,8 +238,11 @@ export const createFakeHost = (o: { kernel: string; rootfs: string }): FakeHost 
       return fail("connection refused");
     }
     if (!stdin.startsWith("CONNECT 5000\n")) return ok({ stdout: "" });
+    const request = stdin.slice("CONNECT 5000\n".length);
+    const bulky = bulkReply(request);
+    if (bulky !== null) return ok({ stdout: `OK 1073741824\n${bulky}` });
     const r = spawnSync("sh", [AGENT, "handle"], {
-      input: stdin.slice("CONNECT 5000\n".length),
+      input: request,
       env: { ...process.env, IP_AGENT_ROOT: vm.agentRoot, IP_AGENT_TMP: vm.agentTmp },
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
@@ -237,6 +252,19 @@ export const createFakeHost = (o: { kernel: string; rootfs: string }): FakeHost 
     return text.length > opts.maxOutputBytes
       ? ok({ stdout: text.slice(0, opts.maxOutputBytes), truncated: true })
       : ok({ stdout: text });
+  };
+
+  /** The agent's reply for a bulk PUT/GET, or null when the real agent should answer. */
+  const bulkReply = (request: string): string | null => {
+    const [verb = "", pathB64 = "", mode = "", data = ""] = request.trimEnd().split(" ");
+    const path = unb64(pathB64).toString("utf8");
+    if (verb === "PUT" && mode !== "" && data.length > (BULK_MIN * 4) / 3) {
+      fake.bulk.set(path, unb64(data));
+      return "OK\n";
+    }
+    const held = verb === "GET" ? fake.bulk.get(path) : undefined;
+    if (held === undefined) return null;
+    return `FILE ${Buffer.from(held.subarray(0, AGENT_FILE_CAP + 1)).toString("base64")}\n`;
   };
 
   return fake;

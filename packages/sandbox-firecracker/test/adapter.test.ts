@@ -228,19 +228,24 @@ describe("exec and files", () => {
   });
 
   it("enforces the 1 MiB file caps", async () => {
-    const { port, sb } = await opened();
+    // The fake host answers MiB-sized transfers from memory (see FakeHost.bulk), not through the
+    // shell agent; the cap checks below are the adapter's and the protocol decoder's.
+    const { port, sb, host } = await opened();
     await port.putFile(sb, "/work/max", new Uint8Array(SANDBOX_FILE_MAX));
     expect((await port.getFile(sb, "/work/max")).length).toBe(SANDBOX_FILE_MAX);
+
+    // An over-cap put is refused before anything is encoded or sent.
+    const sent = host.requests.length;
     expect(
       isPortError(
         await rejected(port.putFile(sb, "/work/big", new Uint8Array(SANDBOX_FILE_MAX + 1))),
         "Invalid",
       ),
     ).toBe(true);
-    await port.exec(sb, ["sh", "-c", `head -c ${SANDBOX_FILE_MAX + 1} /dev/zero > over`], {
-      timeoutSec: 10,
-      cwd: "/work",
-    });
+    expect(host.requests.length).toBe(sent);
+
+    // An over-cap file in the guest is refused on read.
+    host.bulk.set("/work/over", new Uint8Array(SANDBOX_FILE_MAX + 1));
     expect(isPortError(await rejected(port.getFile(sb, "/work/over")), "Invalid")).toBe(true);
   });
 
