@@ -56,6 +56,7 @@ import {
 import type { GatewayAuditPort } from "./ports/audit.js";
 import { callerReaches, type GatewayCallerAuthPort } from "./ports/gateway-caller-auth.js";
 import type { GatewayGuardPort } from "./ports/guard.js";
+import { type GatewayHookPort, type HookResult, hookApplies } from "./ports/hook.js";
 import {
   isMcpUpstreamError,
   type JsonRpcMessage,
@@ -134,6 +135,8 @@ export interface GatewayOptions {
    * search is off, no endpoint lists the search tool, and the name is an ordinary unknown tool.
    */
   readonly toolSearch?: ToolSearchProvider;
+  /** Request and response hooks, run in this order (spec 178 D3); absent: none. */
+  readonly hooks?: readonly GatewayHookPort[];
   /** Binds task handles to the caller they were given to (D6); absent: tasks are not relayed. */
   readonly tasks?: TaskBindings;
   readonly clock: () => Date;
@@ -393,6 +396,8 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     readonly bodyInvalid?: boolean;
     readonly sessionId?: string;
     readonly protocolVersion?: string;
+    /** The bundle this call came through (an inner call of a bundle endpoint); scopes hooks. */
+    readonly viaBundle?: string;
     /** Fields added to the audit target: the surface and operation of a pass-through call (D4). */
     readonly auditExtra?: Readonly<Record<string, unknown>>;
     readonly planId?: string | null;
@@ -676,6 +681,34 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       );
     };
 
+    // Hooks (spec 178 D3): the request hooks run before policy and the upstream call; what they
+    // return is what policy then decides on. Only calls run through hooks.
+    const hooksActed: string[] = [];
+    let eff: JsonRpcMessage = rpc;
+    let effParams: Record<string, unknown> = params;
+    let extraHeaders: Readonly<Record<string, string>> = {};
+    const hooked = isTools && (opts.hooks?.length ?? 0) > 0;
+    const refuseHook = (message: string) => {
+      hop.hooks = hooksActed.join(",");
+      return refuseRpc(GATEWAY_RPC_CODES.denied, "gateway.hook_refused", message);
+    };
+    if (hooked) {
+      const out = await runHooks(
+        "request",
+        rpc,
+        { upstream: up.name, bundle: req.viaBundle },
+        hooksActed,
+      );
+      if (!out.ok) return refuseHook(out.message);
+      eff = out.message;
+      effParams = isObject(eff.params) ? eff.params : {};
+      extraHeaders = out.headers;
+      if (hooksActed.length > 0) hop.hooks = hooksActed.join(",");
+      if (effParams.name !== params.name && typeof effParams.name === "string") {
+        hop.toolAfterHooks = effParams.name;
+      }
+    }
+
     try {
       // 5b. A 2026-era request needs a 2026-era upstream (D9): one `server/discover`, cached per
       //     address. A 2025 upstream cannot serve it, so the caller is told which versions to use.
@@ -711,9 +744,9 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         }
       }
       if (isTools) {
-        const name = typeof params.name === "string" ? params.name : "";
+        const name = typeof effParams.name === "string" ? effParams.name : "";
         if (opts.toolSearch && name === SEARCH_TOOL_NAME) {
-          const args = parseSearchArgs(params.arguments);
+          const args = parseSearchArgs(effParams.arguments);
           if (!args) {
             return modern && !isNotification
               ? refuseModern(400, GATEWAY_RPC_CODES.invalidParams, "bad-input", SEARCH_BAD_ARGS)
@@ -787,23 +820,41 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       // The caller's trace context goes on to a 2026-07-28 upstream in `_meta` (D8).
       const forward: JsonRpcMessage =
         modern && trace
-          ? withMeta(rpc, {
+          ? withMeta(eff, {
               [MCP_META.traceparent]: trace.traceparent,
               ...(trace.tracestate ? { [MCP_META.tracestate]: trace.tracestate } : {}),
             })
-          : rpc;
-      const res = await port.send(built.target, forward, options);
+          : eff;
+      // Headers a hook adds go on this one call; their values are in no audit entry.
+      const target =
+        Object.keys(extraHeaders).length > 0
+          ? { ...built.target, headers: { ...built.target.headers, ...extraHeaders } }
+          : built.target;
+      const res = await port.send(target, forward, options);
       if (res.kind === "accepted") return finish("succeeded", null, ACCEPTED);
       const sessionHeader: Record<string, string> =
         res.sessionId && !modern ? { "mcp-session-id": res.sessionId } : {};
       let reply = res.message;
+      // Response hooks run on a tool's answer before the guard screens it, so the guard sees what
+      // the caller would get (spec 178 D3).
+      if (hooked && !reply.error) {
+        const out = await runHooks(
+          "response",
+          reply,
+          { upstream: up.name, bundle: req.viaBundle, request: eff },
+          hooksActed,
+        );
+        if (!out.ok) return refuseHook(out.message);
+        reply = out.message;
+        if (hooksActed.length > 0) hop.hooks = hooksActed.join(",");
+      }
       // The guard screens a relayed tool result before it leaves the gateway (spec 173 D6): a
       // block refuses it with `guard.blocked`; a flag lets it pass, marked in `_meta`. An
       // `input_required` result carries no tool output: its input requests are screened below (D5).
       const isInputRequired =
         modern && isObject(reply.result) && reply.result.resultType === "input_required";
       if (isTools && opts.guard && !reply.error && !isInputRequired) {
-        const toolName = typeof params.name === "string" ? params.name : "";
+        const toolName = typeof effParams.name === "string" ? effParams.name : "";
         const screened = await screenResult(opts.guard, up.name, toolName, reply.result);
         guardMark = screened.mark;
         if (screened.decision === "block") {
@@ -929,6 +980,73 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     } catch (err) {
       return failure(err);
     }
+  };
+
+  /** What a chain of hooks did to one message. */
+  type HookRun =
+    | {
+        readonly ok: true;
+        readonly message: JsonRpcMessage;
+        readonly headers: Readonly<Record<string, string>>;
+      }
+    | { readonly ok: false; readonly message: string };
+
+  /**
+   * Runs the hooks of one stage in order (spec 178 D3). The first refusal stops the chain; a hook
+   * that throws, or replaces a message with something that is not the same call, counts as one.
+   * Ids of hooks that acted (replaced, refused, added headers) are noted for the audit; message
+   * bodies and header values are not.
+   */
+  const runHooks = async (
+    stage: "request" | "response",
+    start: JsonRpcMessage,
+    scope: {
+      readonly upstream: string;
+      readonly bundle: string | undefined;
+      readonly request?: JsonRpcMessage;
+    },
+    acted: string[],
+  ): Promise<HookRun> => {
+    let message = start;
+    const headers: Record<string, string> = {};
+    for (const hook of opts.hooks ?? []) {
+      if (hook.stage !== stage || !hookApplies(hook, scope.upstream, scope.bundle)) continue;
+      let result: HookResult;
+      try {
+        result = await hook.run({
+          stage,
+          message,
+          upstream: scope.upstream,
+          ...(scope.bundle === undefined ? {} : { bundle: scope.bundle }),
+          ...(scope.request === undefined ? {} : { request: scope.request }),
+        });
+      } catch {
+        acted.push(hook.id);
+        return { ok: false, message: "A gateway hook could not decide." };
+      }
+      if (result.action === "refuse") {
+        acted.push(hook.id);
+        return { ok: false, message: result.message.slice(0, 200) };
+      }
+      if (result.action === "replace") {
+        const m = result.message;
+        acted.push(hook.id);
+        const same =
+          isObject(m) &&
+          m.jsonrpc === "2.0" &&
+          m.id === message.id &&
+          (stage === "response" || m.method === message.method);
+        const named =
+          stage === "response" ||
+          (isObject(m.params) && typeof (m.params as Record<string, unknown>).name === "string");
+        if (!same || !named) return { ok: false, message: "A gateway hook changed the call." };
+        message = m;
+      } else if (result.headers && Object.keys(result.headers).length > 0) {
+        acted.push(hook.id);
+        Object.assign(headers, result.headers);
+      }
+    }
+    return { ok: true, message, headers };
   };
 
   /** A legacy-era session with an upstream the gateway opens itself (a bundle has none of its own). */
@@ -1220,6 +1338,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           actor: req.actor,
           reaches: req.reaches,
           upstream: split.upstream,
+          viaBundle: bundle.name,
           body: { ...rpc, params: { ...params, name: split.tool } },
           ...(session.sessionId ? { sessionId: session.sessionId } : {}),
           ...(req.protocolVersion ? { protocolVersion: req.protocolVersion } : {}),

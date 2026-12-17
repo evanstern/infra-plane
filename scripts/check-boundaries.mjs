@@ -184,6 +184,12 @@ const PURE_ADAPTERS = [
     testOnly: new Set(["vitest"]),
     extra: new Set(["@infra-plane/gateway"]),
   },
+  // Spec 178 (ADR-0127): the http hook adapter imports the port from the gateway package.
+  {
+    dir: "packages/hook-http",
+    testOnly: new Set(["vitest"]),
+    extra: new Set(["@infra-plane/gateway"]),
+  },
   // Spec 073 (ADR-0061): the IaC-runner adapters import the core port and nothing else, except that
   // the terraform adapter reuses the spec 058 exec core (spec 073 D1), the one named extra below.
   { dir: "packages/iac-fake", testOnly: new Set(["vitest"]) },

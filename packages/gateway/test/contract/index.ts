@@ -10,5 +10,6 @@ export {
   type GatewayCallerAuthHarness,
   gatewayCallerAuthContract,
 } from "./gateway-caller-auth.contract.js";
+export { type HookCase, type HookHarness, hookContract } from "./hook.contract.js";
 export { type McpUpstreamHarness, mcpUpstreamContract } from "./mcp-upstream.contract.js";
 export { type ToolSearchHarness, toolSearchContract } from "./tool-search.contract.js";

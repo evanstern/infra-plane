@@ -9,6 +9,7 @@ import type { McpBundleFileEntry, McpUpstreamFileEntry } from "@infra-plane/cont
 import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
 import { createOpenAiEmbed } from "@infra-plane/embed-openai";
 import {
+  createBuiltInHooks,
   createEmbeddingsSearch,
   createFakeSearch,
   createGateway,
@@ -18,11 +19,13 @@ import {
   createTaskBindings,
   type GatewayAuditPort,
   type GatewayGuardPort,
+  type GatewayHookPort,
   type GatewayPolicyPort,
   type GatewayService,
   type McpUpstreamPort,
   type ToolSearchProvider,
 } from "@infra-plane/gateway";
+import { createHttpHook } from "@infra-plane/hook-http";
 import {
   createFakeMcpUpstream,
   DEMO_URL,
@@ -64,6 +67,20 @@ export const DEMO_UPSTREAM: McpUpstreamFileEntry = {
     { tool: "stats", effect: "read" },
     { tool: "restart_thing", effect: "change" },
   ],
+};
+
+/** The hooks of the baseline file, in file order (spec 178 D3); none without a file. */
+export const buildHooks = (
+  config: Config,
+  readEnv: (name: string) => string | undefined,
+): GatewayHookPort[] => {
+  const cfg = config.mcpUpstreams;
+  if (cfg?.source !== "file") return [];
+  return cfg.hooks.flatMap((entry) =>
+    entry.adapter === "http"
+      ? [createHttpHook(entry, { readEnv })]
+      : createBuiltInHooks([entry], readEnv),
+  );
 };
 
 /** The tool-search adapter the config asks for; undefined when search is off (spec 178 D2). */
@@ -123,6 +140,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     upstreamExists: async (name) => (await upstreams.resolve(name)) !== null,
   });
   const toolSearch = buildToolSearch(config, readEnv);
+  const hooks = buildHooks(config, readEnv);
   return createGateway({
     callerAuth: createAgentKeyCallerAuth(options.agentKeys),
     upstreams,
@@ -132,6 +150,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.guard ? { guard: options.guard } : {}),
     ...(toolSearch ? { toolSearch } : {}),
+    ...(hooks.length > 0 ? { hooks } : {}),
     tasks: createTaskBindings(options.store, options.clock),
     clock: options.clock,
     readEnv,

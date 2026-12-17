@@ -415,6 +415,9 @@ importers:
       '@infra-plane/health-gatus':
         specifier: workspace:*
         version: link:../../packages/health-gatus
+      '@infra-plane/hook-http':
+        specifier: workspace:*
+        version: link:../../packages/hook-http
       '@infra-plane/host-fake':
         specifier: workspace:*
         version: link:../../packages/host-fake
@@ -1179,6 +1182,16 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/hook-http:
+    dependencies:
+      '@infra-plane/gateway':
+        specifier: workspace:*
+        version: link:../gateway
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
