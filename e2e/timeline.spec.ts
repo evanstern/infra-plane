@@ -32,24 +32,36 @@ test.describe("unified timeline", () => {
     await signIn(page);
     const planId = await rebootDemoWeb(page);
 
-    // Step 2: three rows for the plan (proposed, approved, applied), newest first, each linking
-    // to the plan; the applied row carries its outcome.
+    // Step 2 (spec 145): the plan is one row saying where it ended; its three events (proposed,
+    // approved, applied) open in place, oldest first, with a link to the plan.
     await page.goto("/timeline");
     await expect(page.getByRole("heading", { name: "Timeline", level: 1 })).toBeVisible();
-    const planRows = rows(page).filter({
-      has: page.locator(`a[href="/plans/${planId}"]`),
-    });
-    await expect(planRows).toHaveCount(3);
-    const times = await planRows
+    const planRow = page.locator(
+      `[data-slot=timeline-row][data-plan-id="${decodeURIComponent(planId)}"]`,
+    );
+    await expect(planRow).toHaveCount(1);
+    await expect(planRow).toContainText("applied, succeeded");
+    await expect(planRow.locator("[data-slot=timeline-plan-event]")).toHaveCount(0);
+    await planRow.getByRole("button").first().click();
+    const planEvents = planRow.locator("[data-slot=timeline-plan-event]");
+    await expect(planEvents).toHaveCount(3);
+    expect(
+      await planEvents.evaluateAll((els) => els.map((e) => e.getAttribute("data-kind"))),
+    ).toEqual(["plan.proposed", "plan.approved", "change.applied"]);
+    const times = await planEvents
       .locator("time")
       .evaluateAll((els) => els.map((e) => e.getAttribute("datetime") ?? ""));
-    expect([...times].sort().reverse()).toEqual(times);
+    expect([...times].sort()).toEqual(times);
+    await expect(planRow.getByRole("link", { name: /Open the plan/ })).toHaveAttribute(
+      "href",
+      `/plans/${planId}`,
+    );
 
     // Step 4: filter to the VM and the last hour; the address carries the filters; Back returns
     // to the unfiltered list; Clear resets.
     await page.getByLabel("Entity").fill(VM_KEY);
     await page.getByLabel("Time window").selectOption("1h");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(page).toHaveURL(/entity=vm%3A9001|entity=vm:9001/);
     await expect(page).toHaveURL(/window=1h/);
     await expect(rows(page).first()).toBeVisible();
@@ -138,19 +150,24 @@ test.describe("unified timeline", () => {
     await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 
-    // The search rides the address and matches the parameter; only this snapshot's rows remain.
+    // The search rides the address and matches the parameter; only this snapshot's plan remains,
+    // as one row (spec 145).
     await page.goto("/timeline");
     await page.getByLabel("Search").fill(snap);
     await expect(page).toHaveURL(/q=e2e-find-/);
-    const mine = rows(page).filter({ has: page.locator(`a[href="/plans/${planId}"]`) });
-    await expect(mine).toHaveCount(3);
-    await expect(rows(page)).toHaveCount(3);
+    const mine = page.locator(
+      `[data-slot=timeline-row][data-plan-id="${decodeURIComponent(planId)}"]`,
+    );
+    await expect(mine).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
 
-    // Each row names the action and the snapshot, not "a change"; the operator shows by name.
-    await expect(mine.filter({ hasText: `Proposed snapshot "${snap}" of` })).toHaveCount(1);
-    await expect(mine.filter({ hasText: `Approved snapshot "${snap}" of` })).toHaveCount(1);
-    await expect(mine.filter({ hasText: `Applied snapshot "${snap}" on` })).toHaveCount(1);
-    await expect(mine.first().locator("[data-slot=actor-tag]")).not.toContainText("@");
+    // Its events name the action and the snapshot, not "a change"; the operator shows by name.
+    await mine.getByRole("button").first().click();
+    const events = mine.locator("[data-slot=timeline-plan-event]");
+    await expect(events.filter({ hasText: `Proposed snapshot "${snap}" of` })).toHaveCount(1);
+    await expect(events.filter({ hasText: `Approved snapshot "${snap}" of` })).toHaveCount(1);
+    await expect(events.filter({ hasText: `Applied snapshot "${snap}" on` })).toHaveCount(1);
+    await expect(mine.locator("[data-slot=actor-tag]").first()).not.toContainText("@");
 
     // A name that matches nothing says so.
     await page.getByLabel("Search").fill("no-such-change-anywhere");

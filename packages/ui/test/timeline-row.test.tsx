@@ -1,5 +1,6 @@
 import type { TimelineEventView } from "@infra-plane/contracts";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import {
@@ -148,5 +149,69 @@ describe("incident groups (spec 066 D8)", () => {
     );
     expect(screen.getByText("1 event")).toBeTruthy();
     expect(li?.querySelector("[data-slot=timeline-row]")?.getAttribute("data-event-id")).toBe("b");
+  });
+});
+
+describe("TimelineRow for a plan (spec 145)", () => {
+  const planRow: TimelineEventView = {
+    ...base,
+    id: "e3",
+    kind: "change.applied",
+    summary: "Restore drill of demo-web — applied, succeeded",
+    plan: {
+      id: "p1",
+      title: "Restore drill of demo-web",
+      events: [
+        { ...base, id: "e1", at: "2026-12-09T11:40:00Z", summary: "Proposed restore drill" },
+        {
+          ...base,
+          id: "e2",
+          at: "2026-12-09T11:45:00Z",
+          kind: "plan.approved",
+          summary: "Approved restore drill",
+        },
+        {
+          ...base,
+          id: "e3",
+          at: "2026-12-09T11:50:00Z",
+          kind: "change.applied",
+          summary: "Applied restore drill: ok",
+        },
+      ],
+    },
+  };
+
+  it("says where the plan ended and opens in place to its events, oldest first", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <ol>
+          <TimelineRow event={planRow} />
+        </ol>
+      </MemoryRouter>,
+    );
+    const toggle = screen.getByRole("button", {
+      name: /Restore drill of demo-web — applied, succeeded/,
+    });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Proposed restore drill")).toBeNull();
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const items = screen
+      .getAllByRole("listitem")
+      .filter((li) => li.getAttribute("data-slot") === "timeline-plan-event");
+    expect(items.map((li) => li.getAttribute("data-kind"))).toEqual([
+      "plan.proposed",
+      "plan.approved",
+      "change.applied",
+    ]);
+    expect(screen.getByRole("link", { name: /Open the plan/ }).getAttribute("href")).toBe(
+      "/plans/p1",
+    );
+  });
+
+  it("a row with no plan has nothing to open", () => {
+    row();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

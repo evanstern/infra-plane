@@ -6,6 +6,7 @@ import {
   BellRing,
   CalendarClock,
   CalendarCog,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
   CircleDashed,
@@ -26,6 +27,7 @@ import {
   Siren,
   Wrench,
 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { formatTimeFixed, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
@@ -118,6 +120,38 @@ export function TimelineRow({
   selected?: boolean;
   className?: string;
 }) {
+  if (event.plan) {
+    return (
+      <TimelinePlanRow
+        event={event}
+        plan={event.plan}
+        showEntity={showEntity}
+        selected={selected}
+        className={className}
+      />
+    );
+  }
+  return (
+    <TimelineEventRow
+      event={event}
+      showEntity={showEntity}
+      selected={selected}
+      className={className}
+    />
+  );
+}
+
+function TimelineEventRow({
+  event,
+  showEntity,
+  selected,
+  className,
+}: {
+  event: TimelineEventView;
+  showEntity: boolean;
+  selected: boolean;
+  className?: string | undefined;
+}) {
   const timeFormat = useTimeFormat();
   const { icon: Icon, label } = KIND_ICONS[event.kind];
   const pill = outcomePill(event.outcome);
@@ -168,6 +202,119 @@ export function TimelineRow({
         >
           Open
         </Link>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * A plan as one row (spec 145): where the plan ended, in words, placed at its newest event. It
+ * opens in place to the plan's events in order and links to the plan page. Only these rows open.
+ */
+function TimelinePlanRow({
+  event,
+  plan,
+  showEntity,
+  selected,
+  className,
+}: {
+  event: TimelineEventView;
+  plan: NonNullable<TimelineEventView["plan"]>;
+  showEntity: boolean;
+  selected: boolean;
+  className?: string | undefined;
+}) {
+  const timeFormat = useTimeFormat();
+  const [open, setOpen] = useState(false);
+  const { icon: Icon, label } = KIND_ICONS[event.kind];
+  const pill = outcomePill(event.outcome);
+  const entityHref = event.entity ? entityPath(event.entity) : null;
+  const listId = `plan-events-${plan.id}`;
+  return (
+    <li
+      data-slot="timeline-row"
+      data-event-id={event.id}
+      data-kind={event.kind}
+      data-plan-id={plan.id}
+      data-selected={selected ? "" : undefined}
+      className={cn(selected && "bg-bg-selected", "border-b border-border text-base", className)}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2 hover:bg-bg-hover">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={`${open ? "Hide" : "Show"} events: ${event.summary}`}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-w-0 flex-1 basis-[40ch] flex-wrap items-center gap-x-3 gap-y-1 text-left"
+        >
+          <time
+            dateTime={event.at}
+            title={event.at}
+            className="mono w-[16ch] shrink-0 text-sm tabular-nums text-fg-muted"
+          >
+            {formatTimeFixed(event.at, timeFormat)}
+          </time>
+          <span className="inline-flex items-center gap-1.5">
+            <ActorTag {...toActorTag(event.actor)} />
+            {event.via ? <span className="text-fg-muted">via assistant</span> : null}
+          </span>
+          <span className="inline-flex text-ic-neutral" title={label}>
+            <Icon aria-hidden="true" className="size-4" />
+            <span className="sr-only">{label}</span>
+          </span>
+          <span className="min-w-0 flex-1 basis-[24ch]">{event.summary}</span>
+          <ChevronRight
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-ic-neutral transition-transform",
+              open && "rotate-90",
+            )}
+          />
+        </button>
+        {showEntity && event.entity ? (
+          entityHref ? (
+            <Link to={entityHref} className="mono text-sm text-fg-accent underline">
+              {event.entity}
+            </Link>
+          ) : (
+            <span className="mono text-sm text-fg-muted">{event.entity}</span>
+          )
+        ) : null}
+        {pill ? <StatusBadge family={pill.family} state={pill.state} /> : null}
+      </div>
+      {open ? (
+        <div id={listId} className="pb-2 pl-6 pr-2">
+          <ol aria-label={`Events of ${plan.title}`} className="m-0 list-none p-0 text-sm">
+            {plan.events.map((e) => (
+              <li
+                key={e.id}
+                data-slot="timeline-plan-event"
+                data-event-id={e.id}
+                data-kind={e.kind}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1"
+              >
+                <time
+                  dateTime={e.at}
+                  title={e.at}
+                  className="mono w-[16ch] shrink-0 tabular-nums text-fg-muted"
+                >
+                  {formatTimeFixed(e.at, timeFormat)}
+                </time>
+                <span className="min-w-0 flex-1 basis-[24ch]">{e.summary}</span>
+                <ActorTag {...toActorTag(e.actor)} />
+                {e.via ? <span className="text-fg-muted">via assistant</span> : null}
+              </li>
+            ))}
+          </ol>
+          <Link
+            to={`/plans/${encodeURIComponent(plan.id)}`}
+            className="text-sm text-fg-accent underline"
+            aria-label={`Open the plan: ${plan.title}`}
+          >
+            Open the plan
+          </Link>
+        </div>
       ) : null}
     </li>
   );

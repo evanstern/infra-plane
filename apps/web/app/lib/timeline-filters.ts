@@ -64,6 +64,8 @@ export interface TimelineRequest {
   kind?: string[];
   actor?: string;
   q?: string;
+  /** `plan` on the Timeline page: a plan is one entry (spec 145). Not on an entity's Changes tab. */
+  group?: "plan";
   cursor?: string | null;
 }
 
@@ -83,5 +85,6 @@ export function requestFromFilters(
     ...(f.kinds.length > 0 ? { kind: f.kinds } : {}),
     ...(f.actor ? { actor: f.actor } : {}),
     ...(f.q.trim() ? { q: f.q.trim() } : {}),
+    ...(fixedEntity === undefined ? { group: "plan" as const } : {}),
   };
 }
