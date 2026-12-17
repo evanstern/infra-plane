@@ -30,7 +30,7 @@ export const mcpUpstreamRoutes = (): Hono<ApiEnv> => {
   const r = new Hono<ApiEnv>();
 
   const serviceOf = (c: { get(k: "services"): ApiEnv["Variables"]["services"] }) => {
-    const s = c.get("services").gateway?.upstreams;
+    const s = c.get("services").gatewayAdmin;
     if (!s) throw new GateError("mcp_upstream.read_only", "The MCP gateway is not configured.");
     return s;
   };

@@ -9,7 +9,7 @@ import {
   McpUpstreamError,
   type McpUpstreamPort,
   type McpUpstreamTarget,
-} from "@infra-plane/core";
+} from "@infra-plane/gateway";
 
 export const DEMO_HOST = "demo.example.internal";
 export const DEMO_URL = `http://${DEMO_HOST}/mcp`;

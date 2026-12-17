@@ -6,6 +6,7 @@
 // A header value is only ever NAMED: `buildTarget` (client.ts) reads it at the moment of a call.
 // No view, error or audit entry built here holds one.
 import {
+  type Actor,
   DEFAULT_TOOL_POLICY,
   DEFAULT_UPSTREAM_TIMEOUT_MS,
   DEFAULT_UPSTREAM_TRANSPORT,
@@ -18,15 +19,6 @@ import {
   type McpUpstreamView,
   mcpUpstreamFieldsSchema,
 } from "@infra-plane/contracts";
-import { type Actor, actorKeyOf } from "../../domain/audit.js";
-import { GateError } from "../../domain/plan.js";
-import { isPortError } from "../../ports/errors.js";
-import {
-  isMcpUpstreamError,
-  type JsonRpcMessage,
-  type McpUpstreamPort,
-} from "../../ports/mcp-upstream.js";
-import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import {
   adapterFor,
   buildTarget,
@@ -34,11 +26,19 @@ import {
   listAllTools,
   type UpstreamEnvReader,
 } from "./client.js";
+import { GatewayError } from "./errors.js";
 import { extStateOf } from "./ext.js";
 import { toolDecision } from "./policy.js";
+import {
+  isMcpUpstreamError,
+  type JsonRpcMessage,
+  type McpUpstreamPort,
+} from "./ports/mcp-upstream.js";
+import { type GatewayStoredRecord, type GatewayStorePort, isStoreError } from "./ports/store.js";
+import { actorKeyOf } from "./util/actor-key.js";
 
 /** The stored form of an app override. `removed` marks a reset (the store cannot delete). */
-export interface McpUpstreamRecord extends StoredRecord {
+export interface McpUpstreamRecord extends GatewayStoredRecord {
   readonly name: string;
   readonly fields: McpUpstreamFields;
   readonly removed: boolean;
@@ -190,7 +190,7 @@ export const mergeUpstream = (
 };
 
 export interface GatewayUpstreamServiceOptions {
-  readonly store: RecordStorePort;
+  readonly store: GatewayStorePort;
   readonly clock: () => Date;
   /** `fake` marks the demo (shown in the list); default `http`. */
   readonly mode?: "http" | "fake";
@@ -207,8 +207,8 @@ export interface GatewayUpstreamServiceOptions {
 const idOf = (name: string): string => `mcp-upstream:${name}`;
 const PAGE = 100;
 
-const invalid = (paths: string[]): GateError =>
-  new GateError("mcp_upstream.invalid", `invalid MCP server settings: ${paths.join(", ")}`);
+const invalid = (paths: string[]): GatewayError =>
+  new GatewayError("mcp_upstream.invalid", `invalid MCP server settings: ${paths.join(", ")}`);
 
 const SAFE_DETAIL_MAX = 200;
 
@@ -248,21 +248,21 @@ export const createGatewayUpstreams = (
 
   const guard = (actor: Actor, name: string): void => {
     if (actor.kind !== "operator") {
-      throw new GateError("not-operator", "only an operator can change MCP servers");
+      throw new GatewayError("not-operator", "only an operator can change MCP servers");
     }
     if (!MCP_UPSTREAM_NAME_PATTERN.test(name)) {
-      throw new GateError("mcp_upstream.invalid", "invalid MCP server settings: name");
+      throw new GatewayError("mcp_upstream.invalid", "invalid MCP server settings: name");
     }
   };
 
-  const conflict = (): GateError =>
-    new GateError(
+  const conflict = (): GatewayError =>
+    new GatewayError(
       "mcp_upstream.conflict",
       "The MCP server settings changed; reload and try again.",
     );
 
-  const notFound = (): GateError =>
-    new GateError("mcp_upstream.not_found", "That MCP server is not set up.");
+  const notFound = (): GatewayError =>
+    new GatewayError("mcp_upstream.not_found", "That MCP server is not set up.");
 
   const write = async (
     actor: Actor,
@@ -290,7 +290,7 @@ export const createGatewayUpstreams = (
       if (existing) await opts.store.compareAndSet("mcp-upstream", next.id, existing.version, next);
       else await opts.store.put("mcp-upstream", next);
     } catch (err) {
-      if (isPortError(err, "Exists") || isPortError(err, "VersionConflict")) throw conflict();
+      if (isStoreError(err, "Exists") || isStoreError(err, "VersionConflict")) throw conflict();
       throw err;
     }
     opts.onChanged?.(name);

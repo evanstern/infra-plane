@@ -48,7 +48,6 @@ import {
   type DrillService,
   type ExpiryService,
   type Gate,
-  type GatewayService,
   type HealthService,
   type HousekeepingService,
   type HygieneService,
@@ -63,8 +62,11 @@ import {
   type Qa,
   type RuntimeInventoryService,
   type StorageService,
+  type ToolGatewayPort,
+  withGateErrors,
 } from "@infra-plane/core";
 import { createGatewayHandler, createMcpHandler, type McpServices } from "@infra-plane/mcp";
+import { createHttpToolGateway } from "@infra-plane/tool-gateway-http";
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
@@ -82,9 +84,10 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
-import type { AppDeps, AppEnv, AppServices } from "./env.js";
+import type { AppDeps, AppEnv, AppServices, GatewayHolder } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
+import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
 import { buildGateway } from "./gateway-wiring.js";
 import { type BuiltHostPorts, buildHostCommand, buildHostPorts } from "./host-wiring.js";
 import { type BuiltHousekeeping, buildHousekeeping } from "./housekeeping-wiring.js";
@@ -194,7 +197,7 @@ export const buildDomainServices = (
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
-    readonly gatewayHolder?: { current: GatewayService | undefined };
+    readonly gatewayHolder?: GatewayHolder;
   },
 ): {
   inventory: InventoryService;
@@ -500,9 +503,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const catalogHolder: { current: CatalogService | undefined } = deps.catalogHolder ?? {
     current: undefined,
   };
-  const gatewayHolder: { current: GatewayService | undefined } = deps.gatewayHolder ?? {
-    current: undefined,
-  };
+  const gatewayHolder: GatewayHolder = deps.gatewayHolder ?? { current: undefined };
   const domain: {
     backupSkip?: BackupSkipService;
     inventory: InventoryService;
@@ -719,7 +720,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const hostAccess = deps.hostAccess ?? domain.hostPorts?.hostAccess;
   const gateway =
-    deps.gateway ??
+    deps.gatewayService ??
     buildGateway(deps.config, {
       clock: deps.clock,
       store: deps.store,
@@ -727,7 +728,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       agentKeys,
       ...(deps.mcpUpstreamFake ? { fake: deps.mcpUpstreamFake } : {}),
     });
-  gatewayHolder.current = gateway;
+  // Role `app` reaches the gateway over HTTP; `all` uses it in process (spec 171 D6). The upstream
+  // registry is always in process over the shared store: it is a library, and the records are
+  // shared in stage 2.
+  const role = deps.config.role;
+  const httpGateway =
+    role === "app"
+      ? createHttpToolGateway({
+          baseUrl: deps.config.gateway.url ?? "",
+          token: deps.config.gateway.token ?? "",
+          timeoutMs: deps.config.gateway.timeoutMs,
+          ...(deps.gatewayFetch ? { fetch: deps.gatewayFetch } : {}),
+        })
+      : undefined;
+  const toolGateway: ToolGatewayPort = httpGateway ?? gateway;
+  const gatewayAdmin = withGateErrors(gateway.upstreams);
+  gatewayHolder.current = toolGateway;
+  gatewayHolder.admin = gatewayAdmin;
   // The engines are built after the Inbox; the Inbox reads them through this holder (spec 085).
   const enginesHolder: { current: ContextEngineService | undefined } = { current: undefined };
   const inbox =
@@ -948,7 +965,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(hostAccess ? { hostAccess } : {}),
     ...(qaPorts.models ? { models: qaPorts.models } : {}),
     backupSkip: deps.backupSkip ?? domain.backupSkip ?? buildBackupSkip(deps),
-    gateway,
+    gateway: toolGateway,
+    gatewayAdmin,
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
@@ -1112,7 +1130,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
 
   // Readiness: probes the model gateway and Akashic; 200 only when every configured one answers.
   // Outside the session and store guards, like /healthz. The body holds check words only.
-  const ready = readiness(qaPorts.probes, deps.clock);
+  const ready = readiness(
+    qaPorts.probes,
+    deps.clock,
+    httpGateway ? { toolGateway: () => httpGateway.probe() } : {},
+  );
   app.get("/readyz", async (c) => {
     const result = await ready();
     return c.json(result, result.ready ? 200 : 503);
@@ -1129,10 +1151,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
 
   app.all("/mcp", createMcpHandler(services, { sessionCookieName: SESSION_COOKIE }));
   // The MCP auth gateway (spec 077): a separate route, so proxied tools never mix with /mcp's own.
-  app.all(
-    "/mcp/gateway/:upstream",
-    createGatewayHandler(services, { sessionCookieName: SESSION_COOKIE }),
-  );
+  // Role `app` does not serve it: the gateway is another container (spec 171 D6).
+  if (role === "app") {
+    app.all("/mcp/gateway/:upstream", notFound);
+  } else {
+    app.all(
+      "/mcp/gateway/:upstream",
+      createGatewayHandler(gateway, { sessionCookieName: SESSION_COOKIE }),
+    );
+    // The internal routes exist in role `all` only when the service token is set (spec 171 D7).
+    if (deps.config.gateway.token) {
+      app.route(
+        GATEWAY_INTERNAL_PREFIX,
+        gatewayInternalRoutes({ gateway, token: deps.config.gateway.token }),
+      );
+    }
+  }
 
   // Everything else is the UI (assets, then React Router pages). Mounted last.
   if (deps.web !== false) mountWeb(app, { timeZone: deps.config.timeZone, ...(deps.web ?? {}) });

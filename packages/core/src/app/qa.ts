@@ -57,8 +57,9 @@ import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
 import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
 import {
-  buildExtOperations,
   CHAT_BASE_TOOL_SET,
+  EXT_UNAVAILABLE_NOTICE,
+  loadExtOperations,
   type OperationRegistry,
   type OperationServices,
   portFeatures,
@@ -656,6 +657,7 @@ export const createQa = (opts: QaOptions): Qa => {
       let toolPhaseStart: Date | null = null;
       let displayRequests: readonly DisplayRequest[] = [];
       let turnExt: readonly AnyOperation[] = [];
+      let extNotice: ToolStepView | null = null;
       let priorSources: DisplaySource[] = [];
       // The view's ids, read again now through the services (spec 042 decision 5). They become
       // live chunks after the tool results, so the tool phase's handle numbering holds.
@@ -681,8 +683,23 @@ export const createQa = (opts: QaOptions): Qa => {
         // A turn with a profile gets its own set; one without keeps the chat set (spec 042).
         // Pass-through tools (spec 078): the offered ones, read once now, so the set is fixed for
         // the turn. Nothing a tool returns can change it.
-        const ext = await buildExtOperations(services, { servers: "*" });
+        const loaded = await loadExtOperations(services, { servers: "*" });
+        const ext = loaded.operations;
         turnExt = ext;
+        // The gateway cannot be reached (spec 171 D8): the turn goes on without `ext.*` tools, from
+        // its knowledge sources and core tools, and one failed step says so.
+        if (loaded.unavailable) {
+          extNotice = {
+            callId: "ext-unavailable",
+            operation: "ext.unavailable",
+            arguments: {},
+            state: "failed",
+            durationMs: 0,
+            summary: EXT_UNAVAILABLE_NOTICE,
+            handle: null,
+          };
+          send({ type: "tool", data: extNotice });
+        }
         const operations = c.profile
           ? [
               ...resolveProfileToolSet(
@@ -769,6 +786,8 @@ export const createQa = (opts: QaOptions): Qa => {
           }
         }
       }
+
+      if (extNotice) toolSteps = [extNotice, ...toolSteps];
 
       // Plans this conversation created are read again now, so the model sees their current status.
       const toolHost = opts.tools;

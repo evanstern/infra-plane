@@ -8,6 +8,8 @@
 // renders only as a table or text. Nothing in a result can add, remove or call a tool.
 import {
   EXT_TABLE_MAX_ROWS,
+  type ExtRendered,
+  type ExtToolEntry,
   extMcpName,
   extOperationId,
   type Scalar,
@@ -15,12 +17,8 @@ import {
 } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError } from "../../domain/plan.js";
-import {
-  type ExtRendered,
-  type ExtToolEntry,
-  offeredOf,
-  validateAgainstSchema,
-} from "../gateway/ext.js";
+import { isToolGatewayUnavailable } from "../../ports/tool-gateway.js";
+import { offeredOf, validateAgainstSchema } from "../ext-arguments.js";
 import { planJson } from "../surface-views.js";
 import { flattenRow } from "./displays.js";
 import { defineOperation } from "./registry.js";
@@ -192,8 +190,21 @@ export interface ExtScope {
 export const buildExtOperations = async (
   services: Pick<OperationServices, "gateway">,
   scope: ExtScope,
-): Promise<AnyOperation[]> => {
-  if (!services.gateway) return [];
+): Promise<AnyOperation[]> => (await loadExtOperations(services, scope)).operations;
+
+/** The one sentence a chat turn carries when the pass-through tools cannot be offered (spec 171 D8). */
+export const EXT_UNAVAILABLE_NOTICE = "Tools from MCP servers are unavailable right now.";
+
+/**
+ * `buildExtOperations`, and whether the gateway could not be reached (`gateway.unavailable`, spec
+ * 171 D8). Unreachable is told apart from "nothing is offered" so a chat turn can say so; either way
+ * the operations are empty and nothing throws.
+ */
+export const loadExtOperations = async (
+  services: Pick<OperationServices, "gateway">,
+  scope: ExtScope,
+): Promise<{ readonly operations: AnyOperation[]; readonly unavailable: boolean }> => {
+  if (!services.gateway) return { operations: [], unavailable: false };
   const named = (s: string) => scope.servers === "*" || scope.servers.includes(s);
   const reach = (s: string) =>
     scope.callerUpstreams === undefined ||
@@ -202,12 +213,15 @@ export const buildExtOperations = async (
   let catalog: Awaited<ReturnType<typeof services.gateway.extCatalog>>;
   try {
     catalog = await services.gateway.extCatalog();
-  } catch {
-    return [];
+  } catch (err) {
+    return { operations: [], unavailable: isToolGatewayUnavailable(err) };
   }
-  return offeredOf(catalog)
-    .filter((e) => named(e.server) && reach(e.server))
-    .map(opOf);
+  return {
+    operations: offeredOf(catalog)
+      .filter((e) => named(e.server) && reach(e.server))
+      .map(opOf),
+    unavailable: false,
+  };
 };
 
 /** The MCP tool name of a pass-through operation. */

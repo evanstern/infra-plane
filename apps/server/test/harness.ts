@@ -33,7 +33,6 @@ import {
   type ExpirySourcePort,
   type Gate,
   GateError,
-  type GatewayService,
   type HealthService,
   type HostFactsPort,
   type HousekeepingService,
@@ -68,7 +67,7 @@ import { type BuiltCredentials, buildCredentials } from "../src/credentials-wiri
 import { buildDependencies } from "../src/dependencies-wiring.js";
 import { buildDesiredPorts } from "../src/drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
-import type { AppEnv } from "../src/env.js";
+import type { AppEnv, GatewayHolder } from "../src/env.js";
 import { buildHostCommand } from "../src/host-wiring.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import { buildDriftChecks } from "../src/iac-wiring.js";
@@ -88,6 +87,8 @@ const CLIENT_SECRET = "test-client-secret";
 export interface Harness {
   readonly app: Hono<AppEnv>;
   readonly store: RecordStorePort;
+  /** The tool gateway and registry the app reaches, set by `createApp` (spec 171). */
+  readonly gatewayHolder: GatewayHolder;
   readonly identity: IdentityPort;
   readonly issuer: FakeIssuer;
   readonly hypervisor: FakeHypervisor;
@@ -224,6 +225,8 @@ export const startHarness = async (
     configEnv?: Record<string, string>;
     /** The demo MCP upstream (spec 077) the gateway talks to under IP_MCP_UPSTREAMS=fake. */
     mcpUpstreamFake?: import("@infra-plane/mcp-upstream-fake").FakeMcpUpstream;
+    /** `fetch` the HTTP tool gateway of role `app` uses (spec 171); tests route it to a test gateway. */
+    gatewayFetch?: typeof fetch;
     /** Cap on stored task-log lines per step (spec 051 reaches the truncated frame with it). */
     taskLogMaxLines?: number;
   } = {},
@@ -352,7 +355,7 @@ export const startHarness = async (
   const provisioning = buildProvisioningWiring(config, { store, clock, hypervisor });
   const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
   // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
-  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
+  const gatewayHolder: GatewayHolder = { current: undefined };
   // Authorization (spec 113): built over the harness store; the Cedar engine only when asked for.
   const authzBuilt = buildAuthorization(config, { store, audit, clock });
   authzBuilt.bind({ inventory, runtime: opts.runtime ?? null, catalog: () => opts.catalog });
@@ -496,6 +499,7 @@ export const startHarness = async (
     consoleSessions,
     ...(opts.media ? { transcodes: createVmTranscodes({ placements: opts.media, clock }) } : {}),
     ...(opts.mcpUpstreamFake ? { mcpUpstreamFake: opts.mcpUpstreamFake } : {}),
+    ...(opts.gatewayFetch ? { gatewayFetch: opts.gatewayFetch } : {}),
     config,
     store,
     identity,
@@ -575,6 +579,7 @@ export const startHarness = async (
   return {
     app,
     auditExport,
+    gatewayHolder,
     store,
     identity,
     issuer,

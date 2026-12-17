@@ -1,9 +1,10 @@
-// The first gateway caller-auth adapter (ADR-0070, spec 077 D1): the caller is an agent key
-// (ADR-0013). It lives in the core because it only wraps the agent-key service. The raw key is
-// read from `Authorization: Bearer <key>`, verified, and never kept: the result carries the key's
-// id, name and upstream list, no secret.
-import type { GatewayAuthResult, GatewayCallerAuthPort } from "../../ports/gateway-caller-auth.js";
-import type { AgentKeyService } from "../agent-keys.js";
+// The first gateway caller-auth adapter (ADR-0070, spec 077 D1; spec 171 D5): the caller is an agent
+// key (ADR-0013). It lives in the app layer because it joins two things the gateway package never
+// sees together: the app's agent-key service and the gateway's caller-auth port. The raw key is read
+// from `Authorization: Bearer <key>`, verified, and never kept: the result carries the key's id,
+// name and upstream list, no secret.
+import type { AgentKeyService } from "@infra-plane/core";
+import type { GatewayAuthResult, GatewayCallerAuthPort } from "@infra-plane/gateway";
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
 

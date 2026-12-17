@@ -12,7 +12,6 @@ import { describe, expect, it } from "vitest";
 import { createDeployRunners } from "../src/app/deploy-runners.js";
 import { createDiscoveryService } from "../src/app/discovery/service.js";
 import { createExpiryService } from "../src/app/expiry/service.js";
-import type { GatewayService } from "../src/app/gateway/relay.js";
 import { createNetworkService } from "../src/app/network/service.js";
 import { createProvisioningService } from "../src/app/provisioning/service.js";
 import { createStorageService } from "../src/app/storage/service.js";
@@ -24,6 +23,7 @@ import {
   type PendingUpdate,
 } from "../src/index.js";
 import type { HypervisorBackup } from "../src/ports/hypervisor.js";
+import type { ToolGatewayPort } from "../src/ports/tool-gateway.js";
 import { makeHarness, opCaller } from "./support/harness.js";
 import { createMiniStore } from "./support/mini-store.js";
 import { createStubCertRenewal } from "./support/stub-cert-renewal.js";
@@ -236,7 +236,7 @@ const rig = async (action?: string) => {
       entries: [{ server: "demo", tool: "restart_thing", state: "offered", effect: "change" }],
     }),
     callExt: async () => ({ ok: true }),
-  } as unknown as GatewayService;
+  } as unknown as ToolGatewayPort;
   // Drill
   const drill = createStubDrill();
   const holder: { h?: ReturnType<typeof makeHarness> } = {};

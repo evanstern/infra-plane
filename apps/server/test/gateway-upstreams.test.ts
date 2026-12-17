@@ -2,10 +2,10 @@
 // of each field, disable and reset, header status at use, Check, and that no header value appears.
 import { randomBytes } from "node:crypto";
 import type { McpUpstreamFileEntry } from "@infra-plane/contracts";
+import { createGatewayUpstreams, GatewayError } from "@infra-plane/gateway";
+import { createStubMcpUpstream } from "@infra-plane/gateway/test/contract";
+import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
-import { createGatewayUpstreams, GateError } from "../src/index.js";
-import { createMiniStore } from "./support/mini-store.js";
-import { createStubMcpUpstream } from "./support/stub-mcp-upstream.js";
 
 const NOW = new Date("2026-12-12T12:00:00.000Z");
 const operator = { kind: "operator", subject: "op-1", issuer: "https://idp.test" } as const;
@@ -21,7 +21,7 @@ const fileEntry: McpUpstreamFileEntry = {
 };
 
 const setup = (env: Record<string, string | undefined> = {}, files = [fileEntry]) => {
-  const store = createMiniStore();
+  const store = createMemoryStore();
   const stub = createStubMcpUpstream([
     { name: "search", readOnlyHint: true },
     { name: "delete_page", readOnlyHint: false },
@@ -43,7 +43,7 @@ const codeOf = async (p: Promise<unknown>): Promise<string> => {
   try {
     await p;
   } catch (e) {
-    return e instanceof GateError ? e.code : "other";
+    return e instanceof GatewayError ? e.code : "other";
   }
   return "none";
 };

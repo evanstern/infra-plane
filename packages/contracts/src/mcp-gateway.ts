@@ -3,6 +3,8 @@
 // value is only ever NAMED here (an environment variable), never held: nothing in this file has a
 // field that could carry one.
 import { z } from "zod";
+import { actorSchema } from "./actor.js";
+import { errorCodeSchema } from "./errors.js";
 import { hostKeyNameSchema, hostKeyRefKindSchema } from "./host-access.js";
 
 /** Lower case slug: the upstream's name, and the last segment of `/mcp/gateway/:upstream`. */
@@ -367,3 +369,62 @@ export const extFingerprintSchema = z.object({
   targetCounter: z.number(),
 });
 export type ExtFingerprint = z.infer<typeof extFingerprintSchema>;
+
+// ---- the pass-through catalog and call, shared by the app and the gateway (spec 171 D3) --------
+
+/** A scalar cell; the same union as `scalarSchema` (display.ts, which imports this file's family). */
+const cellSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+/** One configured offer with where it stands right now (spec 078 D2, D7). */
+export const extToolEntrySchema = z.object({
+  server: z.string(),
+  tool: z.string(),
+  effect: extEffectSchema,
+  state: extToolStateSchema,
+  detail: z.string().nullable(),
+  description: z.string(),
+  /** The usable input schema; null unless `state` is `offered`. */
+  inputSchema: z.record(z.string(), z.unknown()).nullable(),
+});
+export type ExtToolEntry = z.infer<typeof extToolEntrySchema>;
+
+export const extCatalogSchema = z.object({ entries: z.array(extToolEntrySchema) });
+export type ExtCatalog = z.infer<typeof extCatalogSchema>;
+
+/** A pass-through result as it is rendered and handed to the model (spec 078 D6): a table or text. */
+export const extRenderedSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("table"),
+    columns: z.array(z.string()),
+    rows: z.array(z.record(z.string(), cellSchema)),
+    notice: z.string().nullable(),
+    isError: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("text"),
+    text: z.string(),
+    truncated: z.boolean(),
+    notice: z.string().nullable(),
+    isError: z.boolean(),
+  }),
+]);
+export type ExtRendered = z.infer<typeof extRenderedSchema>;
+
+/** One pass-through call (spec 078): who asks, through which surface, and what for. */
+export const extCallRequestSchema = z.object({
+  actor: actorSchema,
+  surface: extSurfaceSchema,
+  server: z.string().min(1),
+  tool: z.string().min(1),
+  arguments: z.record(z.string(), z.unknown()),
+  /** The key's reachable servers, for an agent on /mcp; absent for the operator's assistant. */
+  callerUpstreams: z.array(z.string()).optional(),
+  planId: z.string().nullable().optional(),
+});
+export type ExtCallRequest = z.infer<typeof extCallRequestSchema>;
+
+export const extCallOutcomeSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), rendered: extRenderedSchema }),
+  z.object({ ok: z.literal(false), code: errorCodeSchema, message: z.string() }),
+]);
+export type ExtCallOutcome = z.infer<typeof extCallOutcomeSchema>;

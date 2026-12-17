@@ -7,20 +7,12 @@ import {
   type AuditOutcome,
   type AuditSurface,
   type AuditVia,
+  type Actor as ContractActor,
 } from "@infra-plane/contracts";
 import type { StoredRecord } from "../ports/record-store.js";
 
-export type Actor =
-  | {
-      readonly kind: "operator";
-      readonly subject: string;
-      readonly issuer: string;
-      /** Display name from the identity claims; only on entries written after spec 099. */
-      readonly name?: string;
-    }
-  | { readonly kind: "agent"; readonly keyId: string }
-  | { readonly kind: "anonymous" }
-  | { readonly kind: "system" };
+/** The shared actor shape lives in the contracts (spec 171 D3); the core uses it as is. */
+export type Actor = ContractActor;
 
 export {
   AUDIT_KINDS,

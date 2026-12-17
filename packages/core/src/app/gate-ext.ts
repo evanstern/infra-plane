@@ -6,7 +6,12 @@
 // makes the plan invalid. Apply calls the tool once through the gateway relay; infra-plane declares
 // no inverse and takes no snapshot ("cannot be undone by infra-plane").
 import { createHash } from "node:crypto";
-import { type DeployPreview, extOperationId } from "@infra-plane/contracts";
+import {
+  type DeployPreview,
+  type ExtCallOutcome,
+  type ExtCallRequest,
+  extOperationId,
+} from "@infra-plane/contracts";
 import { canonicalJson } from "../domain/audit.js";
 import {
   type ExtFingerprint,
@@ -22,6 +27,8 @@ import {
   type PlanStep,
 } from "../domain/plan.js";
 import { redact, redactSecrets } from "../domain/redact.js";
+import { isToolGatewayUnavailable, type ToolGatewayPort } from "../ports/tool-gateway.js";
+import { validateAgainstSchema } from "./ext-arguments.js";
 import type {
   ActionFamily,
   GateKit,
@@ -30,12 +37,10 @@ import type {
   TargetCounterRef,
 } from "./gate-family.js";
 import { storeResultLine } from "./gate-family.js";
-import { validateAgainstSchema } from "./gateway/ext.js";
-import type { ExtCallOutcome, ExtCallRequest, GatewayService } from "./gateway/relay.js";
 
 /** What the family needs of the gateway; late-bound because the gateway is built after the gate. */
 export interface ExtGateOptions {
-  readonly gateway: () => Pick<GatewayService, "extCatalog" | "callExt"> | undefined;
+  readonly gateway: () => ToolGatewayPort | undefined;
 }
 
 const counterRef = (server: string, tool: string): TargetCounterRef => ({
@@ -187,6 +192,9 @@ export const createExtFamily = (kit: GateKit, opts: ExtGateOptions): ActionFamil
       try {
         out = await need().callExt(request);
       } catch (e) {
+        // The gateway could not be reached (spec 171 D8): the run fails with the code, and the
+        // write is not retried.
+        if (isToolGatewayUnavailable(e)) return finish("failed", `${e.code}: ${e.message}`);
         return finish("unknown", `the call did not finish: ${kit.errText(e)}`);
       }
       if (!out.ok) return finish("failed", `${out.code}: ${out.message}`);

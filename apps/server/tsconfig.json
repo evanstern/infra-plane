@@ -16,6 +16,12 @@
       "path": "../../packages/contracts"
     },
     {
+      "path": "../../packages/gateway"
+    },
+    {
+      "path": "../../packages/tool-gateway-http"
+    },
+    {
       "path": "../../packages/adapter-plugin-mcp"
     },
     {

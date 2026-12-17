@@ -28,7 +28,7 @@ import type {
   EvalService,
   ExpiryService,
   Gate,
-  GatewayService,
+  GatewayAdminPort,
   HealthService,
   HostAccessService,
   HouseholdStatusService,
@@ -61,6 +61,7 @@ import type {
   StatusNoteService,
   StorageService,
   TimelineService,
+  ToolGatewayPort,
   VmProposer,
   VmResourcesService,
   VmTranscodesService,
@@ -135,8 +136,10 @@ export interface ApiServices {
   readonly wikiConfig?: WikiConfigService;
   /** The backup skip list (spec 081); the server always builds it. */
   readonly backupSkip?: BackupSkipService;
-  /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
-  readonly gateway?: GatewayService;
+  /** Pass-through tools (spec 078): the tool gateway, in process or over HTTP (spec 171). */
+  readonly gateway?: ToolGatewayPort;
+  /** The MCP upstream registry (spec 077); its settings are served at /api/mcp-upstreams. */
+  readonly gatewayAdmin?: GatewayAdminPort;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
