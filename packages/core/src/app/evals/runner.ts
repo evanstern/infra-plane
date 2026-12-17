@@ -10,7 +10,7 @@ import type {
   ErrorCode,
   EvalCaseScore,
   EvalTotals,
-  GoldenCase,
+  GoldenAnswerCase,
   GoldenSet,
 } from "@infra-plane/contracts";
 import type { Actor } from "../../domain/audit.js";
@@ -80,7 +80,7 @@ const codeOf = (err: unknown): ErrorCode => (isQaError(err) ? err.code : "intern
 
 const runCase = async (
   deps: EvalRunnerDeps,
-  c: GoldenCase,
+  c: GoldenAnswerCase,
   deadlineMs: number,
   signal: AbortSignal | undefined,
 ): Promise<EvalCaseScore> => {

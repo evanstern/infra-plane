@@ -110,7 +110,9 @@ const evaluationOf = async (
   let lastRunAt: string | null = null;
   for (const set of evals.sets) {
     const ids = new Set(
-      set.cases.filter((c) => c.mustCite.some((m) => m.startsWith(prefix))).map((c) => c.id),
+      set.cases
+        .filter((c) => c.kind === "answer" && c.mustCite.some((m) => m.startsWith(prefix)))
+        .map((c) => c.id),
     );
     if (ids.size === 0) continue;
     expected += ids.size;
