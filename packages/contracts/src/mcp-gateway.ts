@@ -74,6 +74,10 @@ export const GATEWAY_RPC_CODES = {
   methodNotFound: -32601,
   denied: -32001,
   upstream: -32002,
+  /** A call over its rate limit (spec 178 D4); the HTTP status is 429. */
+  rateLimited: -32003,
+  /** The standard "invalid params": a bundle call outside the bundle (spec 178 D1). */
+  invalidParams: -32602,
 } as const;
 
 const urlSchema = z
@@ -162,6 +166,36 @@ export const isExtEntry = (entry: string): boolean => EXT_ENTRY_PATTERN.test(ent
 const timeoutSchema = z.number().int().min(MIN_UPSTREAM_TIMEOUT_MS).max(MAX_UPSTREAM_TIMEOUT_MS);
 
 /**
+ * A token bucket (spec 178 D4): `rate` calls per minute refill it, `burst` is its size. Counted
+ * per gateway process, in memory.
+ */
+export const GATEWAY_RATE_MAX = 100_000;
+export const rateLimitSchema = z
+  .object({
+    rate: z.number().int().min(1).max(GATEWAY_RATE_MAX),
+    burst: z.number().int().min(1).max(GATEWAY_RATE_MAX),
+  })
+  .strict();
+export type RateLimit = z.infer<typeof rateLimitSchema>;
+
+/** Limits of one upstream or bundle: per caller, and across every caller. */
+export const gatewayLimitsSchema = z
+  .object({ perCaller: rateLimitSchema.optional(), perUpstream: rateLimitSchema.optional() })
+  .strict();
+export type GatewayLimits = z.infer<typeof gatewayLimitsSchema>;
+
+/** The limits an upstream or bundle works under now, with where each came from and the fill. */
+export const limitStatusSchema = z
+  .object({
+    perCaller: rateLimitSchema.extend({ source: z.enum(["own", "default"]) }).nullable(),
+    perUpstream: rateLimitSchema
+      .extend({ source: z.enum(["own", "default"]), available: z.number().min(0) })
+      .nullable(),
+  })
+  .strict();
+export type LimitStatus = z.infer<typeof limitStatusSchema>;
+
+/**
  * The fields an app record may set. Every one is optional: for a server the file defines the app
  * overrides only the fields it names; for a new server the effective result needs a URL.
  */
@@ -177,6 +211,8 @@ export const mcpUpstreamFieldsSchema = z
     allowTools: allowToolsSchema.optional(),
     /** Tools offered to the assistant and to agents as `ext.<server>.<tool>` (spec 078 D8). */
     offered: offeredSchema.optional(),
+    /** Rate limits (spec 178 D4). */
+    limits: gatewayLimitsSchema.optional(),
   })
   .strict();
 export type McpUpstreamFields = z.infer<typeof mcpUpstreamFieldsSchema>;
@@ -192,6 +228,7 @@ export const mcpUpstreamsFileSchema = z.union([
   z.array(mcpUpstreamFileEntrySchema),
   z.object({ upstreams: z.array(mcpUpstreamFileEntrySchema) }).strict(),
 ]);
+// The file's `bundles:` and `hooks:` lists are in `mcp-bundles.ts` (spec 178).
 
 /** `PUT /api/mcp-upstreams/:name`: the fields and the version the editor saw (null = create). */
 export const mcpUpstreamPutRequestSchema = mcpUpstreamFieldsSchema.extend({
@@ -220,6 +257,7 @@ export const mcpUpstreamSourcesSchema = z
     policy: sourceOrNull,
     allowTools: sourceOrNull,
     offered: sourceOrNull,
+    limits: sourceOrNull,
   })
   .strict();
 export type McpUpstreamSources = z.infer<typeof mcpUpstreamSourcesSchema>;
@@ -322,6 +360,8 @@ export const mcpUpstreamViewSchema = z
     lastCheck: mcpUpstreamLastCheckSchema.nullable(),
     /** The era the last `server/discover` probe found; null before the first probe. */
     protocolEra: mcpUpstreamProtocolEraSchema.nullable(),
+    /** The limits in force now with the bucket's fill (spec 178 D4); read-only. */
+    limits: limitStatusSchema,
     /** The fields the app record sets: what "reset" would drop. */
     overrides: mcpUpstreamFieldsSchema,
   })

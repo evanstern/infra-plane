@@ -187,12 +187,19 @@ import {
   logPageSchema,
   logQueryPageSchema,
   logStoreViewSchema,
+  type McpBundleFields,
+  type McpBundleList,
+  type McpBundleResetResult,
+  type McpBundleView,
   type McpUpstreamCheckResult,
   type McpUpstreamFields,
   type McpUpstreamList,
   type McpUpstreamResetResult,
   type McpUpstreamView,
   type MountProbeStatusView,
+  mcpBundleListSchema,
+  mcpBundleResetResultSchema,
+  mcpBundleViewSchema,
   mcpUpstreamCheckResultSchema,
   mcpUpstreamListSchema,
   mcpUpstreamResetResultSchema,
@@ -1842,6 +1849,10 @@ export function wikiConflictCurrent(error: unknown): WikiView | null {
 // ---- MCP servers behind the gateway (spec 077) ----
 
 export type {
+  McpBundleFields,
+  McpBundleList,
+  McpBundleResetResult,
+  McpBundleView,
   McpUpstreamCheckResult,
   McpUpstreamFields,
   McpUpstreamList,
@@ -1919,6 +1930,52 @@ export function mcpUpstreamConflictCurrent(error: unknown): McpUpstreamView | nu
   if (typeof details !== "object" || details === null) return null;
   const parsed = mcpUpstreamViewSchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
+}
+
+const mcpBundlePath = (name: string) => `/api/mcp-bundles/${encodeURIComponent(name)}`;
+
+/** GET /api/mcp-bundles: the effective bundles, each field with its source and limit status. */
+export function getMcpBundles(): Promise<McpBundleList> {
+  return request("/api/mcp-bundles", null, mcpBundleListSchema);
+}
+
+/** PUT /api/mcp-bundles/:name. A stale version answers 409 `mcp_bundle.conflict`. */
+export function putMcpBundle(
+  name: string,
+  fields: McpBundleFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<McpBundleView> {
+  return request(mcpBundlePath(name), csrf, mcpBundleViewSchema, {
+    ...jsonPost({ ...fields, expectedVersion }),
+    method: "PUT",
+  });
+}
+
+export function toggleMcpBundle(
+  name: string,
+  verb: "disable" | "enable",
+  version: number | null,
+  csrf: string | null,
+): Promise<McpBundleView> {
+  return request(
+    `${mcpBundlePath(name)}/${verb}`,
+    csrf,
+    mcpBundleViewSchema,
+    jsonPost({ expectedVersion: version }),
+  );
+}
+
+/** DELETE /api/mcp-bundles/:name: drops the app record; `bundle` is null when it is gone. */
+export function resetMcpBundle(
+  name: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<McpBundleResetResult> {
+  return request(mcpBundlePath(name), csrf, mcpBundleResetResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
 }
 
 // ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----

@@ -90,3 +90,165 @@ upstreams:
     expect(() => loadConfig({ ...base, IP_MCP_UPSTREAMS: "http" })).toThrow(/must be "fake"/);
   });
 });
+
+describe("MCP upstreams file: bundles and hooks (spec 178)", () => {
+  const upstreams = `
+upstreams:
+  - name: wiki
+    url: http://wiki.example.internal/mcp
+`;
+
+  it("reads bundles and hooks next to the upstreams", () => {
+    const cfg = load(`${upstreams}
+bundles:
+  - name: triage
+    tools: [ext.wiki.search_*, ext.wiki.get_page]
+    searchOnly: true
+    limits: { perCaller: { rate: 30, burst: 5 } }
+hooks:
+  - id: no-etc
+    adapter: deny-args
+    stage: request
+    rules: [{ pointer: /path, pattern: "^/etc" }]
+  - id: audit-hook
+    adapter: http
+    stage: response
+    url: https://hooks.example.internal/check
+`);
+    expect(cfg.mcpUpstreams).toMatchObject({
+      source: "file",
+      bundles: [{ name: "triage", searchOnly: true }],
+      hooks: [
+        { id: "no-etc", adapter: "deny-args" },
+        { id: "audit-hook", adapter: "http", failMode: "refuse", timeoutMs: 3000 },
+      ],
+    });
+  });
+
+  it("a bundle naming a server that is not in the file is a start-up problem naming the page", () => {
+    const p = problems(`${upstreams}
+bundles:
+  - name: triage
+    tools: [ext.nowhere.*]
+`);
+    expect(p).toContain('bundles[0] "triage"');
+    expect(p).toContain('"nowhere"');
+    expect(p).toContain("docs/mcp-gateway.md#bundles");
+  });
+
+  it("hook problems name the adapter's docs page", () => {
+    const p = problems(`${upstreams}
+hooks:
+  - id: bad
+    adapter: deny-args
+    stage: request
+    rules: [{ pointer: /path, pattern: "(" }]
+`);
+    expect(p).toContain("docs/gateway/hook-deny-args.md");
+    const late = problems(`${upstreams}
+hooks:
+  - id: late
+    adapter: header-inject
+    stage: response
+    headers: [{ name: X-Team, valueRef: { kind: env, name: IP_TEAM } }]
+`);
+    expect(late).toContain("docs/gateway/hook-header-inject.md");
+    expect(late).toContain("stage request only");
+  });
+
+  it("refuses unknown top-level keys and duplicate bundle names", () => {
+    expect(problems(`${upstreams}\nextras: []\n`)).toContain("unknown key extras");
+    expect(
+      problems(`${upstreams}
+bundles:
+  - { name: a, tools: [ext.wiki.*] }
+  - { name: a, tools: [ext.wiki.*] }
+`),
+    ).toContain("duplicate name");
+  });
+});
+
+describe("tool search configuration (spec 178 D2)", () => {
+  const cfg = (env: Env) => loadConfig({ ...base, ...env });
+  const problemsOf = (env: Env): string => {
+    try {
+      cfg(env);
+    } catch (err) {
+      if (err instanceof ConfigError) return err.problems.join("\n");
+      throw err;
+    }
+    throw new Error("expected ConfigError");
+  };
+
+  it("is off by default, and an adapter key without it is a problem", () => {
+    expect(cfg({}).gatewaySearch).toEqual({ enabled: false, adapter: "lexical", embed: null });
+    expect(problemsOf({ IP_GATEWAY_TOOL_SEARCH_ADAPTER: "lexical" })).toContain(
+      "IP_GATEWAY_TOOL_SEARCH_ADAPTER",
+    );
+  });
+
+  it("lexical needs nothing else", () => {
+    expect(cfg({ IP_GATEWAY_TOOL_SEARCH: "on" }).gatewaySearch).toMatchObject({
+      enabled: true,
+      adapter: "lexical",
+    });
+    expect(
+      problemsOf({
+        IP_GATEWAY_TOOL_SEARCH: "on",
+        IP_GATEWAY_EMBED_URL: "http://e.example.internal",
+      }),
+    ).toContain("docs/gateway/tool-search-lexical.md");
+  });
+
+  it("embeddings needs a URL and a model, and names its key by variable", () => {
+    const on = {
+      IP_GATEWAY_TOOL_SEARCH: "on",
+      IP_GATEWAY_TOOL_SEARCH_ADAPTER: "embeddings",
+    } as const;
+    const p = problemsOf(on);
+    expect(p).toContain("IP_GATEWAY_EMBED_URL");
+    expect(p).toContain("IP_GATEWAY_EMBED_MODEL");
+    expect(p).toContain("docs/gateway/tool-search-embeddings.md");
+    expect(
+      problemsOf({
+        ...on,
+        IP_GATEWAY_EMBED_URL: "http://e.example.internal",
+        IP_GATEWAY_EMBED_MODEL: "demo-embed",
+        IP_GATEWAY_EMBED_KEY_ENV: "IP_DEMO_EMBED_KEY",
+      }),
+    ).toContain("IP_DEMO_EMBED_KEY is not set");
+    const ok = cfg({
+      ...on,
+      IP_GATEWAY_EMBED_URL: "http://e.example.internal",
+      IP_GATEWAY_EMBED_MODEL: "demo-embed",
+      IP_GATEWAY_EMBED_KEY_ENV: "IP_DEMO_EMBED_KEY",
+      IP_DEMO_EMBED_KEY: "k",
+    });
+    expect(ok.gatewaySearch.embed).toEqual({
+      url: "http://e.example.internal",
+      model: "demo-embed",
+      keyEnv: "IP_DEMO_EMBED_KEY",
+    });
+    expect(JSON.stringify(ok.gatewaySearch)).not.toContain('"k"');
+  });
+
+  it("the fake adapter is refused in production", () => {
+    expect(
+      problemsOf({
+        IP_GATEWAY_TOOL_SEARCH: "on",
+        IP_GATEWAY_TOOL_SEARCH_ADAPTER: "fake",
+        NODE_ENV: "production",
+      }),
+    ).toContain("fake is not allowed");
+  });
+
+  it("rate defaults are whole calls a minute, or unset", () => {
+    expect(cfg({}).gatewayLimits).toEqual({ perCaller: null, perUpstream: null });
+    expect(
+      cfg({ IP_GATEWAY_RATE_PER_CALLER: "60", IP_GATEWAY_RATE_PER_UPSTREAM: "600" }).gatewayLimits,
+    ).toEqual({ perCaller: 60, perUpstream: 600 });
+    expect(problemsOf({ IP_GATEWAY_RATE_PER_CALLER: "0" })).toContain(
+      "docs/mcp-gateway.md#rate-limits",
+    );
+  });
+});

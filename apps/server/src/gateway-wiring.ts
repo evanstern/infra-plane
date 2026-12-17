@@ -5,18 +5,31 @@
 // Streamable HTTP adapter serves `http`. Header values are read from the environment by the core at
 // the moment of a call and never pass through this file.
 
-import type { McpUpstreamFileEntry } from "@infra-plane/contracts";
+import type { McpBundleFileEntry, McpUpstreamFileEntry } from "@infra-plane/contracts";
 import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
+import { createOpenAiEmbed } from "@infra-plane/embed-openai";
 import {
+  bundleLimitStatus,
+  createBuiltInHooks,
+  createEmbeddingsSearch,
+  createFakeSearch,
   createGateway,
+  createGatewayBundles,
   createGatewayUpstreams,
+  createLexicalSearch,
+  createRateLimiter,
   createTaskBindings,
   type GatewayAuditPort,
   type GatewayGuardPort,
+  type GatewayHookPort,
   type GatewayPolicyPort,
   type GatewayService,
+  limitFromRate,
   type McpUpstreamPort,
+  type ToolSearchProvider,
+  upstreamLimitStatus,
 } from "@infra-plane/gateway";
+import { createHttpHook } from "@infra-plane/hook-http";
 import {
   createFakeMcpUpstream,
   DEMO_URL,
@@ -60,12 +73,48 @@ export const DEMO_UPSTREAM: McpUpstreamFileEntry = {
   ],
 };
 
+/** The hooks of the baseline file, in file order (spec 178 D3); none without a file. */
+export const buildHooks = (
+  config: Config,
+  readEnv: (name: string) => string | undefined,
+): GatewayHookPort[] => {
+  const cfg = config.mcpUpstreams;
+  if (cfg?.source !== "file") return [];
+  return cfg.hooks.flatMap((entry) =>
+    entry.adapter === "http"
+      ? [createHttpHook(entry, { readEnv })]
+      : createBuiltInHooks([entry], readEnv),
+  );
+};
+
+/** The tool-search adapter the config asks for; undefined when search is off (spec 178 D2). */
+export const buildToolSearch = (
+  config: Config,
+  readEnv: (name: string) => string | undefined,
+): ToolSearchProvider | undefined => {
+  const search = config.gatewaySearch;
+  if (!search.enabled) return undefined;
+  if (search.adapter === "fake") return createFakeSearch();
+  if (search.adapter === "embeddings" && search.embed) {
+    return createEmbeddingsSearch({
+      embed: createOpenAiEmbed({
+        url: search.embed.url,
+        model: search.embed.model,
+        ...(search.embed.keyEnv ? { keyEnv: search.embed.keyEnv } : {}),
+        readEnv,
+      }),
+    });
+  }
+  return createLexicalSearch();
+};
+
 export const buildGateway = (config: Config, options: GatewayWiringOptions): GatewayService => {
   const cfg = config.mcpUpstreams;
   const env = options.env ?? process.env;
   const readEnv = (name: string): string | undefined => env[name];
   let adapters: Record<string, McpUpstreamPort>;
   let fileEntries: readonly McpUpstreamFileEntry[] = [];
+  let bundleEntries: readonly McpBundleFileEntry[] = [];
   let mode: "http" | "fake" = "http";
   if (cfg?.source === "fake") {
     const fake = options.fake ?? createFakeMcpUpstream();
@@ -74,9 +123,19 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     mode = "fake";
   } else {
     adapters = { http: createHttpMcpUpstream() };
-    if (cfg?.source === "file") fileEntries = cfg.entries;
+    if (cfg?.source === "file") {
+      fileEntries = cfg.entries;
+      bundleEntries = cfg.bundles;
+    }
   }
+  // Rate limits (spec 178 D4): buckets in this process; the registries read their fill for Settings.
+  const limiter = createRateLimiter(options.clock);
+  const limitDefaults = {
+    perCaller: limitFromRate(config.gatewayLimits.perCaller),
+    perUpstream: limitFromRate(config.gatewayLimits.perUpstream),
+  };
   const upstreams = createGatewayUpstreams({
+    limitStatus: (name, own) => upstreamLimitStatus(limiter, name, own, limitDefaults),
     store: options.store,
     clock: options.clock,
     mode,
@@ -84,13 +143,28 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     adapters,
     readEnv,
   });
+  const bundles = createGatewayBundles({
+    store: options.store,
+    clock: options.clock,
+    fileEntries: bundleEntries,
+    limitStatus: (name, own) => bundleLimitStatus(limiter, name, own),
+    searchEnabled: config.gatewaySearch.enabled,
+    upstreamExists: async (name) => (await upstreams.resolve(name)) !== null,
+  });
+  const toolSearch = buildToolSearch(config, readEnv);
+  const hooks = buildHooks(config, readEnv);
   return createGateway({
     callerAuth: createAgentKeyCallerAuth(options.agentKeys),
     upstreams,
+    bundles,
     adapters,
     audit: options.audit,
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.guard ? { guard: options.guard } : {}),
+    limiter,
+    limitDefaults,
+    ...(toolSearch ? { toolSearch } : {}),
+    ...(hooks.length > 0 ? { hooks } : {}),
     tasks: createTaskBindings(options.store, options.clock),
     clock: options.clock,
     readEnv,

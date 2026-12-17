@@ -431,6 +431,33 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That task was not started by this caller.",
   },
+  // Bundles, hooks and rate limits (spec 178).
+  "gateway.not_in_bundle": {
+    status: 400,
+    retryable: false,
+    message: "That tool is not part of this bundle.",
+  },
+  "gateway.hook_refused": {
+    status: 403,
+    retryable: false,
+    message: "A gateway hook refused this call.",
+  },
+  "gateway.rate_limited": {
+    status: 429,
+    retryable: true,
+    message: "Too many calls; slow down and try again shortly.",
+  },
+  "mcp_bundle.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The bundle changed; reload and try again.",
+  },
+  "mcp_bundle.not_found": { status: 404, retryable: false, message: "That bundle is not set up." },
+  "mcp_bundle.invalid": {
+    status: 422,
+    retryable: false,
+    message: "Those bundle settings are not valid.",
+  },
   // Tool gateway as its own role (spec 171, ADR-0127 decision 7): the app could not reach it.
   "gateway.unavailable": {
     status: 503,

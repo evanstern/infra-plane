@@ -27,13 +27,17 @@ import {
   goldenSetSchema,
   type HealthSourceConfig,
   HOST_ENTITY_PATTERN,
+  type HookFileEntry,
   healthSourceConfigSchema,
+  hookFileEntrySchema,
   type ImageSourceConfig,
   imageUpdatesFileSchema,
   type LogsConfig,
   logsConfigSchema,
+  type McpBundleFileEntry,
   type McpUpstreamFileEntry,
   type ModelsFile,
+  mcpBundleFileEntrySchema,
   mcpUpstreamFileEntrySchema,
   modelsFileSchema,
   type NetworkFile,
@@ -46,6 +50,8 @@ import {
   type RealmView,
   type StorageConfigFile,
   storageConfigFileSchema,
+  TOOL_SEARCH_ADAPTERS,
+  type ToolSearchAdapterName,
   WIKIS_DOCS_PAGE,
   type WikiConfigEntry,
   wikiConfigEntrySchema,
@@ -151,6 +157,10 @@ export type McpUpstreamsConfig =
       readonly source: "file";
       readonly file: string;
       readonly entries: readonly McpUpstreamFileEntry[];
+      /** The file's `bundles:` list (spec 178 D1). */
+      readonly bundles: readonly McpBundleFileEntry[];
+      /** The file's `hooks:` list (spec 178 D3). */
+      readonly hooks: readonly HookFileEntry[];
     };
 /** Storage health (spec 060): none, the demo's fake instances and mounts, or a deployment file. */
 export type StorageConfig =
@@ -522,6 +532,26 @@ export interface HousekeepingConfig {
 export const ROLES = ["all", "app", "gateway"] as const;
 export type Role = (typeof ROLES)[number];
 const ROLES_DOC = "docs/deploy.md#roles";
+const SEARCH_DOC = "docs/mcp-gateway.md#tool-search";
+const RATE_DOC = "docs/mcp-gateway.md#rate-limits";
+
+/** Tool search on the gateway (spec 178 D2): off, or an adapter with its settings. */
+export interface GatewaySearchConfig {
+  readonly enabled: boolean;
+  readonly adapter: ToolSearchAdapterName;
+  /** Set for adapter `embeddings`: the endpoint, the model and the key's variable NAME. */
+  readonly embed: {
+    readonly url: string;
+    readonly model: string;
+    readonly keyEnv: string | null;
+  } | null;
+}
+
+/** Default rate limits (spec 178 D4), in calls a minute; null: no limit. Burst equals the rate. */
+export interface GatewayLimitsConfig {
+  readonly perCaller: number | null;
+  readonly perUpstream: number | null;
+}
 
 /** How the app reaches the tool gateway and how the gateway checks a caller (spec 171 D6 to D8). */
 export interface GatewayRoleConfig {
@@ -540,6 +570,10 @@ export interface Config {
   readonly role: Role;
   /** The tool gateway's address, token and timeout (spec 171). */
   readonly gateway: GatewayRoleConfig;
+  /** Tool search on the gateway's endpoints (spec 178 D2). */
+  readonly gatewaySearch: GatewaySearchConfig;
+  /** The gateway's default rate limits (spec 178 D4). */
+  readonly gatewayLimits: GatewayLimitsConfig;
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
   readonly publicUrl: string;
@@ -1208,6 +1242,42 @@ const schema = z.object({
     .min(100, { error: "must be a whole number of milliseconds from 100 to 120000" })
     .max(120_000, { error: "must be a whole number of milliseconds from 100 to 120000" })
     .default(10_000),
+  // Tool search, rate limits (spec 178): nothing is on by assumption.
+  IP_GATEWAY_TOOL_SEARCH: z
+    .enum(["on", "off"], { error: `must be "on" or "off" (see ${SEARCH_DOC})` })
+    .default("off"),
+  IP_GATEWAY_TOOL_SEARCH_ADAPTER: z
+    .enum(TOOL_SEARCH_ADAPTERS, {
+      error: `must be "lexical", "embeddings" or "fake" (see ${SEARCH_DOC})`,
+    })
+    .optional(),
+  IP_GATEWAY_EMBED_URL: optional,
+  IP_GATEWAY_EMBED_MODEL: optional,
+  IP_GATEWAY_EMBED_KEY_ENV: optional,
+  IP_GATEWAY_RATE_PER_CALLER: z.coerce
+    .number({
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .int({ error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})` })
+    .min(1, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .max(100_000, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .optional(),
+  IP_GATEWAY_RATE_PER_UPSTREAM: z.coerce
+    .number({
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .int({ error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})` })
+    .min(1, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .max(100_000, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .optional(),
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
   IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
@@ -3051,11 +3121,25 @@ const readLogsFile = (
  * `{ upstreams: [...] }`. Problems name the file, the entry and the rule, never a value. A header's
  * variable need not be set at start-up: Settings shows it as missing and Check says so.
  */
+const GATEWAY_DOC = "docs/mcp-gateway.md";
+const HOOK_DOCS: Record<string, string> = {
+  fake: "docs/gateway/hook-fake.md",
+  "header-inject": "docs/gateway/hook-header-inject.md",
+  "deny-args": "docs/gateway/hook-deny-args.md",
+  http: "docs/gateway/hook-http.md",
+};
+
+interface McpUpstreamsFile {
+  readonly entries: McpUpstreamFileEntry[];
+  readonly bundles: McpBundleFileEntry[];
+  readonly hooks: HookFileEntry[];
+}
+
 const readMcpUpstreamsFile = (
   file: string,
   read: ReadSecretFile,
   problems: string[],
-): McpUpstreamFileEntry[] | null => {
+): McpUpstreamsFile | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
     problems.push(`IP_MCP_UPSTREAMS_FILE: ${file}: ${where}${msg}`);
@@ -3072,13 +3156,26 @@ const readMcpUpstreamsFile = (
   const isObj = (v: unknown): v is Record<string, unknown> =>
     v !== null && typeof v === "object" && !Array.isArray(v);
   let items: unknown = raw;
+  let rawBundles: unknown = [];
+  let rawHooks: unknown = [];
   if (isObj(raw)) {
-    const extra = Object.keys(raw).filter((k) => k !== "upstreams");
+    const extra = Object.keys(raw).filter((k) => !["upstreams", "bundles", "hooks"].includes(k));
     if (extra.length > 0) add("", `unknown key ${extra.join(", ")}`);
-    items = raw.upstreams;
+    items =
+      raw.upstreams ?? (raw.bundles !== undefined || raw.hooks !== undefined ? [] : undefined);
+    rawBundles = raw.bundles ?? [];
+    rawHooks = raw.hooks ?? [];
   }
   if (!Array.isArray(items)) {
     add("", "must be a list of servers, or an object with an `upstreams` list");
+    return null;
+  }
+  if (!Array.isArray(rawBundles)) {
+    add("", `bundles: must be a list; see ${GATEWAY_DOC}#bundles`);
+    return null;
+  }
+  if (!Array.isArray(rawHooks)) {
+    add("", `hooks: must be a list; see ${GATEWAY_DOC}#hooks`);
     return null;
   }
   const parsed = mcpUpstreamFileEntrySchema.array().safeParse(items);
@@ -3122,7 +3219,73 @@ const readMcpUpstreamsFile = (
       add(`[${i}] "${e.name}": `, 'transport must be "http"');
     }
   });
-  return problems.length > start ? null : entries;
+  // Bundles (spec 178 D1): each tool id must name a server defined in this file.
+  const bundleParsed = mcpBundleFileEntrySchema.array().safeParse(rawBundles);
+  const bundles: McpBundleFileEntry[] = [];
+  if (!bundleParsed.success) {
+    for (const issue of bundleParsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" ? rawBundles[i] : undefined;
+      const nm = isObj(entry) && typeof entry.name === "string" ? ` "${entry.name}"` : "";
+      add(
+        `bundles[${typeof i === "number" ? i : "?"}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`,
+        `${issue.message}; see ${GATEWAY_DOC}#bundles`,
+      );
+    }
+  } else {
+    const names = new Set(entries.map((e) => e.name));
+    const seenBundles = new Set<string>();
+    bundleParsed.data.forEach((b, i) => {
+      if (seenBundles.has(b.name)) add(`bundles[${i}] "${b.name}": `, "duplicate name");
+      seenBundles.add(b.name);
+      for (const t of b.tools) {
+        const up = /^ext\.([^.]+)\./.exec(t)?.[1];
+        if (up !== undefined && !names.has(up)) {
+          add(
+            `bundles[${i}] "${b.name}": `,
+            `tool ${t} names the server "${up}", which is not in this file; see ${GATEWAY_DOC}#bundles`,
+          );
+        }
+      }
+      bundles.push(b);
+    });
+  }
+  // Hooks (spec 178 D3): zod-checked per adapter; problems name the adapter's docs page.
+  const hookParsed = hookFileEntrySchema.array().safeParse(rawHooks);
+  const hooks: HookFileEntry[] = [];
+  if (!hookParsed.success) {
+    for (const issue of hookParsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" ? rawHooks[i] : undefined;
+      const id = isObj(entry) && typeof entry.id === "string" ? ` "${entry.id}"` : "";
+      const adapter = isObj(entry) && typeof entry.adapter === "string" ? entry.adapter : "";
+      add(
+        `hooks[${typeof i === "number" ? i : "?"}]${id}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`,
+        `${issue.message}; see ${HOOK_DOCS[adapter] ?? `${GATEWAY_DOC}#hooks`}`,
+      );
+    }
+  } else {
+    const names = new Set(entries.map((e) => e.name));
+    const ids = new Set<string>();
+    hookParsed.data.forEach((h, i) => {
+      const doc = HOOK_DOCS[h.adapter] ?? `${GATEWAY_DOC}#hooks`;
+      if (ids.has(h.id)) add(`hooks[${i}] "${h.id}": `, `duplicate id; see ${doc}`);
+      ids.add(h.id);
+      if ((h.adapter === "header-inject" || h.adapter === "deny-args") && h.stage !== "request") {
+        add(
+          `hooks[${i}] "${h.id}": `,
+          `adapter ${h.adapter} runs at stage request only; see ${doc}`,
+        );
+      }
+      for (const u of h.upstreams ?? []) {
+        if (!names.has(u)) {
+          add(`hooks[${i}] "${h.id}": `, `upstreams: "${u}" is not in this file; see ${doc}`);
+        }
+      }
+      hooks.push(h);
+    });
+  }
+  return problems.length > start ? null : { entries, bundles, hooks };
 };
 
 /**
@@ -4593,6 +4756,73 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       `${e.IP_GATEWAY_TOKEN_ENV}: is required when IP_ROLE=${e.IP_ROLE} (see ${ROLES_DOC})`,
     );
   }
+  // Tool search (spec 178 D2): off unless asked; the adapter's own keys are checked here, and a
+  // problem names the adapter's docs page.
+  const searchAdapter = e.IP_GATEWAY_TOOL_SEARCH_ADAPTER ?? "lexical";
+  const searchOn = e.IP_GATEWAY_TOOL_SEARCH === "on";
+  const searchDoc = `docs/gateway/tool-search-${searchAdapter}.md`;
+  let gatewayEmbed: GatewaySearchConfig["embed"] = null;
+  if (!searchOn) {
+    for (const k of [
+      "IP_GATEWAY_TOOL_SEARCH_ADAPTER",
+      "IP_GATEWAY_EMBED_URL",
+      "IP_GATEWAY_EMBED_MODEL",
+      "IP_GATEWAY_EMBED_KEY_ENV",
+    ] as const) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is set but IP_GATEWAY_TOOL_SEARCH is not "on" (see ${SEARCH_DOC})`);
+      }
+    }
+  } else if (searchAdapter === "embeddings") {
+    if (e.IP_GATEWAY_EMBED_URL === undefined) {
+      problems.push(
+        `IP_GATEWAY_EMBED_URL: is required for the embeddings adapter (see ${searchDoc})`,
+      );
+    } else if (!isHttpUrl(e.IP_GATEWAY_EMBED_URL)) {
+      problems.push(`IP_GATEWAY_EMBED_URL: must be an http(s) URL (see ${searchDoc})`);
+    }
+    if (e.IP_GATEWAY_EMBED_MODEL === undefined) {
+      problems.push(
+        `IP_GATEWAY_EMBED_MODEL: is required for the embeddings adapter (see ${searchDoc})`,
+      );
+    }
+    const keyEnv = e.IP_GATEWAY_EMBED_KEY_ENV;
+    if (keyEnv !== undefined) {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv)) {
+        problems.push(
+          `IP_GATEWAY_EMBED_KEY_ENV: must be the name of an environment variable (see ${searchDoc})`,
+        );
+      } else if ((values[keyEnv] ?? "") === "") {
+        problems.push(`IP_GATEWAY_EMBED_KEY_ENV: ${keyEnv} is not set (see ${searchDoc})`);
+      }
+    }
+    if (
+      e.IP_GATEWAY_EMBED_URL !== undefined &&
+      e.IP_GATEWAY_EMBED_MODEL !== undefined &&
+      isHttpUrl(e.IP_GATEWAY_EMBED_URL)
+    ) {
+      gatewayEmbed = {
+        url: e.IP_GATEWAY_EMBED_URL,
+        model: e.IP_GATEWAY_EMBED_MODEL,
+        keyEnv: keyEnv ?? null,
+      };
+    }
+  } else {
+    for (const k of [
+      "IP_GATEWAY_EMBED_URL",
+      "IP_GATEWAY_EMBED_MODEL",
+      "IP_GATEWAY_EMBED_KEY_ENV",
+    ] as const) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is only used by the embeddings adapter (see ${searchDoc})`);
+      }
+    }
+    if (searchAdapter === "fake" && e.NODE_ENV === "production") {
+      problems.push(
+        `IP_GATEWAY_TOOL_SEARCH_ADAPTER: fake is not allowed when NODE_ENV=production (see ${searchDoc})`,
+      );
+    }
+  }
   let mcpUpstreams: McpUpstreamsConfig | null = null;
   const mcpUpstreamsFile = e.IP_MCP_UPSTREAMS_FILE;
   if (e.IP_MCP_UPSTREAMS !== undefined && mcpUpstreamsFile !== undefined) {
@@ -4603,8 +4833,8 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
     mcpUpstreams = { source: "fake" };
   } else if (mcpUpstreamsFile !== undefined) {
-    const entries = readMcpUpstreamsFile(mcpUpstreamsFile, read, problems);
-    if (entries) mcpUpstreams = { source: "file", file: mcpUpstreamsFile, entries };
+    const parsedFile = readMcpUpstreamsFile(mcpUpstreamsFile, read, problems);
+    if (parsedFile) mcpUpstreams = { source: "file", file: mcpUpstreamsFile, ...parsedFile };
   }
   let storage: StorageConfig | null = null;
   const storageFile = e.IP_STORAGE_FILE;
@@ -5120,6 +5350,11 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       tokenEnv: e.IP_GATEWAY_TOKEN_ENV,
       token: gatewayToken === "" ? undefined : gatewayToken,
       timeoutMs: e.IP_GATEWAY_TIMEOUT_MS,
+    },
+    gatewaySearch: { enabled: searchOn, adapter: searchAdapter, embed: gatewayEmbed },
+    gatewayLimits: {
+      perCaller: e.IP_GATEWAY_RATE_PER_CALLER ?? null,
+      perUpstream: e.IP_GATEWAY_RATE_PER_UPSTREAM ?? null,
     },
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),

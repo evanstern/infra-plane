@@ -167,6 +167,7 @@ export function upstreamOverrideNames(o: McpUpstreamFields): string[] {
   if (o.headers !== undefined) names.push("the headers");
   if (o.timeoutMs !== undefined) names.push("the timeout");
   if (o.offered !== undefined) names.push("the offered tools");
+  if (o.limits !== undefined) names.push("the limits");
   if (o.enabled === false) names.push("the disabled setting");
   return names;
 }

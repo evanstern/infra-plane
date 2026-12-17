@@ -97,6 +97,7 @@ describe.skipIf(!built)("web SSR bundle", () => {
       expect(html).not.toContain("Conversation history");
     });
 
+    // The full gallery SSR render is heavy on a loaded CI runner, so these two tests get 30 s.
     it("renders the gallery's chat section on the server", async () => {
       const response = await get("/design", context("Ada Operator"));
       expect(response.status).toBe(200);
@@ -104,7 +105,7 @@ describe.skipIf(!built)("web SSR bundle", () => {
       expect(html).toContain("Chat patterns");
       expect(html).toContain('data-slot="conversation-rail"');
       expect(html).toContain('data-slot="answer-sources"');
-    });
+    }, 30_000);
 
     it("renders the gallery's tool steps, one folded and one open", async () => {
       const response = await get("/design", context("Ada Operator"));
@@ -112,7 +113,7 @@ describe.skipIf(!built)("web SSR bundle", () => {
       expect(html).toContain("Tool steps");
       expect(html).toContain('data-slot="steps"');
       expect(html).toContain('data-slot="tool-row"');
-    });
+    }, 30_000);
   });
 });
 

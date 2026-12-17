@@ -23,6 +23,7 @@ const SETTINGS_ALL = [
   /^\/authz(\/|$)/,
   /^\/credentials(\/|$)/,
   /^\/mcp-upstreams(\/|$)/,
+  /^\/mcp-bundles(\/|$)/,
   /^\/host-access(\/|$)/,
   /^\/models(\/|$)/,
   /^\/wikis(\/|$)/,

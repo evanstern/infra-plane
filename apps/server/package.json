@@ -57,6 +57,8 @@
     "@infra-plane/logs-fake": "workspace:*",
     "@infra-plane/logs-loki": "workspace:*",
     "@infra-plane/logs-victoria": "workspace:*",
+    "@infra-plane/embed-openai": "workspace:*",
+    "@infra-plane/hook-http": "workspace:*",
     "@infra-plane/mcp": "workspace:*",
     "@infra-plane/mcp-upstream-fake": "workspace:*",
     "@infra-plane/mcp-upstream-http": "workspace:*",

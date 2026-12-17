@@ -265,6 +265,12 @@
       "path": "../../packages/mcp-upstream-http"
     },
     {
+      "path": "../../packages/embed-openai"
+    },
+    {
+      "path": "../../packages/hook-http"
+    },
+    {
       "path": "../../packages/media-emby"
     },
     {
