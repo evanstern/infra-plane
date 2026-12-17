@@ -97,7 +97,11 @@ function fakeApi(over: { run?: RetroRunView; runNow?: Response } = {}) {
           409,
         );
       }
-      const next = { ...found, state: d[2] === "accept" ? "accepted" : "dismissed" } as const;
+      const next = {
+        ...found,
+        state: d[2] === "accept" ? "accepted" : "dismissed",
+        resultId: d[2] === "accept" && found.action.kind === "lesson-draft" ? "conv-1" : null,
+      } as const;
       run = { ...run, proposals: run.proposals.map((p) => (p.id === found.id ? next : p)) };
       return json({ run, proposal: next });
     }
@@ -192,6 +196,27 @@ describe("the review page", () => {
     expect(await within(c).findByText("Accepted")).toBeTruthy();
     const post = api.calls.find((x) => x.path.endsWith("/p2/accept"));
     expect(post?.body).toEqual({ opened: true });
+  });
+
+  it("accepting a lesson proposal links to the lesson review instead of writing it (spec 182)", async () => {
+    const lesson = proposal({
+      id: "p3",
+      key: "lessons:abc",
+      minerId: "lessons",
+      kind: "lesson",
+      title: "Write down that vm_restart resolves HighLoad on a vm",
+      body: "When HighLoad fires on vm, vm_restart resolved it 3 times (median 5 min).",
+      action: { kind: "lesson-draft" },
+    });
+    const api = fakeApi({ run: { ...RUN, proposals: [lesson] } });
+    mount(api);
+    const c = await card("Write down that vm_restart resolves HighLoad on a vm");
+    expect(within(c).getByText("Lesson")).toBeTruthy();
+    expect(within(c).getByText(/Accepting opens the lesson review, prefilled/)).toBeTruthy();
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    const link = await within(c).findByRole("link", { name: "Review the lesson" });
+    expect(link.getAttribute("href")).toBe("/ask/conv-1");
+    expect(await within(c).findByText("Accepted")).toBeTruthy();
   });
 
   it("says why a stopped run proposed nothing", async () => {

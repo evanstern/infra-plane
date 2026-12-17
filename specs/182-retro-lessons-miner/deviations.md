@@ -15,3 +15,11 @@
    interface itself is unchanged.
 5. **Capture-off is decided by the runner.** `RetroRunnerDeps.lessonCaptureOn` (absent means off)
    drops `lesson-draft` findings before de-dup and the cap, counting them in `skipped`.
+6. **Accept opens a stub conversation.** The capture confirmation lives on an answer of a
+   conversation the operator owns, so accepting creates a conversation with one stub answer
+   ("Lesson proposed by the weekly retrospective") and calls `QaCapture.submit` on it; the proposal's
+   `resultId` is that conversation and the review page links to `/ask/<id>`. If the review cannot
+   be opened the stubs stay (harmless) and the proposal stays open (`retro.capture_failed`). New error
+   codes `retro.capture_off` and `retro.capture_failed`.
+7. **Lesson sources are audit rows.** The prefilled lesson cites `audit:<seq>` refs titled
+   "Audit row <seq>".

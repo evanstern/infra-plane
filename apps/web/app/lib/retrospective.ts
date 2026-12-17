@@ -4,6 +4,7 @@ import type { RetroProposalView, RetroRunView } from "@infra-plane/contracts";
 const MINER_TEXT: Record<string, string> = {
   "knowledge-gap": "Knowledge gap",
   "eval-case": "Eval case",
+  lesson: "Lesson",
 };
 
 /** A miner or finding kind as words: known kinds named, others with dashes made spaces. */
@@ -16,10 +17,20 @@ export const evidencePath = (seq: number): string => `/audit?seq=${seq}`;
 
 /** What accepting a proposal does, in a few words. */
 export function acceptText(p: Pick<RetroProposalView, "action">): string {
-  return p.action.kind === "research-item"
-    ? "Accepting opens a research item."
-    : "Accepting creates an eval case draft.";
+  if (p.action.kind === "research-item") return "Accepting opens a research item.";
+  if (p.action.kind === "lesson-draft") {
+    return "Accepting opens the lesson review, prefilled. Nothing is written until you confirm it there.";
+  }
+  return "Accepting creates an eval case draft.";
 }
+
+/** Where an accepted lesson proposal's review waits: the conversation holding its confirmation. */
+export const lessonReviewPath = (
+  p: Pick<RetroProposalView, "action" | "state" | "resultId">,
+): string | null =>
+  p.action.kind === "lesson-draft" && p.state === "accepted" && p.resultId !== null
+    ? `/ask/${encodeURIComponent(p.resultId)}`
+    : null;
 
 /** The one line under a run's title. */
 export function runSummary(run: RetroRunView): string {

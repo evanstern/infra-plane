@@ -1001,6 +1001,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     evalDrafts,
     llm: qaPorts.llm,
     guard: guardChain.enabled ? guardChain : null,
+    lessons: {
+      capture: () => {
+        const c = services.qaCapture;
+        if (!c) throw new Error("knowledge capture is not wired");
+        return c;
+      },
+      available: () => services.knowledgeStore?.capabilities().write === true,
+    },
   });
   if (retro && deps.retroHolder) deps.retroHolder.current = retro.tick;
   const services: AppServices = {

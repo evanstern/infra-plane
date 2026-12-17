@@ -12,6 +12,7 @@ import type { RecordStorePort } from "@infra-plane/core";
 import {
   type AuditEntry,
   type AuditService,
+  createLessonCapture,
   createRetroRunner,
   createRetroService,
   createRetrospectiveJob,
@@ -22,6 +23,7 @@ import {
   type InboxService,
   type JobKind,
   type LlmProviderPort,
+  type QaCapture,
   RETRO_MINERS,
   type RetroService,
   screenProposal,
@@ -43,11 +45,25 @@ export const buildRetrospective = (d: {
   readonly inbox: Pick<InboxService, "openResearch">;
   readonly evalDrafts: Pick<EvalDraftService, "create">;
   readonly llm: LlmProviderPort | null;
+  /**
+   * Lesson capture (spec 182): `capture` is read lazily, because the capture service is built
+   * after the retrospective; `available` is whether a writable knowledge store is configured.
+   */
+  readonly lessons: {
+    readonly capture: () => Pick<QaCapture, "submit">;
+    readonly available: () => boolean;
+  };
   /** The guard chain when one is enabled; absent leaves wording unscreened and turns untainted. */
   readonly guard?: GuardPort | null;
 }): BuiltRetrospective | null => {
   if (d.config.retro.miners.length === 0) return null;
   let service: RetroService | undefined;
+  const lessons = createLessonCapture({
+    store: d.store,
+    clock: d.clock,
+    capture: d.lessons.capture,
+    available: d.lessons.available,
+  });
   const guard = d.guard ?? null;
   const screen = guard
     ? async (text: string, origin: string) => {
@@ -70,6 +86,7 @@ export const buildRetrospective = (d: {
     clock: d.clock,
     miners: RETRO_MINERS,
     config: d.config.retro,
+    lessonCaptureOn: () => lessons.available(),
     ...(turnTainted ? { turnTainted } : {}),
     wording: createWording({
       ...(d.llm ? { llm: d.llm } : {}),
@@ -85,6 +102,7 @@ export const buildRetrospective = (d: {
     audit: d.audit,
     inbox: d.inbox,
     evalDrafts: d.evalDrafts,
+    lessons,
     // The API routes write one audit row per call, as every other route does.
     auditedByCaller: true,
   });
