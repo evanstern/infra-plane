@@ -60,6 +60,7 @@ export * from "./realm.js";
 export * from "./retrospective.js";
 export * from "./runbooks.js";
 export * from "./runtime.js";
+export * from "./sandbox.js";
 export * from "./schedules.js";
 export * from "./secrets.js";
 export * from "./storage.js";

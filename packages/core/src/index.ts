@@ -112,6 +112,7 @@ export * from "./app/runbooks/index.js";
 export * from "./app/runtime-inventory.js";
 export * from "./app/runtime-logs.js";
 export * from "./app/runtime-views.js";
+export * from "./app/sandbox/index.js";
 export * from "./app/scheduler/cadence.js";
 export * from "./app/scheduler/jobs/digest-weekly.js";
 export * from "./app/scheduler/jobs/sources-check.js";

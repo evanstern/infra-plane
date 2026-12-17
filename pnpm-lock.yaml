@@ -535,6 +535,12 @@ importers:
       '@infra-plane/runtime-fake':
         specifier: workspace:*
         version: link:../../packages/runtime-fake
+      '@infra-plane/sandbox-fake':
+        specifier: workspace:*
+        version: link:../../packages/sandbox-fake
+      '@infra-plane/sandbox-proxmox-lxc':
+        specifier: workspace:*
+        version: link:../../packages/sandbox-proxmox-lxc
       '@infra-plane/secrets-fake':
         specifier: workspace:*
         version: link:../../packages/secrets-fake
@@ -1662,6 +1668,29 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/sandbox-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/sandbox-proxmox-lxc:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/hypervisor-proxmox':
+        specifier: workspace:*
+        version: link:../hypervisor-proxmox
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*

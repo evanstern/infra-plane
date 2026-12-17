@@ -24,6 +24,7 @@ Start at [[overview]].
 - [[settings]] — your preferences and the configuration you can change from the app.
 - [[assistant]] — the assistant panel, the Ask page and the conversation list.
 - [[guard]] — what the guard screens, what a flag does, and how a flagged plan is approved.
+- [[sandbox-checks]] — what "Checked in a sandbox" on a plan means, and where open sandboxes are listed and closed.
 
 ## Tasks
 

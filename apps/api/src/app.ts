@@ -51,6 +51,7 @@ import { realmRoutes } from "./api/realm.js";
 import { retrospectiveRoutes } from "./api/retrospective.js";
 import { runbookRoutes } from "./api/runbooks.js";
 import { runtimeRoutes } from "./api/runtime.js";
+import { sandboxRoutes } from "./api/sandboxes.js";
 import { scheduleRoutes } from "./api/schedules.js";
 import { secretsRoutes } from "./api/secrets.js";
 import { vmRoutes } from "./api/snapshots.js";
@@ -142,6 +143,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/mcp-upstreams", mcpUpstreamRoutes());
   app.route("/gateway-callers", gatewayCallerRoutes());
   app.route("/mcp-bundles", mcpBundleRoutes());
+  app.route("/sandboxes", sandboxRoutes());
   app.route("/plans", planRoutes());
   app.route("/plugins", pluginRoutes());
   app.route("/qa", qaRoutes());

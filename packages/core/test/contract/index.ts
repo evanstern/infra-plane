@@ -117,6 +117,7 @@ export {
   type RuntimeContractHarness,
   runtimeContract,
 } from "./runtime.contract.js";
+export { type SandboxHarness, sandboxContract } from "./sandbox.contract.js";
 export {
   assertNoValues,
   type SecretSourceFixtures,

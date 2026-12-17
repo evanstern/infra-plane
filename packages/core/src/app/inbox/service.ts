@@ -48,6 +48,7 @@ import type { InventoryService } from "../inventory.js";
 import type { MemoryService } from "../memory/service.js";
 import type { NetworkService } from "../network/service.js";
 import type { ProvisioningService } from "../provisioning/service.js";
+import type { SandboxService } from "../sandbox/service.js";
 import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import { withIncidentBodies } from "./kinds/incident-open.js";
@@ -175,6 +176,8 @@ export interface InboxServiceOptions {
   /** The discovery service (spec 129); without it `device.unknown` collects nothing. */
   readonly discovery?: Pick<DiscoveryService, "devices">;
   /** The restore-drill service (spec 049); without it no drill item or action appears. */
+  /** Sandboxes the reaper could not close (spec 181). */
+  readonly sandbox?: Pick<SandboxService, "stuck">;
   readonly drills?: Pick<DrillService, "leftovers"> & Partial<Pick<DrillService, "kinds">>;
   /** The deploy records (spec 058); without them the deploy kind collects nothing. */
   readonly deploys?: Pick<DeployService, "failures">;
@@ -290,6 +293,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
             drillLeftovers: await opts.drills.leftovers().catch(() => []),
           }
         : {}),
+      ...(opts.sandbox ? { sandboxStuck: await opts.sandbox.stuck().catch(() => []) } : {}),
       ...(opts.deploys ? { failedDeploys: await opts.deploys.failures().catch(() => []) } : {}),
       ...(opts.network ? { networkDrift: await opts.network.drift().catch(() => []) } : {}),
       ...(opts.incidentSuggestAfterMs !== undefined

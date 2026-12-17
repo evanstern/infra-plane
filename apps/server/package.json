@@ -30,6 +30,8 @@
     "@infra-plane/drill-archive-fake": "workspace:*",
     "@infra-plane/drill-archive-ssh": "workspace:*",
     "@infra-plane/drill-fake": "workspace:*",
+    "@infra-plane/sandbox-fake": "workspace:*",
+    "@infra-plane/sandbox-proxmox-lxc": "workspace:*",
     "@infra-plane/broker-github-app": "workspace:*",
     "@infra-plane/broker-proxmox": "workspace:*",
     "@infra-plane/drill-proxmox": "workspace:*",

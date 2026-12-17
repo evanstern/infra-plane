@@ -64,6 +64,7 @@ import {
   operationRegistry,
   type ProvisioningService,
   parseTokenKey,
+  passGuard,
   type Qa,
   type RuntimeInventoryService,
   type StorageService,
@@ -119,6 +120,7 @@ import { readiness } from "./readiness.js";
 import { buildReports, buildTimeline } from "./reports-wiring.js";
 import { buildRetrospective } from "./retrospective-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { type BuiltSandbox, buildSandbox } from "./sandbox-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
@@ -198,6 +200,10 @@ export const buildDomainServices = (
     | "credentials"
   > & {
     readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
+    /** A sandbox port to use in place of the configured one (tests; spec 181). */
+    readonly sandboxPort?: import("@infra-plane/core").SandboxPort;
+    /** The guard the sandbox screens exec output with (spec 181 D5); absent: nothing is screened. */
+    readonly guardChain?: import("@infra-plane/core").GuardPort;
     readonly hostPorts?: BuiltHostPorts | null;
     /** The authorization service the gate asks (spec 113); absent: the gate's own rules only. */
     readonly authz?: AuthorizationService;
@@ -230,6 +236,8 @@ export const buildDomainServices = (
   builtStorage: BuiltStorage | null;
   /** Null when no host housekeeping is configured (spec 110). Start-up starts and stops it. */
   housekeeping: HousekeepingService | null;
+  /** Null when IP_SANDBOX is unset (spec 181). Start-up runs its reaper once and then ticks it. */
+  sandbox: BuiltSandbox | null;
   /** Null when no expiry source is configured (spec 065). Start-up seeds its schedule. */
   expiry: ExpiryService | null;
   /** The expiry sources built here, for the demo control port and the `expiry.collect` job kind. */
@@ -354,6 +362,15 @@ export const buildDomainServices = (
         })
       : deps.certRenewalPort;
   certHolder.current = certRenewal;
+  const sandbox = buildSandbox(deps.config, {
+    store: deps.store,
+    audit: deps.audit,
+    clock: deps.clock,
+    guard: deps.guardChain ?? passGuard,
+    ...(deps.authz ? { authz: deps.authz } : {}),
+    ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
+    ...(deps.sandboxPort ? { port: deps.sandboxPort } : {}),
+  });
   const drills = buildDrills(deps.config, {
     store: deps.store,
     clock: deps.clock,
@@ -411,9 +428,24 @@ export const buildDomainServices = (
     timeZone: deps.config.timeZone,
     ...(deps.authz ? { authz: deps.authz } : {}),
     adapter: deps.config.hypervisor.kind,
-    ...(deployWiring ? { stack: deployWiring.stack } : {}),
-    ...(networkWiring ? { network: networkWiring.gate } : {}),
-    ...(provisioningService ? { iac: { provisioning: provisioningService } } : {}),
+    ...(deployWiring
+      ? { stack: sandbox ? { ...deployWiring.stack, sandbox: sandbox.checks } : deployWiring.stack }
+      : {}),
+    ...(networkWiring
+      ? {
+          network: sandbox
+            ? { ...networkWiring.gate, sandbox: sandbox.checks }
+            : networkWiring.gate,
+        }
+      : {}),
+    ...(provisioningService
+      ? {
+          iac: {
+            provisioning: provisioningService,
+            ...(sandbox ? { sandbox: sandbox.checks } : {}),
+          },
+        }
+      : {}),
     ...(deps.gatewayHolder ? { ext: { gateway: () => deps.gatewayHolder?.current } } : {}),
     planTtlMinutes: deps.config.planTtlMinutes,
     ...(deps.config.diskCeilingGiB !== null ? { diskCeilingGiB: deps.config.diskCeilingGiB } : {}),
@@ -452,6 +484,7 @@ export const buildDomainServices = (
     storage,
     builtStorage,
     housekeeping,
+    sandbox,
     expiry,
     builtExpiry,
     dependencyWiring,
@@ -534,6 +567,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     health?: HealthService | null;
     storage?: StorageService | null;
     housekeeping?: HousekeepingService | null;
+    sandbox?: BuiltSandbox | null;
     expiry?: ExpiryService | null;
     builtExpiry?: BuiltExpiry | null;
     dependencyWiring?: DependencyWiring;
@@ -553,8 +587,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
-      : buildDomainServices({ ...deps, authz, catalogHolder, gatewayHolder });
+      : buildDomainServices({
+          ...deps,
+          authz,
+          catalogHolder,
+          gatewayHolder,
+          guardChain: guardChain.enabled ? guardChain : passGuard,
+        });
   const runtime = deps.runtime ?? domain.runtime ?? null;
+  const sandbox = deps.sandboxBuilt ?? domain.sandbox ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
   const housekeeping = deps.housekeeping ?? domain.housekeeping ?? null;
   const expiry: ExpiryService | undefined = deps.expiry ?? domain.expiry ?? undefined;
@@ -819,6 +860,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
+      ...(sandbox ? { sandbox: sandbox.service } : {}),
       ...(discovery ? { discovery } : {}),
       incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
       ...(memory ? { memory: memory.service } : {}),
@@ -1020,6 +1062,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     guard: guardChain.enabled ? guardChain : null,
   });
   if (retro && deps.retroHolder) deps.retroHolder.current = retro.tick;
+  // The sandbox reaper (spec 181 D6): start-up runs it once, then its 30 second ticker calls this.
+  if (sandbox && deps.sandboxHolder) deps.sandboxHolder.current = sandbox.reaper;
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
@@ -1066,6 +1110,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(gatewayBundles ? { gatewayBundles } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
+    ...(sandbox ? { sandbox: sandbox.service } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     ...(drift ? { drift } : {}),

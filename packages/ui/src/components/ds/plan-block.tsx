@@ -16,6 +16,7 @@ import { ActorTag } from "./actor-tag";
 import { BlockFrame } from "./block-frame";
 import { ApprovedBand, lapseText, PlanActions } from "./plan-actions";
 import { BriefFacts, PlanBand } from "./plan-card";
+import { SandboxCheckSummary } from "./plan-previews";
 import { StatusBadge } from "./status-badge";
 
 export type PlanFull = Extract<PlanPayload, { variant: "full" }>;
@@ -220,10 +221,12 @@ export function PlanBlock({
               {brief.sentence}
             </p>
             <Facts brief={brief} />
+            <SandboxCheckSummary previews={plan.previews} />
           </>
         ) : (
           <div data-slot="plan-summary" className="flex flex-col gap-1.5 text-sm">
             <p className="m-0">{targetText(plan.target)}</p>
+            <SandboxCheckSummary previews={plan.previews} />
             <p className="m-0 rounded-md bg-bg-sunken p-2 font-medium">
               Expected result: {plan.expectedResult}
             </p>

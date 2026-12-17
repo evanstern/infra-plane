@@ -38,6 +38,7 @@ import type {
 } from "./gate-family.js";
 import { ProvisioningError } from "./provisioning/render.js";
 import type { ProvisioningService } from "./provisioning/service.js";
+import type { SandboxChecks, SandboxFile } from "./sandbox/checks.js";
 
 /** What the family needs of the provisioning service. */
 export type IacApplies = Pick<
@@ -47,6 +48,14 @@ export type IacApplies = Pick<
 
 export interface IacGateOptions {
   readonly provisioning: IacApplies;
+  /**
+   * The sandbox check (spec 181 D8). It runs only with `sandboxFiles` too: the files of the
+   * workspace at the plan's revision, as the checkout holds them. Absent: no preview is added.
+   */
+  readonly sandbox?: SandboxChecks;
+  readonly sandboxFiles?: (workspace: string, revision: string) => Promise<readonly SandboxFile[]>;
+  /** How long the check may take. Default 60 s. */
+  readonly previewTimeoutMs?: number;
 }
 
 const PREVIEW_MAX = 200_000;
@@ -214,6 +223,21 @@ export const createIacFamily = (kit: GateKit, opts: IacGateOptions | undefined):
         error: null,
         truncated: table.length > PREVIEW_MAX,
       };
+      const previews: DeployPreview[] = [preview];
+      if (opts?.sandbox?.applies("iac") && opts.sandboxFiles) {
+        let files: readonly SandboxFile[] = [];
+        try {
+          files = await opts.sandboxFiles(basis.workspace, basis.head);
+        } catch {
+          // No files: the check reports it has none to check.
+        }
+        previews.push(
+          ...(await opts.sandbox.run(
+            { family: "iac", name: basis.workspace, declared: files, rendered: files },
+            opts.previewTimeoutMs ?? 60_000,
+          )),
+        );
+      }
       const c = basis.summary.counts;
       const counts = `${c.add} to add, ${c.change} to change, ${c.destroy} to destroy, ${c.replace} to replace`;
       const name = basis.proposal?.name ?? basis.workspace;
@@ -267,7 +291,7 @@ export const createIacFamily = (kit: GateKit, opts: IacGateOptions | undefined):
             ? `It destroys or replaces resources and is approved on the plan page only. `
             : "") +
           `The plan runs exactly as shown; if the checkout, the plan or the workspace changes first, the apply is refused.`,
-        previews: [preview],
+        previews,
       };
     },
 

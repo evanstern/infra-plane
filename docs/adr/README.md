@@ -94,3 +94,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0133](0133-cedar-over-tool-calls.md)                    | Cedar decides each tool call, with its arguments, taint and a log-only mode (amends 0100)                | Accepted              |
 | [0134](0134-memory-wiki.md)                              | Memory is a wiki in its own git repository, with pending and accepted notes, always confirmed            | Accepted              |
 | [0135](0135-delegation.md)                               | Delegated credentials through an opt-in delegation port; Keycloak sign-in for its adapter (settles 0127) | Accepted              |
+| [0136](0136-sandbox-port.md)                             | A sandbox port for running untrusted checks, closed by default (follows 0040)                            | Accepted              |

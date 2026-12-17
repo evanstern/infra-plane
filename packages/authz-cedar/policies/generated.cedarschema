@@ -12,6 +12,17 @@ action "ext.change" in ["change"] appliesTo {
   context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, server: String, tool: String, delegated: Bool },
 };
 
+// The sandbox (ADR-0136): `sandbox.open` is in `change`; `sandbox.open.elevated` is in no group,
+// so no role grants it: agents and limits over the defaults need a policy a deployment writes.
+action "sandbox.open" in ["change"] appliesTo {
+  principal: [User, AgentKey], resource: [Resource],
+  context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, image: String, cpu: Long, memoryMb: Long, diskMb: Long, network: String, purpose: String },
+};
+action "sandbox.open.elevated" appliesTo {
+  principal: [User, AgentKey], resource: [Resource],
+  context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, image: String, cpu: Long, memoryMb: Long, diskMb: Long, network: String, purpose: String },
+};
+
 action "tool:whoami" in ["read"] appliesTo {
   principal: [User, AgentKey], resource: [Resource],
   context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, input?: {} },

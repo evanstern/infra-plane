@@ -233,6 +233,13 @@ export interface AppDeps {
    */
   readonly retroHolder?: { current: (() => Promise<void>) | undefined };
   /**
+   * Where createApp puts the sandbox reaper (spec 181 D6) for start-up to run once and then tick;
+   * left undefined while IP_SANDBOX is unset.
+   */
+  readonly sandboxHolder?: { current: import("@infra-plane/core").SandboxReaper | undefined };
+  /** The built sandbox (spec 181); createApp builds it from the configuration when omitted. */
+  readonly sandboxBuilt?: import("./sandbox-wiring.js").BuiltSandbox | null;
+  /**
    * The memory adapter (spec 179), started by the caller (the git adapter is initialised at
    * start-up); createApp builds one from `config.memory` when omitted.
    */

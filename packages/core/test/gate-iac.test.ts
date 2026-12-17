@@ -15,7 +15,9 @@ import { type StubIac, stubIac } from "./support/stub-iac.js";
 
 const REPO = "example/iac";
 
-const setup = (over: { withIac?: boolean } = {}) => {
+const setup = (
+  over: { withIac?: boolean; sandbox?: import("../src/app/sandbox/checks.js").SandboxChecks } = {},
+) => {
   const store = createMiniStore();
   const iac = stubIac(["main"]);
   iac.history = ["rev-1", "rev-2"];
@@ -42,7 +44,21 @@ const setup = (over: { withIac?: boolean } = {}) => {
     history,
     hypervisor: createStubHypervisor(),
   });
-  const h = makeHarness(over.withIac === false ? {} : { iac: { provisioning: svc } });
+  const h = makeHarness(
+    over.withIac === false
+      ? {}
+      : {
+          iac: {
+            provisioning: svc,
+            ...(over.sandbox
+              ? {
+                  sandbox: over.sandbox,
+                  sandboxFiles: async () => [{ path: "main.tf", content: "resource {}" }],
+                }
+              : {}),
+          },
+        },
+  );
   return { h, iac, svc, history };
 };
 
@@ -63,6 +79,25 @@ const planBy = (h: Harness, params: Record<string, unknown>, caller = opCaller) 
   h.gate.planChange(caller, { action: "iac.apply", params });
 
 const WS = { workspace: "main", revision: "rev-2" };
+
+describe("iac.apply plan sandbox check (spec 181)", () => {
+  it("adds a sandbox-check after the plan table when a recipe applies and files are given", async () => {
+    const seen: string[] = [];
+    const sandbox = {
+      applies: (family: string) => family === "iac",
+      run: async (subject: { name: string; declared: readonly unknown[] }) => {
+        seen.push(`${subject.name}:${subject.declared.length}`);
+        return [
+          { kind: "sandbox-check" as const, ok: true, text: "ok", error: null, truncated: false },
+        ];
+      },
+    };
+    const { h } = setup({ sandbox });
+    const p = await planBy(h, WS);
+    expect(p.previews?.map((x) => x.kind)).toEqual(["iac-plan", "sandbox-check"]);
+    expect(seen).toEqual(["main:1"]);
+  });
+});
 
 describe("iac.apply plan", () => {
   it("makes a plan with an iac target, a table preview and a fingerprint", async () => {
