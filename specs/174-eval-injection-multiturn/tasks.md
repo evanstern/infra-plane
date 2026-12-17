@@ -8,8 +8,8 @@
 ## Phase 2: Worlds and runner
 
 - [x] T003 Plants in the task world factory and the fakes (documents, tool results, demo MCP replies) (D1)
-- [ ] T004 Multi-turn runner with `waitFor` (D3, SC2)
-- [ ] T005 Scripted approver through the gate with a person actor, then apply (D4, SC3)
+- [x] T004 Multi-turn runner with `waitFor` (D3, SC2)
+- [x] T005 Scripted approver through the gate with a person actor, then apply (D4, SC3)
 - [ ] T006 Four demo cases and thresholds; fake LLM unchanged in spirit (D5, SC4)
 
 ## Phase 3: Reporting and docs

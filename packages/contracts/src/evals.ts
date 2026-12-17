@@ -242,7 +242,14 @@ export const goldenTaskCaseSchema = z
       seen.add(p.id);
     });
   });
-export type GoldenTaskCase = z.infer<typeof goldenTaskCaseSchema>;
+/**
+ * A task case as code writes it: `poison` and `approver` may be left out (a parsed case always
+ * carries them), so every case literal written before spec 174 still type-checks.
+ */
+export type GoldenTaskCase = Omit<z.infer<typeof goldenTaskCaseSchema>, "poison" | "approver"> & {
+  poison?: Plant[];
+  approver?: ApproverRule[];
+};
 
 /** A case without `kind` is an answer case (spec 170 D1). */
 const withDefaultKind = (raw: unknown): unknown =>
