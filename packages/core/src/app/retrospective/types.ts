@@ -34,6 +34,19 @@ export interface MinerContext {
   readonly lessonFixWindowMin?: number;
   /** Repeats of one fix before the lessons miner proposes it (default 3). */
   readonly lessonMinRepeats?: number;
+  /** Minutes of quiet that end an operator's session (IP_RETRO_RUNBOOK_GAP_MIN, default 30). */
+  readonly runbookGapMin?: number;
+  /** Shortest repeated sequence worth a draft runbook (IP_RETRO_RUNBOOK_MIN_LEN, default 3). */
+  readonly runbookMinLen?: number;
+  /** Sessions a sequence must repeat in (IP_RETRO_RUNBOOK_MIN_COUNT, default 3). */
+  readonly runbookMinCount?: number;
+  /**
+   * Whether an operation id may be a runbook cell (the registry's own rule). Absent: any audit
+   * tool name that is a plain operation id (no dot) may.
+   */
+  readonly cellTool?: (tool: string) => boolean;
+  /** The cell tool ids of every existing runbook, in order, one list each. Absent: none exist. */
+  readonly runbookCellTools?: () => Promise<readonly (readonly string[])[]>;
   /**
    * True when the turn was a tainted one (spec 173). Absent until the guard is wired: nothing is
    * then tainted by its turn.
@@ -65,6 +78,20 @@ export type ProposalAction =
       readonly title: string;
       readonly body: string;
       readonly tags: readonly string[];
+      readonly citations: readonly number[];
+    }
+  /**
+   * A draft runbook from a sequence an operator keeps repeating (spec 183 D5). Accepting opens the
+   * Runbook change capture review prefilled with it; only the operator's confirmation there opens
+   * the draft pull request. `citations` are the audit seqs it rests on.
+   */
+  | {
+      readonly kind: "runbook-draft";
+      /** Suggested `runbooks/<slug>.md`. */
+      readonly path: string;
+      readonly title: string;
+      /** The whole new file, built by code in the ADR-0074 cell syntax. */
+      readonly markdown: string;
       readonly citations: readonly number[];
     };
 

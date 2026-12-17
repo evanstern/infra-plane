@@ -100,7 +100,11 @@ function fakeApi(over: { run?: RetroRunView; runNow?: Response } = {}) {
       const next = {
         ...found,
         state: d[2] === "accept" ? "accepted" : "dismissed",
-        resultId: d[2] === "accept" && found.action.kind === "lesson-draft" ? "conv-1" : null,
+        resultId:
+          d[2] === "accept" &&
+          (found.action.kind === "lesson-draft" || found.action.kind === "runbook-draft")
+            ? "conv-1"
+            : null,
       } as const;
       run = { ...run, proposals: run.proposals.map((p) => (p.id === found.id ? next : p)) };
       return json({ run, proposal: next });
@@ -217,6 +221,26 @@ describe("the review page", () => {
     const link = await within(c).findByRole("link", { name: "Review the lesson" });
     expect(link.getAttribute("href")).toBe("/ask/conv-1");
     expect(await within(c).findByText("Accepted")).toBeTruthy();
+  });
+
+  it("accepting a runbook proposal links to the runbook change review, opening no pull request (spec 183)", async () => {
+    const draft = proposal({
+      id: "p4",
+      key: "runbook-drafts:abc",
+      minerId: "runbook-drafts",
+      kind: "runbook-draft",
+      title: "Draft a runbook for vm_snapshot, vm_restart, vm_resize",
+      body: "3 sessions ran these by hand.",
+      action: { kind: "runbook-draft" },
+    });
+    const api = fakeApi({ run: { ...RUN, proposals: [draft] } });
+    mount(api);
+    const c = await card("Draft a runbook for vm_snapshot, vm_restart, vm_resize");
+    expect(within(c).getByText("Runbook draft")).toBeTruthy();
+    expect(within(c).getByText(/No pull request opens until you confirm it there/)).toBeTruthy();
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    const link = await within(c).findByRole("link", { name: "Review the runbook change" });
+    expect(link.getAttribute("href")).toBe("/ask/conv-1");
   });
 
   it("says why a stopped run proposed nothing", async () => {

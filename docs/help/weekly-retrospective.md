@@ -35,6 +35,10 @@ Three kinds of proposal ship today.
 - **Write down a lesson.** The same operation resolved the same alert several times in the window.
   Accepting opens the lesson review in Ask, prefilled and citing the audit rows. The lesson is
   written only when you confirm it there, and you can undo it.
+- **Draft a runbook.** You ran the same sequence of operations by hand in several separate
+  sessions. Accepting opens the Runbook change review in Ask, prefilled with a draft runbook that
+  has the sequence as steps. Nothing happens on the forge until you confirm it there, which opens a
+  draft pull request you review.
 
 Each proposal lists the audit rows it rests on by number and short hash. Choose a row to see it on
 the Audit page.

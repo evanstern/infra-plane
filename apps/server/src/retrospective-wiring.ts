@@ -17,6 +17,7 @@ import {
   createRetroService,
   createRetrospectiveJob,
   createRetroTick,
+  createRunbookCapture,
   createWording,
   type EvalDraftService,
   type GuardPort,
@@ -53,6 +54,19 @@ export const buildRetrospective = (d: {
     readonly capture: () => Pick<QaCapture, "submit">;
     readonly available: () => boolean;
   };
+  /**
+   * Runbook drafts (spec 183): `capture` is read lazily as for lessons; `repos` are the forge
+   * repositories a runbook change may target (none: capture is off); `current` reads a file on
+   * `main`; `cellTool` is the runbook rule for which operations a cell may name; `cellTools` lists
+   * the cell tools of every existing runbook, so a covered sequence is not proposed again.
+   */
+  readonly runbooks?: {
+    readonly capture: () => Pick<QaCapture, "submit">;
+    readonly repos: () => readonly string[];
+    readonly current?: (repo: string, path: string) => Promise<string | null>;
+    readonly cellTool?: (tool: string) => boolean;
+    readonly cellTools?: () => Promise<readonly (readonly string[])[]>;
+  };
   /** The guard chain when one is enabled; absent leaves wording unscreened and turns untainted. */
   readonly guard?: GuardPort | null;
 }): BuiltRetrospective | null => {
@@ -64,6 +78,15 @@ export const buildRetrospective = (d: {
         clock: d.clock,
         capture: d.lessons.capture,
         available: d.lessons.available,
+      })
+    : undefined;
+  const runbooks = d.runbooks
+    ? createRunbookCapture({
+        store: d.store,
+        clock: d.clock,
+        capture: d.runbooks.capture,
+        repos: d.runbooks.repos,
+        ...(d.runbooks.current ? { current: d.runbooks.current } : {}),
       })
     : undefined;
   const guard = d.guard ?? null;
@@ -89,6 +112,9 @@ export const buildRetrospective = (d: {
     miners: RETRO_MINERS,
     config: d.config.retro,
     lessonCaptureOn: () => lessons?.available() === true,
+    runbookCaptureOn: () => runbooks?.available() === true,
+    ...(d.runbooks?.cellTool ? { cellTool: d.runbooks.cellTool } : {}),
+    ...(d.runbooks?.cellTools ? { runbookCellTools: d.runbooks.cellTools } : {}),
     ...(turnTainted ? { turnTainted } : {}),
     wording: createWording({
       ...(d.llm ? { llm: d.llm } : {}),
@@ -105,6 +131,7 @@ export const buildRetrospective = (d: {
     inbox: d.inbox,
     evalDrafts: d.evalDrafts,
     ...(lessons ? { lessons } : {}),
+    ...(runbooks ? { runbooks } : {}),
     // The API routes write one audit row per call, as every other route does.
     auditedByCaller: true,
   });

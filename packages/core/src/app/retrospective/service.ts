@@ -1,5 +1,5 @@
 // The retrospective service (spec 177 D5, D6, D9): what the operator does with a run's proposals.
-// Accepting is the operator's own act and only ever opens a research item, makes an eval draft or opens the lesson review;
+// Accepting is the operator's own act and only ever opens a research item, makes an eval draft or opens the lesson or runbook review;
 // nothing is accepted automatically, and a tainted proposal is accepted only after the operator has
 // opened its full preview. Every run, accept and dismiss is audited with the finding key and the
 // audit rows it cites.
@@ -12,6 +12,7 @@ import type { EvalDraftService } from "../evals/draft.js";
 import type { InboxService } from "../inbox/service.js";
 import type { RetroLessonCapture } from "./lesson-capture.js";
 import type { RetroProposal, RetroRunRecord } from "./record.js";
+import type { RetroRunbookCapture } from "./runbook-capture.js";
 import { listRetroRuns, type RetroRunner, type RetroRunOutcome } from "./runner.js";
 
 /** The audit arguments of a decision: the finding key, the miner and the audit rows it cites. */
@@ -57,6 +58,8 @@ export interface RetroServiceOptions {
   readonly evalDrafts: Pick<EvalDraftService, "create">;
   /** Opens the lesson review for a `lesson-draft` (spec 182); absent: such a proposal is refused. */
   readonly lessons?: RetroLessonCapture;
+  /** Opens the Runbook change review for a `runbook-draft` (spec 183); absent: refused. */
+  readonly runbooks?: RetroRunbookCapture;
   /**
    * True when the caller (an API route) writes the audit row of a manual run, an accept and a
    * dismiss itself, with one row per call (spec 101); the service then writes only the rows of
@@ -189,6 +192,23 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
         }
         try {
           resultId = (await opts.lessons.open(actor, p.action)).conversationId;
+        } catch (err) {
+          if (err instanceof Error && err.name === "QaError") {
+            throw new GateError("retro.capture_failed", err.message);
+          }
+          throw err;
+        }
+      } else if (p.action.kind === "runbook-draft") {
+        // Accepting only opens the Runbook change review, prefilled; the operator's confirmation
+        // there is what opens the draft pull request (spec 183 D5, ADR-0051).
+        if (!opts.runbooks?.available()) {
+          throw new GateError(
+            "retro.capture_off",
+            "Runbook capture is not configured, so this proposal cannot be opened.",
+          );
+        }
+        try {
+          resultId = (await opts.runbooks.open(actor, p.action)).conversationId;
         } catch (err) {
           if (err instanceof Error && err.name === "QaError") {
             throw new GateError("retro.capture_failed", err.message);

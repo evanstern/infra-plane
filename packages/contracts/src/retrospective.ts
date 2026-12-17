@@ -27,7 +27,9 @@ export const retroProposalSchema = z.object({
   ),
   /** What accepting does; the page names it by `kind` only. */
   action: z
-    .object({ kind: z.enum(["research-item", "eval-case-draft", "lesson-draft"]) })
+    .object({
+      kind: z.enum(["research-item", "eval-case-draft", "lesson-draft", "runbook-draft"]),
+    })
     .passthrough(),
   state: z.enum(["open", "accepted", "dismissed"]),
   decidedAt: z.string().nullable(),
