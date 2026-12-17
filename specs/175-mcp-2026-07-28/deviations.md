@@ -30,3 +30,45 @@ changelog, `basic/transports/streamable-http`, `basic/versioning`, `basic/patter
    (`=?base64?...?=`) and is decoded before comparing.
 6. **`Mcp-Name` for `prompts/get` as well (D3).** The revision requires it for `tools/call`,
    `resources/read` and `prompts/get`; the gateway checks all three it relays.
+7. **Check sends one `server/discover` first (D9).** `gateway-upstreams.test.ts` "lists each tool
+   with its annotations" asserted the exact message list of a Check (`initialize`,
+   `notifications/initialized`, `tools/list`). The probe is the first message of a Check now, so
+   the assertion names `server/discover` before them. The assertion about everything the 2025 path
+   sends is unchanged. A relayed 2025-era message is never preceded by a probe; only a 2026-era
+   caller, or a Check, probes.
+8. **The era of an upstream is remembered in the registry's memory, not in the stored record (D9).**
+   `protocolEra` and `checkedAt` sit beside `toolCount` and `lastCheck`: per process, keyed on the
+   upstream's transport and URL (a changed address drops it), and shown in the view. Writing it
+   into the `mcp-upstream` record would bump the version on every probe and make the operator's
+   next save fail with a conflict. The first 2026-era request after a restart probes again.
+9. **The probe function is in the gateway package, the header work is in the adapters (D9).** The
+   registry that caches the era lives in `packages/gateway`, which may not import an adapter, so
+   `probeUpstreamEra` runs over the upstream port. `mcp-upstream-http` supplies the part only an
+   HTTP adapter can: for a message carrying a 2026 `_meta` it sets `MCP-Protocol-Version`,
+   `Mcp-Method` and `Mcp-Name` and sends no session id.
+10. **A 2026 request to a 2025 upstream is `-32022` listing the 2025 versions (D9).** The spec does
+    not say how a gateway answers when it speaks 2026 and the upstream does not. The gateway does
+    not translate between eras; telling the client which versions this route serves for that
+    upstream lets a dual-era client fall back to `initialize` on the same URL. A 2025 caller to a
+    2026-only upstream is relayed as before and gets the upstream's own error.
+11. **A modern method outside the list is HTTP 404 with `-32601` (D4).** The streamable-http page
+    says an unimplemented method answers `404` with `-32601`; the 2025 path keeps HTTP 200.
+    Refusal happens before the upstream is touched. `tasks/cancel` is not in D4's list and is not
+    relayed. A task method on an upstream that does not advertise the extension is refused the
+    same way.
+12. **A new audit outcome `input_required` (D5).** `AUDIT_OUTCOMES` gained `input_required`, with a
+    state entry for the Audit outcome pill. No stored row changes; the outcome is only written by
+    the gateway for a multi round-trip hop. Its span status is OK.
+13. **Task bindings are a new gateway record type `gateway-task` (D6).** The record stores the
+    SHA-256 of the handle, never the handle, keyed on upstream, handle and caller; it expires with
+    the result's `ttlMs` or after 24 h. The type is added to the store routing and the start-up
+    capability check. Without a task store the gateway refuses `tasks/*` and refuses to hand on a
+    task handle it cannot bind (`gateway.upstream_error`): an unbound handle would be pollable by
+    anyone holding it.
+14. **The guard fails closed (D5).** A `GatewayGuardPort` that throws blocks the reply as
+    `guard.blocked`. `flag` passes the reply and is noted in the audit reason ("guard flagged an
+    input request"). The same check also covers `inputRequests` in a `tasks/get` result, which
+    would otherwise be a way around it. `GatewayGuardPort` is declared in
+    `packages/gateway/src/ports/guard.ts` with the shape TASK-202 declares; `stage` and `origin`
+    are plain strings here (`origin` is `upstream:<name>`). `guard.blocked` is a new registry code
+    (403) added here; TASK-202 may add the same key.
