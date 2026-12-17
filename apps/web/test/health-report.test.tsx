@@ -84,7 +84,7 @@ describe("Health report", () => {
     );
     expect(screen.getByRole("tab", { name: /All/ }).getAttribute("aria-selected")).toBe("true");
     await userEvent.click(screen.getByRole("tab", { name: /Needs you/ }));
-    expect(screen.getByText("Nothing needs you.")).toBeTruthy();
+    expect(await screen.findByText("Nothing needs you.")).toBeTruthy();
   });
 
   it("folds the sources to one line and flags an unreachable one", async () => {
