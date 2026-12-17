@@ -4,7 +4,7 @@ title: The published image has no git program, so IP_MEMORY=git stops the start
 status: In Progress
 assignee: []
 created_date: '2026-12-17T15:50:00Z'
-updated_date: '2026-12-17T15:51:52Z'
+updated_date: '2026-12-17T16:36:51Z'
 labels:
   - bug
   - memory
@@ -23,7 +23,7 @@ The git memory adapter (TASK-206, ADR-0134) runs the git program. The runtime st
 <!-- AC:BEGIN -->
 - [ ] #1 The published image holds the git program and runs it as the node user
 - [ ] #2 A check on the built image, not only on the repository, starts the app with IP_MEMORY=git and a writable directory, and proposes and accepts one note
-- [ ] #3 docs/memory/git.md says that the directory must be a persistent volume that the container's user can write to
+- [x] #3 docs/memory/git.md says that the directory must be a persistent volume that the container's user can write to
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -31,3 +31,10 @@ The git memory adapter (TASK-206, ADR-0134) runs the git program. The runtime st
 <!-- SECTION:PLAN:BEGIN -->
 1. Dockerfile runtime stage: install git beside openssh-client (no-install-recommends); set safe.directory handling so the node user can run git in a mounted dir it owns (no global '*' unless needed; document). 2. Built-image check: deploy/compose.demo.yaml (the image CI e2e builds and runs) turns on IP_MEMORY=git with a named volume writable by node; a startup check that git runs; an e2e walk (e2e/memory.spec.ts) that has the demo assistant propose a note, accepts it from the Inbox, and sees it under Accepted on /memory. Must be run locally before the PR if possible, else rely on CI e2e. 3. docs/memory/git.md: the directory must be a persistent volume the container user (node, uid 1000) can write; compose example. Dispatch sonnet-implementer.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+AC #1 and #2 are proven by CI's e2e job, which builds the image from the Dockerfile (deploy/compose.demo.yaml, now with IP_MEMORY=git on a node-owned named volume) and runs e2e/memory.spec.ts against it; docker can't run in this container. Ticked after CI e2e passes.
+<!-- SECTION:NOTES:END -->
