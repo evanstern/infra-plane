@@ -132,6 +132,8 @@ import {
   type ForecastDetail,
   factDisagreementSchema,
   forecastDetailSchema,
+  type GatewayCallerAuthStatus,
+  gatewayCallerAuthStatusSchema,
   type HealthReportView,
   type HostAccessFields,
   type HostAccessList,
@@ -280,6 +282,8 @@ import {
   runPullRequestListSchema,
   runSchema,
   runtimeHostListSchema,
+  type SandboxesResponse,
+  type SandboxView,
   type ScheduleCreateRequest,
   type ScheduleJobKindView,
   type ScheduleListView,
@@ -305,6 +309,8 @@ import {
   type StorageInstanceView,
   type StorageReport,
   type SubjectDetailView,
+  sandboxesResponseSchema,
+  sandboxViewSchema,
   scheduleDeleteResponseSchema,
   scheduleListSchema,
   scheduleRunSchema,
@@ -1945,6 +1951,11 @@ export function mcpUpstreamConflictCurrent(error: unknown): McpUpstreamView | nu
 
 const mcpBundlePath = (name: string) => `/api/mcp-bundles/${encodeURIComponent(name)}`;
 
+/** GET /api/gateway-callers: whether OAuth callers and delegation are on (spec 180). */
+export function getGatewayCallers(): Promise<GatewayCallerAuthStatus> {
+  return request("/api/gateway-callers", null, gatewayCallerAuthStatusSchema);
+}
+
 /** GET /api/mcp-bundles: the effective bundles, each field with its source and limit status. */
 export function getMcpBundles(): Promise<McpBundleList> {
   return request("/api/mcp-bundles", null, mcpBundleListSchema);
@@ -2630,6 +2641,23 @@ export function dismissRetroProposal(
     `${retroProposalPath(runId, id)}/dismiss`,
     csrf,
     retroDecisionSchema,
+    jsonPost({}),
+  );
+}
+
+// The sandbox (spec 181, ADR-0136). Operator session only.
+
+/** GET /api/sandboxes: the adapter, its limits, and the open and recently closed sandboxes. */
+export function getSandboxes(): Promise<SandboxesResponse> {
+  return request("/api/sandboxes", null, sandboxesResponseSchema);
+}
+
+/** POST /api/sandboxes/:id/close: closes one sandbox now. */
+export function closeSandbox(id: string, csrf: string | null): Promise<SandboxView> {
+  return request(
+    `/api/sandboxes/${encodeURIComponent(id)}/close`,
+    csrf,
+    sandboxViewSchema,
     jsonPost({}),
   );
 }

@@ -44,6 +44,7 @@ import {
   type NetworkService,
   type OperationRegistry,
   type OperationServices,
+  passGuard,
   type RecordStorePort,
   type RuntimeInventoryService,
   type SchedulerService,
@@ -75,6 +76,7 @@ import { buildImageUpdatesWiring } from "../src/image-updates-wiring.js";
 import { buildProvisioningWiring, type ProvisioningWiring } from "../src/provisioning-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import { createReportBinding } from "../src/reports-wiring.js";
+import { buildSandbox } from "../src/sandbox-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
 import type { WebOptions } from "../src/web.js";
 import { buildWebLoadContext } from "../src/web-context.js";
@@ -375,6 +377,8 @@ export const startHarness = async (
     : null;
   // The credential broker the config names (spec 115), shared by the gate and the app like start-up.
   const credentials = buildCredentials(config, { store, audit, clock });
+  // The sandbox (spec 181): built from the configuration (IP_SANDBOX) like start-up.
+  const sandbox = buildSandbox(config, { store, audit, clock, guard: passGuard, authz });
   const gate = createGate({
     credentials: credentials.service,
     ext: { gateway: () => gatewayHolder.current },
@@ -398,6 +402,7 @@ export const startHarness = async (
             runners: opts.deploy.runners,
             desired: opts.deploy.desired,
             journal: deployService,
+            ...(sandbox ? { sandbox: sandbox.checks } : {}),
           },
         }
       : {}),
@@ -492,6 +497,7 @@ export const startHarness = async (
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const auditExport = buildAuditExport({ store, clock, config });
   const app = createApp({
+    sandboxBuilt: sandbox,
     auditExport: auditExport.service,
     authz,
     gatewayHolder,

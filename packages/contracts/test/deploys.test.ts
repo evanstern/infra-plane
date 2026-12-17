@@ -63,6 +63,7 @@ describe("deploy wire schemas", () => {
       "host-command",
       "cert-renewal",
       "network-scan",
+      "sandbox-check",
     ]);
   });
 

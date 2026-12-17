@@ -24,6 +24,7 @@ Start at [[overview]].
 - [[settings]] — your preferences and the configuration you can change from the app.
 - [[assistant]] — the assistant panel, the Ask page and the conversation list.
 - [[guard]] — what the guard screens, what a flag does, and how a flagged plan is approved.
+- [[sandbox-checks]] — what "Checked in a sandbox" on a plan means, and where open sandboxes are listed and closed.
 
 ## Tasks
 
@@ -50,6 +51,7 @@ Start at [[overview]].
 - [[citations-and-sources]] — what an answer's citations are and how they are checked.
 - [[effect-classes]] — the marks next to the assistant's tools: what a tool may do.
 - [[schedules-vs-agents]] — how a schedule, an agent run and a runbook differ.
+- [[delegation]] — have an upstream receive a token for the operator and agent calling it, and see who may call with OAuth.
 - [[memory]] — the notes the assistant may remember: why each waits for you, and how to accept, drop, renew and undo.
 - [[tool-bundles]] — serve an agent a short named list of tools, find tools by asking, and read the call limits.
 - [[weekly-retrospective]] — the weekly look back at the audit log: what it proposes and why you stay in charge.

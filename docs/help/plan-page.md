@@ -5,7 +5,7 @@ title: Plan page
 description: One plan's page: what it will do in a sentence and a few facts, the buttons of its state, and tabs for the steps, checks, the exact change, what it touches and its history.
 kind: page
 page: /plans/:id
-related: [approve-a-plan, approve-a-destructive-plan, plans-and-approval]
+related: [approve-a-plan, approve-a-destructive-plan, plans-and-approval, sandbox-checks]
 ---
 
 # Plan page
@@ -24,7 +24,7 @@ carries the tab (`#checks`), so a link can open one.
 
 - **Steps**: one line per step, in words, with its state, its time and, once it has run, a short
   result. Choose a step to open its parameters, its output and its raw JSON in place.
-- **Checks**: the drift check, the checks a drill will run, and any warnings you must accept.
+- **Checks**: the drift check, the checks a drill will run, any warnings you must accept, and a check run in a sandbox ([[sandbox-checks]]).
 - **Exactly what will run**: the raw change read from the stored plan: the command or diff, the
   action and its parameters as formatted JSON.
 - **What it touches**: the target, what it affects, the backup disks and the packages.

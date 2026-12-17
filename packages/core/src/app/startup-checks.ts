@@ -25,7 +25,10 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "backup-skip": ["conditionalWrite"],
   "mcp-upstream": ["conditionalWrite"],
   "mcp-bundle": ["conditionalWrite"],
+  sandbox: ["conditionalWrite"],
   "gateway-task": ["conditionalWrite"],
+  // One record per operator an agent call needed a sign-in from (spec 180 D7), updated in place.
+  "delegation-signin": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
   "capacity-sample": ["conditionalWrite"],

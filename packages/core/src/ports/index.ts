@@ -39,6 +39,7 @@ export * from "./notifier.js";
 export * from "./proxy-routes.js";
 export * from "./record-store.js";
 export * from "./root-secret.js";
+export * from "./sandbox.js";
 export * from "./secret-source.js";
 export * from "./service-catalog.js";
 export * from "./source-of-truth.js";

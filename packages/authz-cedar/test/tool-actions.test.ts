@@ -111,6 +111,23 @@ when { context.server == "demo" && context.tool == "restart_thing" };`,
       p.decide({ ...base, context: { effect: "change", server: "demo", tool: "echo" } }).decision,
     ).toBe("allow");
   });
+
+  it("a pass-through action carries context.delegated so a policy can require it", () => {
+    const p = createCedarAuthorization({
+      extraPolicies: [
+        {
+          name: "ext.cedar",
+          text: `@id("needs-delegation") forbid (principal, action == Action::"ext.change", resource)
+when { context.server == "tickets" && !context.delegated };`,
+        },
+      ],
+    });
+    expect(p.validate().ok).toBe(true);
+    const base = request({ action: "ext.change", group: "change", context: { effect: "change" } });
+    const ctx = { effect: "change" as const, server: "tickets", tool: "close" };
+    expect(p.decide({ ...base, context: ctx }).decision).toBe("deny");
+    expect(p.decide({ ...base, context: { ...ctx, delegated: true } }).decision).toBe("allow");
+  });
 });
 
 describe("log-only policies", () => {

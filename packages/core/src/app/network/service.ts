@@ -83,6 +83,11 @@ export interface SyncBasis {
   /** Catalog services behind the changed items (for the blast radius), without duplicates. */
   readonly affectedServices: readonly string[];
   readonly rows: readonly (RouteRow | RecordRow)[];
+  /**
+   * The route files the app rendered for the proxy (spec 181): what a sandbox check reads. Empty for
+   * a DNS basis.
+   */
+  readonly rendered?: readonly { readonly path: string; readonly content: string }[];
 }
 
 export interface SyncOutcome {
@@ -494,6 +499,10 @@ export const createNetworkService = (opts: NetworkServiceOptions): NetworkServic
         desiredHash: hashOf(sorted(r.desired, (f) => f.name).flatMap((f) => [f.name, f.content])),
         affectedServices: [...affected].sort(),
         rows: r.rows,
+        rendered: sorted(r.desired, (f) => f.name).map((f) => ({
+          path: f.file,
+          content: f.content,
+        })),
       };
     },
 

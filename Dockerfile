@@ -29,10 +29,15 @@ RUN mkdir /out \
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
-# The mount probe (spec 060, ADR-0032) runs the system ssh client; it is the only extra package.
+# Two extra packages. The mount probe (spec 060, ADR-0032) runs the system ssh client; the git memory
+# adapter (spec 179, ADR-0134) runs the git program, and without it IP_MEMORY=git stops the start.
+# The memory directory is made here, owned by node, so a named volume mounted on it starts out
+# writable by the container user (uid 1000).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openssh-client \
- && rm -rf /var/lib/apt/lists/*
+ && apt-get install -y --no-install-recommends openssh-client git \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /var/lib/infra-plane/memory \
+ && chown node:node /var/lib/infra-plane/memory
 COPY --from=build --chown=node:node /out/ ./
 # The release version the app-docs source reports (spec 096, ADR-0081): set at build time.
 ARG APP_VERSION=dev

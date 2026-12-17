@@ -12,6 +12,7 @@ import type {
   HygieneReportView,
   ImageUpdateView,
   MemoryNote,
+  SandboxView,
   SecretInventory,
   StorageSubject,
   VmProposalView,
@@ -86,6 +87,8 @@ export interface CollectContext {
   readonly engines?: readonly (EngineUnreachable & { readonly name: string })[];
   /** Discovered devices (spec 129); absent when discovery is not configured. */
   readonly devices?: readonly DeviceView[];
+  /** Sandboxes the adapter could not close (spec 181); absent when no sandbox is configured. */
+  readonly sandboxStuck?: readonly SandboxView[];
   /**
    * The memory wiki's pending notes and the accepted notes about to expire (spec 179); absent
    * while IP_MEMORY is unset, so no memory item exists.

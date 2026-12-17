@@ -83,6 +83,15 @@
       "path": "packages/logs-loki"
     },
     {
+      "path": "packages/caller-auth-oauth"
+    },
+    {
+      "path": "packages/delegation-keycloak"
+    },
+    {
+      "path": "packages/delegation-self-issued"
+    },
+    {
       "path": "packages/embed-openai"
     },
     {
@@ -153,6 +162,12 @@
     },
     {
       "path": "packages/drill-fake"
+    },
+    {
+      "path": "packages/sandbox-fake"
+    },
+    {
+      "path": "packages/sandbox-proxmox-lxc"
     },
     {
       "path": "packages/drill-proxmox"

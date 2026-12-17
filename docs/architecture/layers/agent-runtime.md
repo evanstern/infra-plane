@@ -13,13 +13,13 @@ Core.
 agent-runtime (ADR-0008); new sandbox port
 
 - agent-runtime port ([ADR-0008](../../adr/0008-agent-runtime-port.md), ADR-0072).
-- New **sandbox** port, planned.
+- New **sandbox** port ([ADR-0136](../../adr/0136-sandbox-port.md)): built, with fake and Proxmox LXC adapters; see [docs/sandbox](../../sandbox/README.md).
 
 ## Built today and planned
 
 State: **Partial**.
 
-The core owns the chat tool loop ([ADR-0023](../../adr/0023-core-owned-chat-tool-loop.md)). Agent runtimes plug in behind the agent-runtime port. There is no sandbox for agent-written code.
+The core owns the chat tool loop ([ADR-0023](../../adr/0023-core-owned-chat-tool-loop.md)). Agent runtimes plug in behind the agent-runtime port. A sandbox port runs plan config checks in a throwaway, policed, audited container; running agent-written code in it is not offered yet.
 
 Cards that change this layer:
 
