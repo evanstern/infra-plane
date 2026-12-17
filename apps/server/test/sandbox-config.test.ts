@@ -201,3 +201,93 @@ describe("container sandbox configuration (spec 186)", () => {
     );
   });
 });
+
+describe("firecracker sandbox configuration (spec 187)", () => {
+  const fc: Env = {
+    ...base,
+    IP_SANDBOX: "firecracker",
+    IP_SANDBOX_FC_KERNEL: "/srv/example/fc/vmlinux",
+    IP_SANDBOX_FC_ROOTFS: "/srv/example/fc/base.ext4",
+    IP_SANDBOX_FC_WORKDIR: "/srv/example/fc/run",
+    IP_SANDBOX_FC_UID: "20000",
+    IP_SANDBOX_FC_GID: "20001",
+  };
+
+  it("reads the keys with their defaults", () => {
+    expect(loadConfig(fc, () => "").sandbox?.firecracker).toEqual({
+      bin: "firecracker",
+      jailerBin: "jailer",
+      useJailer: true,
+      uid: 20000,
+      gid: 20001,
+      kernel: "/srv/example/fc/vmlinux",
+      rootfs: "/srv/example/fc/base.ext4",
+      workdir: "/srv/example/fc/run",
+      imageName: "firecracker-base",
+      host: null,
+    });
+  });
+
+  it("reads every key, with the jailer off", () => {
+    const c = loadConfig(
+      {
+        ...fc,
+        IP_SANDBOX_FC_USE_JAILER: "off",
+        IP_SANDBOX_FC_UID: undefined,
+        IP_SANDBOX_FC_GID: undefined,
+        IP_SANDBOX_FC_BIN: "/opt/fc/firecracker",
+        IP_SANDBOX_FC_JAILER_BIN: "/opt/fc/jailer",
+        IP_SANDBOX_FC_IMAGE_NAME: "check-base",
+        IP_SANDBOX_FC_HOST: "pve-demo",
+      },
+      () => "",
+    ).sandbox?.firecracker;
+    expect(c).toMatchObject({
+      useJailer: false,
+      uid: null,
+      gid: null,
+      bin: "/opt/fc/firecracker",
+      imageName: "check-base",
+      host: "pve-demo",
+    });
+  });
+
+  it("names the page for each missing required key", () => {
+    const p = problemsOf({ ...base, IP_SANDBOX: "firecracker" });
+    for (const k of ["KERNEL", "ROOTFS", "WORKDIR", "UID", "GID"]) {
+      expect(p).toContain(`IP_SANDBOX_FC_${k}:`);
+    }
+    expect(p).toContain("docs/sandbox/firecracker.md");
+  });
+
+  it("refuses bad values", () => {
+    const p = problemsOf({
+      ...fc,
+      IP_SANDBOX_FC_KERNEL: "relative/vmlinux",
+      IP_SANDBOX_FC_ROOTFS: "/srv/../etc/x",
+      IP_SANDBOX_FC_WORKDIR: "/srv/a b",
+      IP_SANDBOX_FC_UID: "0",
+      IP_SANDBOX_FC_USE_JAILER: "maybe",
+      IP_SANDBOX_FC_BIN: "fire cracker",
+    });
+    expect(p).toContain("IP_SANDBOX_FC_KERNEL: must be an absolute path");
+    expect(p).toContain("IP_SANDBOX_FC_ROOTFS: may not hold `..`");
+    expect(p).toContain("IP_SANDBOX_FC_WORKDIR: must be an absolute path");
+    expect(p).toContain("IP_SANDBOX_FC_UID: must be a whole number above 0");
+    expect(p).toContain('IP_SANDBOX_FC_USE_JAILER: must be "on" or "off"');
+    expect(p).toContain("IP_SANDBOX_FC_BIN: must be a program name");
+    expect(p).toContain("docs/sandbox/firecracker.md");
+  });
+
+  it("refuses ids with the jailer off, and keys of another adapter", () => {
+    expect(problemsOf({ ...fc, IP_SANDBOX_FC_USE_JAILER: "off" })).toContain(
+      "IP_SANDBOX_FC_UID: is only used while IP_SANDBOX_FC_USE_JAILER is on",
+    );
+    expect(problemsOf({ ...lxc, IP_SANDBOX_FC_KERNEL: "/srv/example/k" })).toContain(
+      "IP_SANDBOX_FC_KERNEL: is only used with IP_SANDBOX=firecracker",
+    );
+    expect(problemsOf({ ...fc, IP_SANDBOX_CONTAINER_CLI: "podman" })).toContain(
+      "IP_SANDBOX_CONTAINER_CLI: is only used with IP_SANDBOX=container",
+    );
+  });
+});

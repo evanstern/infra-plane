@@ -145,40 +145,24 @@ const fcId = z
   .regex(/^[1-9]\d{0,9}$/, "must be a whole number above 0")
   .transform(Number)
   .refine((n) => n <= 4_294_967_294, "must be at most 4294967294");
-const fcSchema = z
-  .object({
-    IP_SANDBOX_FC_HOST: z
-      .string()
-      .regex(NAME, "must be a plain name (letters, digits, . _ -)")
-      .optional(),
-    IP_SANDBOX_FC_BIN: fcBinary.default("firecracker"),
-    IP_SANDBOX_FC_JAILER_BIN: fcBinary.default("jailer"),
-    IP_SANDBOX_FC_USE_JAILER: fcOnOff.default("on"),
-    IP_SANDBOX_FC_UID: fcId.optional(),
-    IP_SANDBOX_FC_GID: fcId.optional(),
-    IP_SANDBOX_FC_KERNEL: fcPath("the path of the guest kernel"),
-    IP_SANDBOX_FC_ROOTFS: fcPath("the path of the read-only base ext4 image"),
-    IP_SANDBOX_FC_WORKDIR: fcPath("the host directory for per-sandbox state"),
-    IP_SANDBOX_FC_IMAGE_NAME: z
-      .string()
-      .regex(IMAGE_REF, "must be an image name")
-      .default("firecracker-base"),
-  })
-  .superRefine((v, ctx) => {
-    const jailer = v.IP_SANDBOX_FC_USE_JAILER === "on";
-    for (const k of ["IP_SANDBOX_FC_UID", "IP_SANDBOX_FC_GID"] as const) {
-      if (jailer && v[k] === undefined) {
-        ctx.addIssue({ code: "custom", path: [k], message: "is required while the jailer is on" });
-      }
-      if (!jailer && v[k] !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: [k],
-          message: "is only used while IP_SANDBOX_FC_USE_JAILER is on",
-        });
-      }
-    }
-  });
+const fcSchema = z.object({
+  IP_SANDBOX_FC_HOST: z
+    .string()
+    .regex(NAME, "must be a plain name (letters, digits, . _ -)")
+    .optional(),
+  IP_SANDBOX_FC_BIN: fcBinary.default("firecracker"),
+  IP_SANDBOX_FC_JAILER_BIN: fcBinary.default("jailer"),
+  IP_SANDBOX_FC_USE_JAILER: fcOnOff.default("on"),
+  IP_SANDBOX_FC_UID: fcId.optional(),
+  IP_SANDBOX_FC_GID: fcId.optional(),
+  IP_SANDBOX_FC_KERNEL: fcPath("the path of the guest kernel"),
+  IP_SANDBOX_FC_ROOTFS: fcPath("the path of the read-only base ext4 image"),
+  IP_SANDBOX_FC_WORKDIR: fcPath("the host directory for per-sandbox state"),
+  IP_SANDBOX_FC_IMAGE_NAME: z
+    .string()
+    .regex(IMAGE_REF, "must be an image name")
+    .default("firecracker-base"),
+});
 
 export type ReadFile = (path: string) => string;
 
@@ -354,6 +338,16 @@ export const parseSandboxConfig = (
       FIRECRACKER_KEYS.flatMap((k) => (set(k) === undefined ? [] : [[k, set(k)]])),
     );
     const r = fcSchema.safeParse(given);
+    // The ids belong to the jailer: required with it, refused without it.
+    const jailerOn = given.IP_SANDBOX_FC_USE_JAILER !== "off";
+    for (const k of ["IP_SANDBOX_FC_UID", "IP_SANDBOX_FC_GID"] as const) {
+      if (jailerOn && given[k] === undefined) {
+        problems.push(`${k}: is required while the jailer is on; see ${doc}`);
+      }
+      if (!jailerOn && given[k] !== undefined) {
+        problems.push(`${k}: is only used while IP_SANDBOX_FC_USE_JAILER is on; see ${doc}`);
+      }
+    }
     if (!r.success) {
       for (const i of r.error.issues) {
         problems.push(`${String(i.path[0] ?? "IP_SANDBOX")}: ${i.message}; see ${doc}`);
