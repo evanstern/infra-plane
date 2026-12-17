@@ -19,6 +19,7 @@ import {
   discoveryPlanTargetSchema,
   isDiscoveryPlanAction,
 } from "./discovery.js";
+import { taintRecordSchema } from "./guard.js";
 import {
   hostCommandFingerprintSchema,
   hostCommandPlanTargetSchema,
@@ -332,6 +333,11 @@ export const planSchema = z.object({
   backupEstimate: backupEstimateSchema.optional(),
   /** The plan's brief (spec 140); absent on plans made before it. */
   brief: planBriefSchema.optional(),
+  /**
+   * Set when the guard tainted the turn that proposed the plan (spec 173 D7, D8): the plan then
+   * needs a person's full approval on the plan page. Absent on a clean plan.
+   */
+  taint: taintRecordSchema.optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 
@@ -753,6 +759,11 @@ export const planDecisionRequestSchema = z.object({
   via: planDecisionViaSchema.optional(),
   /** Spec 081 D10: the codes of the plan's warnings that the operator overrides; approve only. */
   overrideWarnings: z.array(z.string().min(1)).max(20).optional(),
+  /**
+   * Spec 173 D8: the plan page sets it on approve, saying the operator saw the guard's reasons. A
+   * plan the guard tainted is approved only with it, and never from the chat block or a run.
+   */
+  reviewedTaint: z.boolean().optional(),
 });
 export type PlanDecisionRequest = z.infer<typeof planDecisionRequestSchema>;
 

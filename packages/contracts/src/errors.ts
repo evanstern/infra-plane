@@ -298,6 +298,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The plan has a warning that must be overridden on the plan page.",
   },
+  // A plan the guard tainted, approved anywhere but the plan page (spec 173 D8).
+  "plan.taint-not-reviewed": {
+    status: 422,
+    retryable: false,
+    message: "The guard flagged this plan; open the plan page to review and approve it.",
+  },
   // Authorization (spec 113, ADR-0100).
   "authz.denied": {
     status: 403,
@@ -372,6 +378,12 @@ export const ERROR_CODES = {
     status: 503,
     retryable: true,
     message: "The tool gateway can't be reached right now.",
+  },
+  // Guard port (spec 173): a relayed tool result the guard held back.
+  "guard.blocked": {
+    status: 422,
+    retryable: false,
+    message: "The guard held that result back.",
   },
   "mcp_upstream.conflict": {
     status: 409,

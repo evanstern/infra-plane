@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { errorCodeSchema } from "./errors.js";
+import { guardNoteSchema } from "./guard.js";
 import { hostKeyNameSchema, hostKeyRefKindSchema } from "./host-access.js";
 
 /** Lower case slug: the upstream's name, and the last segment of `/mcp/gateway/:upstream`. */
@@ -424,7 +425,12 @@ export const extCallRequestSchema = z.object({
 export type ExtCallRequest = z.infer<typeof extCallRequestSchema>;
 
 export const extCallOutcomeSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), rendered: extRenderedSchema }),
+  z.object({
+    ok: z.literal(true),
+    rendered: extRenderedSchema,
+    /** Set when the guard flagged the result (spec 173 D6): the caller raises the turn's taint. */
+    guard: guardNoteSchema.optional(),
+  }),
   z.object({ ok: z.literal(false), code: errorCodeSchema, message: z.string() }),
 ]);
 export type ExtCallOutcome = z.infer<typeof extCallOutcomeSchema>;

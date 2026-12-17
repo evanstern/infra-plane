@@ -5,6 +5,7 @@ import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { blastRadiusSchema } from "./dependencies.js";
 import { deployPreviewSchema } from "./deploys.js";
+import { taintRecordSchema } from "./guard.js";
 import {
   planActionSchema,
   planBriefSchema,
@@ -183,6 +184,8 @@ const planCommon = {
   destructive: z.boolean(),
   /** An app path to the plan page. */
   planPath: z.string(),
+  /** Set when the guard tainted the turn that proposed it (spec 173 D8): "Open to review". */
+  taint: taintRecordSchema.optional(),
 };
 export const planPayloadSchema = z.discriminatedUnion("variant", [
   z.object({

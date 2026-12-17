@@ -50,6 +50,7 @@ export {
   type ExpiryHarness,
   expiryContract,
 } from "./expiry.contract.js";
+export { type GuardHarness, guardContract } from "./guard.contract.js";
 export { type HostActionsHarness, hostActionsContract } from "./host-actions.contract.js";
 export { type HostCommandHarness, hostCommandContract } from "./host-command.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";

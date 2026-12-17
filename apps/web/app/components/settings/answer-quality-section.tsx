@@ -42,6 +42,7 @@ import {
 } from "~/lib/evals";
 import { getJudgeCheck, type ModelJudgeCheckView } from "~/lib/models";
 import { answerQualityState, COULD_NOT_BE_READ } from "~/lib/settings-states";
+import { GuardRow } from "./guard-section";
 import { JudgeCheckPanel } from "./models-section";
 import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
 import { useReportSettingsSection } from "./settings-shell";
@@ -386,6 +387,8 @@ export function AnswerQualitySection() {
           onRan={(check) => setJudge({ ...judge, check })}
         />
       ) : null}
+
+      <GuardRow csrf={csrf} />
 
       {sets !== null && sets.length === 0 ? (
         <p data-slot="eval-sets-empty" className="text-sm text-fg-muted">

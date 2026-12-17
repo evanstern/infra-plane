@@ -46,6 +46,7 @@ import type { DrillService } from "../drills/service.js";
 import type { ContextEngineService } from "../engines/service.js";
 import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
+import type { TurnGuard } from "../guard/taint.js";
 import type { HealthService } from "../health.js";
 import type { StatusNoteService } from "../household/notes.js";
 import type { HousekeepingService } from "../housekeeping/service.js";
@@ -365,6 +366,8 @@ export interface OperationContext {
   readonly caller?: OperationCaller;
   /** Present only in the chat tool loop. */
   readonly displays?: DisplayHost;
+  /** The turn's guard (spec 173): its taint reaches plans, and a flagged relay result raises it. */
+  readonly turn?: TurnGuard;
 }
 
 /**

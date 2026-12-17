@@ -11,6 +11,7 @@ import {
   createGateway,
   createGatewayUpstreams,
   type GatewayAuditPort,
+  type GatewayGuardPort,
   type GatewayPolicyPort,
   type GatewayService,
   type McpUpstreamPort,
@@ -31,6 +32,8 @@ export interface GatewayWiringOptions {
   readonly agentKeys: AgentKeyService;
   /** Decides pass-through calls and filters lists for HTTP callers (spec 172); absent: allow. */
   readonly policy?: GatewayPolicyPort;
+  /** Screens each relayed tool result (spec 173 D6); absent: nothing is screened. */
+  readonly guard?: GatewayGuardPort;
   /** A demo upstream built by start-up (so its control port and the app share one); else built here. */
   readonly fake?: FakeMcpUpstream;
   /** Where header variables are read from. Default: process.env. */
@@ -83,6 +86,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     adapters,
     audit: options.audit,
     ...(options.policy ? { policy: options.policy } : {}),
+    ...(options.guard ? { guard: options.guard } : {}),
     clock: options.clock,
     readEnv,
     mode,

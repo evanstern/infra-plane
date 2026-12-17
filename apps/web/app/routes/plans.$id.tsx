@@ -171,7 +171,16 @@ function PlanView({
     setNotice(null);
     setRunRefusal(null);
     try {
-      await decidePlan(planId, decision, version, csrf, undefined, overrideWarnings);
+      await decidePlan(
+        planId,
+        decision,
+        version,
+        csrf,
+        undefined,
+        overrideWarnings,
+        // The plan page is where a tainted plan is reviewed; pressing Approve here is that review.
+        plan.taint !== undefined,
+      );
       if (thenRun) {
         // The second of the two gate calls. A refusal leaves the plan approved, with the band.
         await apply(true);
