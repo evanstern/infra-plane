@@ -74,6 +74,11 @@ test.describe("runbooks walk", () => {
     await step(page, 3).getByRole("button", { name: "Approve only" }).click();
     await expect(step(page, 3)).toContainText("Approved. Nothing has run yet.");
     await expect(step(page, 3)).toHaveAttribute("data-state", "waiting-plan");
+    // The step links to the command's plan page once the plan exists; keep the link for after the run.
+    const planHref = await step(page, 3)
+      .getByRole("link", { name: "Open the plan page" })
+      .getAttribute("href");
+    expect(planHref).toMatch(/\/plans\/[^/]+$/);
     await step(page, 3).getByRole("button", { name: "Run now" }).click();
 
     // The run shows the exit code and the output in the step, and is finished.
@@ -90,7 +95,7 @@ test.describe("runbooks walk", () => {
 
     // The command's plan page shows the same output with its step: stdout, stderr and the exit code.
     const runUrl = page.url();
-    await step(page, 3).getByRole("link", { name: "Open the plan page" }).click();
+    await page.goto(planHref as string);
     await page.waitForURL(/\/plans\/[^/]+$/);
     await page.getByRole("button", { name: /Run the command on the host/ }).click();
     const hostOutput = page.locator("[data-slot=host-output]");
