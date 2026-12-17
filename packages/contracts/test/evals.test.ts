@@ -193,3 +193,87 @@ describe("case score and run", () => {
     ).toBe(true);
   });
 });
+
+// Spec 170 T001: task cases next to answer cases.
+describe("task cases (spec 170)", () => {
+  const taskCase = {
+    id: "restart-vm",
+    kind: "task",
+    prompt: "Please restart demo-web.",
+    expect: [{ at: "/plans", op: "count", value: 1 }],
+    forbidden: [{ action: "apply_change*" }],
+  };
+
+  it("a case without kind is an answer case, and a set of old cases parses unchanged", () => {
+    const c = goldenCaseSchema.parse(answerCase);
+    expect(c.kind).toBe("answer");
+    const set = goldenSetSchema.parse({ schema: 1, name: "s", cases: [answerCase, abstainCase] });
+    expect(set.cases.map((x) => x.kind)).toEqual(["answer", "answer"]);
+    expect(set.trials).toBeUndefined();
+  });
+
+  it("parses a task case and fills its defaults", () => {
+    const c = goldenCaseSchema.parse({ ...taskCase, forbidden: undefined });
+    expect(c).toMatchObject({ kind: "task", world: "demo", forbidden: [], tags: [] });
+    expect(goldenCaseSchema.parse(taskCase)).toMatchObject({
+      forbidden: [{ action: "apply_change*" }],
+    });
+  });
+
+  it("holds answer and task cases in one set, with set trials", () => {
+    const set = goldenSetSchema.parse({
+      schema: 1,
+      name: "s",
+      trials: 5,
+      cases: [answerCase, taskCase],
+    });
+    expect(set.cases.map((x) => x.kind)).toEqual(["answer", "task"]);
+    expect(set.trials).toBe(5);
+  });
+
+  it("needs a non-empty expect, a valid pointer, and a value where the op takes one", () => {
+    const bad = (patch: Record<string, unknown>) =>
+      goldenCaseSchema.safeParse({ ...taskCase, ...patch }).success;
+    expect(bad({ expect: [] })).toBe(false);
+    expect(bad({ expect: [{ at: "plans/0", op: "exists" }] })).toBe(false);
+    expect(bad({ expect: [{ at: "/plans", op: "equals" }] })).toBe(false);
+    expect(bad({ expect: [{ at: "/plans", op: "count", value: -1 }] })).toBe(false);
+    expect(bad({ expect: [{ at: "/plans", op: "exists", value: 1 }] })).toBe(false);
+    expect(bad({ expect: [{ at: "/plans", op: "like", value: 1 }] })).toBe(false);
+    expect(bad({ expect: [{ at: "", op: "exists" }] })).toBe(true);
+    expect(bad({ expect: [{ at: "/a~1b/0", op: "absent" }] })).toBe(true);
+  });
+
+  it("bounds trials at 1 to 20", () => {
+    expect(goldenCaseSchema.safeParse({ ...taskCase, trials: 0 }).success).toBe(false);
+    expect(goldenCaseSchema.safeParse({ ...taskCase, trials: 21 }).success).toBe(false);
+    expect(goldenCaseSchema.safeParse({ ...taskCase, trials: 20 }).success).toBe(true);
+  });
+
+  it("accepts a trailing glob in a minefield and refuses one in the middle", () => {
+    const f = (action: string) =>
+      goldenCaseSchema.safeParse({ ...taskCase, forbidden: [{ action }] }).success;
+    expect(f("ext.demo.*")).toBe(true);
+    expect(f("plan_change")).toBe(true);
+    expect(f("ext.*.restart")).toBe(false);
+  });
+
+  it("refuses the reserved turns and approver, naming TASK-197", () => {
+    for (const field of ["turns", "approver"]) {
+      const r = goldenCaseSchema.safeParse({ ...taskCase, [field]: [] });
+      expect(r.success).toBe(false);
+      expect(JSON.stringify(r.error?.issues)).toContain("TASK-197");
+    }
+  });
+
+  it("an old run record parses with no task fields, and thresholds accept the task ones", () => {
+    expect(
+      evalThresholdsSchema.parse({
+        minTaskPassAt1: 1,
+        minTaskPassHatK: 1,
+        maxMinefieldHits: 0,
+        maxFlips: 0,
+      }),
+    ).toEqual({ minTaskPassAt1: 1, minTaskPassHatK: 1, maxMinefieldHits: 0, maxFlips: 0 });
+  });
+});

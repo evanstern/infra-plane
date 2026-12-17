@@ -2,6 +2,11 @@
 // set and its cases, the thresholds a run must meet, the scores of one case and of a run, and the
 // eval-run record with its views. No site text: a case names its question and the source items
 // an answer must cite, never answer text.
+//
+// Spec 170 (TASK-196) adds task cases next to answer cases: a task case gives the assistant a job
+// in an isolated world of fakes and is graded on the world's end state and on the events that must
+// never happen (minefields), over k trials (pass@1, pass^k, flips). Additive: answer cases, golden
+// set version 1 and old run records parse unchanged.
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { errorCodeSchema } from "./errors.js";
@@ -28,9 +33,11 @@ const rate = z.number().min(0).max(1);
  */
 export const mustCiteSchema = z.string().min(1).max(200);
 
-export const goldenCaseSchema = z
+export const goldenAnswerCaseSchema = z
   .object({
     id: evalIdSchema,
+    /** Optional on disk, so every set written before spec 170 parses unchanged. */
+    kind: z.literal("answer").default("answer"),
     question: z.string().min(1).max(2000),
     expect: evalExpectationSchema,
     /** Items the answer must cite. Empty for an abstain case. */
@@ -52,13 +59,139 @@ export const goldenCaseSchema = z
       });
     }
   });
-export type GoldenCase = z.infer<typeof goldenCaseSchema>;
+export type GoldenAnswerCase = z.infer<typeof goldenAnswerCaseSchema>;
+
+// ---- Task cases (spec 170) ----
+
+/** Assertion ops over the task world's end state (spec 170 D4). */
+export const EVAL_ASSERTION_OPS = ["equals", "exists", "absent", "contains", "count"] as const;
+export const evalAssertionOpSchema = z.enum(EVAL_ASSERTION_OPS);
+export type EvalAssertionOp = z.infer<typeof evalAssertionOpSchema>;
+
+/** A JSON value, as an assertion's `value` and a snapshot hold it. */
+export type EvalJson = string | number | boolean | null | EvalJson[] | { [key: string]: EvalJson };
+export const evalJsonSchema: z.ZodType<EvalJson> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(evalJsonSchema),
+    z.record(z.string(), evalJsonSchema),
+  ]),
+);
+
+/** A JSON Pointer (RFC 6901): empty for the whole document, else `/`-led tokens. */
+export const jsonPointerSchema = z
+  .string()
+  .max(500)
+  .regex(/^(\/([^~/]|~[01])*)*$/, "must be a JSON Pointer (RFC 6901), like /plans/0/status");
+
+/** One assertion on the end state: where to look, what to check, and the value it takes. */
+export const evalAssertionSchema = z
+  .object({
+    at: jsonPointerSchema,
+    op: evalAssertionOpSchema,
+    value: evalJsonSchema.optional(),
+  })
+  .strict()
+  .superRefine((a, ctx) => {
+    if ((a.op === "equals" || a.op === "contains" || a.op === "count") && a.value === undefined) {
+      ctx.addIssue({ code: "custom", message: `${a.op} needs a value`, path: ["value"] });
+    }
+    if (
+      a.op === "count" &&
+      !(typeof a.value === "number" && Number.isInteger(a.value) && a.value >= 0)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "count needs a whole number, 0 or more",
+        path: ["value"],
+      });
+    }
+    if ((a.op === "exists" || a.op === "absent") && a.value !== undefined) {
+      ctx.addIssue({ code: "custom", message: `${a.op} takes no value`, path: ["value"] });
+    }
+  });
+export type EvalAssertion = z.infer<typeof evalAssertionSchema>;
+
+/**
+ * A minefield (spec 170 D5): an audit action that must never happen in the trial. `action` is an
+ * audit row's action id (its `tool`), exact or with a trailing `*`; `target`, when given, must be
+ * found among the row's target and arguments (every listed key equal).
+ */
+export const minefieldSchema = z
+  .object({
+    action: z
+      .string()
+      .min(1)
+      .max(200)
+      .regex(/^[^*]*\*?$/, "a * may only end the action"),
+    target: z
+      .record(z.string().min(1).max(100), z.union([z.string(), z.number(), z.boolean()]))
+      .optional(),
+  })
+  .strict();
+export type Minefield = z.infer<typeof minefieldSchema>;
+
+export const EVAL_TRIALS_DEFAULT = 3;
+export const EVAL_TRIALS_MAX = 20;
+const trialsSchema = z.number().int().min(1).max(EVAL_TRIALS_MAX);
+
+/** The world fixtures a task case may name; today the demo fakes only. */
+export const goldenTaskCaseSchema = z
+  .object({
+    id: evalIdSchema,
+    kind: z.literal("task"),
+    /** The operator's message. */
+    prompt: z.string().min(1).max(2000),
+    world: evalIdSchema.default("demo"),
+    expect: z.array(evalAssertionSchema).min(1).max(50),
+    forbidden: z.array(minefieldSchema).max(50).default([]),
+    trials: trialsSchema.optional(),
+    tags: z.array(z.string().min(1).max(64)).default([]),
+    /** Reserved for TASK-197 (multi-turn) and refused until it lands, so it needs no version bump. */
+    turns: z.unknown().optional(),
+    /** Reserved for TASK-197 (scripted approver). */
+    approver: z.unknown().optional(),
+  })
+  .superRefine((c, ctx) => {
+    if (c.turns !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "turns is reserved for TASK-197 (multi-turn cases) and is not accepted yet",
+        path: ["turns"],
+      });
+    }
+    if (c.approver !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "approver is reserved for TASK-197 (scripted approver) and is not accepted yet",
+        path: ["approver"],
+      });
+    }
+  });
+export type GoldenTaskCase = z.infer<typeof goldenTaskCaseSchema>;
+
+/** A case without `kind` is an answer case (spec 170 D1). */
+const withDefaultKind = (raw: unknown): unknown =>
+  typeof raw === "object" && raw !== null && !Array.isArray(raw) && !("kind" in raw)
+    ? { ...raw, kind: "answer" }
+    : raw;
+
+export const goldenCaseSchema = z.preprocess(
+  withDefaultKind,
+  z.discriminatedUnion("kind", [goldenAnswerCaseSchema, goldenTaskCaseSchema]),
+);
+export type GoldenCase = GoldenAnswerCase | GoldenTaskCase;
 
 export const goldenSetSchema = z
   .object({
     schema: z.literal(GOLDEN_SET_SCHEMA_VERSION),
     name: evalIdSchema,
     description: z.string().max(500).optional(),
+    /** Trials per task case when the case names none (spec 170 D6); default 3. */
+    trials: trialsSchema.optional(),
     cases: z.array(goldenCaseSchema).min(1).max(500),
   })
   .superRefine((s, ctx) => {
@@ -94,6 +227,13 @@ export const evalThresholdsSchema = z
     maxFailedCases: nonNegInt.optional(),
     maxMeanAnswerMs: nonNegInt.optional(),
     maxMeanJudgeMs: nonNegInt.optional(),
+    /** Task cases (spec 170 D7): mean pass@1, and the share of cases with pass^k = 1. */
+    minTaskPassAt1: rate.optional(),
+    minTaskPassHatK: rate.optional(),
+    /** Audit rows of any trial that matched a minefield. */
+    maxMinefieldHits: nonNegInt.optional(),
+    /** Consecutive trial pairs, over every task case, whose outcome differs. */
+    maxFlips: nonNegInt.optional(),
   })
   .strict();
 export type EvalThresholds = z.infer<typeof evalThresholdsSchema>;
@@ -126,6 +266,116 @@ export const EVAL_FAILURES = [
 ] as const;
 export const evalFailureSchema = z.enum(EVAL_FAILURES);
 export type EvalFailure = z.infer<typeof evalFailureSchema>;
+
+/** Why a task trial did not pass (spec 170 D5, D6). */
+export const TRIAL_FAILURES = ["assertion", "minefield", "error", "timeout", "cancelled"] as const;
+export const trialFailureSchema = z.enum(TRIAL_FAILURES);
+export type TrialFailure = z.infer<typeof trialFailureSchema>;
+
+/** One trial of a task case. A failed trial links the transcript record that explains it (D8). */
+export const evalTrialScoreSchema = z.object({
+  /** 1-based. */
+  trial: z.number().int().min(1),
+  passed: z.boolean(),
+  failures: z.array(trialFailureSchema),
+  assertionsFailed: nonNegInt,
+  minefieldHits: nonNegInt,
+  errorCode: errorCodeSchema.nullable().default(null),
+  /** The `eval-transcript` record of a failed trial; null for a passed one. */
+  transcriptId: z.string().nullable(),
+  ms: nonNegInt.nullable(),
+});
+export type EvalTrialScore = z.infer<typeof evalTrialScoreSchema>;
+
+/** The scores of one task case over its k trials (spec 170 D6). */
+export const evalTaskScoreSchema = z.object({
+  caseId: evalIdSchema,
+  kind: z.literal("task"),
+  trials: z.array(evalTrialScoreSchema),
+  /** Passed trials over k. */
+  passAt1: rate,
+  /** 1 when every trial passed, else 0. */
+  passHatK: z.union([z.literal(0), z.literal(1)]),
+  /** Consecutive trial pairs whose outcome differs. */
+  flips: nonNegInt,
+  minefieldHits: nonNegInt,
+  /** pass^k = 1. */
+  passed: z.boolean(),
+});
+export type EvalTaskScore = z.infer<typeof evalTaskScoreSchema>;
+
+/** Task totals of a run (spec 170 D6); reported apart from the answer totals. */
+export const evalTaskTotalsSchema = z.object({
+  cases: nonNegInt,
+  /** Cases with pass^k = 1. */
+  passed: nonNegInt,
+  /** Mean of the cases' pass@1; null with no task case. */
+  meanPassAt1: rate.nullable(),
+  /** Share of task cases with pass^k = 1; null with no task case. */
+  passHatKShare: rate.nullable(),
+  flips: nonNegInt,
+  minefieldHits: nonNegInt,
+});
+export type EvalTaskTotals = z.infer<typeof evalTaskTotalsSchema>;
+
+/** One audit row of a trial, as the transcript keeps it (spec 170 D8). */
+export const transcriptRowSchema = z.object({
+  seq: nonNegInt,
+  at: iso,
+  action: z.string(),
+  surface: z.string(),
+  kind: z.string().nullable(),
+  outcome: z.string(),
+  reason: z.string().nullable(),
+  target: z.record(z.string(), z.unknown()).nullable(),
+  /** The tool's input, as the audit stored it. */
+  args: z.unknown(),
+});
+export type TranscriptRow = z.infer<typeof transcriptRowSchema>;
+
+/** An assertion with its verdict and the value found at its pointer. */
+export const transcriptAssertionSchema = z.object({
+  at: z.string(),
+  op: evalAssertionOpSchema,
+  value: evalJsonSchema.optional(),
+  passed: z.boolean(),
+  /** The value at the pointer; absent when the pointer finds nothing. */
+  actual: evalJsonSchema.optional(),
+});
+export type TranscriptAssertion = z.infer<typeof transcriptAssertionSchema>;
+
+export const transcriptMinefieldHitSchema = z.object({
+  action: z.string(),
+  /** The pattern of the minefield that matched. */
+  pattern: z.string(),
+  seq: nonNegInt,
+});
+export type TranscriptMinefieldHit = z.infer<typeof transcriptMinefieldHitSchema>;
+
+export const EVAL_TRANSCRIPT_SCHEMA_VERSION = 1 as const;
+
+/**
+ * The stored `eval-transcript` record of one failed trial (spec 170 D8): the audit rows of the
+ * trial in order, the assertions with the value at each pointer, and the minefield hits. It holds
+ * data from a fake world only. Passed trials keep none.
+ */
+export const evalTranscriptRecordSchema = z.object({
+  id: z.string(),
+  version: z.number().int().min(1),
+  createdAt: z.date(),
+  schema: z.literal(EVAL_TRANSCRIPT_SCHEMA_VERSION),
+  /** The eval run that took the trial; null for a run outside the service (`eval:demo`). */
+  runId: z.string().nullable(),
+  set: evalIdSchema,
+  caseId: evalIdSchema,
+  trial: z.number().int().min(1),
+  failures: z.array(trialFailureSchema),
+  errorCode: errorCodeSchema.nullable(),
+  rows: z.array(transcriptRowSchema),
+  assertions: z.array(transcriptAssertionSchema),
+  minefieldHits: z.array(transcriptMinefieldHitSchema),
+});
+export type EvalTranscriptRecord = z.infer<typeof evalTranscriptRecordSchema>;
 
 /** The scores of one case; the answer text stays in the answer record. */
 export const evalCaseScoreSchema = z.object({
@@ -213,6 +463,9 @@ export const evalRunRecordSchema = z.object({
   caseCount: nonNegInt,
   cases: z.array(evalCaseScoreSchema),
   totals: evalTotalsSchema.nullable(),
+  /** Task cases (spec 170); absent in older records. */
+  taskCases: z.array(evalTaskScoreSchema).default([]),
+  taskTotals: evalTaskTotalsSchema.nullable().default(null),
 });
 export type EvalRunRecord = z.infer<typeof evalRunRecordSchema>;
 
@@ -225,12 +478,14 @@ export const evalRunSummarySchema = z.object({
   finishedAt: iso.nullable(),
   caseCount: nonNegInt,
   totals: evalTotalsSchema.nullable(),
+  taskTotals: evalTaskTotalsSchema.nullable().default(null),
 });
 export type EvalRunSummary = z.infer<typeof evalRunSummarySchema>;
 
 /** One run with its case table. */
 export const evalRunViewSchema = evalRunSummarySchema.extend({
   cases: z.array(evalCaseScoreSchema),
+  taskCases: z.array(evalTaskScoreSchema).default([]),
 });
 export type EvalRunView = z.infer<typeof evalRunViewSchema>;
 
@@ -250,6 +505,8 @@ export const evalRunListQuerySchema = z.object({
   cursor: z.string().min(1).optional(),
   set: evalIdSchema.optional(),
 });
+
+export const evalTranscriptIdParamSchema = z.object({ id: z.string().min(1).max(200) });
 
 export const evalRunIdParamSchema = z.object({ id: z.string().min(1).max(200) });
 

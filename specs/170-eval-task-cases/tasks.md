@@ -2,7 +2,7 @@
 
 ## Phase 1: Contracts and grading
 
-- [ ] T001 Contracts: case union with `kind` defaulting to `answer`; task case, assertion, minefield, trial and task-score schemas; reserved `turns`/`approver` rejected naming TASK-197; thresholds; `eval-transcript` record. Existing sets parse unchanged (SC1)
+- [x] T001 Contracts: case union with `kind` defaulting to `answer`; task case, assertion, minefield, trial and task-score schemas; reserved `turns`/`approver` rejected naming TASK-197; thresholds; `eval-transcript` record. Existing sets parse unchanged (SC1)
 - [ ] T002 JSON Pointer reader and the five assertion ops, with unit tests
 - [ ] T003 Minefield matching (exact or trailing `*`, optional target) and trial grading, with tests (SC2)
 - [ ] T004 pass@1, pass^k, flips and task totals, with tests on hand-built trials (SC3)
