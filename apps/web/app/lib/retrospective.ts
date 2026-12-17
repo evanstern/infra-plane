@@ -6,6 +6,7 @@ const MINER_TEXT: Record<string, string> = {
   "eval-case": "Eval case",
   lesson: "Lesson",
   "runbook-draft": "Runbook draft",
+  "policy-hint": "Policy hint",
 };
 
 /** A miner or finding kind as words: known kinds named, others with dashes made spaces. */
@@ -24,6 +25,9 @@ export function acceptText(p: Pick<RetroProposalView, "action">): string {
   }
   if (p.action.kind === "runbook-draft") {
     return "Accepting opens the Runbook change review, prefilled. No pull request opens until you confirm it there.";
+  }
+  if (p.action.kind === "policy-hint") {
+    return "Accepting only marks the hint as noted. No policy is written; copy the snippet into your own policy file yourself.";
   }
   return "Accepting creates an eval case draft.";
 }
@@ -50,10 +54,26 @@ export function runSummary(run: RetroRunView): string {
 }
 
 /** The proposal's state as words. */
-export function decisionText(p: Pick<RetroProposalView, "state">): string {
+export function decisionText(p: Pick<RetroProposalView, "state" | "action">): string {
+  if (p.state === "accepted" && p.action.kind === "policy-hint") return "Noted";
   return p.state === "accepted" ? "Accepted" : p.state === "dismissed" ? "Dismissed" : "Open";
 }
 
 /** The label of the link to an accepted proposal's review. */
 export const captureReviewLabel = (p: Pick<RetroProposalView, "action">): string =>
   p.action.kind === "runbook-draft" ? "Review the runbook change" : "Review the lesson";
+
+/** The explanation and Cedar snippet of a policy hint; null for any other proposal. */
+export function policyHintOf(
+  p: Pick<RetroProposalView, "action">,
+): { readonly explanation: string; readonly cedar: string } | null {
+  if (p.action.kind !== "policy-hint") return null;
+  const a = p.action as { explanation?: unknown; cedar?: unknown };
+  return {
+    explanation: typeof a.explanation === "string" ? a.explanation : "",
+    cedar: typeof a.cedar === "string" ? a.cedar : "",
+  };
+}
+
+/** Where the policy help note is, shown beside a hint's snippet. */
+export const POLICY_HELP_NOTE = "docs/help/write-a-policy.md";

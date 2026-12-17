@@ -40,6 +40,15 @@ export interface MinerContext {
   readonly runbookMinLen?: number;
   /** Sessions a sequence must repeat in (IP_RETRO_RUNBOOK_MIN_COUNT, default 3). */
   readonly runbookMinCount?: number;
+  /** Denials of one request before a missing-permit hint (IP_RETRO_HINT_DENY_MIN, default 5). */
+  readonly hintDenyMin?: number;
+  /** Unchanged approvals before an autonomy-candidate hint (IP_RETRO_HINT_APPROVE_MIN, default 10). */
+  readonly hintApproveMin?: number;
+  /**
+   * Checks a Cedar snippet against the generated schema (spec 184 D4); true when it is valid.
+   * Absent: no snippet can be verified, so a hint carries its text only.
+   */
+  readonly validatePolicy?: (cedar: string) => boolean | Promise<boolean>;
   /**
    * Whether an operation id may be a runbook cell (the registry's own rule). Absent: any audit
    * tool name that is a plain operation id (no dot) may.
@@ -93,6 +102,17 @@ export type ProposalAction =
       /** The whole new file, built by code in the ADR-0074 cell syntax. */
       readonly markdown: string;
       readonly citations: readonly number[];
+    }
+  /**
+   * A policy hint (spec 184 D4). Accepting only marks it noted and shows the snippet for the
+   * operator to copy; no code path turns a hint into a policy write. `cedar` is empty when the
+   * snippet failed schema validation (or none could be checked): the finding is text only then.
+   */
+  | {
+      readonly kind: "policy-hint";
+      readonly hint: "missing-permit" | "autonomy-candidate";
+      readonly cedar: string;
+      readonly explanation: string;
     };
 
 /** The fixed-template wording of a proposal, and the action accepting it takes. */
