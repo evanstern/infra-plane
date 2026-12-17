@@ -25,12 +25,16 @@ this repository.
 
 ## Configuration
 
-| Variable                        | What it does                                                                                                                                                                           |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IP_MCP_UPSTREAMS_FILE`         | Path of a YAML or JSON file that lists the servers (the baseline). Optional: servers can also be added only in the app (Settings, MCP servers).                                        |
-| `IP_MCP_UPSTREAMS`              | Demo only: `fake` serves one built-in upstream, `demo`, in process. Not allowed with `IP_MCP_UPSTREAMS_FILE` or when `NODE_ENV=production`.                                            |
-| `IP_MCP_UPSTREAMS_CONTROL_PORT` | Demo only, with `IP_MCP_UPSTREAMS=fake`: a port (the demo compose file uses 9508) that makes the demo upstream slow or down and lists what reached it.                                 |
-| Header variables                | One environment variable per secret header, named in the file or in the app. The value lives in your deployment config (from your vault); infra-plane stores only the variable's name. |
+| Variable                                                                     | What it does                                                                                                                                                                           |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IP_MCP_UPSTREAMS_FILE`                                                      | Path of a YAML or JSON file that lists the servers (the baseline). Optional: servers can also be added only in the app (Settings, MCP servers).                                        |
+| `IP_MCP_UPSTREAMS`                                                           | Demo only: `fake` serves one built-in upstream, `demo`, in process. Not allowed with `IP_MCP_UPSTREAMS_FILE` or when `NODE_ENV=production`.                                            |
+| `IP_MCP_UPSTREAMS_CONTROL_PORT`                                              | Demo only, with `IP_MCP_UPSTREAMS=fake`: a port (the demo compose file uses 9508) that makes the demo upstream slow or down and lists what reached it.                                 |
+| `IP_GATEWAY_TOOL_SEARCH`                                                     | `on` offers the `gateway__search_tools` tool on every endpoint; default `off`. See [Tool search](#tool-search).                                                                        |
+| `IP_GATEWAY_TOOL_SEARCH_ADAPTER`                                             | `lexical` (default when search is on), `embeddings` or `fake` (demo and tests; not in production).                                                                                     |
+| `IP_GATEWAY_EMBED_URL`, `IP_GATEWAY_EMBED_MODEL`, `IP_GATEWAY_EMBED_KEY_ENV` | Embeddings adapter only: the OpenAI-compatible server, the model, and the NAME of the variable that holds the key.                                                                     |
+| `IP_GATEWAY_RATE_PER_CALLER`, `IP_GATEWAY_RATE_PER_UPSTREAM`                 | Default limits in calls a minute for servers that set none; unset means no limit. See [Rate limits](#rate-limits).                                                                     |
+| Header variables                                                             | One environment variable per secret header, named in the file or in the app. The value lives in your deployment config (from your vault); infra-plane stores only the variable's name. |
 
 The file is the baseline and the app overrides it field by field (ADR-0043): a server from the file
 shows "from config" in Settings; an operator can change its policy or disable it, and **Reset**
@@ -39,8 +43,8 @@ exists only in the app, and Reset removes it.
 
 ### The file format
 
-A list of servers, or an object with an `upstreams` list. Every key except `name` and `url` is
-optional.
+A list of servers, or an object with an `upstreams` list and optional `bundles` and `hooks` lists
+(see [Bundles](#bundles) and [Hooks](#hooks)). Every key except `name` and `url` is optional.
 
 ```yaml
 upstreams:
@@ -55,6 +59,9 @@ upstreams:
     headers: # sent to the server on every call
       - name: Authorization
         valueRef: { kind: env, name: IP_MCP_WIKI_TOKEN } # the NAME of an environment variable
+    limits: # optional, see Rate limits
+      perCaller: { rate: 60, burst: 10 } # calls a minute, and the bucket size
+      perUpstream: { rate: 600, burst: 50 }
 ```
 
 A header's value is never in the file, the app, an API response, a log line or an audit entry. If the
@@ -204,7 +211,120 @@ The assistant and agent keys can use an upstream's tools as infra-plane tools na
   errors are `ext.not_offered`, `ext.schema_invalid`, `ext.arguments_invalid`. In-process calls
   send no `initialize`, so servers that require a session are not supported.
 
+## Bundles
+
+A bundle is a small, named set of gateway tools served as its own MCP endpoint, a "virtual MCP
+server": `/mcp/gateway/bundle/<name>`. Give an agent a bundle instead of every server's full tool
+list. Both MCP eras work on a bundle endpoint exactly as on a server endpoint.
+
+```yaml
+upstreams:
+  - name: wiki
+    url: http://wiki-mcp.example.internal:8080/mcp
+    policy: readOnly
+  - name: tickets
+    url: http://tickets-mcp.example.internal:8080/mcp
+    policy: readOnly
+bundles:
+  - name: triage # same slug rule as a server's name; the path is /mcp/gateway/bundle/triage
+    description: Read tools for triage
+    tools: # ext.<server>.<tool>; a row may end in * as a prefix glob
+      - ext.wiki.search_pages
+      - ext.tickets.list_*
+    enabled: true
+    searchOnly: false # true: the list shows only gateway__search_tools (see Tool search)
+    limits: { perCaller: { rate: 30, burst: 5 } }
+```
+
+- **Names.** A tool shows as `<server>__<tool>` (`wiki__search_pages`), so two servers cannot
+  collide; the gateway maps it back before relaying. The list is cut by the server's own tool
+  policy and by Cedar for the caller (ADR-0133), so a bundle never shows a tool the caller cannot
+  call.
+- **Reach.** A key sees only the tools of servers its `upstreams` lists. A call outside the bundle,
+  or an unqualified name, is refused with `gateway.not_in_bundle` (JSON-RPC `-32602`, HTTP 400 for
+  a 2026-era request); nothing reaches the server.
+- **Methods.** A bundle serves `initialize`, `ping`, `tools/list` and `tools/call` (and
+  `server/discover` for 2026-era clients). Resources and prompts are not served.
+- **Layering.** Like servers, bundles come from the file and from app records (`mcp-bundle`): the
+  app overrides a file entry field by field, can disable it and cannot delete it; Reset returns it
+  to the file. Edit them in Settings, MCP servers, beside the servers, or with `/api/mcp-bundles`.
+  A file bundle naming a server that is not in the file stops start-up with a message naming this
+  section; an app bundle naming an unknown server is refused with `mcp_bundle.invalid` (422).
+- **Era.** A 2025-era caller works with every server. A 2026-era caller needs a 2026-era server
+  behind each tool it calls, as on a server endpoint.
+
+## Tool search
+
+With `IP_GATEWAY_TOOL_SEARCH=on` every endpoint, server and bundle, offers one extra tool,
+`gateway__search_tools` with `{ query: string, limit?: 1 to 10 (default 10) }`. It returns the best
+matches among the tools the caller may call (Cedar filters first, then the adapter ranks) as
+`{ name, description, score, inputSchema }`, in `structuredContent.results` and as JSON text. Call a
+match by its `name` (qualified on a bundle). Search is off by default and no adapter is chosen by
+assumption.
+
+A bundle with `searchOnly: true` lists only the search tool, which suits a very large tool set; its
+tools are still called by qualified name. With search off, `searchOnly` has no effect.
+
+| Adapter      | What it does                                                         | Page                                                        |
+| ------------ | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `lexical`    | BM25 over name, description and parameter names; no dependency.      | [tool-search-lexical](gateway/tool-search-lexical.md)       |
+| `embeddings` | Cosine similarity over an OpenAI-compatible `/v1/embeddings` server. | [tool-search-embeddings](gateway/tool-search-embeddings.md) |
+| `fake`       | Deterministic, for tests and the demo.                               | [tool-search-fake](gateway/tool-search-fake.md)             |
+
+Audit: the entry of a search call carries `searchAdapter` and `searchQueryLength`; the query text is
+never stored, since it may hold untrusted text. When the embeddings server fails, that query is
+ranked lexically and a `gateway.search.fallback` entry is written.
+
+## Hooks
+
+A hook changes or refuses one message without touching the relay. Two stages: `request` (before the
+policy and the upstream call) and `response` (after the server answers, before the guard screens
+the result). Hooks run only on `tools/call`, in the order of the file; the first refusal stops the
+chain. A hook returns `continue`, `replace` (a changed message of the same call) or `refuse`
+(answered with `gateway.hook_refused`, JSON-RPC `-32001`).
+
+Hooks can only narrow: a replaced request is decided by Cedar again, on the replacement, and a
+replaced response still goes through the guard. A hook that throws, or that replaces the message
+with something that is not the same call, counts as a refusal. Each hook that replaced, refused or
+added a header is named in the audit entry (`hooks`); message bodies and header values are not
+stored.
+
+```yaml
+hooks:
+  - id: no-system-paths # lower-case slug
+    adapter: deny-args # fake | header-inject | deny-args | http
+    stage: request
+    upstreams: [wiki] # optional scope; bundles: [triage] scopes to a bundle's calls
+    rules: [{ pointer: /path, pattern: "^/etc/" }]
+```
+
+| Adapter         | What it does                                                                 | Page                                                |
+| --------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| `header-inject` | Adds headers, valued from environment variables, to the upstream call.       | [hook-header-inject](gateway/hook-header-inject.md) |
+| `deny-args`     | Refuses calls whose arguments match a JSON pointer and a regular expression. | [hook-deny-args](gateway/hook-deny-args.md)         |
+| `http`          | POSTs the message to your webhook; a timeout or non-2xx follows `failMode`.  | [hook-http](gateway/hook-http.md)                   |
+| `fake`          | Continues or refuses as configured, for tests and the demo.                  | [hook-fake](gateway/hook-fake.md)                   |
+
+## Rate limits
+
+Token buckets, per caller and per server, kept in memory **per gateway process**: two gateway
+containers each count on their own (a shared store is a later card). A bucket holds `burst` calls
+and refills at `rate` calls a minute. Only `tools/call` and `resources/read` count; `initialize`,
+`ping` and lists do not.
+
+- **Per server.** `limits.perCaller` is one bucket per caller (agent key id, OAuth subject or
+  operator) and server; `limits.perUpstream` is one bucket for the server across every caller.
+  Set them in the file, on a bundle (where they apply to the bundle endpoint only) or in an app
+  record. `IP_GATEWAY_RATE_PER_CALLER` and `IP_GATEWAY_RATE_PER_UPSTREAM` set the defaults for
+  servers that set none (burst equal to the rate); unset means no limit.
+- **Over the limit.** HTTP 429 with `Retry-After` (seconds) and the JSON-RPC error
+  `gateway.rate_limited` (`-32003`). The audit entry is `refused` with the reason `rate_limited` and
+  `limitBucket`: `caller`, `upstream`, `bundle-caller` or `bundle`.
+- **Status.** Settings shows each server's and bundle's limits and the current fill of its shared
+  bucket, read-only.
+
 ## Not in this card
 
 stdio servers (run a stdio-to-HTTP bridge on the private network), OIDC access tokens as the caller
-(a later adapter behind `GatewayCallerAuthPort`).
+(a later adapter behind `GatewayCallerAuthPort`), a shared rate-limit store, per-tool limits and
+bundle-level OAuth scopes (TASK-205).

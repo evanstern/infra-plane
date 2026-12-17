@@ -31,6 +31,7 @@ import type {
   ExpiryService,
   Gate,
   GatewayAdminPort,
+  GatewayBundleAdminPort,
   GuardService,
   HealthService,
   HostAccessService,
@@ -145,6 +146,8 @@ export interface ApiServices {
   readonly gateway?: ToolGatewayPort;
   /** The MCP upstream registry (spec 077); its settings are served at /api/mcp-upstreams. */
   readonly gatewayAdmin?: GatewayAdminPort;
+  /** The bundle registry (spec 178), served at /api/mcp-bundles. */
+  readonly gatewayBundles?: GatewayBundleAdminPort;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */

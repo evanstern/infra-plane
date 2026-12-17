@@ -83,6 +83,12 @@
       "path": "packages/logs-loki"
     },
     {
+      "path": "packages/embed-openai"
+    },
+    {
+      "path": "packages/hook-http"
+    },
+    {
       "path": "packages/mcp-upstream-fake"
     },
     {

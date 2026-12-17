@@ -25,6 +25,7 @@ const disableMcpUpstream = vi.fn();
 const enableMcpUpstream = vi.fn();
 const resetMcpUpstream = vi.fn();
 const checkMcpUpstream = vi.fn();
+const getMcpBundles = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
   ...(await orig<typeof import("../app/lib/api")>()),
   getMcpUpstreams: (...a: unknown[]) => getMcpUpstreams(...a),
@@ -33,6 +34,7 @@ vi.mock("../app/lib/api", async (orig) => ({
   enableMcpUpstream: (...a: unknown[]) => enableMcpUpstream(...a),
   resetMcpUpstream: (...a: unknown[]) => resetMcpUpstream(...a),
   checkMcpUpstream: (...a: unknown[]) => checkMcpUpstream(...a),
+  getMcpBundles: (...a: unknown[]) => getMcpBundles(...a),
 }));
 
 beforeEach(() => {
@@ -43,9 +45,11 @@ beforeEach(() => {
     enableMcpUpstream,
     resetMcpUpstream,
     checkMcpUpstream,
+    getMcpBundles,
   ]) {
     m.mockReset();
   }
+  getMcpBundles.mockResolvedValue({ bundles: [], searchEnabled: false });
 });
 afterEach(cleanup);
 
@@ -59,6 +63,7 @@ const src = (s: "file" | "app" | null) => ({
   policy: s,
   allowTools: s,
   offered: null,
+  limits: null,
 });
 const fileUp: McpUpstreamView = {
   name: "wiki",
@@ -84,6 +89,10 @@ const fileUp: McpUpstreamView = {
   toolCount: null,
   lastCheck: null,
   protocolEra: null,
+  limits: {
+    perCaller: { rate: 30, burst: 5, source: "own" },
+    perUpstream: null,
+  },
   overrides: {},
 };
 const appUp: McpUpstreamView = {

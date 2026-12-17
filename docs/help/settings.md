@@ -5,7 +5,7 @@ title: Settings
 description: The Settings page in five tabs, General, Access, Sources, Assistant and Alerts and audit, where each section is one line that opens: theme and assistant panel, host access, agent keys, models, wikis, skipped disks, answer quality, expiry windows, notifications and MCP servers.
 kind: page
 page: /settings
-related: [set-up-host-access, use-local-models, add-a-wiki, export-audit-spans, write-a-policy, assistant, estate]
+related: [set-up-host-access, use-local-models, add-a-wiki, export-audit-spans, write-a-policy, tool-bundles, assistant, estate]
 ---
 
 # Settings

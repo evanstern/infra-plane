@@ -18,6 +18,7 @@ export interface GatewayHttpHandler {
     readonly authorization: string | undefined;
     readonly hasSessionCookie: boolean;
     readonly upstream: string;
+    readonly bundle?: string;
     readonly body: unknown;
     readonly bodyInvalid?: boolean;
     readonly sessionId?: string;
@@ -69,6 +70,7 @@ export const createGatewayHandler =
       authorization: c.req.header("authorization"),
       hasSessionCookie: getCookie(c, options.sessionCookieName) !== undefined,
       upstream: c.req.param("upstream") ?? "",
+      ...(c.req.param("bundle") !== undefined ? { bundle: c.req.param("bundle") as string } : {}),
       body,
       bodyInvalid,
       ...(sessionId ? { sessionId } : {}),

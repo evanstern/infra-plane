@@ -13,14 +13,14 @@ Gateway.
 caller auth, upstream (ADR-0070); tool search; hooks
 
 - Caller-auth and upstream ports ([ADR-0070](../../adr/0070-mcp-auth-gateway.md)).
-- Tool search port and request and response hooks, planned.
+- Tool search port (`lexical`, `embeddings`, `fake` adapters; the embeddings client is `packages/embed-openai`) and the hook port (`fake`, `header-inject`, `deny-args`, `http`; the webhook client is `packages/hook-http`), both off until configured ([spec 178](../../../specs/178-gateway-bundles-search-limits/spec.md)).
 - Pass-through tools and plugins ([ADR-0071](../../adr/0071-pass-through-tools.md), [ADR-0117](../../adr/0117-out-of-process-adapter-plugins.md)).
 
 ## Built today and planned
 
 State: **Partial**.
 
-An MCP auth gateway with pass-through tools and an audit chain exists. It is closed by default and has a tool policy. It does not yet have bundles, tool search or rate limits.
+An MCP auth gateway with pass-through tools and an audit chain exists. It is closed by default and has a tool policy. It also has tool bundles, optional tool search, request and response hooks and in-memory rate limits (spec 178); what is still missing is a shared rate-limit store and bundle-level OAuth scopes.
 
 - **Package.** The gateway is the workspace package `packages/gateway` (`@infra-plane/gateway`): the
   relay, the tool policy, the upstream registry, the tool-list cache, the pass-through catalog and
@@ -49,7 +49,11 @@ Cards that change this layer:
 
 - TASK-201 (built): the `packages/gateway` package, `IP_ROLE` and the import rule.
 - TASK-200 (built): MCP 2026-07-28 on the server and the gateway (spec 175).
-- TASK-204: bundles, tool search and rate limits.
+- TASK-204 (built): bundles, tool search, hooks and rate limits (spec 178). Bundles are served at
+  `/mcp/gateway/bundle/<name>` with `<server>__<tool>` names; hooks can only narrow what Cedar and
+  the guard allow; limits are per gateway process. See [Bundles](../../mcp-gateway.md#bundles),
+  [Tool search](../../mcp-gateway.md#tool-search), [Hooks](../../mcp-gateway.md#hooks) and
+  [Rate limits](../../mcp-gateway.md#rate-limits).
 - TASK-200: the MCP 2026-07-28 revision, served beside the 2025 one.
 - TASK-215: the gateway container (`IP_ROLE=gateway`).
 

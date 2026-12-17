@@ -33,6 +33,7 @@ import type {
   ForgeChangeConfig,
   Gate,
   GatewayAdminPort,
+  GatewayBundleAdminPort,
   GuardChain,
   GuardService,
   HealthService,
@@ -274,6 +275,8 @@ export interface AppServices extends AppDeps {
   readonly gateway?: ToolGatewayPort;
   /** The MCP upstream registry, in process over the store (spec 077). */
   readonly gatewayAdmin?: GatewayAdminPort;
+  /** The bundle registry, in process over the store (spec 178). */
+  readonly gatewayBundles?: GatewayBundleAdminPort;
   /** The cited Q&A operation over `qa`: owns the fetch cache and the background judge. */
   readonly qaService: Qa;
   /** Read-only review of past conversations and answers. */

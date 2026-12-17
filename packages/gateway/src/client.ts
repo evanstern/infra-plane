@@ -28,6 +28,8 @@ export interface EffectiveUpstream {
   readonly allowTools: readonly string[];
   /** Tools offered as `ext.<name>.<tool>` with the operator's effect class (spec 078). */
   readonly offered: readonly import("@infra-plane/contracts").ExtOffered[];
+  /** Rate limits (spec 178 D4); empty: only the global defaults apply. */
+  readonly limits: import("@infra-plane/contracts").GatewayLimits;
 }
 
 export type BuiltTarget =

@@ -36,6 +36,10 @@ export const createGatewayApp = (deps: GatewayAppDeps): Hono => {
   });
 
   app.all(
+    "/mcp/gateway/bundle/:bundle",
+    createGatewayHandler(deps.gateway, { sessionCookieName: SESSION_COOKIE }),
+  );
+  app.all(
     "/mcp/gateway/:upstream",
     createGatewayHandler(deps.gateway, { sessionCookieName: SESSION_COOKIE }),
   );

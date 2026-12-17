@@ -8,6 +8,9 @@ import type {
   ExtCallOutcome,
   ExtCallRequest,
   ExtCatalog,
+  McpBundleFields,
+  McpBundleList,
+  McpBundleView,
   McpUpstreamCheckResult,
   McpUpstreamFields,
   McpUpstreamList,
@@ -43,6 +46,25 @@ export interface GatewayAdminPort {
   ): Promise<{ removed: McpUpstreamFields; upstream: McpUpstreamView | null }>;
   /** `initialize` then `tools/list`, shown with the policy's verdict on each tool. Stores nothing. */
   check(name: string): Promise<McpUpstreamCheckResult>;
+}
+
+/** The bundle registry the operator edits (spec 178 D1), beside the upstream registry. */
+export interface GatewayBundleAdminPort {
+  list(): Promise<McpBundleList>;
+  get(name: string): Promise<McpBundleView | null>;
+  set(
+    actor: Actor,
+    name: string,
+    fields: McpBundleFields,
+    expectedVersion: number | null,
+  ): Promise<McpBundleView>;
+  disable(actor: Actor, name: string, expectedVersion?: number | null): Promise<McpBundleView>;
+  enable(actor: Actor, name: string, expectedVersion?: number | null): Promise<McpBundleView>;
+  reset(
+    actor: Actor,
+    name: string,
+    expectedVersion?: number | null,
+  ): Promise<{ removed: McpBundleFields; bundle: McpBundleView | null }>;
 }
 
 /** The tool gateway could not be reached (spec 171 D8): `code` is always `gateway.unavailable`. */

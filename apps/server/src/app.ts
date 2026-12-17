@@ -67,6 +67,7 @@ import {
   type RuntimeInventoryService,
   type StorageService,
   type ToolGatewayPort,
+  withBundleGateErrors,
   withGateErrors,
 } from "@infra-plane/core";
 import { createGatewayHandler, createMcpHandler, type McpServices } from "@infra-plane/mcp";
@@ -774,6 +775,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       : undefined;
   const toolGateway: ToolGatewayPort = httpGateway ?? gateway;
   const gatewayAdmin = withGateErrors(gateway.upstreams);
+  const gatewayBundles = gateway.bundles ? withBundleGateErrors(gateway.bundles) : undefined;
   gatewayHolder.current = toolGateway;
   gatewayHolder.admin = gatewayAdmin;
   // The engines are built after the Inbox; the Inbox reads them through this holder (spec 085).
@@ -1034,6 +1036,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backupSkip: deps.backupSkip ?? domain.backupSkip ?? buildBackupSkip(deps),
     gateway: toolGateway,
     gatewayAdmin,
+    ...(gatewayBundles ? { gatewayBundles } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
@@ -1229,7 +1232,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   // Role `app` does not serve it: the gateway is another container (spec 171 D6).
   if (role === "app") {
     app.all("/mcp/gateway/:upstream", notFound);
+    app.all("/mcp/gateway/bundle/:bundle", notFound);
   } else {
+    app.all(
+      "/mcp/gateway/bundle/:bundle",
+      createGatewayHandler(gateway, { sessionCookieName: SESSION_COOKIE }),
+    );
     app.all(
       "/mcp/gateway/:upstream",
       createGatewayHandler(gateway, { sessionCookieName: SESSION_COOKIE }),

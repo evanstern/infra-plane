@@ -36,6 +36,7 @@ import { incidentRoutes } from "./api/incidents.js";
 import { inventoryRoutes } from "./api/inventory.js";
 import { knowledgeGraphRoutes } from "./api/knowledge-graph.js";
 import { logsRoutes } from "./api/logs.js";
+import { mcpBundleRoutes } from "./api/mcp-bundles.js";
 import { mcpUpstreamRoutes } from "./api/mcp-upstreams.js";
 import { memoryRoutes } from "./api/memory.js";
 import { modelRoutes } from "./api/models.js";
@@ -138,6 +139,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/inventory", inventoryRoutes());
   app.route("/logs", logsRoutes());
   app.route("/mcp-upstreams", mcpUpstreamRoutes());
+  app.route("/mcp-bundles", mcpBundleRoutes());
   app.route("/plans", planRoutes());
   app.route("/plugins", pluginRoutes());
   app.route("/qa", qaRoutes());

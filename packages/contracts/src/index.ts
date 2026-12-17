@@ -44,6 +44,7 @@ export * from "./inventory.js";
 export * from "./knowledge-graph.js";
 export * from "./logs.js";
 export * from "./logs-url.js";
+export * from "./mcp-bundles.js";
 export * from "./mcp-gateway.js";
 export * from "./mcp-protocol.js";
 export * from "./memory.js";
