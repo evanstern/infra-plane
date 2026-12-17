@@ -5,6 +5,7 @@ export * from "./policy.js";
 export * from "./ports/audit.js";
 export * from "./ports/gateway-caller-auth.js";
 export * from "./ports/mcp-upstream.js";
+export * from "./ports/policy.js";
 export * from "./ports/store.js";
 export * from "./relay.js";
 export * from "./tool-cache.js";

@@ -20,7 +20,7 @@ and the MCP/chat tool-set builders (list filter), `packages/gateway` (`GatewayPo
 ## Phase 3: Lists and the gateway
 
 - [x] T007 Filter `/mcp` tools/list and the chat tool set by policy (D7, SC2)
-- [ ] T008 `GatewayPolicyPort` in the gateway package; decide `tools/call`, filter relayed `tools/list`; server adapter; legacy allows (D6, D7, SC2)
+- [x] T008 `GatewayPolicyPort` in the gateway package; decide `tools/call`, filter relayed `tools/list`; server adapter; legacy allows (D6, D7, SC2)
 
 ## Phase 4: Docs
 
