@@ -43,6 +43,7 @@ export const APP_PAGE_PATTERNS: readonly string[] = [
   "/agents/runs/:id",
   "/agents/reports/:id",
   "/agents/runbooks/:id",
+  "/retrospective/:id",
   "/settings",
   "/plans",
   "/plans/:id",

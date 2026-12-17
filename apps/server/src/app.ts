@@ -113,6 +113,7 @@ import { buildProvisioningWiring, type ProvisioningWiring } from "./provisioning
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildReports, buildTimeline } from "./reports-wiring.js";
+import { buildRetrospective } from "./retrospective-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
@@ -968,6 +969,24 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     evals: evalService,
     models: qaPorts.models,
   });
+  const evalDrafts = buildEvalDrafts({
+    config: deps.config,
+    store: deps.store,
+    clock: deps.clock,
+    evals: evalService,
+  });
+  // The weekly retrospective (spec 177): built only when a miner is enabled.
+  const retro = buildRetrospective({
+    config: deps.config,
+    store: deps.store,
+    clock: deps.clock,
+    audit: deps.audit,
+    inbox,
+    evalDrafts,
+    llm: qaPorts.llm,
+    guard: guardChain.enabled ? guardChain : null,
+  });
+  if (retro && deps.retroHolder) deps.retroHolder.current = retro.tick;
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
@@ -1111,6 +1130,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(incidentJob ? { incidentJob } : {}),
         ...(provisioningJob ? { provisioningJob } : {}),
         ...(imageUpdatesJob ? { imageUpdatesJob } : {}),
+        ...(retro ? { retroJob: retro.job } : {}),
       }),
     timeline,
     reports,
@@ -1128,12 +1148,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     }),
     evals: evalService,
     ...(evalMatrix ? { evalMatrix } : {}),
-    evalDrafts: buildEvalDrafts({
-      config: deps.config,
-      store: deps.store,
-      clock: deps.clock,
-      evals: evalService,
-    }),
+    evalDrafts,
+    ...(retro ? { retro: retro.service } : {}),
     guardService: createGuardService({
       chain: guardChain,
       evals: createGuardEvalStore(deps.store, deps.clock),

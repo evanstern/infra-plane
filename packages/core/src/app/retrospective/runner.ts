@@ -1,0 +1,228 @@
+// The retrospective runner (spec 177 D1-D6): owns windowing, de-dup, wording, screening and
+// filing for the miners it is given. Miners find patterns; the runner never accepts anything.
+// With no miner enabled `run` does nothing at all: no read, no record.
+import type { Actor } from "../../domain/audit.js";
+import { newId } from "../../domain/ids.js";
+import type { RecordStorePort } from "../../ports/record-store.js";
+import type { RetroConfig } from "./config.js";
+import {
+  RETRO_DEDUP_DAYS,
+  RETRO_SCHEMA_VERSION,
+  type RetroProposal,
+  type RetroRunRecord,
+} from "./record.js";
+import type { Finding, MinerContext, RetrospectiveMiner } from "./types.js";
+import { readAuditWindow } from "./window.js";
+import { type RetroWording, templateWording } from "./wording.js";
+
+const DAY_MS = 86_400_000;
+const PAGE = 100;
+const MAX_PAGES = 100;
+
+export type RetroRunOutcome =
+  | { readonly state: "disabled" }
+  | { readonly state: "busy" }
+  | { readonly state: "complete" | "stopped"; readonly run: RetroRunRecord };
+
+export interface RetroRunnerDeps {
+  readonly store: RecordStorePort;
+  readonly clock: () => Date;
+  /** Every miner the build ships; `config.miners` picks which run. */
+  readonly miners: readonly RetrospectiveMiner[];
+  readonly config: RetroConfig;
+  /** Words a finding (D4). Defaults to the fixed template. */
+  readonly wording?: RetroWording;
+  readonly turnTainted?: MinerContext["turnTainted"];
+  /** Called after each run is stored; the service uses it to write the run's audit row. */
+  readonly onRun?: (run: RetroRunRecord, actor: Actor) => Promise<void>;
+}
+
+export interface RetroRunner {
+  run(actor: Actor, trigger: "schedule" | "manual"): Promise<RetroRunOutcome>;
+  /** Every run, newest first. */
+  runs(): Promise<RetroRunRecord[]>;
+}
+
+export const listRetroRuns = async (store: RecordStorePort): Promise<RetroRunRecord[]> => {
+  const out: RetroRunRecord[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const page = await store.query<RetroRunRecord>(
+      "retro-run",
+      {},
+      { limit: PAGE, ...(cursor !== undefined ? { cursor } : {}) },
+    );
+    out.push(...page.items);
+    if (page.nextCursor === null) break;
+    cursor = page.nextCursor;
+  }
+  return out.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+};
+
+/**
+ * Whether an earlier run's proposal keeps a finding from being proposed again (D6): a key still
+ * open always does; a key decided within 90 days does unless the finding now cites at least twice
+ * the evidence it had when it was decided.
+ */
+export const suppressedBy = (
+  finding: Pick<Finding, "key" | "evidence">,
+  earlier: readonly RetroRunRecord[],
+  now: Date,
+): boolean => {
+  for (const run of earlier) {
+    for (const p of run.proposals) {
+      if (p.key !== finding.key) continue;
+      if (p.state === "open") return true;
+      const at = p.decidedAt === null ? null : new Date(p.decidedAt).getTime();
+      if (at === null || now.getTime() - at > RETRO_DEDUP_DAYS * DAY_MS) continue;
+      const before = p.evidenceAtDecision ?? p.evidence.length;
+      if (finding.evidence.length < before * 2) return true;
+    }
+  }
+  return false;
+};
+
+export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
+  const { store, clock, config } = deps;
+  const enabled = deps.miners.filter((m) => config.miners.includes(m.id));
+  const wording = deps.wording ?? templateWording;
+  let running = false;
+
+  const write = async (record: RetroRunRecord): Promise<void> => {
+    await store.put("retro-run", record);
+  };
+
+  const base = (
+    now: Date,
+    trigger: "schedule" | "manual",
+    anchor: { seq: number; hash: string } | null,
+  ) => ({
+    version: 1,
+    createdAt: now,
+    schema: RETRO_SCHEMA_VERSION as typeof RETRO_SCHEMA_VERSION,
+    updatedAt: now.toISOString(),
+    trigger: trigger as "schedule" | "manual",
+    miners: enabled.map((m) => m.id),
+    windowFrom: new Date(now.getTime() - config.windowDays * DAY_MS).toISOString(),
+    windowTo: now.toISOString(),
+    rowsRead: 0,
+    fromSeq: null,
+    toSeq: anchor?.seq ?? null,
+    toHash: anchor?.hash ?? null,
+    found: 0,
+    deduped: 0,
+    capped: 0,
+  });
+
+  return {
+    runs: () => listRetroRuns(store),
+
+    async run(actor, trigger) {
+      if (enabled.length === 0) return { state: "disabled" };
+      if (running) return { state: "busy" };
+      running = true;
+      try {
+        const now = clock();
+        const earlier = await listRetroRuns(store);
+        const last = earlier.find((r) => r.state === "complete" && r.toSeq !== null);
+        const anchor =
+          last && last.toSeq !== null && last.toHash !== null
+            ? { seq: last.toSeq, hash: last.toHash }
+            : null;
+
+        const read = await readAuditWindow(store, {
+          anchor,
+          now,
+          windowDays: config.windowDays,
+        });
+        if (!read.ok) {
+          const run: RetroRunRecord = {
+            ...base(now, trigger, anchor),
+            id: newId("retro-run"),
+            state: "stopped" as const,
+            reason: `The audit chain did not verify: ${read.reason}. Nothing was proposed.`,
+            proposals: [],
+          };
+          await write(run);
+          await deps.onRun?.(run, actor);
+          return { state: "stopped", run };
+        }
+
+        const window = read.window;
+        const found: Finding[] = [];
+        if (window) {
+          const ctx: MinerContext = {
+            now,
+            records: { get: (type, id) => store.get(type, id) },
+            gapMinQuestions: config.gapMinQuestions,
+            ...(deps.turnTainted ? { turnTainted: deps.turnTainted } : {}),
+          };
+          for (const miner of enabled) {
+            for (const f of await miner.mine(window, ctx)) {
+              if (f.evidence.length === 0) continue;
+              found.push({ ...f, key: `${miner.id}:${f.key}` });
+            }
+          }
+        }
+
+        const seen = new Set<string>();
+        const fresh = found.filter((f) => {
+          if (seen.has(f.key)) return false;
+          seen.add(f.key);
+          return !suppressedBy(f, earlier, now);
+        });
+        fresh.sort((a, b) => b.evidence.length - a.evidence.length || a.key.localeCompare(b.key));
+        const kept = fresh.slice(0, config.maxProposals);
+
+        const proposals: RetroProposal[] = [];
+        for (const [i, f] of kept.entries()) {
+          const w = await wording(f);
+          proposals.push({
+            id: `p${i + 1}`,
+            key: f.key,
+            minerId: f.key.slice(0, f.key.indexOf(":")),
+            kind: f.kind,
+            title: w.title,
+            body: w.body,
+            wording: w.by,
+            tainted: f.tainted || w.flagged,
+            taintReasons: [
+              ...(f.tainted ? ["A source row was in a tainted turn."] : []),
+              ...w.reasons,
+            ],
+            evidence: f.evidence,
+            facts: f.facts,
+            action: f.proposal.action,
+            state: "open",
+            decidedAt: null,
+            decidedBy: null,
+            evidenceAtDecision: null,
+            resultId: null,
+          });
+        }
+
+        const run: RetroRunRecord = {
+          ...base(
+            now,
+            trigger,
+            window ? { seq: window.toSeq, hash: window.rows.at(-1)?.hash ?? "" } : anchor,
+          ),
+          id: newId("retro-run"),
+          state: "complete" as const,
+          reason: null,
+          rowsRead: window?.rows.length ?? 0,
+          fromSeq: window?.fromSeq ?? null,
+          found: found.length,
+          deduped: found.length - fresh.length,
+          capped: fresh.length - kept.length,
+          proposals,
+        };
+        await write(run);
+        await deps.onRun?.(run, actor);
+        return { state: "complete", run };
+      } finally {
+        running = false;
+      }
+    },
+  };
+};

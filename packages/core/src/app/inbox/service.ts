@@ -140,6 +140,8 @@ export interface InboxService {
       readonly question: string;
       readonly sourcesSearched: readonly string[];
       readonly abstainReason: string;
+      /** All the questions of a retrospective knowledge-gap proposal (spec 177 D7). */
+      readonly questions?: readonly string[];
     },
   ): Promise<InboxItemDetail>;
   quiet(): Promise<InboxQuiet>;
@@ -437,6 +439,13 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
           sourcesSearched: [...input.sourcesSearched],
           abstainReason: input.abstainReason,
           createdBy: actorKeyOf(actor),
+          ...(input.questions && input.questions.length > 1
+            ? {
+                questions: input.questions
+                  .slice(0, 50)
+                  .map((q) => q.slice(0, RESEARCH_QUESTION_MAX)),
+              }
+            : {}),
         };
         try {
           await store.put("research-item", record);

@@ -37,6 +37,7 @@ approve or run button here: its block links to the plan page, where you review a
 - "Investigate" has an agent look into it: see [[investigate-an-inbox-item]].
 - "Declare incident" opens an incident: see [[declare-an-incident]].
 - "Ask about this" opens the [[assistant]] with the item as context.
+- "Weekly retrospective" lists proposals from the audit log, none accepted until you do: see [[weekly-retrospective]].
 
 ## See what was checked and is fine
 

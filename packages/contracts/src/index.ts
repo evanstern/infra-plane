@@ -54,6 +54,7 @@ export * from "./plugins-config.js";
 export * from "./provisioning.js";
 export * from "./qa.js";
 export * from "./realm.js";
+export * from "./retrospective.js";
 export * from "./runbooks.js";
 export * from "./runtime.js";
 export * from "./schedules.js";

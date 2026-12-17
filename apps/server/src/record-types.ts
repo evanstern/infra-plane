@@ -42,6 +42,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "eval-matrix",
   "guard-eval",
   "research-item",
+  "retro-run",
   "drift-check",
   "reconcile-setting",
   "incident",

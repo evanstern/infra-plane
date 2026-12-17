@@ -693,7 +693,9 @@ const main = async (): Promise<void> => {
   // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
+  const retroHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
   const app = createApp({
+    retroHolder,
     ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
     guard,
     config,
@@ -774,6 +776,17 @@ const main = async (): Promise<void> => {
     service: scheduler,
     onError: () => console.error("scheduler tick failed"),
   });
+  // The weekly retrospective runs its own slot (IP_RETRO_SCHEDULE); nothing is built, and this
+  // does nothing, until a miner is enabled (spec 177).
+  const stopRetro = startTicker({
+    service: {
+      tick: async () => {
+        await retroHolder.current?.();
+        return [];
+      },
+    },
+    onError: () => console.error("retrospective tick failed"),
+  });
   // The audit span push looks for settled rows every 30 seconds and sends them when its own
   // interval has passed (spec 123); it does nothing until an export is configured.
   const stopAuditExport = startTicker({
@@ -813,6 +826,7 @@ const main = async (): Promise<void> => {
     // The ticker stops before the store closes; a run still going is closed at the next start.
     stopTicker();
     stopAuditExport();
+    stopRetro();
     inventory.stop();
     backups.stop();
     runtime?.stop();

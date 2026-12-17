@@ -103,6 +103,7 @@ export * from "./app/qa-recover.js";
 export * from "./app/qa-review.js";
 export * from "./app/qa-tools.js";
 export * from "./app/reports/index.js";
+export * from "./app/retrospective/index.js";
 export * from "./app/rightsizing.js";
 export * from "./app/run-pull-requests.js";
 export * from "./app/runbooks/index.js";

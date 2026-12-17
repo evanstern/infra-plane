@@ -19,6 +19,8 @@ new memory port, read through the context-source port
 State: **Missing**.
 
 Missing as a port. Lessons are captured with one confirmation and Undo ([ADR-0051](../../adr/0051-knowledge-capture-approval.md)).
+The weekly retrospective ([spec 177](../../retrospective.md)) is the interface later memory and lesson
+miners plug into (TASK-210, TASK-212); none of those miners exists yet.
 
 Cards that change this layer:
 

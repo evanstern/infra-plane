@@ -229,6 +229,22 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That model comparison is not valid.",
   },
+  // Retrospective proposals (spec 177).
+  "retro.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The proposals changed; reload and try again.",
+  },
+  "retro.not_open": {
+    status: 409,
+    retryable: false,
+    message: "That proposal was already decided.",
+  },
+  "retro.needs_review": {
+    status: 409,
+    retryable: false,
+    message: "This proposal needs your review: open it and read the full preview first.",
+  },
   // Configured wikis (spec 121).
   "wiki.conflict": {
     status: 409,
