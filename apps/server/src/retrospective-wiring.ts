@@ -49,7 +49,7 @@ export const buildRetrospective = (d: {
    * Lesson capture (spec 182): `capture` is read lazily, because the capture service is built
    * after the retrospective; `available` is whether a writable knowledge store is configured.
    */
-  readonly lessons: {
+  readonly lessons?: {
     readonly capture: () => Pick<QaCapture, "submit">;
     readonly available: () => boolean;
   };
@@ -58,12 +58,14 @@ export const buildRetrospective = (d: {
 }): BuiltRetrospective | null => {
   if (d.config.retro.miners.length === 0) return null;
   let service: RetroService | undefined;
-  const lessons = createLessonCapture({
-    store: d.store,
-    clock: d.clock,
-    capture: d.lessons.capture,
-    available: d.lessons.available,
-  });
+  const lessons = d.lessons
+    ? createLessonCapture({
+        store: d.store,
+        clock: d.clock,
+        capture: d.lessons.capture,
+        available: d.lessons.available,
+      })
+    : undefined;
   const guard = d.guard ?? null;
   const screen = guard
     ? async (text: string, origin: string) => {
@@ -86,7 +88,7 @@ export const buildRetrospective = (d: {
     clock: d.clock,
     miners: RETRO_MINERS,
     config: d.config.retro,
-    lessonCaptureOn: () => lessons.available(),
+    lessonCaptureOn: () => lessons?.available() === true,
     ...(turnTainted ? { turnTainted } : {}),
     wording: createWording({
       ...(d.llm ? { llm: d.llm } : {}),
@@ -102,7 +104,7 @@ export const buildRetrospective = (d: {
     audit: d.audit,
     inbox: d.inbox,
     evalDrafts: d.evalDrafts,
-    lessons,
+    ...(lessons ? { lessons } : {}),
     // The API routes write one audit row per call, as every other route does.
     auditedByCaller: true,
   });
