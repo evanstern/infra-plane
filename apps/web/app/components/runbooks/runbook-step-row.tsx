@@ -16,6 +16,7 @@ import { findState } from "@infra-plane/ui/lib/states";
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
+import { formatTime } from "~/lib/api";
 import { isWriteCell, pillStateOf, planPathOf, prettyOutput, stepSeconds } from "~/lib/runbooks";
 import { StepPlan } from "./runbook-step-plan";
 
@@ -112,6 +113,8 @@ export interface StepRowProps {
   onSkipReason: (reason: string) => void;
   onSkipCancel: () => void;
   onSkip: () => void;
+  /** The run's approval covers this command: it runs on the operator's press of the band (ADR-0131). */
+  covered?: boolean;
 }
 
 export function StepRow(props: StepRowProps) {
@@ -177,7 +180,9 @@ export function StepRow(props: StepRowProps) {
     run?.state === "open" &&
     ((planPreview && step?.state === "pending") ||
       (step?.state === "waiting-plan" && step.planId !== null && plan !== null));
+  const covered = props.covered === true && step?.state === "pending";
   const loadingPlan =
+    !covered &&
     cell.valid &&
     waiting &&
     writes &&
@@ -244,6 +249,27 @@ export function StepRow(props: StepRowProps) {
             </>
           )}
 
+          {covered ? (
+            <p data-slot="covered-note" className="m-0 text-fg-muted">
+              Approved with the run. It runs when you press Run the approved commands.
+            </p>
+          ) : null}
+          {step?.approvedWithRun ? (
+            <p data-slot="approved-with-run" className="m-0 text-xs text-fg-muted">
+              Approved with the run ({formatTime(step.approvedWithRun)})
+              {step.planId ? (
+                <>
+                  {" · "}
+                  <Link
+                    to={planPathOf(step.planId)}
+                    className="text-fg-accent underline-offset-2 hover:underline"
+                  >
+                    Its plan
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          ) : null}
           {step?.state === "failed" && (step.exitCode === null || !isCommand) ? (
             <p data-slot="command-error" role="alert" className="m-0 text-destructive">
               {step.errorMessage ?? step.errorCode}
@@ -304,6 +330,7 @@ export function StepRow(props: StepRowProps) {
           {run?.state === "open" && step && cell.valid ? (
             <div className="flex flex-wrap items-center gap-2">
               {waiting &&
+              !covered &&
               step.state !== "waiting-plan" &&
               preview === null &&
               (!writes || step.state === "failed" || props.previewError) ? (

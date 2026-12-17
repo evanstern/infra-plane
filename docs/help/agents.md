@@ -76,7 +76,10 @@ saying how many steps read and how many run a command, and one main button, "Sta
 that only read run on their own; the run stops at each command and waits for you ("Step 2 of 4 is
 waiting for you"). That step shows its plan: the exact command, where it runs and as whom. Press "Approve and run" to
 approve and run it right there, or "Approve only" to run it later with "Run now"; its output shows in the step. A plan that
-deletes or replaces something is approved on its plan page instead (the step links to it). The tabs below the brief
+deletes or replaces something is approved on its plan page instead (the step links to it). A runbook with two or more
+commands offers "Show me both commands now and approve once" at the start: you see every command in full, approve them
+together, and press "Run the approved commands"; each command is still its own plan, and a failed command ends the
+approval so the next ones ask you again. The tabs below the brief
 are Steps (one line each; open a step to see its command and output), About this runbook, and
 Earlier runs. If a run of the runbook is already open, "Start the run" asks whether to continue it
 first.

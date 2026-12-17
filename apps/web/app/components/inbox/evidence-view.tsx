@@ -23,6 +23,7 @@ import { useTimeZone } from "~/lib/use-time-zone";
 import { type Disposition, DispositionForm } from "./disposition-form";
 import { evidenceBodyFor } from "./evidence-bodies";
 import { InvestigateAction } from "./investigate-action";
+import { isPlanItemKind } from "./plan-item-body";
 import "./register-bodies";
 
 /**
@@ -63,6 +64,8 @@ export function EvidenceView({
   const [declaring, setDeclaring] = useState(declareOnArrival);
   const canDeclare = onDeclare !== undefined && canDeclareFrom(item.kind) && !disposition;
   const Body = evidenceBodyFor(item.kind);
+  // A plan item's pane is the plan block: it stands where the single link used to (spec 149).
+  const planBlock = isPlanItemKind(item.kind) && Body !== null;
 
   async function run(work: () => Promise<void>, closeForm: boolean) {
     setBusy(true);
@@ -123,20 +126,24 @@ export function EvidenceView({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <Link to={item.action.href} className={buttonVariants({ variant: "default" })}>
-          {item.action.label}
-        </Link>
-        {item.secondary && isDeclareSuggestion(item.secondary) && canDeclare ? (
-          <Button type="button" variant="outline" onClick={() => setDeclaring(true)}>
-            {item.secondary.label}
-          </Button>
-        ) : item.secondary ? (
-          <Link to={item.secondary.href} className={buttonVariants({ variant: "outline" })}>
-            {item.secondary.label}
+      {planBlock && Body ? <Body item={item} /> : null}
+
+      {planBlock ? null : (
+        <div className="flex flex-wrap gap-2">
+          <Link to={item.action.href} className={buttonVariants({ variant: "default" })}>
+            {item.action.label}
           </Link>
-        ) : null}
-      </div>
+          {item.secondary && isDeclareSuggestion(item.secondary) && canDeclare ? (
+            <Button type="button" variant="outline" onClick={() => setDeclaring(true)}>
+              {item.secondary.label}
+            </Button>
+          ) : item.secondary ? (
+            <Link to={item.secondary.href} className={buttonVariants({ variant: "outline" })}>
+              {item.secondary.label}
+            </Link>
+          ) : null}
+        </div>
+      )}
 
       {canInvestigate(item.kind) ? (
         <InvestigateAction subject={item.id} hasRuntime={hasInvestigator} />
@@ -170,7 +177,7 @@ export function EvidenceView({
         </Table>
       </section>
 
-      {Body ? <Body item={item} /> : null}
+      {Body && !planBlock ? <Body item={item} /> : null}
 
       {item.note ? <p className="text-sm text-fg-muted">{item.note}</p> : null}
 

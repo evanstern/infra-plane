@@ -3,6 +3,7 @@
 import {
   type PlanDetailView,
   type RunbookCellView,
+  type RunbookCommandFingerprint,
   type RunbookListView,
   type RunbookRunView,
   type RunbookStepPreview,
@@ -20,8 +21,10 @@ import { request } from "~/lib/api";
 export type { RunbookListView, RunbookRunView, RunbookStepView, RunbookView };
 
 /** The runbook page; `run` selects one run of it. */
-export const runbookPath = (id: string, run?: string): string =>
-  `/agents/runbooks/${encodeURIComponent(id)}${run ? `?run=${encodeURIComponent(run)}` : ""}`;
+export const runbookPath = (id: string, run?: string, approveOnce = false): string =>
+  `/agents/runbooks/${encodeURIComponent(id)}${
+    run ? `?run=${encodeURIComponent(run)}${approveOnce ? "&approve=once" : ""}` : ""
+  }`;
 
 const jsonPost = (body: unknown): RequestInit => ({
   method: "POST",
@@ -58,6 +61,19 @@ export const stepRunbookRun = (runId: string, body: RunbookStepRequest, csrf: st
     csrf,
     runbookStepResultSchema,
     jsonPost(body),
+  );
+
+/** ADR-0131: records the one approval of the run's commands, echoing what was shown. */
+export const approveRunbookRun = (
+  runId: string,
+  fingerprints: RunbookCommandFingerprint[],
+  csrf: string | null,
+): Promise<RunbookRunView> =>
+  request(
+    `/api/runbooks/runs/${encodeURIComponent(runId)}/approval`,
+    csrf,
+    runbookRunSchema,
+    jsonPost({ fingerprints }),
   );
 
 export const skipRunbookStep = (
@@ -300,3 +316,40 @@ export const planChangeWords = (preview: RunbookStepPreview): string =>
     : preview.effect === "record"
       ? "Writes a record"
       : "Proposes a plan; nothing changes until it is approved and applied";
+
+// Spec 154, ADR-0131: one approval for a run's commands ------------------------------------------------
+
+/** How many valid command cells a runbook has; two or more offer the choice at the start. */
+export const commandCount = (cells: readonly RunbookCellView[]): number =>
+  cells.filter((c) => c.kind === "command" && c.valid).length;
+
+/** "Show me both commands now and approve once", or "the N commands" for more than two. */
+export const approveOnceLabel = (n: number): string =>
+  `Show me ${n === 2 ? "both" : `the ${n}`} commands now and approve once`;
+
+/** The commands of an open run still to run, as the run shows them (host, account, text, hash). */
+export const commandsToApprove = (run: RunbookRunView): RunbookStepView[] =>
+  run.state === "open" ? run.steps.filter((s) => s.command !== null) : [];
+
+/** What the approval echoes back: each command as it was shown; null when one cannot be shown whole. */
+export function fingerprintsOf(
+  steps: readonly RunbookStepView[],
+): RunbookCommandFingerprint[] | null {
+  const out: RunbookCommandFingerprint[] = [];
+  for (const s of steps) {
+    const c = s.command;
+    if (!c || c.account === null || c.commandSha256 === null) return null;
+    out.push({ step: s.index, commandSha256: c.commandSha256, host: c.host, account: c.account });
+  }
+  return out.length > 0 ? out : null;
+}
+
+/** True when the run's approval is live and lists the step. */
+export const isCoveredStep = (run: RunbookRunView | null, index: number): boolean =>
+  run?.state === "open" &&
+  run.approval?.state === "live" &&
+  run.approval.covers.some((c) => c.step === index);
+
+/** The operator's press: run the commands the approval covers, and the reads between them. */
+export const runApproved = (runId: string, csrf: string | null) =>
+  stepRunbookRun(runId, { toNextWrite: true, useRunApproval: true }, csrf);

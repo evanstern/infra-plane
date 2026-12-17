@@ -195,16 +195,17 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
   const { store, clock, backups, inventory, health, hygiene, drift } = opts;
   const kinds = opts.kinds ?? INBOX_KINDS;
 
-  const pendingPlans = async (now: Date): Promise<PlanRecord[]> => {
+  /** Plans whose effective status is `status` now: a live plan past its expiry is not. */
+  const livePlans = async (status: "pending" | "approved", now: Date): Promise<PlanRecord[]> => {
     const out: PlanRecord[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < MAX_PAGES; page++) {
       const res = await store.query<PlanRecord>(
         "plan",
-        { where: { status: "pending" } },
+        { where: { status } },
         { limit: PAGE, ...(cursor !== undefined ? { cursor } : {}) },
       );
-      out.push(...res.items.filter((p) => effectiveStatus(p, now) === "pending"));
+      out.push(...res.items.filter((p) => effectiveStatus(p, now) === status));
       if (res.nextCursor === null) break;
       cursor = res.nextCursor;
     }
@@ -262,7 +263,8 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       : undefined;
     const ctx: CollectContext = {
       now,
-      pendingPlans: await pendingPlans(now),
+      pendingPlans: await livePlans("pending", now),
+      approvedPlans: await livePlans("approved", now),
       backups: backups.state(),
       inventory: inventory.snapshot(),
       ...(opts.runs ? { waitingRuns: await opts.runs.waiting() } : {}),

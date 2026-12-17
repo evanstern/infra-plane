@@ -59,6 +59,11 @@ import {
 } from "../domain/plan.js";
 import { redactSecrets } from "../domain/redact.js";
 import { RISKY_ACTIONS } from "../domain/risk.js";
+import {
+  approvalIsLive,
+  coverFingerprint,
+  type RunApprovalRecord,
+} from "../domain/run-approval.js";
 import { SAFETY_SNAPSHOT_PREFIX, safetySnapshotDescription } from "../domain/safety-snapshots.js";
 import {
   type ServedTaskLogPage,
@@ -120,6 +125,12 @@ export interface DecisionOptions {
    * the plan is refused with `plan.warning-not-overridden`.
    */
   readonly overrideWarnings?: readonly string[];
+  /**
+   * ADR-0131: set with `via: "runbook-run"` by the run service. The gate re-checks it: the plan
+   * is a non-destructive `host.command` plan of that run, and the run's approval is live, was
+   * given by this operator and covers this step with this plan's fingerprint.
+   */
+  readonly runApproval?: { readonly runId: string; readonly approvalId: string };
 }
 
 export type OperatorActor = Extract<Actor, { kind: "operator" }>;
@@ -136,6 +147,8 @@ export interface ApprovalRecord extends StoredRecord {
   readonly decidedAt: string;
   /** Where the operator decided (spec 040); absent means the plan page. */
   readonly via?: ApprovalVia;
+  /** The run approval that covered the plan (ADR-0131); set with `via: "runbook-run"`. */
+  readonly runApprovalId?: string;
   /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
   readonly overriddenWarnings?: readonly string[];
   /** The proposer approved their own destructive plan because no other approver exists. */
@@ -1134,6 +1147,54 @@ export const createGate = (opts: GateOptions): Gate => {
 
   // ---- operations -------------------------------------------------------------------------
 
+  /**
+   * ADR-0131 decision 4: the one new allowance. A non-destructive `host.command` plan of a run is
+   * approved by that run's approval only when the approval is live, the same operator gave it, and
+   * it covers this step with the fingerprint of this very plan. Anything else is refused.
+   */
+  const checkRunApproval = async (
+    plan: PlanRecord,
+    actor: Actor,
+    decisionOpts: DecisionOptions,
+  ): Promise<void> => {
+    const refuse = (why: string): never => {
+      throw new GateError("bad-input", `the run's approval does not cover this plan: ${why}`);
+    };
+    const ref = decisionOpts.runApproval;
+    if (!ref) return refuse("no run approval was named");
+    if (plan.action !== "host.command" || plan.destructive || !isHostCommandTarget(plan.target)) {
+      return refuse("it is not a command plan that can be covered");
+    }
+    if ((plan.warnings ?? []).length > 0) return refuse("the plan has a warning");
+    const target = plan.target;
+    if (target.runId !== ref.runId) return refuse("the plan belongs to another run");
+    const run = await store.get<StoredRecord & { state: string; approval?: RunApprovalRecord }>(
+      "runbook-run",
+      ref.runId,
+    );
+    const approval = run?.approval;
+    if (!run || run.state !== "open" || !approval || approval.id !== ref.approvalId) {
+      return refuse("the run has no such approval");
+    }
+    if (!approvalIsLive(approval, clock())) return refuse("the approval is no longer live");
+    if (
+      actor.kind !== "operator" ||
+      approval.by.subject !== actor.subject ||
+      approval.by.issuer !== actor.issuer
+    ) {
+      return refuse("it was given by another operator");
+    }
+    const covered = approval.covers.find((c) => c.step === target.stepIndex);
+    const planned = plan.fingerprint as { commandSha256?: string };
+    if (
+      !covered ||
+      typeof planned.commandSha256 !== "string" ||
+      covered.fingerprint !== coverFingerprint(target.entity, target.account, planned.commandSha256)
+    ) {
+      return refuse("the command, host or account is not the one approved");
+    }
+  };
+
   const decide = async (
     decision: "approve" | "reject",
     actor: Actor,
@@ -1161,6 +1222,12 @@ export const createGate = (opts: GateOptions): Gate => {
     // ADR-0022 item 8: a destructive plan is approved on the plan page only.
     if (decision === "approve" && decisionOpts.via === "chat" && plan.destructive) {
       throw new GateError("bad-input", "a destructive plan can be approved only on the plan page");
+    }
+    if (decision === "reject" && decisionOpts.via === "runbook-run") {
+      throw new GateError("bad-input", "a run approval covers approvals only");
+    }
+    if (decision === "approve" && decisionOpts.via === "runbook-run") {
+      await checkRunApproval(plan, actor, decisionOpts);
     }
     if (plan.status === "expired") throw new GateError("expired", "plan has expired");
     if (plan.status !== "pending") {
@@ -1199,6 +1266,9 @@ export const createGate = (opts: GateOptions): Gate => {
       planVersion,
       decidedAt: iso(),
       ...(decisionOpts.via === undefined ? {} : { via: decisionOpts.via }),
+      ...(decisionOpts.via === "runbook-run" && decisionOpts.runApproval
+        ? { runApprovalId: decisionOpts.runApproval.approvalId }
+        : {}),
       ...(warnings.length > 0 ? { overriddenWarnings: warnings.map((w) => w.code) } : {}),
       ...(selfApproved ? { selfApproved: true, selfApprovedReason: SELF_APPROVAL_REASON } : {}),
     };

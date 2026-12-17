@@ -13,17 +13,23 @@ import type {
 import { StateIcon } from "@infra-plane/ui/components/ds/icons";
 import { SectionTabs } from "@infra-plane/ui/components/ds/section-tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError, applyPlan, decidePlan, formatTime, gateRefusalText, getPlan } from "~/lib/api";
 import {
+  approveRunbookRun,
   briefLine,
+  commandCount,
+  commandsToApprove,
+  fingerprintsOf,
   getRunbookRun,
   getRunbookRuns,
+  isCoveredStep,
   isWriteCell,
   openRunOf,
   planMatchesPreview,
   proseBlocks,
+  runApproved,
   runbookPath,
   runLine,
   runReadsOn,
@@ -35,6 +41,7 @@ import {
 import { OpenRunDialog } from "./open-run-dialog";
 import { Prose } from "./prose";
 import { RunDialog } from "./run-dialog";
+import { CommandsOffer } from "./runbook-approval";
 import { RunBand, StartBlock } from "./runbook-bands";
 import { StepRow } from "./runbook-step-row";
 
@@ -54,6 +61,9 @@ export function RunbookPage({
 }) {
   const csrf = useCsrf();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // ADR-0131: the way to approve the commands, chosen at the start and carried to the run's page.
+  const [approveOnce, setApproveOnce] = useState(false);
   const [runs, setRuns] = useState(initialRuns);
   const [selected, setSelected] = useState<string | null>(
     selectedRunId ?? openRunOf(initialRuns)?.id ?? null,
@@ -146,6 +156,8 @@ export function RunbookPage({
     const idx = run.nextStep;
     const s = run.steps[idx];
     if (!s || s.state !== "pending" || s.invalid || !isWriteCell(s)) return;
+    // A command the run's approval covers runs on the operator's press, not through a preview.
+    if (isCoveredStep(run, idx)) return;
     if (preview?.step === idx) return;
     const key = `${run.id}:${idx}`;
     if (previewTried.current.has(key)) return;
@@ -181,6 +193,30 @@ export function RunbookPage({
       );
       if (!out.preview) replace(await readsOn(out.run));
     });
+
+  /** ADR-0131: record the one approval of the commands exactly as they were shown. */
+  const approveCommands = () =>
+    run &&
+    act(async () => {
+      const shown = fingerprintsOf(commandsToApprove(run));
+      if (shown === null) return;
+      replace(await approveRunbookRun(run.id, shown, csrf));
+      dropOffer();
+    });
+
+  /** ADR-0131: the operator's press runs the covered commands, and the reads between them. */
+  const runApprovedCommands = () =>
+    run &&
+    act(async () => {
+      const out = await runApproved(run.id, csrf);
+      replace(out.run);
+      setPreview(null);
+      if (!out.preview) replace(await readsOn(out.run));
+    });
+
+  const dropOffer = () => {
+    navigate(runbookPath(runbook.id, run?.id), { replace: true });
+  };
 
   /** Reload the run after a plan was decided or applied, and run the reads that follow. */
   const refreshAfter = async (runId: string) => {
@@ -280,7 +316,7 @@ export function RunbookPage({
     setDialog(false);
     setGuard(null);
     await refreshRuns();
-    navigate(runbookPath(runbook.id, started.id));
+    navigate(runbookPath(runbook.id, started.id, approveOnce && commandCount(cells) >= 2));
   };
   const startNew = () => {
     setGuard(null);
@@ -293,6 +329,14 @@ export function RunbookPage({
       if (open) setGuard(open);
       else startNew();
     });
+
+  const toApprove = run ? commandsToApprove(run) : [];
+  const offering =
+    run !== null &&
+    run.state === "open" &&
+    run.approval === null &&
+    searchParams.get("approve") === "once" &&
+    toApprove.length > 0;
 
   const entity =
     run?.params.entity ?? runbook.params.find((p) => p.name === "entity")?.default ?? null;
@@ -358,6 +402,7 @@ export function RunbookPage({
           onSkipReason={(reason) => setSkipping({ step: cell.index, reason })}
           onSkipCancel={() => setSkipping(null)}
           onSkip={() => void skip()}
+          covered={isCoveredStep(run, cell.index)}
         />
       ))}
     </ol>
@@ -459,6 +504,7 @@ export function RunbookPage({
           busy={busy}
           onStartAnother={() => void press()}
           skipped={skippedNames}
+          onRunApproved={() => void runApprovedCommands()}
         />
       ) : runbook.runnableSteps > 0 ? (
         <StartBlock
@@ -467,9 +513,26 @@ export function RunbookPage({
           hostCommands={runbook.hostCommands}
           busy={busy}
           onStart={() => void press()}
+          approveOnce={approveOnce}
+          onApproveOnce={setApproveOnce}
         />
       ) : intro ? (
         <p className="m-0 text-sm">{intro}</p>
+      ) : null}
+
+      {offering ? (
+        <CommandsOffer
+          steps={toApprove}
+          busy={busy}
+          labelOf={(s) =>
+            stepLabel(
+              cells.find((c) => c.index === s.index),
+              s,
+            )
+          }
+          onApprove={() => void approveCommands()}
+          onAskEach={dropOffer}
+        />
       ) : null}
 
       {error ? (
