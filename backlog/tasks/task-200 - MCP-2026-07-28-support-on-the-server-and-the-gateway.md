@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T23:29:27Z'
-updated_date: '2026-12-17T10:41:00Z'
+updated_date: '2026-12-17T11:02:42Z'
 labels:
   - agent-gateway
   - stage-2
@@ -42,6 +42,8 @@ Spec 175 (specs/175-mcp-2026-07-28). Dispatch sonnet-implementer. Gate, PR, merg
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Second dispatch merged main after TASK-202: one GatewayGuardPort (spec 173's), guard.blocked kept at 422, whole-result screening skips input_required replies (screened under D5).
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
