@@ -4,7 +4,7 @@ title: 'Sandbox: Firecracker microVM adapter'
 status: Done
 assignee: []
 created_date: '2026-12-16T23:29:59Z'
-updated_date: '2026-12-17T22:19:41Z'
+updated_date: '2026-12-17T22:34:35Z'
 labels:
   - agent-gateway
   - stage-2
@@ -39,6 +39,9 @@ Spec 187 (specs/187-sandbox-firecracker). Cut from task-208 (shared SandboxHostR
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Merged 208's squash (ours trick) and main. Gate: 452/452 turbo tasks before the 208 test-fix sync (store-postgres left to CI). Untested against real Firecracker/jailer (deviations 1: CONNECT and request in one socat call; jailer with a pre-filled chroot; pid file path); the first real dry open is a live check.
+
+CI fix: the file-cap test pushed ~1 MiB payloads through the shell guest agent (8-9.5 s on CI); MiB transfers now held by the fake host, real agent still covers small files; over-cap put asserted to send nothing.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
