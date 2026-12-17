@@ -1,9 +1,11 @@
 ---
 id: TASK-196
 title: 'Evals: task cases graded on end state, with pass^k'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T23:29:13Z'
+updated_date: '2026-12-17T04:14:46Z'
 labels:
   - agent-gateway
   - stage-1
@@ -27,3 +29,9 @@ Extend spec 068 with a task case kind: the agent runs tools against fakes and is
 - [ ] #3 Runs report pass@1, pass^k and flips per case
 - [ ] #4 Each failed trial links its transcript
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 170 (specs/170-eval-task-cases). Dispatch sonnet-implementer. Gate, PR, merge on green.
+<!-- SECTION:PLAN:END -->
