@@ -3,7 +3,7 @@
 number: 0127
 title: An agent gateway beside the core, mapped to eleven agent-platform layers and reached in three stages
 date: 2026-12-16
-status: Proposed
+status: Accepted
 tags: [architecture, mcp, security, ports, gateway, evals]
 ---
 

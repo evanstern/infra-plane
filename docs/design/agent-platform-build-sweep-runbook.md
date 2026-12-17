@@ -8,7 +8,7 @@ the product build sweep (`docs/design/product-build-sweep-2026-12-11-runbook.md`
 declutter build sweep (`docs/design/declutter-build-sweep-runbook.md`) that it does not change.
 This file adds the scope, order, numbers, checkpoints and log.
 
-**Status:** drafted · operator sign-off: pending
+**Status:** signed off · operator sign-off: Evan, 2026-12-17 03:32Z ("Sign off, merge on green"); ADR-0127 accepted
 
 ## Read first
 
