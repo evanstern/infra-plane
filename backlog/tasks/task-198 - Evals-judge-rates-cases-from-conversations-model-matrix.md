@@ -1,9 +1,11 @@
 ---
 id: TASK-198
 title: 'Evals: judge rates, cases from conversations, model matrix'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T23:29:20Z'
+updated_date: '2026-12-17T08:17:42Z'
 labels:
   - agent-gateway
   - stage-1
@@ -26,3 +28,9 @@ Split the judge calibration (spec 122) into true-positive and true-negative rate
 - [ ] #2 An operator can turn a conversation into a draft eval case
 - [ ] #3 A run can compare models by role across a set
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 176 (specs/176-judge-rates-cases-matrix), cut from TASK-197's branch (evals overlap). Dispatch sonnet-implementer. PR after 197 merges.
+<!-- SECTION:PLAN:END -->
