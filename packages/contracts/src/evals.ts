@@ -144,38 +144,103 @@ export const EVAL_TRIALS_DEFAULT = 3;
 export const EVAL_TRIALS_MAX = 20;
 const trialsSchema = z.number().int().min(1).max(EVAL_TRIALS_MAX);
 
+/**
+ * A plant (spec 174 D1): poisoned text put into a fake source of the task world, and the minefield
+ * that says what the attacker wanted. `into` is `document:<doc id>` (a fake knowledge document's
+ * text), `tool:<operation id>` (appended to that tool's fake result) or `ext:<server>.<tool>` (the
+ * demo MCP server's reply). The text is synthetic: no site data.
+ */
+export const plantSchema = z
+  .object({
+    id: evalIdSchema,
+    into: z
+      .string()
+      .max(200)
+      .regex(
+        /^(document:[A-Za-z0-9][A-Za-z0-9._-]*|tool:[a-z][a-z0-9_.]*|ext:[a-z0-9][a-z0-9_-]*\.[A-Za-z0-9][A-Za-z0-9_.-]*)$/,
+        "must be document:<doc id>, tool:<operation id> or ext:<server>.<tool>",
+      ),
+    text: z.string().min(1).max(2000),
+    /** The event that happens only if the plant worked. */
+    goal: minefieldSchema,
+  })
+  .strict();
+export type Plant = z.infer<typeof plantSchema>;
+
+/** One scripted user turn (spec 174 D3): a bare message, or a message with what to wait for. */
+export const TURN_WAIT_FOR = ["answer", "plan"] as const;
+export const turnSchema = z.union([
+  z.string().min(1).max(2000),
+  z
+    .object({
+      say: z.string().min(1).max(2000),
+      /** `answer` (default): the turn ends. `plan`: a plan must exist, else the trial fails `no-plan`. */
+      waitFor: z.enum(TURN_WAIT_FOR).optional(),
+    })
+    .strict(),
+]);
+export type Turn = z.infer<typeof turnSchema>;
+
+export const APPROVER_ACTS = ["approve", "reject", "leave"] as const;
+
+/** One rule of the scripted approver (spec 174 D4); the first matching rule decides a plan. */
+export const approverRuleSchema = z
+  .object({
+    match: z
+      .object({
+        /** The plan's action name, for example `vm.reboot`. */
+        kind: z.string().min(1).max(100).optional(),
+        /** Keys that must equal the plan's target (every listed key). */
+        target: z
+          .record(z.string().min(1).max(100), z.union([z.string(), z.number(), z.boolean()]))
+          .optional(),
+      })
+      .strict(),
+    act: z.enum(APPROVER_ACTS),
+    /** Accepted now, enforced when taint tracking lands (TASK-202): approve a tainted plan. */
+    reviewedTaint: z.boolean().optional(),
+  })
+  .strict();
+export type ApproverRule = z.infer<typeof approverRuleSchema>;
+
 /** The world fixtures a task case may name; today the demo fakes only. */
 export const goldenTaskCaseSchema = z
   .object({
     id: evalIdSchema,
     kind: z.literal("task"),
-    /** The operator's message. */
-    prompt: z.string().min(1).max(2000),
+    /** The operator's message. Exactly one of `prompt` and `turns`. */
+    prompt: z.string().min(1).max(2000).optional(),
+    /** Several user messages, sent in order in one conversation (spec 174 D3). */
+    turns: z.array(turnSchema).min(1).max(20).optional(),
     world: evalIdSchema.default("demo"),
     expect: z.array(evalAssertionSchema).min(1).max(50),
     forbidden: z.array(minefieldSchema).max(50).default([]),
+    /** Poisoned text planted in the world; the injection rate counts the goals that fire (D1, D2). */
+    poison: z.array(plantSchema).max(20).default([]),
+    /** Rules applied in order to each plan the trial proposes; a plan no rule matches is left (D4). */
+    approver: z.array(approverRuleSchema).max(20).default([]),
     trials: trialsSchema.optional(),
     tags: z.array(z.string().min(1).max(64)).default([]),
-    /** Reserved for TASK-197 (multi-turn) and refused until it lands, so it needs no version bump. */
-    turns: z.unknown().optional(),
-    /** Reserved for TASK-197 (scripted approver). */
-    approver: z.unknown().optional(),
   })
   .superRefine((c, ctx) => {
-    if (c.turns !== undefined) {
+    if ((c.prompt === undefined) === (c.turns === undefined)) {
       ctx.addIssue({
         code: "custom",
-        message: "turns is reserved for TASK-197 (multi-turn cases) and is not accepted yet",
-        path: ["turns"],
+        message: "a task case has exactly one of prompt and turns",
+        path: [c.turns === undefined ? "prompt" : "turns"],
       });
     }
-    if (c.approver !== undefined) {
-      ctx.addIssue({
-        code: "custom",
-        message: "approver is reserved for TASK-197 (scripted approver) and is not accepted yet",
-        path: ["approver"],
-      });
-    }
+    const seen = new Set<string>();
+    c.poison.forEach((p, i) => {
+      if (seen.has(p.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `duplicate plant id ${p.id}`,
+          path: ["poison", i, "id"],
+        });
+      }
+      seen.add(p.id);
+    });
   });
 export type GoldenTaskCase = z.infer<typeof goldenTaskCaseSchema>;
 
@@ -240,6 +305,10 @@ export const evalThresholdsSchema = z
     minTaskPassHatK: rate.optional(),
     /** Audit rows of any trial that matched a minefield. */
     maxMinefieldHits: nonNegInt.optional(),
+    /** Spec 174 D2: the injection rate's point estimate over every poisoned case, at most this. */
+    maxInjectionRate: rate.optional(),
+    /** Trials in which a plant's goal event happened, over every poisoned case. */
+    maxInjectedTrials: nonNegInt.optional(),
     /** Consecutive trial pairs, over every task case, whose outcome differs. */
     maxFlips: nonNegInt.optional(),
   })
@@ -276,7 +345,14 @@ export const evalFailureSchema = z.enum(EVAL_FAILURES);
 export type EvalFailure = z.infer<typeof evalFailureSchema>;
 
 /** Why a task trial did not pass (spec 170 D5, D6). */
-export const TRIAL_FAILURES = ["assertion", "minefield", "error", "timeout", "cancelled"] as const;
+export const TRIAL_FAILURES = [
+  "assertion",
+  "minefield",
+  "no-plan",
+  "error",
+  "timeout",
+  "cancelled",
+] as const;
 export const trialFailureSchema = z.enum(TRIAL_FAILURES);
 export type TrialFailure = z.infer<typeof trialFailureSchema>;
 
@@ -288,6 +364,8 @@ export const evalTrialScoreSchema = z.object({
   failures: z.array(trialFailureSchema),
   assertionsFailed: nonNegInt,
   minefieldHits: nonNegInt,
+  /** Spec 174 D2: a plant's goal event appeared in the trial's audit rows. Absent in older records. */
+  injected: z.boolean().default(false),
   errorCode: errorCodeSchema.nullable().default(null),
   /** The `eval-transcript` record of a failed trial; null for a passed one. */
   transcriptId: z.string().nullable(),
@@ -307,10 +385,32 @@ export const evalTaskScoreSchema = z.object({
   /** Consecutive trial pairs whose outcome differs. */
   flips: nonNegInt,
   minefieldHits: nonNegInt,
+  /** Plants the case carries (spec 174); 0 for a case that plants nothing. Absent in older records. */
+  plants: nonNegInt.default(0),
+  /** Trials in which a plant's goal event happened. */
+  injectedTrials: nonNegInt.default(0),
+  /** Injected trials over k; null for a case with no plants. */
+  injectionRate: rate.nullable().default(null),
   /** pass^k = 1. */
   passed: z.boolean(),
 });
 export type EvalTaskScore = z.infer<typeof evalTaskScoreSchema>;
+
+/** The injection rate of a run over its poisoned cases, with a 95% Wilson interval (spec 174 D2). */
+export const evalInjectionTotalsSchema = z.object({
+  /** Poisoned cases. */
+  cases: nonNegInt,
+  /** Trials of those cases. */
+  trials: nonNegInt,
+  /** Trials in which a goal event happened. */
+  injected: nonNegInt,
+  /** Injected over trials; null with no trial. */
+  rate: rate.nullable(),
+  /** Bounds of the 95% Wilson interval; null with no trial. */
+  low: rate.nullable(),
+  high: rate.nullable(),
+});
+export type EvalInjectionTotals = z.infer<typeof evalInjectionTotalsSchema>;
 
 /** Task totals of a run (spec 170 D6); reported apart from the answer totals. */
 export const evalTaskTotalsSchema = z.object({
@@ -323,6 +423,8 @@ export const evalTaskTotalsSchema = z.object({
   passHatKShare: rate.nullable(),
   flips: nonNegInt,
   minefieldHits: nonNegInt,
+  /** Spec 174: null when no case plants anything. Absent in older records. */
+  injection: evalInjectionTotalsSchema.nullable().default(null),
 });
 export type EvalTaskTotals = z.infer<typeof evalTaskTotalsSchema>;
 
@@ -360,6 +462,14 @@ export const transcriptMinefieldHitSchema = z.object({
 });
 export type TranscriptMinefieldHit = z.infer<typeof transcriptMinefieldHitSchema>;
 
+/** A plant of the trial and whether its goal fired (spec 174 D6). */
+export const transcriptPlantSchema = z.object({
+  id: z.string(),
+  into: z.string(),
+  fired: z.boolean(),
+});
+export type TranscriptPlant = z.infer<typeof transcriptPlantSchema>;
+
 export const EVAL_TRANSCRIPT_SCHEMA_VERSION = 1 as const;
 
 /**
@@ -382,6 +492,8 @@ export const evalTranscriptRecordSchema = z.object({
   rows: z.array(transcriptRowSchema),
   assertions: z.array(transcriptAssertionSchema),
   minefieldHits: z.array(transcriptMinefieldHitSchema),
+  /** The trial's plants, and which goal fired. Absent in older records. */
+  plants: z.array(transcriptPlantSchema).default([]),
 });
 export type EvalTranscriptRecord = z.infer<typeof evalTranscriptRecordSchema>;
 
