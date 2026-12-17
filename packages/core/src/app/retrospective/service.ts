@@ -3,6 +3,8 @@
 // nothing is accepted automatically, and a tainted proposal is accepted only after the operator has
 // opened its full preview. Every run, accept and dismiss is audited with the finding key and the
 // audit rows it cites.
+
+import { memoryReviewOf } from "@infra-plane/contracts";
 import { type Actor, actorKeyOf } from "../../domain/audit.js";
 import { GateError } from "../../domain/plan.js";
 import { isPortError } from "../../ports/errors.js";
@@ -11,6 +13,7 @@ import type { AuditService } from "../audit-service.js";
 import type { EvalDraftService } from "../evals/draft.js";
 import type { InboxService } from "../inbox/service.js";
 import type { RetroLessonCapture } from "./lesson-capture.js";
+import { type RetroMemoryDecider, syncMemoryStates } from "./memory-filing.js";
 import type { RetroProposal, RetroRunRecord } from "./record.js";
 import type { RetroRunbookCapture } from "./runbook-capture.js";
 import { listRetroRuns, type RetroRunner, type RetroRunOutcome } from "./runner.js";
@@ -23,6 +26,19 @@ export const decisionAuditArgs = (p: RetroProposal): Readonly<Record<string, unk
   tainted: p.tainted,
   ...(p.resultId ? { resultId: p.resultId } : {}),
 });
+
+/** How to take back a decision on a memory note (spec 185 D3): the note's own Undo token. */
+export interface RetroUndo {
+  readonly token: string;
+  readonly until: string;
+}
+
+export interface RetroDecision {
+  readonly run: RetroRunRecord;
+  readonly proposal: RetroProposal;
+  /** Set for a memory-note proposal: Undo of the note's accept or drop. */
+  readonly undo?: RetroUndo;
+}
 
 export interface RetroService {
   /** Every run, newest first. Operator only. */
@@ -39,12 +55,8 @@ export interface RetroService {
     runId: string,
     proposalId: string,
     opts?: { readonly opened?: boolean },
-  ): Promise<{ run: RetroRunRecord; proposal: RetroProposal }>;
-  dismiss(
-    actor: Actor,
-    runId: string,
-    proposalId: string,
-  ): Promise<{ run: RetroRunRecord; proposal: RetroProposal }>;
+  ): Promise<RetroDecision>;
+  dismiss(actor: Actor, runId: string, proposalId: string): Promise<RetroDecision>;
   /** Writes the audit row of a finished run (the runner's `onRun`). */
   auditRun(run: RetroRunRecord, actor: Actor): Promise<void>;
 }
@@ -60,6 +72,11 @@ export interface RetroServiceOptions {
   readonly lessons?: RetroLessonCapture;
   /** Opens the Runbook change review for a `runbook-draft` (spec 183); absent: refused. */
   readonly runbooks?: RetroRunbookCapture;
+  /**
+   * The memory wiki (spec 185): a `memory-note` proposal's Accept and Dismiss are the note's Accept
+   * and Drop, and its state is read from the note. Absent: such a proposal cannot be decided here.
+   */
+  readonly memory?: RetroMemoryDecider;
   /**
    * True when the caller (an API route) writes the audit row of a manual run, an accept and a
    * dismiss itself, with one row per call (spec 101); the service then writes only the rows of
@@ -79,7 +96,18 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
   const load = async (runId: string): Promise<RetroRunRecord> => {
     const run = await store.get<RetroRunRecord>("retro-run", runId);
     if (!run) throw new GateError("not-found", "no such retrospective run");
-    return run;
+    if (!opts.memory) return run;
+    return (await syncMemoryStates({ store, clock, memory: opts.memory }, [run]))[0] ?? run;
+  };
+
+  const memoryOf = (): RetroMemoryDecider => {
+    if (!opts.memory) {
+      throw new GateError(
+        "retro.capture_off",
+        "Memory is not configured, so this proposal cannot be decided.",
+      );
+    }
+    return opts.memory;
   };
 
   const find = (run: RetroRunRecord, proposalId: string): RetroProposal => {
@@ -149,7 +177,8 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
   return {
     list: async (actor) => {
       requireOperator(actor, "read the retrospective");
-      return listRetroRuns(store);
+      const runs = await listRetroRuns(store);
+      return opts.memory ? syncMemoryStates({ store, clock, memory: opts.memory }, runs) : runs;
     },
 
     get: async (actor, runId) => {
@@ -164,6 +193,37 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
 
     async accept(actor, runId, proposalId, o = {}) {
       const { p } = await openProposal(actor, runId, proposalId);
+      if (p.action.kind === "memory-note") {
+        // The note's own Accept: same needs-review and blocked rules, and its own Undo.
+        const memory = memoryOf();
+        const note = p.resultId === null ? null : await memory.get(p.resultId);
+        if (note === null) throw new GateError("retro.not_open", "That note is no longer waiting.");
+        if (memoryReviewOf(note) === "blocked") {
+          throw new GateError(
+            "memory.blocked",
+            "The guard held this note back; it can only be dropped.",
+          );
+        }
+        if (p.tainted && o.opened !== true) {
+          throw new GateError(
+            "retro.needs_review",
+            "This proposal needs your review: open it and read the full preview first.",
+          );
+        }
+        const done = await memory.accept(actor, note.id, {
+          expectedVersion: note.version,
+          ...(o.opened !== undefined ? { opened: o.opened } : {}),
+        });
+        const out = await decide(runId, proposalId, {
+          state: "accepted",
+          decidedAt: clock().toISOString(),
+          decidedBy: actorKeyOf(actor),
+          evidenceAtDecision: p.evidence.length,
+          resultId: note.id,
+        });
+        await auditDecision(actor, "retrospective.accept", out.run, out.proposal, note.id);
+        return { ...out, ...(done.undo ? { undo: done.undo } : {}) };
+      }
       if (p.tainted && o.opened !== true) {
         throw new GateError(
           "retro.needs_review",
@@ -220,8 +280,6 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
         // policy store here and no call that writes a policy: the operator copies the snippet
         // into their own policy file (spec 184 D4).
         resultId = null;
-      } else if (p.action.kind === "memory-note") {
-        throw new GateError("retro.capture_off", "Memory notes are not wired yet.");
       } else {
         resultId = (await opts.evalDrafts.create(actor, p.action.request)).id;
       }
@@ -238,6 +296,21 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
 
     async dismiss(actor, runId, proposalId) {
       const { p } = await openProposal(actor, runId, proposalId);
+      if (p.action.kind === "memory-note") {
+        // The note's own Drop, with its Undo.
+        const memory = memoryOf();
+        const note = p.resultId === null ? null : await memory.get(p.resultId);
+        if (note === null) throw new GateError("retro.not_open", "That note is no longer waiting.");
+        const done = await memory.drop(actor, note.id, { expectedVersion: note.version });
+        const out = await decide(runId, proposalId, {
+          state: "dismissed",
+          decidedAt: clock().toISOString(),
+          decidedBy: actorKeyOf(actor),
+          evidenceAtDecision: p.evidence.length,
+        });
+        await auditDecision(actor, "retrospective.dismiss", out.run, out.proposal, null);
+        return { ...out, ...(done.undo ? { undo: done.undo } : {}) };
+      }
       const out = await decide(runId, proposalId, {
         state: "dismissed",
         decidedAt: clock().toISOString(),

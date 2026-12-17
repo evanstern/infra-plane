@@ -314,6 +314,110 @@ describe("the review page", () => {
   });
 });
 
+describe("a memory-note proposal (spec 185)", () => {
+  const NOTE_ID = "01JZ0000000000000000000000";
+  const note = (over: Partial<RetroProposalView> = {}) =>
+    proposal({
+      id: "p7",
+      key: "memory:abc",
+      minerId: "memory",
+      kind: "memory-note",
+      title: "Usual input: vm_start node is demo-node",
+      body: "When running vm_start, node is demo-node (4 of 4 runs).",
+      action: { kind: "memory-note", title: "t", body: "b", tags: ["retro"] },
+      resultId: NOTE_ID,
+      ...over,
+    });
+
+  /** A fake whose accept and dismiss behave as the note's accept and drop, with an Undo token. */
+  const memoryApi = (p: RetroProposalView) => {
+    let run: RetroRunView = { ...RUN, proposals: [p] };
+    const calls: Call[] = [];
+    const f = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ method, path, body });
+      if (path === "/api/retrospective/runs/retro-1" && method === "GET") return json(run);
+      const d = /proposals\/p7\/(accept|dismiss)$/.exec(path);
+      if (d && method === "POST") {
+        const next = {
+          ...p,
+          state: d[1] === "accept" ? "accepted" : "dismissed",
+        } as RetroProposalView;
+        run = { ...run, proposals: [next] };
+        return json({
+          run,
+          proposal: next,
+          undo: { token: "tok-9", until: "2026-12-17T10:15:00.000Z" },
+        });
+      }
+      if (path === `/api/memory/notes/${NOTE_ID}/undo` && method === "POST") {
+        run = { ...run, proposals: [p] };
+        return json({
+          id: NOTE_ID,
+          state: "pending",
+          title: p.title,
+          body: p.body,
+          tags: ["retro"],
+          createdAt: "2026-12-17T10:00:00.000Z",
+          expiresAt: null,
+          provenance: {
+            proposer: { kind: "miner", id: "memory" },
+            auditSeqs: [],
+            tainted: false,
+            verdicts: [],
+          },
+          version: 3,
+        });
+      }
+      return new Response("no", { status: 404 });
+    });
+    return { calls, fetch: f as unknown as typeof fetch };
+  };
+
+  it("Accept shows the exact note and asks once, then offers the note's Undo", async () => {
+    const api = memoryApi(note());
+    mount(api);
+    const c = await card("Usual input: vm_start node is demo-node");
+    expect(within(c).getByText("Memory note")).toBeTruthy();
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    expect(api.calls.some((x) => x.path.endsWith("/accept"))).toBe(false);
+    const confirm = await within(c).findByRole("group", { name: "Confirm accept" });
+    expect(confirm.textContent).toContain("When running vm_start, node is demo-node");
+    await userEvent.click(within(c).getByRole("button", { name: "Confirm accept" }));
+    expect(await within(c).findByText("Accepted")).toBeTruthy();
+    expect(api.calls.find((x) => x.path.endsWith("/accept"))?.body).toEqual({ opened: false });
+    await userEvent.click(within(c).getByRole("button", { name: "Undo" }));
+    expect(api.calls.some((x) => x.path === `/api/memory/notes/${NOTE_ID}/undo`)).toBe(true);
+    expect(await within(c).findByRole("button", { name: "Accept" })).toBeTruthy();
+  });
+
+  it("Dismiss is the note's Drop and can be undone", async () => {
+    const api = memoryApi(note());
+    mount(api);
+    const c = await card("Usual input: vm_start node is demo-node");
+    await userEvent.click(within(c).getByRole("button", { name: "Dismiss" }));
+    expect(await within(c).findByText("Dismissed")).toBeTruthy();
+    expect(within(c).getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  it("a tainted note needs Open before Accept; a blocked one has no Accept at all", async () => {
+    mount(memoryApi(note({ tainted: true, taintReasons: ["flagged"] })));
+    const c = await card("Usual input: vm_start node is demo-node");
+    expect(within(c).queryByRole("button", { name: "Accept" })).toBeNull();
+    await userEvent.click(within(c).getByRole("button", { name: "Open preview" }));
+    expect(within(c).getByRole("button", { name: "Accept" })).toBeTruthy();
+    cleanup();
+    mount(memoryApi(note({ tainted: true, blocked: true })));
+    const b = await card("Usual input: vm_start node is demo-node");
+    expect(within(b).getByText(/Blocked by the guard/)).toBeTruthy();
+    expect(within(b).queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(within(b).queryByRole("button", { name: "Open preview" })).toBeNull();
+    expect(within(b).getByRole("button", { name: "Dismiss" })).toBeTruthy();
+  });
+});
+
 describe("Settings > Weekly retrospective", () => {
   it("runs now and links to the review page", async () => {
     const api = fakeApi();

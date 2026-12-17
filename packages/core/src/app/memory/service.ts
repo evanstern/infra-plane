@@ -32,6 +32,15 @@ export interface MemoryProposeContext {
   readonly turn?: TurnGuard;
   /** The audit rows the note cites. */
   readonly auditSeqs?: readonly MemoryAuditRef[];
+  /**
+   * The proposer's own screening verdict, kept beside the guard's (spec 185 D5): a flag taints the
+   * note, a block holds it back so it can only be dropped. Used by the retrospective, whose
+   * wording was already screened and whose evidence may have been in a tainted turn.
+   */
+  readonly hold?: {
+    readonly decision: "flag" | "block";
+    readonly reasons: readonly { readonly code: string; readonly message: string }[];
+  };
 }
 
 export interface MemoryActionResult {
@@ -171,6 +180,17 @@ export const createMemoryService = (opts: MemoryServiceOptions): MemoryService =
       });
       const turnTainted = ctx.turn?.taint() === "tainted";
       const verdicts = [
+        ...(ctx.hold
+          ? [
+              {
+                decision: ctx.hold.decision,
+                reasons: [...ctx.hold.reasons],
+                spans: [],
+                adapter: "retrospective",
+                ms: 0,
+              },
+            ]
+          : []),
         ...(screen.decision === "pass"
           ? []
           : [
@@ -204,7 +224,7 @@ export const createMemoryService = (opts: MemoryServiceOptions): MemoryService =
             ...(ctx.conversationId ? { conversationId: ctx.conversationId } : {}),
             ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
             auditSeqs: [...(ctx.auditSeqs ?? [])],
-            tainted: turnTainted || screen.decision !== "pass",
+            tainted: turnTainted || screen.decision !== "pass" || ctx.hold !== undefined,
             verdicts,
           },
         }),

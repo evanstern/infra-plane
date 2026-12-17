@@ -15,6 +15,8 @@ export interface WordedFinding {
   readonly by: "model" | "template";
   /** The guard flagged or blocked the wording (D5). */
   readonly flagged: boolean;
+  /** The guard blocked the wording (spec 185 D5): a memory note is then filed blocked. */
+  readonly blocked?: boolean;
   readonly reasons: readonly string[];
 }
 
@@ -151,9 +153,14 @@ export const createWording = (opts: WordingOptions): RetroWording => {
       if (!s.blocked) {
         return { ...worded, by: "model", flagged: s.flagged, reasons: s.reasons };
       }
-      return { ...fixed, flagged: true, reasons: s.reasons };
+      return { ...fixed, flagged: true, blocked: true, reasons: s.reasons };
     }
     const s = await screen(`${fixed.title}\n${fixed.body}`, origin);
-    return { ...fixed, flagged: s.flagged, reasons: s.reasons };
+    return {
+      ...fixed,
+      flagged: s.flagged,
+      ...(s.blocked ? { blocked: true } : {}),
+      reasons: s.reasons,
+    };
   };
 };

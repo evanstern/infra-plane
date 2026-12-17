@@ -16,13 +16,16 @@ import {
   isSignedOut,
   loadSignedIn,
   type SignedOut,
+  undoMemoryChange,
 } from "~/lib/api";
+import { acceptConfirmText, timeOf } from "~/lib/memory";
 import {
   acceptText,
   captureReviewLabel,
   captureReviewPath,
   decisionText,
   evidencePath,
+  isMemoryNote,
   kindText,
   POLICY_HELP_NOTE,
   policyHintOf,
@@ -99,15 +102,39 @@ function ProposalCard({
   const [opened, setOpened] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [undo, setUndo] = useState<{ token: string; until: string } | null>(null);
   const open = p.state === "open";
+  const note = isMemoryNote(p);
   // A tainted proposal shows its text and facts only once opened; the rest show the text at once.
   const showPreview = !p.tainted || opened;
 
-  async function decide(action: () => Promise<{ run: RetroRunView }>) {
+  async function decide(
+    action: () => Promise<{ run: RetroRunView; undo?: { token: string; until: string } }>,
+  ) {
     setBusy(true);
     setError(null);
     try {
-      onRun((await action()).run);
+      const out = await action();
+      setConfirming(false);
+      setUndo(out.undo ?? null);
+      onRun(out.run);
+    } catch (e) {
+      setError(gateRefusalText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Undo is the note's own: it takes the decision back, and the proposal reads the note again.
+  async function doUndo(token: string) {
+    if (p.resultId === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await undoMemoryChange(p.resultId, token, csrf);
+      setUndo(null);
+      onRun(await getRetroRun(runId));
     } catch (e) {
       setError(gateRefusalText(e));
     } finally {
@@ -132,7 +159,11 @@ function ProposalCard({
           </span>
         )}
       </div>
-      {p.tainted ? (
+      {p.blocked ? (
+        <p role="note" className="text-sm text-fg-warning">
+          Blocked by the guard: it can only be dismissed
+        </p>
+      ) : p.tainted ? (
         <p role="note" className="text-sm text-fg-warning">
           Needs your review
         </p>
@@ -185,9 +216,29 @@ function ProposalCard({
           {error}
         </p>
       ) : null}
-      {open ? (
+      {open && confirming ? (
+        <fieldset aria-label="Confirm accept" className="m-0 space-y-2 rounded-md border p-3">
+          <p className="m-0 text-sm">{acceptConfirmText}</p>
+          <blockquote className="m-0 border-l-2 pl-3 text-sm">
+            <p className="m-0 font-semibold">{p.title}</p>
+            <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{p.body}</p>
+          </blockquote>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void decide(() => acceptRetroProposal(runId, p.id, p.tainted, csrf))}
+            >
+              Confirm accept
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </fieldset>
+      ) : open ? (
         <div className="flex flex-wrap gap-2">
-          {p.tainted && !opened ? (
+          {p.blocked ? null : p.tainted && !opened ? (
             <Button type="button" variant="outline" onClick={() => setOpened(true)}>
               Open preview
             </Button>
@@ -195,7 +246,11 @@ function ProposalCard({
             <Button
               type="button"
               disabled={busy}
-              onClick={() => void decide(() => acceptRetroProposal(runId, p.id, p.tainted, csrf))}
+              onClick={() =>
+                note
+                  ? setConfirming(true)
+                  : void decide(() => acceptRetroProposal(runId, p.id, p.tainted, csrf))
+              }
             >
               Accept
             </Button>
@@ -209,6 +264,20 @@ function ProposalCard({
             Dismiss
           </Button>
         </div>
+      ) : null}
+      {undo ? (
+        <p role="status" className="m-0 text-sm">
+          Done.{" "}
+          <button
+            type="button"
+            disabled={busy}
+            className="text-fg-accent underline-offset-2 hover:underline"
+            onClick={() => void doUndo(undo.token)}
+          >
+            Undo
+          </button>{" "}
+          <span className="text-xs text-muted-foreground">until {timeOf(undo.until)} UTC</span>
+        </p>
       ) : null}
     </article>
   );

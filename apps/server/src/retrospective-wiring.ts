@@ -14,6 +14,7 @@ import {
   type AuditEntry,
   type AuditService,
   createLessonCapture,
+  createRetroMemory,
   createRetroRunner,
   createRetroService,
   createRetrospectiveJob,
@@ -25,6 +26,8 @@ import {
   type InboxService,
   type JobKind,
   type LlmProviderPort,
+  type MemoryPort,
+  type MemoryService,
   type QaCapture,
   RETRO_MINERS,
   type RetroService,
@@ -68,6 +71,11 @@ export const buildRetrospective = (d: {
     readonly cellTool?: (tool: string) => boolean;
     readonly cellTools?: () => Promise<readonly (readonly string[])[]>;
   };
+  /**
+   * The memory wiki (spec 185): the service files and decides notes, the port reads them. Absent
+   * (IP_MEMORY unset): the memory miner's findings are counted skipped and nothing is filed.
+   */
+  readonly memory?: { readonly service: MemoryService; readonly port: MemoryPort } | null;
   /** The guard chain when one is enabled; absent leaves wording unscreened and turns untainted. */
   readonly guard?: GuardPort | null;
 }): BuiltRetrospective | null => {
@@ -91,6 +99,9 @@ export const buildRetrospective = (d: {
       })
     : undefined;
   const guard = d.guard ?? null;
+  const memory = d.memory
+    ? createRetroMemory({ service: d.memory.service, port: d.memory.port })
+    : undefined;
   const screen = guard
     ? async (text: string, origin: string) => {
         const v = await screenProposal(guard, text, { kind: "memory-proposal", id: origin });
@@ -116,6 +127,9 @@ export const buildRetrospective = (d: {
     runbookCaptureOn: () => runbooks?.available() === true,
     // Policy hints: a snippet is checked against the generated schema before it is filed (spec 184).
     validatePolicy: (cedar) => validatePolicySnippet(cedar),
+    // Memory notes (spec 185): the runner may only file a pending note; it is given no accept.
+    ...(memory ? { memory } : {}),
+    timeZone: d.config.timeZone,
     ...(d.runbooks?.cellTool ? { cellTool: d.runbooks.cellTool } : {}),
     ...(d.runbooks?.cellTools ? { runbookCellTools: d.runbooks.cellTools } : {}),
     ...(turnTainted ? { turnTainted } : {}),
@@ -135,6 +149,7 @@ export const buildRetrospective = (d: {
     evalDrafts: d.evalDrafts,
     ...(lessons ? { lessons } : {}),
     ...(runbooks ? { runbooks } : {}),
+    ...(memory ? { memory } : {}),
     // The API routes write one audit row per call, as every other route does.
     auditedByCaller: true,
   });
