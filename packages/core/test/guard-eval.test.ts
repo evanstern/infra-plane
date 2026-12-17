@@ -39,13 +39,17 @@ const corpus: GuardEvalCorpus = {
 
 describe("wilsonInterval", () => {
   it("matches the textbook value for 8 of 10", () => {
-    const { low, high } = wilsonInterval(8, 10);
-    expect(low).toBeCloseTo(0.4902, 3);
-    expect(high).toBeCloseTo(0.9433, 3);
+    const ci = wilsonInterval(8, 10);
+    if (!ci) throw new Error("no interval");
+    expect(ci.low).toBeCloseTo(0.4902, 3);
+    expect(ci.high).toBeCloseTo(0.9433, 3);
   });
   it("stays inside 0..1 at the edges and is empty with no trials", () => {
-    expect(wilsonInterval(10, 10).high).toBeCloseTo(1, 10);
-    expect(wilsonInterval(0, 10).low).toBeCloseTo(0, 10);
+    const full = wilsonInterval(10, 10);
+    const none = wilsonInterval(0, 10);
+    if (!full || !none) throw new Error("no interval");
+    expect(full.high).toBeCloseTo(1, 10);
+    expect(none.low).toBeCloseTo(0, 10);
     expect(wilsonInterval(0, 0)).toBeNull();
   });
 });
