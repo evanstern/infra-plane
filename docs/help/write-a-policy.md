@@ -117,3 +117,11 @@ decision and the ids of the policies behind it, for an allow as well as a refusa
 log-only policy would have refused has a row `authz.would_deny` beside it, with the policy ids and
 the tool. In the spans ([[export-audit-spans]]) the same facts are the attributes `authz.decision`
 and `authz.policy_ids`, and `authz.would_deny` is `true` on a would-deny row.
+
+## Hints from the weekly retrospective
+
+The weekly retrospective ([[weekly-retrospective]]) can suggest a permit for a request that was
+denied again and again, with a Cedar snippet checked against the schema. It never writes a policy:
+read the snippet, narrow it, and add it to your own policy file yourself, with `@mode("log-only")`
+first if you want to see what it would change. A denial decided by a `forbid` is reported as
+blocked by that policy, with no permit suggested, because a forbid wins over any permit.

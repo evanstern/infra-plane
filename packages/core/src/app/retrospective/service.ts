@@ -1,5 +1,5 @@
 // The retrospective service (spec 177 D5, D6, D9): what the operator does with a run's proposals.
-// Accepting is the operator's own act and only ever opens a research item, makes an eval draft or opens the lesson or runbook review;
+// Accepting is the operator's own act and only ever opens a research item, makes an eval draft or opens the lesson or runbook review or notes a policy hint;
 // nothing is accepted automatically, and a tainted proposal is accepted only after the operator has
 // opened its full preview. Every run, accept and dismiss is audited with the finding key and the
 // audit rows it cites.
@@ -170,7 +170,7 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
           "This proposal needs your review: open it and read the full preview first.",
         );
       }
-      let resultId: string;
+      let resultId: string | null;
       if (p.action.kind === "research-item") {
         const a = p.action;
         const detail = await opts.inbox.openResearch(actor, {
@@ -215,6 +215,11 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
           }
           throw err;
         }
+      } else if (p.action.kind === "policy-hint") {
+        // Noting a hint only records who noted it and when (the decision below). There is no
+        // policy store here and no call that writes a policy: the operator copies the snippet
+        // into their own policy file (spec 184 D4).
+        resultId = null;
       } else {
         resultId = (await opts.evalDrafts.create(actor, p.action.request)).id;
       }

@@ -5,7 +5,7 @@ title: Weekly retrospective
 description: What the weekly retrospective reads, what it proposes in the Inbox, and why it never accepts anything on its own.
 kind: concept
 page: null
-related: [inbox, snooze-or-dismiss-an-inbox-item, export-audit-spans, citations-and-sources]
+related: [inbox, snooze-or-dismiss-an-inbox-item, export-audit-spans, citations-and-sources, write-a-policy]
 ---
 
 # Weekly retrospective
@@ -39,6 +39,9 @@ Three kinds of proposal ship today.
   sessions. Accepting opens the Runbook change review in Ask, prefilled with a draft runbook that
   has the sequence as steps. Nothing happens on the forge until you confirm it there, which opens a
   draft pull request you review.
+- **Policy hint.** A request was denied again and again, or a reversible plan was approved
+  unchanged every time. Accepting only marks the hint as noted; no policy is written. The page shows
+  a Cedar snippet to copy into your own policy file (see [[write-a-policy]]).
 
 Each proposal lists the audit rows it rests on by number and short hash. Choose a row to see it on
 the Audit page.

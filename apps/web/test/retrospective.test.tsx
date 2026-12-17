@@ -243,6 +243,62 @@ describe("the review page", () => {
     expect(link.getAttribute("href")).toBe("/ask/conv-1");
   });
 
+  it("shows a policy hint with its explanation and a copyable Cedar snippet; accepting says Noted (spec 184)", async () => {
+    const cedar =
+      '@id("hint-permit-1")\npermit (\n  principal == AgentKey::"demo-agent",\n  action == Action::"tool:plan_change",\n  resource == Resource::"vm:900"\n);';
+    const hint = proposal({
+      id: "p5",
+      key: "policy-hints:abc",
+      minerId: "policy-hints",
+      kind: "policy-hint",
+      title: "Missing permit? AgentKey::demo-agent denied tool:plan_change on vm:900",
+      body: "denied 5 times",
+      action: {
+        kind: "policy-hint",
+        hint: "missing-permit",
+        cedar,
+        explanation: "No policy permitted it. Nothing was applied.",
+      },
+    });
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const api = fakeApi({ run: { ...RUN, proposals: [hint] } });
+    mount(api);
+    const c = await card("Missing permit? AgentKey::demo-agent denied tool:plan_change on vm:900");
+    expect(within(c).getByText("Policy hint")).toBeTruthy();
+    expect(await within(c).findByText(/No policy permitted it/)).toBeTruthy();
+    const block = await within(c).findByLabelText("Cedar snippet");
+    expect(block.textContent).toContain("permit (");
+    expect(block.textContent).toContain('Resource::"vm:900"');
+    await userEvent.click(within(c).getByRole("button", { name: "Copy snippet" }));
+    expect(writeText).toHaveBeenCalledWith(cedar);
+    expect(await within(c).findByRole("button", { name: "Copied" })).toBeTruthy();
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    expect(await within(c).findByText("Noted")).toBeTruthy();
+    expect(within(c).queryByRole("link", { name: /Review the/ })).toBeNull();
+  });
+
+  it("a hint with no snippet shows its text only", async () => {
+    const hint = proposal({
+      id: "p6",
+      key: "policy-hints:def",
+      minerId: "policy-hints",
+      kind: "policy-hint",
+      title: "Blocked by forbid demo-forbid",
+      body: "denied 5 times",
+      action: {
+        kind: "policy-hint",
+        hint: "missing-permit",
+        cedar: "",
+        explanation: "A forbid wins.",
+      },
+    });
+    mount(fakeApi({ run: { ...RUN, proposals: [hint] } }));
+    const c = await card("Blocked by forbid demo-forbid");
+    expect(await within(c).findByText("A forbid wins.")).toBeTruthy();
+    expect(within(c).queryByLabelText("Cedar snippet")).toBeNull();
+  });
+
   it("says why a stopped run proposed nothing", async () => {
     mount(
       fakeApi({
