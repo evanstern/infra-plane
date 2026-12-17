@@ -1,11 +1,11 @@
 ---
 id: TASK-183
 title: 'Run page: a brief, the proposed plan in place, then tabs'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T05:44:45Z'
-updated_date: '2026-12-17T00:23:16Z'
+updated_date: '2026-12-17T00:48:17Z'
 labels:
   - declutter
 dependencies:
@@ -21,9 +21,9 @@ The agent run page is titled with what was asked. Under it: the state, one sente
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The run page shows the brief and the tabs as the mock-up has them
-- [ ] #2 A waiting run shows its plan's block; a non-destructive plan can be approved there
-- [ ] #3 A tool call row leads with its result and opens to its tool id, request and answer, JSON formatted
+- [x] #1 The run page shows the brief and the tabs as the mock-up has them
+- [x] #2 A waiting run shows its plan's block; a non-destructive plan can be approved there
+- [x] #3 A tool call row leads with its result and opens to its tool id, request and answer, JSON formatted
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -31,3 +31,18 @@ The agent run page is titled with what was asked. Under it: the state, one sente
 <!-- SECTION:PLAN:BEGIN -->
 Spec specs/155-run-page-brief. Built on lane A's TASK-177 branch (PR 168) ahead of its merge. sonnet-implementer in .worktrees/task-183.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(served= is from the implementer's own report; the subagent transcript is not readable on this host.)
+Deviations: the runtime keeps only a tool call's summary, so Answer shows only when a raw result exists (else says so); run-page approvals send no via (only chat and plan-page exist; ADR-0130 decision 5 already allows the run page); no reply-to-agent control exists, so the line under the plan carries Cancel run only.
+Local: web 1603 and ui 490 tests pass; lint:root 0 errors; e2e agents (4), investigator (2), paperclip (2, paperclip stack), fix-pull-requests (1) passed locally. Screenshots: /mnt/project-files/declutter-build/task-183/.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The agent run page is a brief (what was asked, state, one sentence, three facts; a finished run's result marked as the agent's words), the proposed plan's shared block in place with Approve and run / Approve only / Reject for a plan that is not destructive (link only for a destructive one), then tabs What it did, What it thinks, About this run. Tool calls are one line led by their result, opening to tool id, request and answer as formatted JSON. Spec 155.
+<!-- SECTION:FINAL_SUMMARY:END -->
