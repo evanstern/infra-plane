@@ -1,9 +1,10 @@
 ---
 id: TASK-204
 title: Tool bundles, tool search and rate limits in the gateway
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T23:29:41Z'
+updated_date: '2026-12-17T11:52:28Z'
 labels:
   - agent-gateway
   - stage-2
@@ -27,3 +28,9 @@ Named tool bundles as their own endpoints (virtual MCP servers), top-10 tool sea
 - [ ] #3 Hooks can change or refuse a request or response
 - [ ] #4 Limits per caller and upstream are configurable and audited
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 178 (specs/178-gateway-bundles-search-limits). Dispatch sonnet-implementer per phase. Gate, PR, merge on green.
+<!-- SECTION:PLAN:END -->
