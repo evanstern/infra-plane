@@ -16,6 +16,7 @@ import {
   type AuthzContext,
   type AuthzDecision,
   type AuthzPrincipal,
+  type AuthzRequestAction,
   type AuthzRole,
   type AuthzTier,
   type AuthzValidation,
@@ -92,12 +93,16 @@ export interface AuthorizationService {
   readonly engine: string;
   /** True when roles and scopes are enforced; false under `legacy`, where everything passes. */
   readonly enforcing: boolean;
-  /** Decides, never throws, writes nothing. */
+  /**
+   * Decides, never throws, writes nothing. `group` is the coarse action a tool action belongs to
+   * (ADR-0133); absent when `action` is itself coarse.
+   */
   check(
     actor: Actor,
-    action: AuthzAction,
+    action: AuthzRequestAction,
     resource: string,
     context?: AuthzContext,
+    group?: AuthzAction,
   ): Promise<AuthzDecision>;
   /** Decides; a denial is audited with the deciding policy ids and thrown as `authz.denied`. */
   enforce(
@@ -130,6 +135,18 @@ export interface AuthorizationService {
    * filter, so a read-only key is not offered a tool it can never use.
    */
   tierAllows(keyId: string, action: AuthzAction, context?: AuthzContext): Promise<boolean>;
+  /**
+   * True when policy lets this caller offer the tool: decided with the tool's action, the estate as
+   * resource, no `context.input`, and the caller's role replaced by a probe grant over everything
+   * (as `tierAllows` does), so only a forbid or a tier hides a tool; a role or scope gap still
+   * shows at call time (ADR-0133 decision 6). Always true under `legacy`.
+   */
+  toolAllowed(
+    actor: Actor,
+    action: AuthzRequestAction,
+    group: AuthzAction,
+    context?: AuthzContext,
+  ): Promise<boolean>;
   /**
    * How many other people could approve a plan on this resource: owners, and operators whose scope
    * covers it, without the actor. A group binding that covers it counts as one (its members cannot
@@ -299,15 +316,18 @@ export const createAuthorizationService = (
 
   const decide = async (
     principal: AuthzPrincipal,
-    action: AuthzAction,
+    action: AuthzRequestAction,
     resource: string,
     context: AuthzContext,
     forced?: readonly AuthzBinding[],
+    group?: AuthzAction,
   ): Promise<AuthzDecision> => {
+    const grouped = group === undefined || group === action ? {} : { group };
     if (!enforcing) {
       return port.decide({
         principal,
         action,
+        ...grouped,
         resource: { key: resource, ancestors: [] },
         context,
         bindings: [],
@@ -323,27 +343,35 @@ export const createAuthorizationService = (
     return port.decide({
       principal,
       action,
+      ...grouped,
       resource: { key: resource, ancestors },
       context,
       bindings,
     });
   };
 
-  const check: AuthorizationService["check"] = async (actor, action, resource, context = {}) => {
+  const check: AuthorizationService["check"] = async (
+    actor,
+    action,
+    resource,
+    context = {},
+    group,
+  ) => {
     if (actor.kind === "anonymous") {
       return { decision: "deny", policyIds: [], reason: "no signed-in caller" };
     }
     if (actor.kind === "system") {
       // The scheduler may plan, never approve or manage settings (unchanged).
+      const coarse = group ?? action;
       const never =
-        action === "plan.approve" || action === "plan.reject" || action === "settings.manage";
+        coarse === "plan.approve" || coarse === "plan.reject" || coarse === "settings.manage";
       return never
         ? { decision: "deny", policyIds: ["system"], reason: "the scheduler cannot do that" }
         : { decision: "allow", policyIds: ["system"], reason: "scheduler" };
     }
     const principal = await principalOf(actor);
     if (principal === null) return { decision: "deny", policyIds: [], reason: "unknown caller" };
-    return decide(principal, action, resource, context);
+    return decide(principal, action, resource, context, undefined, group);
   };
 
   const refusal: AuthorizationService["refusal"] = (action, resource, d) => {
@@ -368,6 +396,7 @@ export const createAuthorizationService = (
       planId: info.planId ?? null,
       outcome: "refused",
       reason: err.message,
+      authz: { decision: "deny", policyIds: [...d.policyIds] },
     });
     return err;
   };
@@ -487,6 +516,24 @@ export const createAuthorizationService = (
           },
         ],
       );
+      return d.decision === "allow";
+    },
+
+    async toolAllowed(actor, action, group, context = {}) {
+      if (!enforcing || actor.kind === "system") return true;
+      const principal = await principalOf(actor);
+      if (principal === null) return false;
+      const probe: AuthzBinding = {
+        id: "tool-probe",
+        principal: { kind: principal.kind === "agent" ? "agent" : "user", id: principal.id },
+        // A person's probe is an owner (so settings tools are not hidden by the role ladder); an
+        // agent key's an operator, as in `tierAllows`.
+        role: principal.kind === "agent" ? "operator" : "owner",
+        scope: "all",
+        createdBy: "system",
+        createdAt: "",
+      };
+      const d = await decide(principal, action, ESTATE_RESOURCE, context, [probe], group);
       return d.decision === "allow";
     },
 
