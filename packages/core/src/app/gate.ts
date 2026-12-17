@@ -127,6 +127,11 @@ export interface DecisionOptions {
    */
   readonly overrideWarnings?: readonly string[];
   /**
+   * Spec 173 D8: the plan page says the operator reviewed the guard's reasons. A tainted plan is
+   * approved only with it; the chat block, Approve and run and a run approval never carry it.
+   */
+  readonly reviewedTaint?: boolean;
+  /**
    * ADR-0131: set with `via: "runbook-run"` by the run service. The gate re-checks it: the plan
    * is a non-destructive `host.command` plan of that run, and the run's approval is live, was
    * given by this operator and covers this step with this plan's fingerprint.
@@ -1242,6 +1247,21 @@ export const createGate = (opts: GateOptions): Gate => {
     if (plan.status === "expired") throw new GateError("expired", "plan has expired");
     if (plan.status !== "pending") {
       throw new GateError("not-pending", `plan is ${plan.status}, not pending`);
+    }
+    // Spec 173 D8: a plan the guard tainted needs the full approval, on the plan page, by an
+    // operator who saw the reasons. Every other path (chat, Approve and run, a run approval) is
+    // refused here, because this is the one function every approval goes through.
+    if (
+      decision === "approve" &&
+      plan.taint !== undefined &&
+      (decisionOpts.via === "chat" ||
+        decisionOpts.via === "runbook-run" ||
+        decisionOpts.reviewedTaint !== true)
+    ) {
+      throw new GateError(
+        "plan.taint-not-reviewed",
+        "the guard flagged this plan; open the plan page to review and approve it",
+      );
     }
     if (plan.version !== planVersion) {
       throw new GateError("stale-version", "the plan changed since it was shown; reload it");

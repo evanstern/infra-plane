@@ -298,6 +298,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The plan has a warning that must be overridden on the plan page.",
   },
+  // A plan the guard tainted, approved anywhere but the plan page (spec 173 D8).
+  "plan.taint-not-reviewed": {
+    status: 422,
+    retryable: false,
+    message: "The guard flagged this plan; open the plan page to review and approve it.",
+  },
   // Authorization (spec 113, ADR-0100).
   "authz.denied": {
     status: 403,

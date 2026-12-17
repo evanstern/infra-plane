@@ -19,6 +19,7 @@ import {
   discoveryPlanTargetSchema,
   isDiscoveryPlanAction,
 } from "./discovery.js";
+import { taintRecordSchema } from "./guard.js";
 import {
   hostCommandFingerprintSchema,
   hostCommandPlanTargetSchema,
@@ -31,7 +32,6 @@ import {
   nodeRefreshFingerprintSchema,
 } from "./host-housekeeping.js";
 import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
-import { taintRecordSchema } from "./guard.js";
 import { extFingerprintSchema, extPlanTargetSchema, isExtPlanAction } from "./mcp-gateway.js";
 import {
   isNetworkPlanAction,
@@ -759,6 +759,11 @@ export const planDecisionRequestSchema = z.object({
   via: planDecisionViaSchema.optional(),
   /** Spec 081 D10: the codes of the plan's warnings that the operator overrides; approve only. */
   overrideWarnings: z.array(z.string().min(1)).max(20).optional(),
+  /**
+   * Spec 173 D8: the plan page sets it on approve, saying the operator saw the guard's reasons. A
+   * plan the guard tainted is approved only with it, and never from the chat block or a run.
+   */
+  reviewedTaint: z.boolean().optional(),
 });
 export type PlanDecisionRequest = z.infer<typeof planDecisionRequestSchema>;
 

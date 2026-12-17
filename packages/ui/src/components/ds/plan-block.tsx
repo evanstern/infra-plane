@@ -249,15 +249,28 @@ export function PlanBlock({
               scope={`block:${plan.planId}`}
               busy={busy}
               shortcut={false}
-              {...(plan.warnings && plan.warnings.length > 0
+              {...(plan.taint
                 ? {
-                    blockedReason: `This plan has a warning (${plan.warnings.map((w) => w.code).join(", ")}). Open the plan page to approve it.`,
+                    blockedReason:
+                      "The guard flagged something this plan came from. Open it to review the reasons before approving.",
                   }
-                : {})}
+                : plan.warnings && plan.warnings.length > 0
+                  ? {
+                      blockedReason: `This plan has a warning (${plan.warnings.map((w) => w.code).join(", ")}). Open the plan page to approve it.`,
+                    }
+                  : {})}
               {...(onApproveAndRun ? { onApproveAndRun } : {})}
               onApprove={onApprove}
               onReject={onReject}
             />
+            {plan.taint ? (
+              <p data-slot="plan-taint" className="m-0 text-sm">
+                <a href={plan.planPath} className={planLink}>
+                  Open to review
+                  <span className="sr-only"> {plan.planId}</span>
+                </a>
+              </p>
+            ) : null}
             <p data-slot="plan-lapse" className="m-0 text-xs text-fg-muted">
               {lapseText(plan.expiresAt, nowMs, timeFormat)}.
             </p>

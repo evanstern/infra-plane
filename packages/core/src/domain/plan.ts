@@ -235,6 +235,7 @@ export type GateErrorCode = Extract<
   | "backup_skip.not_found"
   | "backup_skip.invalid"
   | "plan.warning-not-overridden"
+  | "plan.taint-not-reviewed"
   | "authz.denied"
   | "authz.last_owner"
   | "expiry.conflict"
