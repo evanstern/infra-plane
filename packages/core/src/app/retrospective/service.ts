@@ -195,6 +195,8 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
           }
           throw err;
         }
+      } else if (p.action.kind === "runbook-draft") {
+        throw new GateError("retro.capture_off", "Runbook capture is not wired yet.");
       } else {
         resultId = (await opts.evalDrafts.create(actor, p.action.request)).id;
       }

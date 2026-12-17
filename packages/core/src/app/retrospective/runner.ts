@@ -162,6 +162,9 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
             gapMinQuestions: config.gapMinQuestions,
             lessonFixWindowMin: config.lessonFixWindowMin,
             lessonMinRepeats: config.lessonMinRepeats,
+            runbookGapMin: config.runbookGapMin,
+            runbookMinLen: config.runbookMinLen,
+            runbookMinCount: config.runbookMinCount,
             ...(deps.turnTainted ? { turnTainted: deps.turnTainted } : {}),
           };
           for (const miner of enabled) {
