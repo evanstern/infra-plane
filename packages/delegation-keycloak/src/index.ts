@@ -94,8 +94,9 @@ export const createKeycloakDelegation = (opts: KeycloakDelegationOptions): Deleg
         signal: AbortSignal.timeout(timeoutMs),
         redirect: "error",
       });
-    } catch {
-      throw unavailable("The identity provider did not answer.");
+    } catch (cause) {
+      // The message stays user-facing; the cause (a timeout, a refused connection) is kept for diagnosis.
+      throw Object.assign(unavailable("The identity provider did not answer."), { cause });
     }
     let body: Record<string, unknown> = {};
     try {
