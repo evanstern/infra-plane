@@ -155,6 +155,8 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
             now,
             records: { get: (type, id) => store.get(type, id) },
             gapMinQuestions: config.gapMinQuestions,
+            lessonFixWindowMin: config.lessonFixWindowMin,
+            lessonMinRepeats: config.lessonMinRepeats,
             ...(deps.turnTainted ? { turnTainted: deps.turnTainted } : {}),
           };
           for (const miner of enabled) {

@@ -13,6 +13,24 @@ describe("parseRetroConfig", () => {
     expect(config.windowDays).toBe(7);
     expect(config.maxProposals).toBe(20);
     expect(config.gapMinQuestions).toBe(3);
+    expect(config.lessonFixWindowMin).toBe(60);
+    expect(config.lessonMinRepeats).toBe(3);
+  });
+
+  it("reads the lessons miner's two keys and names them when they are out of range", () => {
+    const ok = parseRetroConfig(
+      { IP_RETRO_LESSON_FIX_WINDOW_MIN: "30", IP_RETRO_LESSON_MIN_REPEATS: "5" },
+      KNOWN,
+    );
+    expect(ok.problems).toEqual([]);
+    expect(ok.config.lessonFixWindowMin).toBe(30);
+    expect(ok.config.lessonMinRepeats).toBe(5);
+    const bad = parseRetroConfig(
+      { IP_RETRO_LESSON_FIX_WINDOW_MIN: "0", IP_RETRO_LESSON_MIN_REPEATS: "1" },
+      KNOWN,
+    );
+    expect(bad.problems.some((m) => m.includes("IP_RETRO_LESSON_FIX_WINDOW_MIN"))).toBe(true);
+    expect(bad.problems.some((m) => m.includes("IP_RETRO_LESSON_MIN_REPEATS"))).toBe(true);
   });
 
   it("reads the enabled miners, trimming and de-duplicating", () => {
