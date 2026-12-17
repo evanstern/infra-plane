@@ -340,6 +340,9 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/delegation-keycloak':
+        specifier: workspace:*
+        version: link:../../packages/delegation-keycloak
       '@infra-plane/delegation-self-issued':
         specifier: workspace:*
         version: link:../../packages/delegation-self-issued
@@ -926,6 +929,16 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/delegation-keycloak:
+    dependencies:
+      '@infra-plane/gateway':
+        specifier: workspace:*
+        version: link:../gateway
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*

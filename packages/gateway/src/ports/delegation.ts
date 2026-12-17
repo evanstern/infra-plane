@@ -51,9 +51,10 @@ export interface DelegationPort {
 
 /**
  * Where an adapter that needs the operator's own token (Keycloak's standard exchange) gets it:
- * a fresh access token for the operator, or null when none can be had (never signed in through the
- * identity provider, or the refresh failed). The app wires it over the stored session (spec 180 D7).
+ * a fresh `access_token` (standard mode: Keycloak's own) or `id_token` (jwt-grant mode: the existing
+ * provider's) for the operator, or null when none can be had (never signed in, or the refresh
+ * failed). The app wires it over the stored session (spec 180 D7).
  */
 export interface SubjectTokenPort {
-  accessToken(operatorId: string): Promise<string | null>;
+  subjectToken(operatorId: string, kind: "access_token" | "id_token"): Promise<string | null>;
 }

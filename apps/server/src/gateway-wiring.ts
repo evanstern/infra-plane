@@ -7,6 +7,7 @@
 
 import type { McpBundleFileEntry, McpUpstreamFileEntry } from "@infra-plane/contracts";
 import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
+import { createKeycloakDelegation } from "@infra-plane/delegation-keycloak";
 import { createSelfIssuedDelegation } from "@infra-plane/delegation-self-issued";
 import { createOpenAiEmbed } from "@infra-plane/embed-openai";
 import {
@@ -30,6 +31,7 @@ import {
   type GatewayService,
   limitFromRate,
   type McpUpstreamPort,
+  type SubjectTokenPort,
   type ToolSearchProvider,
   upstreamLimitStatus,
 } from "@infra-plane/gateway";
@@ -62,6 +64,10 @@ export interface GatewayWiringOptions {
   readonly env?: Env;
   /** The fetch the OAuth adapter reads discovery and keys with; default: the global one. */
   readonly oauthFetch?: typeof fetch;
+  /** The operator's own token for the Keycloak delegation adapter (spec 180 D7). */
+  readonly subjectTokens?: SubjectTokenPort;
+  /** The fetch the Keycloak adapter calls the token endpoint with; default: the global one. */
+  readonly delegationFetch?: typeof fetch;
 }
 
 /** The demo's one baseline upstream: the in-process server, its three tools named and offered. */
@@ -118,12 +124,35 @@ export const buildToolSearch = (
 /** The delegation adapters the config turned on (spec 180 D3); none unless named. */
 export const buildDelegationPorts = (
   config: Config,
-  options: { readonly clock: () => Date; readonly readEnv?: (name: string) => string | undefined },
+  options: {
+    readonly clock: () => Date;
+    readonly readEnv?: (name: string) => string | undefined;
+    /** The operator's own token for the Keycloak adapter (spec 180 D7); absent: none can be had. */
+    readonly subjectTokens?: SubjectTokenPort;
+    readonly fetch?: typeof fetch;
+  },
 ): DelegationPort[] => {
   const ports: DelegationPort[] = [];
   const readEnv = options.readEnv ?? ((n: string) => process.env[n]);
   for (const name of config.delegation.adapters) {
     if (name === "fake") ports.push(createFakeDelegation({ clock: options.clock }));
+    if (name === "keycloak" && config.delegation.keycloak) {
+      const kc = config.delegation.keycloak;
+      ports.push(
+        createKeycloakDelegation({
+          url: kc.url,
+          clientId: kc.clientId,
+          clientSecretEnv: kc.clientSecretEnv,
+          mode: kc.mode,
+          timeoutMs: kc.timeoutMs,
+          agentClients: kc.agentClients,
+          subjectTokens: options.subjectTokens ?? { subjectToken: async () => null },
+          readEnv,
+          clock: options.clock,
+          ...(options.fetch ? { fetch: options.fetch } : {}),
+        }),
+      );
+    }
     if (name === "self-issued" && config.delegation.selfIssued) {
       const si = config.delegation.selfIssued;
       const pem = si.keyEnv ? readEnv(si.keyEnv) : undefined;
@@ -165,7 +194,12 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     perCaller: limitFromRate(config.gatewayLimits.perCaller),
     perUpstream: limitFromRate(config.gatewayLimits.perUpstream),
   };
-  const delegationPorts = buildDelegationPorts(config, { clock: options.clock, readEnv });
+  const delegationPorts = buildDelegationPorts(config, {
+    clock: options.clock,
+    readEnv,
+    ...(options.subjectTokens ? { subjectTokens: options.subjectTokens } : {}),
+    ...(options.delegationFetch ? { fetch: options.delegationFetch } : {}),
+  });
   const delegation =
     delegationPorts.length > 0
       ? createDelegationBroker({ ports: delegationPorts, clock: options.clock })

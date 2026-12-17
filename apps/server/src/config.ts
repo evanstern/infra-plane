@@ -553,6 +553,17 @@ export interface DelegationConfig {
     readonly keyEnv: string | null;
     readonly ephemeral: boolean;
   } | null;
+  /** Set when `keycloak` is on (spec 180 D6). */
+  readonly keycloak: {
+    readonly url: string;
+    readonly clientId: string;
+    /** The environment variable holding the exchange client's secret (its NAME). */
+    readonly clientSecretEnv: string;
+    readonly mode: "standard" | "jwt-grant";
+    readonly timeoutMs: number;
+    /** Agent key id to its own Keycloak client, for the exchange's `actor_token`. */
+    readonly agentClients: Readonly<Record<string, { clientId: string; secretEnv: string }>>;
+  } | null;
 }
 
 /** OAuth callers on the gateway (spec 180 D1): off, or the issuer the tokens must come from. */
@@ -1326,6 +1337,29 @@ const schema = z.object({
   IP_GATEWAY_OAUTH_SCOPES: optional,
   // Delegated credentials (spec 180): nothing is on by assumption; a comma list names the adapters.
   IP_DELEGATION_ADAPTERS: optional,
+  IP_DELEGATION_KEYCLOAK_URL: optional,
+  IP_DELEGATION_KEYCLOAK_CLIENT_ID: optional,
+  IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV: optional,
+  IP_DELEGATION_KEYCLOAK_MODE: z
+    .enum(["standard", "jwt-grant"], {
+      error: `must be "standard" or "jwt-grant" (see ${delegationDoc("keycloak")})`,
+    })
+    .default("standard"),
+  IP_DELEGATION_KEYCLOAK_TIMEOUT_MS: z.coerce
+    .number({
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .int({
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .min(100, {
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .max(60_000, {
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .default(5000),
+  IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS: optional,
   IP_DELEGATION_SIGNING_KEY_ENV: optional,
   IP_DELEGATION_SIGNING_KEY: z
     .enum(["ephemeral"], { error: `must be "ephemeral" (see ${delegationDoc("self-issued")})` })
@@ -5022,6 +5056,80 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       };
     }
   }
+  // Keycloak (spec 180 D6): the realm, the exchange client and where its secret comes from.
+  let keycloak: DelegationConfig["keycloak"] = null;
+  const kcDoc = delegationDoc("keycloak");
+  const kcKeys = [
+    "IP_DELEGATION_KEYCLOAK_URL",
+    "IP_DELEGATION_KEYCLOAK_CLIENT_ID",
+    "IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV",
+    "IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS",
+  ] as const;
+  if (!delegationAdapters.includes("keycloak")) {
+    for (const k of kcKeys) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is set but keycloak is not in IP_DELEGATION_ADAPTERS (see ${kcDoc})`);
+      }
+    }
+  } else {
+    const start = problems.length;
+    for (const k of kcKeys.slice(0, 3)) {
+      if (e[k] === undefined)
+        problems.push(`${k}: is required for the keycloak adapter (see ${kcDoc})`);
+    }
+    const url = e.IP_DELEGATION_KEYCLOAK_URL;
+    if (url !== undefined) {
+      if (!isHttpUrl(url)) {
+        problems.push(`IP_DELEGATION_KEYCLOAK_URL: must be an http(s) URL (see ${kcDoc})`);
+      } else if (e.NODE_ENV === "production" && !url.startsWith("https://")) {
+        problems.push(
+          `IP_DELEGATION_KEYCLOAK_URL: must be an https URL when NODE_ENV=production (see ${kcDoc})`,
+        );
+      }
+    }
+    const checkSecretEnv = (key: string, name: string | undefined) => {
+      if (name === undefined) return;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+        problems.push(`${key}: must be the name of an environment variable (see ${kcDoc})`);
+      } else if ((values[name] ?? "") === "") {
+        problems.push(`${key}: ${name} is not set (see ${kcDoc})`);
+      }
+    };
+    checkSecretEnv(
+      "IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV",
+      e.IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV,
+    );
+    // `<agentKeyId>=<clientId>:<SECRET_ENV_NAME>`, comma separated.
+    const agentClients: Record<string, { clientId: string; secretEnv: string }> = {};
+    for (const part of (e.IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS ?? "").split(",")) {
+      const item = part.trim();
+      if (item === "") continue;
+      const m = /^([^=:\s]+)=([^:\s]+):([A-Za-z_][A-Za-z0-9_]*)$/.exec(item);
+      if (!m) {
+        problems.push(
+          `IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS: "${item.split("=")[0]}" must look like <agent key id>=<client id>:<SECRET_ENV_NAME> (see ${kcDoc})`,
+        );
+        continue;
+      }
+      checkSecretEnv("IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS", m[3]);
+      agentClients[m[1] as string] = { clientId: m[2] as string, secretEnv: m[3] as string };
+    }
+    if (
+      problems.length === start &&
+      url !== undefined &&
+      e.IP_DELEGATION_KEYCLOAK_CLIENT_ID !== undefined &&
+      e.IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV !== undefined
+    ) {
+      keycloak = {
+        url: url.replace(/\/+$/, ""),
+        clientId: e.IP_DELEGATION_KEYCLOAK_CLIENT_ID,
+        clientSecretEnv: e.IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV,
+        mode: e.IP_DELEGATION_KEYCLOAK_MODE,
+        timeoutMs: e.IP_DELEGATION_KEYCLOAK_TIMEOUT_MS,
+        agentClients,
+      };
+    }
+  }
   if (mcpUpstreams?.source === "file") {
     for (const entry of mcpUpstreams.entries) {
       const d = entry.delegation;
@@ -5553,7 +5661,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       perUpstream: e.IP_GATEWAY_RATE_PER_UPSTREAM ?? null,
     },
     gatewayOAuth,
-    delegation: { adapters: delegationAdapters, selfIssued },
+    delegation: { adapters: delegationAdapters, selfIssued, keycloak },
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
     databaseUrl: e.IP_DATABASE_URL,
