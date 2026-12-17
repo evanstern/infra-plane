@@ -34,6 +34,7 @@ export const retroProposalSchema = z.object({
         "lesson-draft",
         "runbook-draft",
         "policy-hint",
+        "memory-note",
       ]),
     })
     .passthrough(),

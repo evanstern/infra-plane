@@ -2,6 +2,7 @@ export * from "./capture-stub.js";
 export * from "./config.js";
 export * from "./job.js";
 export * from "./lesson-capture.js";
+export * from "./memory-filing.js";
 export * from "./miners/eval-cases.js";
 export * from "./miners/knowledge-gaps.js";
 export * from "./miners/lessons.js";

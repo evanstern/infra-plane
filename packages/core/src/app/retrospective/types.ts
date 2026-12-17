@@ -49,6 +49,16 @@ export interface MinerContext {
    * Absent: no snippet can be verified, so a hint carries its text only.
    */
   readonly validatePolicy?: (cedar: string) => boolean | Promise<boolean>;
+  /** Succeeded runs of one operation with the same input value (IP_RETRO_MEMORY_MIN_REPEATS, default 4). */
+  readonly memoryMinRepeats?: number;
+  /** Declined plans of one operation on one target (IP_RETRO_MEMORY_DECLINE_MIN, default 3). */
+  readonly memoryDeclineMin?: number;
+  /** Runs in one weekday and hour bucket (IP_RETRO_MEMORY_ROUTINE_MIN, default 3). */
+  readonly memoryRoutineMin?: number;
+  /** Days the run reads back (IP_RETRO_WINDOW_DAYS); the routine-time pattern needs at least 21. */
+  readonly windowDays?: number;
+  /** IANA zone the routine-time pattern reads weekdays and hours in (IP_TIMEZONE); default UTC. */
+  readonly timeZone?: string;
   /**
    * Whether an operation id may be a runbook cell (the registry's own rule). Absent: any audit
    * tool name that is a plain operation id (no dot) may.
@@ -113,6 +123,17 @@ export type ProposalAction =
       readonly hint: "missing-permit" | "autonomy-candidate";
       readonly cedar: string;
       readonly explanation: string;
+    }
+  /**
+   * A stable fact for the memory wiki (spec 185 D3). Filing it creates a PENDING note through the
+   * memory service; nothing here or in the runner accepts it. `tags` are `retro`, the pattern name
+   * and `retro-key:<key>`. The pending note's id is the proposal's `resultId`.
+   */
+  | {
+      readonly kind: "memory-note";
+      readonly title: string;
+      readonly body: string;
+      readonly tags: readonly string[];
     };
 
 /** The fixed-template wording of a proposal, and the action accepting it takes. */

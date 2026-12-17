@@ -220,6 +220,8 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
         // policy store here and no call that writes a policy: the operator copies the snippet
         // into their own policy file (spec 184 D4).
         resultId = null;
+      } else if (p.action.kind === "memory-note") {
+        throw new GateError("retro.capture_off", "Memory notes are not wired yet.");
       } else {
         resultId = (await opts.evalDrafts.create(actor, p.action.request)).id;
       }

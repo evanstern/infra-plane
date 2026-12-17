@@ -5,6 +5,7 @@ import type { Actor } from "../../domain/audit.js";
 import { newId } from "../../domain/ids.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { RetroConfig } from "./config.js";
+import type { RetroMemoryFiler } from "./memory-filing.js";
 import {
   RETRO_DEDUP_DAYS,
   RETRO_SCHEMA_VERSION,
@@ -48,6 +49,14 @@ export interface RetroRunnerDeps {
   readonly runbookCellTools?: MinerContext["runbookCellTools"];
   /** Checks a Cedar snippet against the schema (spec 184 D4); absent: hints carry text only. */
   readonly validatePolicy?: MinerContext["validatePolicy"];
+  /**
+   * The memory wiki (spec 185): files a pending note. Absent counts as off: a `memory-note`
+   * finding could not be filed, so it is not filed and the run counts it as skipped
+   * (`memory: memory-off`). The type has no accept.
+   */
+  readonly memory?: RetroMemoryFiler;
+  /** The zone the memory miner reads weekdays and hours in (IP_TIMEZONE); default UTC. */
+  readonly timeZone?: string;
   /** Called after each run is stored; the service uses it to write the run's audit row. */
   readonly onRun?: (run: RetroRunRecord, actor: Actor) => Promise<void>;
 }
@@ -177,6 +186,11 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
             runbookMinCount: config.runbookMinCount,
             hintDenyMin: config.hintDenyMin,
             hintApproveMin: config.hintApproveMin,
+            memoryMinRepeats: config.memoryMinRepeats,
+            memoryDeclineMin: config.memoryDeclineMin,
+            memoryRoutineMin: config.memoryRoutineMin,
+            windowDays: config.windowDays,
+            ...(deps.timeZone ? { timeZone: deps.timeZone } : {}),
             ...(deps.validatePolicy ? { validatePolicy: deps.validatePolicy } : {}),
             ...(deps.cellTool ? { cellTool: deps.cellTool } : {}),
             ...(deps.runbookCellTools ? { runbookCellTools: deps.runbookCellTools } : {}),
@@ -198,7 +212,9 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
               ? "lessons: capture-off"
               : kind === "runbook-draft" && deps.runbookCaptureOn?.() !== true
                 ? "runbook-drafts: capture-off"
-                : null;
+                : kind === "memory-note" && deps.memory === undefined
+                  ? "memory: memory-off"
+                  : null;
           if (reason === null) return true;
           skipped[reason] = (skipped[reason] ?? 0) + 1;
           return false;
