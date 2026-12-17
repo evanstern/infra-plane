@@ -13,7 +13,9 @@ const OPERATOR_ACTIONS = new Set([
 ]);
 
 export const roleRule = (req: AuthzRequest): AuthzDecision => {
-  const { principal, action, resource, context } = req;
+  const { principal, resource, context } = req;
+  // A tool action decides as the coarse group it belongs to (ADR-0133).
+  const action = req.group ?? req.action;
   if (principal.kind === "agent") {
     if (action === "plan.approve" || action === "plan.reject" || action === "settings.manage") {
       return { decision: "deny", policyIds: ["forbid-agent-decides"], reason: "agent" };

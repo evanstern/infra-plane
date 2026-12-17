@@ -10,7 +10,7 @@ import {
 } from "../../ports/authorization.js";
 import type { AnyOperation, OperationServices } from "../operations/types.js";
 import { planResourceKey, resourceKeyOfInput } from "./resources.js";
-import { type CedarType, cedarTypeOfInput } from "./tool-schema.js";
+import { type CedarType, cedarTypeOfInput, projectInput } from "./tool-schema.js";
 
 /** Operations that create or apply a plan: their action is a plan action, not `change`. */
 const PLAN_OPERATION_ACTIONS: Readonly<Record<string, AuthzAction>> = {
@@ -62,6 +62,24 @@ export const contextOfOperation = (op: Pick<AnyOperation, "effect" | "hints">): 
   reversible: op.hints?.destructive !== true,
 });
 
+const inputTypes = new WeakMap<object, CedarType | null>();
+
+/** The context of one call (ADR-0133 decisions 3 to 5): the operation's facts, its typed input, taint. */
+export const callContextOf = (op: AnyOperation, input: unknown): AuthzContext => {
+  const base: AuthzContext = { ...contextOfOperation(op), taint: "clean" };
+  if (op.ext !== undefined) return { ...base, server: op.ext.server, tool: op.ext.tool };
+  let type = inputTypes.get(op);
+  if (type === undefined) {
+    type = cedarTypeOfInput(op.input).type;
+    inputTypes.set(op, type);
+  }
+  if (type === null) return base;
+  const projected = projectInput(type, input);
+  return projected === undefined
+    ? base
+    : { ...base, input: projected as Readonly<Record<string, unknown>> };
+};
+
 export type OperationGuard =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly error: GateError };
@@ -86,13 +104,14 @@ export const authorizeOperation = async (
       resource = ESTATE_RESOURCE;
     }
   }
-  const context = contextOfOperation(op);
+  const context = callContextOf(op, input);
   const lists = action === "read" && resource === ESTATE_RESOURCE;
   if (lists && (op.scopeFilter !== undefined || ANY_BINDING_READS.has(op.id))) {
     if (await authz.mayList(actor)) return { allowed: true };
   }
-  const d = await authz.check(actor, action, resource, context);
+  const d = await authz.check(actor, toolActionOf(op), resource, context, action);
   if (d.decision === "allow") return { allowed: true };
+  // The refusal text and the `authz.denied` row name the coarse action, as they always have.
   return {
     allowed: false,
     error: await authz.denied(actor, action, resource, d, { surface, tool: op.id }),
