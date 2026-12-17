@@ -86,6 +86,13 @@ export const guardMarkSchema = z.object({
 });
 export type GuardMark = z.infer<typeof guardMarkSchema>;
 
+/** On an audit row of a guarded turn: the turn's taint so far and each screen's verdict. */
+export const auditGuardSchema = z.object({
+  taint: taintSchema,
+  verdicts: z.array(guardMarkSchema),
+});
+export type AuditGuard = z.infer<typeof auditGuardSchema>;
+
 /** The text the model gets in place of a blocked tool result (spec 173 D5). */
 export const withheldResult = (code: string): { withheld: true; reason: string } => ({
   withheld: true,

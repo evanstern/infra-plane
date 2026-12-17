@@ -14,8 +14,8 @@ import { createHttpClassifierGuard } from "@infra-plane/guard-http-classifier";
 import type { GuardConfig } from "./guard-config.js";
 
 export interface GuardWiringDeps {
-  /** The router the llm-judge adapter asks; null when no model is configured. */
-  readonly llm: LlmProviderPort | null;
+  /** The router the llm-judge adapter asks, read at each call; null when no model is configured. */
+  readonly llm: () => LlmProviderPort | null;
   readonly fetch?: typeof fetch;
 }
 
@@ -53,8 +53,9 @@ export const buildGuardChain = (cfg: GuardConfig, deps: GuardWiringDeps): GuardC
           id,
           guard: {
             check: (req) => {
-              if (!deps.llm) throw new Error("no model is configured for the guard role");
-              return createLlmJudgeGuard({ llm: deps.llm, deadlineMs: cfg.timeoutMs }).check(req);
+              const llm = deps.llm();
+              if (!llm) throw new Error("no model is configured for the guard role");
+              return createLlmJudgeGuard({ llm, deadlineMs: cfg.timeoutMs }).check(req);
             },
           },
         });

@@ -55,7 +55,7 @@ describe("guard config", () => {
     });
     expect(c.guard.timeoutMs).toBe(5000);
     expect(c.guard.maxChars).toBe(4000);
-    expect(buildGuardChain(c.guard, { llm: null }).enabled).toBe(false);
+    expect(buildGuardChain(c.guard, { llm: () => null }).enabled).toBe(false);
   });
 
   it("reads the chain in order, its keys and the failure overrides", () => {
@@ -81,7 +81,7 @@ describe("guard config", () => {
       riskyLabels: ["injection"],
     });
     expect(c.guard.fail.input).toBe("closed");
-    const chain = buildGuardChain(c.guard, { llm: null });
+    const chain = buildGuardChain(c.guard, { llm: () => null });
     expect(chain.ids).toEqual(["heuristic", "http-classifier", "llm-judge"]);
   });
 

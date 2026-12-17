@@ -16,7 +16,7 @@ plan page, tool part; `evals/guard/` and `eval:guard`; docs.
 
 ## Phase 2: Screening and taint
 
-- [ ] T006 Turn taint and the four core stages in the chat loop (D5, D7, SC1, SC2)
+- [x] T006 Turn taint and the four core stages in the chat loop (D5, D7, SC1, SC2)
 - [ ] T007 Gateway screening of relayed tool results; `_meta` on flag, `guard.blocked` on block; audit (D6, SC1)
 - [ ] T008 Taint on audit rows, tool parts, plans, and `context.taint` to Cedar (D7, SC2)
 - [ ] T009 Full approval for tainted plans across chat block, approve-and-run, batch approval and the API (D8, SC3)

@@ -5,9 +5,17 @@
 // renders it in its own format.
 import type { ErrorCode } from "@infra-plane/contracts";
 import type { z } from "zod";
-import type { Actor, AuditAuthz, AuditKind, AuditSurface, AuditVia } from "../../domain/audit.js";
+import type {
+  Actor,
+  AuditAuthz,
+  AuditGuard,
+  AuditKind,
+  AuditSurface,
+  AuditVia,
+} from "../../domain/audit.js";
 import { isPortError, type PortError } from "../../ports/errors.js";
 import { authorizeOperation } from "../authz/enforce.js";
+import type { TurnGuard } from "../guard/taint.js";
 import type { OperationRegistry } from "./registry.js";
 import {
   type DisplayHost,
@@ -73,6 +81,8 @@ export interface InvokeOptions {
   readonly targetExtra?: Readonly<Record<string, unknown>>;
   /** Called with the id of the call's outcome entry (spec 118 D5). */
   readonly onOutcomeEntry?: (entryId: string) => void;
+  /** The chat turn's guard (spec 173): its taint reaches Cedar, the audit rows and plans. */
+  readonly turn?: TurnGuard;
 }
 
 /** Spec 101 D1: effect classes read and ui only look; record and change write (ADR-0022). */
@@ -105,11 +115,17 @@ export const invokeOperation = async (
     ...(opts.turnId === undefined ? {} : { turnId: opts.turnId }),
     ...(opts.reason === undefined ? {} : { reason: opts.reason }),
   };
+  /** The turn's taint and guard verdicts so far, on a row of a guarded turn (spec 173 D7). */
+  const guardMark = (): { guard?: AuditGuard } => {
+    const g = opts.turn?.auditMark();
+    return g ? { guard: g } : {};
+  };
   /** The decision's mark on a row (ADR-0133 decision 8); added once the call has been decided. */
   let authzMark: { authz?: AuditAuthz } = {};
   if (opts.actor.kind === "anonymous") {
     await audit.record({
       ...base,
+      ...guardMark(),
       actor: opts.actor,
       outcome: "refused",
       reason: "no agent key on the call",
@@ -118,7 +134,14 @@ export const invokeOperation = async (
   }
   // Authorization (ADR-0100): the port decides before anything is written or run. A denial is
   // audited as `authz.denied` with the deciding policy ids and refused here.
-  const guard = await authorizeOperation(opts.services, opts.actor, op, input, opts.surface);
+  const guard = await authorizeOperation(
+    opts.services,
+    opts.actor,
+    op,
+    input,
+    opts.surface,
+    opts.turn?.taint() ?? "clean",
+  );
   if (!guard.allowed) {
     return {
       kind: "refused",
@@ -145,19 +168,27 @@ export const invokeOperation = async (
       outcome: "allowed",
       reason: "a log-only policy would have denied this call",
       authz: { decision: "allow", policyIds: [...would] },
+      ...guardMark(),
       ...(opts.via === undefined ? {} : { via: opts.via }),
       ...(opts.conversationId === undefined ? {} : { conversationId: opts.conversationId }),
       ...(opts.turnId === undefined ? {} : { turnId: opts.turnId }),
     });
   }
   // Intent first: if the audit log cannot take it, the operation does not run.
-  await audit.record({ ...base, ...authzMark, actor: opts.actor, outcome: "allowed" });
+  await audit.record({
+    ...base,
+    ...authzMark,
+    ...guardMark(),
+    actor: opts.actor,
+    outcome: "allowed",
+  });
   const ctx: OperationContext = {
     services: opts.services,
     actor: opts.actor,
     ...(opts.via ? { via: opts.via } : {}),
     ...(opts.caller ? { caller: opts.caller } : {}),
     ...(opts.displays ? { displays: opts.displays } : {}),
+    ...(opts.turn ? { turn: opts.turn } : {}),
   };
   try {
     let result = (await op.run(ctx, input)) as Record<string, unknown>;
@@ -182,6 +213,7 @@ export const invokeOperation = async (
         ? { target: withExtra(op.audit.resultTarget(result)) ?? base.target }
         : {}),
       ...authzMark,
+      ...guardMark(),
       actor: opts.actor,
       outcome: "succeeded",
     });
@@ -193,6 +225,7 @@ export const invokeOperation = async (
     const entry = await audit.record({
       ...base,
       ...authzMark,
+      ...guardMark(),
       actor: opts.actor,
       outcome: refused ? "refused" : "failed",
       reason,

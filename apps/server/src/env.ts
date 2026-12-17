@@ -31,6 +31,7 @@ import type {
   ForgeChangeConfig,
   Gate,
   GatewayAdminPort,
+  GuardChain,
   HealthService,
   HostAccessService,
   HouseholdStatusService,
@@ -148,6 +149,8 @@ export interface AppDeps {
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
   readonly gatewayService?: GatewayService;
+  /** The guard chain (spec 173); start-up builds it once for the chat and the gateway. */
+  readonly guard?: GuardChain;
   /** `fetch` for the HTTP tool gateway of role `app` (spec 171 D7); tests route it to a test gateway. */
   readonly gatewayFetch?: typeof fetch;
   /** The demo's in-process MCP upstream, built at start-up so its control port and the app share it. */

@@ -68,6 +68,7 @@ import { buildEntityNames } from "./entity-names.js";
 import type { GatewayHolder } from "./env.js";
 import { createGatewayApp } from "./gateway-app.js";
 import { buildGateway } from "./gateway-wiring.js";
+import { buildGuardChain } from "./guard-wiring.js";
 import { startHistoryControl } from "./history-control.js";
 import { seedDemoStatusNote } from "./household-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
@@ -623,6 +624,8 @@ const main = async (): Promise<void> => {
     inventory,
     ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}),
   });
+  // The guard (spec 173): one chain for the chat turn and the gateway; off unless IP_GUARD names one.
+  const guard = buildGuardChain(config.guard, { llm: () => qaPorts.llm });
   const qaService: Qa = buildQaService(
     { store, clock },
     qaPorts,
@@ -681,12 +684,14 @@ const main = async (): Promise<void> => {
       ...(storage ? { storage } : {}),
     }),
     entityNamesOf,
+    guard,
   );
   // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
     ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
+    guard,
     config,
     store,
     identity,

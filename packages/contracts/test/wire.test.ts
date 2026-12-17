@@ -84,6 +84,8 @@ describe("the enums", () => {
       "all-citations-failed",
       "uncited",
       "sources-down",
+      "guard-held-message",
+      "guard-held-answer",
     ]);
     expect(LEVEL3_VERDICTS).toEqual(["checking", "supported", "unsupported", "not-verified"]);
     expect(LEVEL3_REASONS).toHaveLength(6);
@@ -147,6 +149,7 @@ describe("stream chunks", () => {
       "abstain",
       "confirmation",
       "display",
+      "guard",
       "sentence",
       "sources",
       "tool",

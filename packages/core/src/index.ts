@@ -59,6 +59,7 @@ export * from "./app/gate-stack.js";
 export * from "./app/gateway-admin.js";
 export * from "./app/guard/chain.js";
 export * from "./app/guard/llm-judge.js";
+export * from "./app/guard/taint.js";
 export * from "./app/health.js";
 export * from "./app/health-placement.js";
 export * from "./app/health-rules.js";

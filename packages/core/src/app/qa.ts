@@ -20,6 +20,7 @@ import type {
   Level3Reason,
   SentenceView,
   SourcesEventData,
+  TaintRecord,
   ToolStepView,
   UiIntentPart,
 } from "@infra-plane/contracts";
@@ -44,6 +45,7 @@ import { deriveProvenance, liveSideOf } from "../domain/provenance.js";
 import { createSentenceSplitter, isHeadingLine, stripHeading } from "../domain/sentences.js";
 import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
+import type { GuardPort } from "../ports/guard.js";
 import { type LlmProviderPort, NotLocalAddressError } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import {
@@ -56,6 +58,7 @@ import {
 import { visibleOperations } from "./authz/enforce.js";
 import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
+import { createTurnGuard } from "./guard/taint.js";
 import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
 import {
   CHAT_BASE_TOOL_SET,
@@ -176,6 +179,8 @@ export type QaEvent =
   | { type: "confirmation"; data: ConfirmationView }
   /** A UI intent for the page: validated against the view's intents, never run (spec 042). */
   | { type: "ui-intent"; data: UiIntentPart }
+  /** The turn was tainted by the guard (spec 173 D7): the reasons, sent once before the end. */
+  | { type: "guard"; data: TaintRecord }
   | { type: "done"; data: { answerId: string; cutOff: boolean } };
 
 export type QaEmit = (event: QaEvent) => void;
@@ -202,6 +207,8 @@ export interface QaOptions {
   /** Absent: no tool phase, whatever the model can do. */
   readonly tools?: QaTools;
   readonly store: RecordStorePort;
+  /** The guard chain (spec 173); absent: no guard, and behaviour is as before. */
+  readonly guard?: GuardPort;
   /** Null: no model configured; every turn ends `model-unavailable`. */
   readonly llm: LlmProviderPort | null;
   readonly sources: readonly ContextSourcePort[];
@@ -480,6 +487,12 @@ export const createQa = (opts: QaOptions): Qa => {
     };
     let rec = c.answer;
     let lastHandle = c.conversation.lastHandle;
+    // The turn's guard (spec 173): its taint only ever rises, and it ends up on the record.
+    const turn = createTurnGuard(opts.guard ?? null);
+    const sendGuard = (): void => {
+      const tainted = turn.record();
+      if (tainted) send({ type: "guard", data: tainted });
+    };
 
     /** One transaction: the answer record to its next state, the conversation freed. */
     const finalize = async (patch: Partial<AnswerRecord>): Promise<void> => {
@@ -542,6 +555,7 @@ export const createQa = (opts: QaOptions): Qa => {
       sources: { routed, timedOut, failed },
       budgetSkipped,
       ...(toolSteps.length > 0 ? { toolCalls: toolRecords() } : {}),
+      ...(turn.record() ? { guard: turn.record() as TaintRecord } : {}),
     });
 
     /** New handles keep their text only when cited; carried ones always keep it (FR-010). */
@@ -569,7 +583,18 @@ export const createQa = (opts: QaOptions): Qa => {
         ...confirmationPatch(),
         ...closed(),
       });
-      send({ type: "abstain", data: { reason, searched: routed, retract } });
+      send({
+        type: "abstain",
+        data: {
+          reason,
+          searched: routed,
+          retract,
+          ...(reason === "guard-held-message" || reason === "guard-held-answer"
+            ? { guardReasons: [...turn.reasons()] }
+            : {}),
+        },
+      });
+      sendGuard();
       for (const data of parts) send({ type: "display", data });
       sendConfirmation();
       return { answer: rec, level3: Promise.resolve(rec) };
@@ -614,6 +639,7 @@ export const createQa = (opts: QaOptions): Qa => {
         ...confirmationPatch(),
         ...closed(),
       });
+      sendGuard();
       for (const data of parts) send({ type: "display", data });
       sendConfirmation();
       send({ type: "error", data: { code, message } });
@@ -621,6 +647,16 @@ export const createQa = (opts: QaOptions): Qa => {
     };
 
     try {
+      // Stage one: the user's message, before any model call (spec 173 D5). A block stops the
+      // turn; a flag taints it.
+      if (turn.enabled) {
+        const verdict = await turn.screen({
+          stage: "input",
+          text: rec.question,
+          origin: { kind: "user" },
+        });
+        if (verdict.decision === "block") return await abstain("guard-held-message", false);
+      }
       const earlier = await loadEarlier(c);
       // Handles cited in an earlier turn that was not retracted, with their stored text.
       const carriedByHandle = new Map<string, HandleEntry>();
@@ -747,6 +783,7 @@ export const createQa = (opts: QaOptions): Qa => {
             lastHandle,
             priorSources,
             emit: (data) => send({ type: "tool", data }),
+            turn,
             ...(c.profile
               ? {
                   scope: {
@@ -1061,6 +1098,17 @@ export const createQa = (opts: QaOptions): Qa => {
         return await abstain(attempted ? "all-citations-failed" : "uncited", true, cutOff);
       }
 
+      // Stage three: the model's final text (spec 173 D5). A block withdraws the answer; a flag
+      // taints the turn and puts a note on the message.
+      if (turn.enabled) {
+        const verdict = await turn.screen({
+          stage: "output",
+          text: sentences.map((x) => x.text).join(" "),
+          origin: { kind: "model" },
+        });
+        if (verdict.decision === "block") return await abstain("guard-held-answer", true, cutOff);
+      }
+
       const open = sentences.some((s) => s.citations.some((x) => x.level3 === "checking"));
       await finalize({
         ...sourcesPatch(),
@@ -1074,6 +1122,7 @@ export const createQa = (opts: QaOptions): Qa => {
       });
       const answered = rec;
       // Blocks follow the answer text, and only an answer that stands shows them.
+      sendGuard();
       for (const data of displays) send({ type: "display", data });
       sendConfirmation();
       if (!open) return { answer: answered, level3: Promise.resolve(answered) };

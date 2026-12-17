@@ -48,12 +48,14 @@ import {
   type DrillService,
   type ExpiryService,
   type Gate,
+  type GuardChain,
   type HealthService,
   type HousekeepingService,
   type HygieneService,
   type ImageUpdatesService,
   type InventoryService,
   type JobKind,
+  type LlmProviderPort,
   type LogService,
   type NetworkService,
   type OperationServices,
@@ -90,6 +92,7 @@ import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
 import { createGatewayPolicy } from "./gateway-policy.js";
 import { buildGateway } from "./gateway-wiring.js";
+import { buildGuardChain } from "./guard-wiring.js";
 import { type BuiltHostPorts, buildHostCommand, buildHostPorts } from "./host-wiring.js";
 import { type BuiltHousekeeping, buildHousekeeping } from "./housekeeping-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
@@ -473,9 +476,12 @@ export const buildQaService = (
   services?: () => OperationServices,
   /** Names the estate knows, for entity-aware retrieval (spec 091). */
   entityNames?: () => Promise<readonly string[]>,
+  /** The guard chain (spec 173); a chain with no adapters, or none, leaves the turn unguarded. */
+  guard?: GuardChain,
 ): Qa =>
   createQa({
     ...(entityNames ? { entityNames } : {}),
+    ...(guard?.enabled ? { guard } : {}),
     ...(services
       ? { tools: { registry: operationRegistry, services, toolSet: CHAT_BASE_TOOL_SET } }
       : {}),
@@ -505,6 +511,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     current: undefined,
   };
   const gatewayHolder: GatewayHolder = deps.gatewayHolder ?? { current: undefined };
+  // The guard (spec 173): one chain for the chat turn and the gateway. Its llm-judge adapter asks
+  // the model router, which is built later, so it reads it at each call.
+  const guardLlm: { current: LlmProviderPort | null } = { current: null };
+  const guardChain: GuardChain =
+    deps.guard ?? buildGuardChain(deps.config.guard, { llm: () => guardLlm.current });
   const domain: {
     backupSkip?: BackupSkipService;
     inventory: InventoryService;
@@ -854,6 +865,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   );
   // Start-up awaits this itself; here the records are layered over the file's wikis as soon as
   // the store answers, and the settings routes read them again on every call.
+  guardLlm.current = qaPorts.llm;
   void qaPorts.wikiConfig?.refresh().catch(() => undefined);
   // The audit span export settings: start-up builds and shares one; otherwise built here.
   const auditExport =
@@ -910,7 +922,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(catalog ? { catalog } : {}),
   });
   const qaService: Qa =
-    deps.qaService ?? buildQaService(deps, qaPorts, () => services, entityNamesOf);
+    deps.qaService ?? buildQaService(deps, qaPorts, () => services, entityNamesOf, guardChain);
   const documents = createDocumentService({
     sources: qaPorts.sources,
     deadlineMs: qaPorts.sourceDeadlineMs,
