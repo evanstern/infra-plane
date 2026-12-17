@@ -169,6 +169,9 @@
       "path": "../../packages/sandbox-fake"
     },
     {
+      "path": "../../packages/sandbox-firecracker"
+    },
+    {
       "path": "../../packages/sandbox-proxmox-lxc"
     },
     {
