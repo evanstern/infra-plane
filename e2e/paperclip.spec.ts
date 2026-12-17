@@ -34,11 +34,12 @@ test.describe("agent runs on Paperclip", () => {
     await page.getByRole("button", { name: "Actions for demo-web" }).click();
     await page.getByRole("menuitem", { name: /Check this VM/ }).click();
     await page.waitForURL(/\/agents\/runs\/[^/]+$/);
-    await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Check VM demo-web/, level: 1 })).toBeVisible();
 
-    // The run page names the runtime and shows the issue's address as text, not a link.
+    // About this run names the runtime and shows the issue's address as text, not a link.
+    await page.getByRole("tab", { name: "About this run" }).click();
     await expect(page.locator("[data-slot=run-runtime]")).toHaveText(
-      "Runtime: paperclip (paperclip)",
+      "· runtime of kind paperclip",
     );
     const issueUrl = page.locator("[data-slot=run-issue-url]");
     await expect(issueUrl).toContainText("http://127.0.0.1:9509/issues/issue-");
@@ -46,6 +47,7 @@ test.describe("agent runs on Paperclip", () => {
 
     // The issue's comments are the run's messages; the fixture marks the issue done.
     await expect(runPill(page)).toHaveText("completed", { timeout: 60_000 });
+    await page.getByRole("tab", { name: /What it did/ }).click();
     const events = page.getByRole("list", { name: "Run events" });
     await expect(events).toContainText("Reading the state of vm:9001 through MCP.");
     await expect(events).toContainText("nothing needs a change");

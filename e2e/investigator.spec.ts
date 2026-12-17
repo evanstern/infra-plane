@@ -39,27 +39,34 @@ test.describe("investigator", () => {
     // It opens the run page: kind Investigation, and the subject links back to the item.
     await page.waitForURL(/\/agents\/runs\/[^/]+$/);
     const runId = decodeURIComponent(page.url().split("/agents/runs/")[1] ?? "");
-    await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
+    await expect(page.locator("[data-slot=run-brief] h1")).toBeVisible();
+
+    // The agent loads the demo runbook, records a hypothesis, and proposes a plan; the run pauses.
+    await expect(runPill(page)).toHaveText("input required", { timeout: 60_000 });
+
+    // About this run: the kind, the subject linking back to the item, the runbook loaded.
+    await page.getByRole("tab", { name: "About this run" }).click();
     await expect(page.locator("[data-slot=run-kind]")).toHaveText("Investigation");
     await expect(page.locator("[data-slot=run-subject] a")).toHaveAttribute(
       "href",
       `/inbox/${encodeURIComponent(DOWN_ITEM)}`,
     );
-
-    // The agent loads the demo runbook, records a hypothesis, and proposes a plan; the run pauses.
-    await expect(runPill(page)).toHaveText("input required", { timeout: 60_000 });
     await expect(page.locator("[data-slot=runbook-loaded]").first()).toContainText(
       "Runbook loaded:",
     );
     await expect(page.locator("[data-slot=runbook-loaded]").first()).toContainText(/runbook/i);
+
+    // What it thinks: the hypotheses, with their marks.
+    await page.getByRole("tab", { name: /What it thinks/ }).click();
     const hypotheses = page
       .getByRole("list", { name: "Hypotheses" })
       .locator("[data-slot=hypothesis]");
     await expect(hypotheses.first()).toBeVisible();
     await expect(hypotheses.first().locator("[data-slot=status-badge]")).toHaveText("supported");
 
-    // Every tool call is a row.
-    const tools = page.locator("[data-slot=tool-row]");
+    // What it did: every tool call is a line, with its tool id inside.
+    await page.getByRole("tab", { name: /What it did/ }).click();
+    const tools = page.locator("[data-slot=run-call]");
     await expect(tools.filter({ hasText: "find_runbook" }).first()).toBeVisible();
     await expect(tools.filter({ hasText: "get_document" }).first()).toBeVisible();
     await expect(tools.filter({ hasText: "report_hypothesis" }).first()).toBeVisible();
@@ -69,27 +76,24 @@ test.describe("investigator", () => {
     );
 
     // The check's VM yields a plan the run waits on; only the operator approves it.
-    await expect(page.locator("[data-slot=run-waiting]")).toContainText(
-      "waits on approval of the plan",
-    );
-    await expect(page.getByRole("heading", { name: /^Proposed plan/ })).toBeVisible();
+    await expect(page.locator("[data-slot=run-sentence]")).toContainText("waits for your approval");
+    await expect(
+      page.locator("[data-slot=run-waiting]").getByRole("heading", { name: "It proposes this plan" }),
+    ).toBeVisible();
 
     // The Automation page lists it with its kind.
     await page.goto("/agents");
     const row = page.getByRole("list", { name: "Runs" }).getByRole("listitem").first();
     await expect(row.locator("[data-slot=run-fact]")).toContainText("Investigation");
 
-    // Approve the plan, and the run completes, as in the 052 walk.
+    // The operator approves the plan in its block on the run page; the run completes.
     await page.goto(`/agents/runs/${encodeURIComponent(runId)}`);
     await page
       .locator("[data-slot=run-waiting]")
-      .getByRole("link", { name: "Review the plan" })
+      .getByRole("button", { name: /^Approve and run/ })
       .click();
-    await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
-    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.goto(`/agents/runs/${encodeURIComponent(runId)}`);
     await expect(runPill(page)).toHaveText("completed", { timeout: 60_000 });
+    await expect(page.locator("[data-slot=run-waiting]")).toHaveCount(0);
   });
 
   test("Settings shows the role of each demo runtime and offers the choice when adding", async ({
