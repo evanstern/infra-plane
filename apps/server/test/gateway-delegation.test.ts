@@ -217,6 +217,108 @@ describe("delegation in the relay", () => {
   });
 });
 
+describe("a credential is minted only for a call that goes upstream", () => {
+  const fresh = () => createFakeDelegation({ clock: () => new Date("2026-12-17T12:00:00.000Z") });
+  const brokerOf = (fake: ReturnType<typeof fresh>) =>
+    createDelegationBroker({ ports: [fake], clock: () => new Date("2026-12-17T12:00:00.000Z") });
+  const upstreamCalls = (t: { demo: { received: { message: { method?: string } }[] } }) =>
+    t.demo.received.filter((m) => m.message.method === "tools/call").length;
+
+  it("a call Cedar denies exchanges nothing and is refused as before", async () => {
+    const fake = fresh();
+    const t = await setup178({
+      demo: { policy: "all", delegation: DELEGATION },
+      gateway: {
+        delegation: brokerOf(fake),
+        policy: {
+          decide: async () => ({
+            allowed: false,
+            policyIds: ["p1"],
+            reason: "not for you",
+            enforcing: true,
+          }),
+        },
+      },
+    });
+    const r = await t.call(call);
+    expect(errOf(r).data.error.code).toBe("authz.denied");
+    expect(fake.calls).toHaveLength(0);
+    expect(upstreamCalls(t)).toBe(0);
+    const e = (await t.entries()).filter((x) => x.tool === "gateway.tools/call").at(-1);
+    expect(e?.target).not.toHaveProperty("delegation");
+  });
+
+  it("a request hook's refusal exchanges nothing", async () => {
+    const fake = fresh();
+    const t = await setup178({
+      demo: { policy: "all", delegation: DELEGATION },
+      gateway: {
+        delegation: brokerOf(fake),
+        hooks: [
+          {
+            id: "no",
+            adapter: "fake",
+            stage: "request" as const,
+            run: async () => ({ action: "refuse" as const, message: "no" }),
+          },
+        ],
+      },
+    });
+    const r = await t.call(call);
+    expect(errOf(r).data.error.code).toBe("gateway.hook_refused");
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("a rate-limited call exchanges nothing", async () => {
+    const fake = fresh();
+    const t = await setup178({
+      demo: {
+        policy: "all",
+        delegation: DELEGATION,
+        limits: { perUpstream: { rate: 60, burst: 1 } },
+      },
+      gateway: { delegation: brokerOf(fake) },
+    });
+    expect((await t.call(call, { key: t.keys.both.secret })).status).toBe(200);
+    expect(fake.calls).toHaveLength(1);
+    // Another agent would need a token of its own; the limit refuses it first.
+    expect((await t.call(call, { key: t.keys.demoOnly.secret })).status).toBe(429);
+    expect(fake.calls).toHaveLength(1);
+    expect(upstreamCalls(t)).toBe(1);
+  });
+
+  it("an allowed call exchanges exactly once and the token is the one sent", async () => {
+    const fake = fresh();
+    const t = await setup178({
+      demo: { policy: "all", delegation: DELEGATION },
+      gateway: {
+        delegation: brokerOf(fake),
+        policy: {
+          decide: async () => ({ allowed: true, policyIds: [], reason: null, enforcing: true }),
+        },
+      },
+    });
+    expect((await t.call(call)).status).toBe(200);
+    expect(fake.calls).toHaveLength(1);
+    expect(t.demo.received.at(-1)?.target.headers.Authorization).toBe(
+      `Bearer ${fakeDelegatedToken(fake.calls[0] as never, 1)}`,
+    );
+  });
+
+  it("a non-call method mints only when it goes upstream, and a refused caller mints nothing", async () => {
+    const fake = fresh();
+    const t = await setup178({
+      demo: { policy: "all", delegation: DELEGATION },
+      gateway: { delegation: brokerOf(fake) },
+    });
+    const refused = await t.call(rpc(1, "tools/list", {}), { key: t.keys.none.secret });
+    expect(refused.status).not.toBe(200);
+    expect(fake.calls).toHaveLength(0);
+    expect((await t.call(rpc(2, "tools/list", {}))).status).toBe(200);
+    expect(fake.calls).toHaveLength(1);
+  });
+});
+
 const base: Env = {
   IP_PUBLIC_URL: "http://localhost:8080",
   IP_DATABASE_URL: "postgres://ip:ip-db-pass@db.example.internal/ip",

@@ -16,8 +16,13 @@
 4. **`extCatalog()` without a caller** for a delegation upstream is unreachable unless a caller's
    call already cached the tool list; `callExt` passes the caller. The tool-list cache is shared
    across callers.
-5. **Tokens are minted before the policy decision** (step 5 of the relay), so the audit can name the
-   token id of a call Cedar then refuses. Cedar's `context.delegated` is set for `ext.*` actions only.
+5. **Tokens are minted after every refusal check.** The relay asks the broker only when the upstream
+   is really called: after caller auth, bundle membership, the rate limit, request hooks and the
+   Cedar decision, immediately before the send. A call any of them refuses issues no credential and
+   its audit row carries no `delegation` block. The one earlier exchange is a call that must read the
+   upstream first (a 2026 `server/discover`, or a tool list that a policy or the search tool needs):
+   that read is an upstream call and carries the caller's token. Cedar's `context.delegated` is set
+   for `ext.*` actions only.
 6. **The `fake` delegation adapter lives in `packages/gateway/src/delegation-fake.ts`**, not a
    separate package (it has no dependency, and the contract suite needs it).
 7. **OAuth caller identity.** The caller id is `oauth:<sub>`; the audit actor is `agent` with

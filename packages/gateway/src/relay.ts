@@ -417,6 +417,12 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         ),
       };
     }
+    // Header values are checked first, so a missing one costs no exchange.
+    const built = buildTarget(
+      { ...up, headers: up.headers.filter((h) => h.name.toLowerCase() !== "authorization") },
+      readEnv,
+    );
+    if (!built.ok) return built;
     let issued: IssuedDelegation;
     try {
       issued = await opts.delegation.tokenFor(up.delegation, caller);
@@ -429,11 +435,6 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
             : new GatewayError("delegation.unavailable", "A delegated credential failed."),
       };
     }
-    const built = buildTarget(
-      { ...up, headers: up.headers.filter((h) => h.name.toLowerCase() !== "authorization") },
-      readEnv,
-    );
-    if (!built.ok) return built;
     return {
       ok: true,
       target: {
@@ -763,53 +764,82 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       }
     }
 
-    // 5. The upstream, its header values, and the tool policy for a call. An upstream configured
-    //    for delegation gets a delegated token for this caller, or the call is refused (D9).
-    const built = await targetFor(
-      up,
-      up.delegation ? await delegateOf(actor, req.subject) : undefined,
-    );
-    if (built.refused) {
-      const code = built.refused.code;
-      const refusedByIdp = code === "delegation.refused";
-      return finish(
-        refusedByIdp ? "refused" : "failed",
-        code,
-        isNotification
-          ? envelopeReply(code)
-          : rpcRefusal(
-              rpc.id,
-              refusedByIdp ? GATEWAY_RPC_CODES.denied : GATEWAY_RPC_CODES.upstream,
+    // 5. The upstream's target. An upstream configured for delegation gets a delegated token for
+    //    this caller, or the call is refused (D9). The exchange happens in `acquire`, at the first
+    //    moment the upstream is really called: after the bundle, rate-limit, hook and policy checks
+    //    that refuse a call, so no credential is issued for a call that is then refused.
+    type Acquired =
+      | {
+          readonly ok: true;
+          readonly target: Extract<ReturnType<typeof buildTarget>, { ok: true }>["target"];
+          readonly delegated?: IssuedDelegation;
+        }
+      | { readonly ok: false; readonly reply: Promise<GatewayReply> };
+    let acquired: Promise<Acquired> | undefined;
+    const acquire = (): Promise<Acquired> => {
+      acquired ??= (async (): Promise<Acquired> => {
+        const built = await targetFor(
+          up,
+          up.delegation ? await delegateOf(actor, req.subject) : undefined,
+        );
+        if (built.refused) {
+          const code = built.refused.code;
+          const refusedByIdp = code === "delegation.refused";
+          return {
+            ok: false,
+            reply: finish(
+              refusedByIdp ? "refused" : "failed",
               code,
+              isNotification
+                ? envelopeReply(code)
+                : rpcRefusal(
+                    rpc.id,
+                    refusedByIdp ? GATEWAY_RPC_CODES.denied : GATEWAY_RPC_CODES.upstream,
+                    code,
+                  ),
             ),
-      );
-    }
-    if (built.ok && built.delegated) {
-      // Ids and times only: never the token (spec 180 D9).
-      hop.delegation = {
-        adapter: built.delegated.adapter,
-        tokenId: built.delegated.tokenId,
-        audience: built.delegated.audience,
-        expiresAt: built.delegated.expiresAt,
-      };
+          };
+        }
+        if (!built.ok) {
+          // A name only, never a value.
+          return {
+            ok: false,
+            reply: finish(
+              "failed",
+              "gateway.upstream_error",
+              isNotification
+                ? envelopeReply("gateway.upstream_error")
+                : rpcRefusal(
+                    rpc.id,
+                    GATEWAY_RPC_CODES.upstream,
+                    "gateway.upstream_error",
+                    `Header variable not set: ${built.missing.join(", ")}`,
+                  ),
+            ),
+          };
+        }
+        if (built.delegated) {
+          // Ids and times only: never the token (spec 180 D9).
+          hop.delegation = {
+            adapter: built.delegated.adapter,
+            tokenId: built.delegated.tokenId,
+            audience: built.delegated.audience,
+            expiresAt: built.delegated.expiresAt,
+          };
+        }
+        return built.delegated
+          ? { ok: true, target: built.target, delegated: built.delegated }
+          : { ok: true, target: built.target };
+      })();
+      return acquired;
+    };
+    // Without delegation the target holds no credential to mint: check it now, as before.
+    if (!up.delegation) {
+      const first = await acquire();
+      if (!first.ok) return first.reply;
     }
     let port: McpUpstreamPort;
     try {
-      if (!built.ok) {
-        // A name only, never a value.
-        return finish(
-          "failed",
-          "gateway.upstream_error",
-          isNotification
-            ? envelopeReply("gateway.upstream_error")
-            : rpcRefusal(
-                rpc.id,
-                GATEWAY_RPC_CODES.upstream,
-                "gateway.upstream_error",
-                `Header variable not set: ${built.missing.join(", ")}`,
-              ),
-        );
-      }
       port = adapterFor(opts.adapters, up.transport);
     } catch {
       return finish("failed", "gateway.upstream_error", envelopeReply("gateway.upstream_error"));
@@ -868,7 +898,9 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       //     address. A 2025 upstream cannot serve it, so the caller is told which versions to use.
       let upstreamTasks = false;
       if (modern) {
-        const found = await opts.upstreams.protocolEra(up, port, built.target);
+        const got = await acquire();
+        if (!got.ok) return got.reply;
+        const found = await opts.upstreams.protocolEra(up, port, got.target);
         upstreamTasks = found.tasks;
         if (found.era !== "2026") {
           return finish(
@@ -906,7 +938,9 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
               ? refuseModern(400, GATEWAY_RPC_CODES.invalidParams, "bad-input", SEARCH_BAD_ARGS)
               : refuseRpc(GATEWAY_RPC_CODES.invalidParams, "bad-input", SEARCH_BAD_ARGS);
           }
-          const listed = await toolsFor(up, port, built.target, options, modern);
+          const got = await acquire();
+          if (!got.ok) return got.reply;
+          const listed = await toolsFor(up, port, got.target, options, modern);
           const visible: SearchableTool[] = [];
           for (const t of listed) {
             if (!toolDecision(up.policy, up.allowTools, t.name, t).allowed) continue;
@@ -932,7 +966,9 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         }
         let tool: UpstreamTool | undefined;
         if (policyNeedsTools(up.policy, up.allowTools, name)) {
-          const tools = await toolsFor(up, port, built.target, options, modern);
+          const got = await acquire();
+          if (!got.ok) return got.reply;
+          const tools = await toolsFor(up, port, got.target, options, modern);
           tool = tools.find((t) => t.name === name);
         }
         if (!toolDecision(up.policy, up.allowTools, name, tool).allowed) {
@@ -986,15 +1022,17 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           : eff;
       // Headers a hook adds go on this one call; their values are in no audit entry.
       // A hook may add headers but not replace the delegated credential (spec 180 D9).
-      const hookHeaders = built.delegated
+      const final = await acquire();
+      if (!final.ok) return final.reply;
+      const hookHeaders = final.delegated
         ? Object.fromEntries(
             Object.entries(extraHeaders).filter(([k]) => k.toLowerCase() !== "authorization"),
           )
         : extraHeaders;
       const target =
         Object.keys(hookHeaders).length > 0
-          ? { ...built.target, headers: { ...built.target.headers, ...hookHeaders } }
-          : built.target;
+          ? { ...final.target, headers: { ...final.target.headers, ...hookHeaders } }
+          : final.target;
       const res = await port.send(target, forward, options);
       if (res.kind === "accepted") return finish("succeeded", null, ACCEPTED);
       const sessionHeader: Record<string, string> =
