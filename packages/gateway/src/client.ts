@@ -30,6 +30,8 @@ export interface EffectiveUpstream {
   readonly offered: readonly import("@infra-plane/contracts").ExtOffered[];
   /** Rate limits (spec 178 D4); empty: only the global defaults apply. */
   readonly limits: import("@infra-plane/contracts").GatewayLimits;
+  /** Delegated credentials (spec 180 D4); absent: the configured headers, as before. */
+  readonly delegation?: import("@infra-plane/contracts").UpstreamDelegation;
 }
 
 export type BuiltTarget =

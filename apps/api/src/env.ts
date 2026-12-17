@@ -2,7 +2,12 @@
 // package's own interface (spec 027, FR-004). The composition root builds one services object
 // and hands it to createApiApp and createAuthApp; this package constructs no adapter and reads no
 // environment. The server's AppServices and Config satisfy these structurally.
-import type { PluginCheck, PluginsView, RealmView } from "@infra-plane/contracts";
+import type {
+  GatewayCallerAuthStatus,
+  PluginCheck,
+  PluginsView,
+  RealmView,
+} from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -130,6 +135,8 @@ export interface ApiServices {
   readonly hygiene?: HygieneService;
   /** The effective configuration with each part's source (spec 125); absent in tests that skip it. */
   readonly realm?: RealmView;
+  /** Whether OAuth callers and delegation are on (spec 180); absent reads as all off. */
+  readonly callerAuth?: GatewayCallerAuthStatus;
   /** The configured out-of-process adapter plugins (spec 126); absent when none is configured. */
   readonly plugins?: PluginsService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */

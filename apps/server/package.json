@@ -57,6 +57,9 @@
     "@infra-plane/logs-fake": "workspace:*",
     "@infra-plane/logs-loki": "workspace:*",
     "@infra-plane/logs-victoria": "workspace:*",
+    "@infra-plane/caller-auth-oauth": "workspace:*",
+    "@infra-plane/delegation-keycloak": "workspace:*",
+    "@infra-plane/delegation-self-issued": "workspace:*",
     "@infra-plane/embed-openai": "workspace:*",
     "@infra-plane/hook-http": "workspace:*",
     "@infra-plane/mcp": "workspace:*",
@@ -122,6 +125,7 @@
     "@infra-plane/config": "workspace:*",
     "@types/ws": "8.18.2",
     "ai": "7.1.4",
+    "jose": "^6.3.0",
     "ws": "8.23.1"
   }
 }

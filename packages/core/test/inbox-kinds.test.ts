@@ -22,7 +22,7 @@ const collect = async (ctx = ctxOf()): Promise<InboxItem[]> =>
 const ofKind = (items: InboxItem[], kind: string) => items.filter((i) => i.kind === kind);
 
 describe("the kind registry", () => {
-  it("has the thirty-four kinds (memory.proposed and memory.expiring of spec 179, retrospective.weekly and retrospective.stopped of spec 177, plan.approved-not-run of spec 149, device.unknown of spec 129, incident.open of spec 066, six of D2, deploy.failed of spec 058, drill.leftover of spec 049, schedule.failed, the two check kinds of spec 045, hygiene.attention of spec 048, run.waiting of spec 052, alert.group of spec 059, drift.detected of spec 056, iac.drifted of spec 073, storage.will-fill of spec 060, network.out-of-sync of spec 074, image.update of spec 075, research.open of spec 072, secret.rotation-overdue of spec 057, the four expiry kinds of spec 065, vm.proposal of spec 076, and engine.unreachable of spec 085) with unique ids", () => {
+  it("has the thirty-five kinds (memory.proposed and memory.expiring of spec 179, delegation.sign_in_needed of spec 180, retrospective.weekly and retrospective.stopped of spec 177, plan.approved-not-run of spec 149, device.unknown of spec 129, incident.open of spec 066, six of D2, deploy.failed of spec 058, drill.leftover of spec 049, schedule.failed, the two check kinds of spec 045, hygiene.attention of spec 048, run.waiting of spec 052, alert.group of spec 059, drift.detected of spec 056, iac.drifted of spec 073, storage.will-fill of spec 060, network.out-of-sync of spec 074, image.update of spec 075, research.open of spec 072, secret.rotation-overdue of spec 057, the four expiry kinds of spec 065, vm.proposal of spec 076, and engine.unreachable of spec 085) with unique ids", () => {
     expect(INBOX_KINDS.map((k) => k.id)).toEqual([
       "incident.open",
       "plan.pending",
@@ -58,6 +58,7 @@ describe("the kind registry", () => {
       "tunnel.down",
       "vm.proposal",
       "device.unknown",
+      "delegation.sign_in_needed",
     ]);
   });
 

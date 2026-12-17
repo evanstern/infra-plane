@@ -259,6 +259,8 @@ export type GateErrorCode = Extract<
   | "mcp_upstream.not_found"
   | "mcp_upstream.read_only"
   | "mcp_upstream.invalid"
+  | "delegation.unavailable"
+  | "delegation.refused"
   | "mcp_bundle.conflict"
   | "mcp_bundle.not_found"
   | "mcp_bundle.invalid"

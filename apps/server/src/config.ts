@@ -1,6 +1,7 @@
 // Server configuration from the environment (T028).
 // Every secret may come from `X_FILE` instead of `X`; setting both is an error.
 // Error messages name the variable and the rule, never the value.
+import { createPrivateKey } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
@@ -16,8 +17,11 @@ import {
   type CertRenewalEntry,
   certRenewalFileSchema,
   DEFAULT_JUDGE_MIN_AGREEMENT,
+  DELEGATION_ADAPTERS,
   DEPENDENCY_SOURCES,
+  type DelegationAdapterName,
   type DiscoveryFile,
+  delegationAdapterSchema,
   discoveryFileSchema,
   ENGINE_NAME_RESERVED,
   type ExpiryConfigFile,
@@ -66,6 +70,7 @@ import {
   type MemoryConfig,
   parseMemoryConfig,
   parseRetroConfig,
+  parseTokenKey,
   RETRO_MINERS,
   type RetroConfig,
   type SubjectsConfig,
@@ -536,6 +541,46 @@ export type Role = (typeof ROLES)[number];
 const ROLES_DOC = "docs/deploy.md#roles";
 const SEARCH_DOC = "docs/mcp-gateway.md#tool-search";
 const RATE_DOC = "docs/mcp-gateway.md#rate-limits";
+const OAUTH_DOC = "docs/identity/oauth-callers.md";
+const DELEGATION_DOC = "docs/identity/delegation-fake.md";
+const delegationDoc = (adapter: string): string => `docs/identity/delegation-${adapter}.md`;
+
+/** Delegated credentials (spec 180): the adapters the operator turned on; none by default. */
+export interface DelegationConfig {
+  readonly adapters: readonly DelegationAdapterName[];
+  /** Set when `self-issued` is on (spec 180 D5). */
+  readonly selfIssued: {
+    /** The `iss` of issued tokens: the gateway's public URL. */
+    readonly issuer: string;
+    /** The environment variable holding the PEM key (its NAME); null for an ephemeral key. */
+    readonly keyEnv: string | null;
+    readonly ephemeral: boolean;
+  } | null;
+  /** Set when `keycloak` is on (spec 180 D6). */
+  readonly keycloak: {
+    readonly url: string;
+    readonly clientId: string;
+    /** The environment variable holding the exchange client's secret (its NAME). */
+    readonly clientSecretEnv: string;
+    readonly mode: "standard" | "jwt-grant";
+    readonly timeoutMs: number;
+    /** Agent key id to its own Keycloak client, for the exchange's `actor_token`. */
+    readonly agentClients: Readonly<Record<string, { clientId: string; secretEnv: string }>>;
+  } | null;
+}
+
+/** OAuth callers on the gateway (spec 180 D1): off, or the issuer the tokens must come from. */
+export interface GatewayOAuthConfig {
+  readonly enabled: boolean;
+  readonly issuer: string | null;
+  /** The gateway's resource URL a token's `aud` must name; defaults to the public URL. */
+  readonly audience: string | null;
+  /** Where the issuer's keys are; null: read from the issuer's discovery document. */
+  readonly jwksUrl: string | null;
+  readonly upstreamsClaim: string;
+  /** `scopes_supported` of the protected-resource metadata. */
+  readonly scopes: readonly string[];
+}
 
 /** Tool search on the gateway (spec 178 D2): off, or an adapter with its settings. */
 export interface GatewaySearchConfig {
@@ -576,6 +621,10 @@ export interface Config {
   readonly gatewaySearch: GatewaySearchConfig;
   /** The gateway's default rate limits (spec 178 D4). */
   readonly gatewayLimits: GatewayLimitsConfig;
+  /** OAuth callers beside agent keys (spec 180 D1); off unless asked. */
+  readonly gatewayOAuth: GatewayOAuthConfig;
+  /** Delegation adapters (spec 180 D3); an upstream's `delegation` must name one of them. */
+  readonly delegation: DelegationConfig;
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
   readonly publicUrl: string;
@@ -589,6 +638,10 @@ export interface Config {
     readonly operatorGroup: string | undefined;
     readonly operatorSubjects: readonly string[];
     readonly allowInsecureHttp: boolean;
+    /** Keep the operator's refresh token, sealed in the session record (spec 180 D7); off by default. */
+    readonly keepRefreshToken: boolean;
+    /** The variable (its NAME) holding the 32-byte key refresh tokens are sealed with. */
+    readonly tokenKeyEnv: string | null;
   };
   /** Who may do what (spec 113): the engine, deployment policies and bindings to seed. */
   readonly authz: {
@@ -1003,6 +1056,13 @@ const schema = z.object({
         .filter((s) => s !== ""),
     ),
   IP_OIDC_ALLOW_INSECURE_HTTP: bool,
+  // Keeping the operator's refresh token (spec 180 D7): nothing is stored unless asked.
+  IP_OIDC_KEEP_REFRESH_TOKEN: z
+    .enum(["on", "off"], {
+      error: `must be "on" or "off" (see ${delegationDoc("keycloak")}#operator-sign-in)`,
+    })
+    .default("off"),
+  IP_SESSION_TOKEN_KEY_ENV: optional,
   IP_PLAN_TTL_MINUTES: z.coerce
     .number({ error: "must be a whole number from 1 to 120" })
     .int({ error: "must be a whole number from 1 to 120" })
@@ -1284,6 +1344,44 @@ const schema = z.object({
     .max(100_000, {
       error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
     })
+    .optional(),
+  // OAuth callers (spec 180 D1): nothing is on by assumption.
+  IP_GATEWAY_OAUTH: z
+    .enum(["on", "off"], { error: `must be "on" or "off" (see ${OAUTH_DOC})` })
+    .default("off"),
+  IP_GATEWAY_OAUTH_ISSUER: optional,
+  IP_GATEWAY_OAUTH_AUDIENCE: optional,
+  IP_GATEWAY_OAUTH_JWKS_URL: optional,
+  IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM: optional,
+  IP_GATEWAY_OAUTH_SCOPES: optional,
+  // Delegated credentials (spec 180): nothing is on by assumption; a comma list names the adapters.
+  IP_DELEGATION_ADAPTERS: optional,
+  IP_DELEGATION_KEYCLOAK_URL: optional,
+  IP_DELEGATION_KEYCLOAK_CLIENT_ID: optional,
+  IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV: optional,
+  IP_DELEGATION_KEYCLOAK_MODE: z
+    .enum(["standard", "jwt-grant"], {
+      error: `must be "standard" or "jwt-grant" (see ${delegationDoc("keycloak")})`,
+    })
+    .default("standard"),
+  IP_DELEGATION_KEYCLOAK_TIMEOUT_MS: z.coerce
+    .number({
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .int({
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .min(100, {
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .max(60_000, {
+      error: `must be a whole number of milliseconds from 100 to 60000 (see ${delegationDoc("keycloak")})`,
+    })
+    .default(5000),
+  IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS: optional,
+  IP_DELEGATION_SIGNING_KEY_ENV: optional,
+  IP_DELEGATION_SIGNING_KEY: z
+    .enum(["ephemeral"], { error: `must be "ephemeral" (see ${delegationDoc("self-issued")})` })
     .optional(),
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
@@ -4832,6 +4930,67 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       );
     }
   }
+  // OAuth callers (spec 180 D1): the issuer is required when on; the other keys mean nothing off.
+  const oauthOn = e.IP_GATEWAY_OAUTH === "on";
+  let gatewayOAuth: GatewayOAuthConfig = {
+    enabled: false,
+    issuer: null,
+    audience: null,
+    jwksUrl: null,
+    upstreamsClaim: "mcp_upstreams",
+    scopes: [],
+  };
+  if (!oauthOn) {
+    for (const k of [
+      "IP_GATEWAY_OAUTH_ISSUER",
+      "IP_GATEWAY_OAUTH_AUDIENCE",
+      "IP_GATEWAY_OAUTH_JWKS_URL",
+      "IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM",
+      "IP_GATEWAY_OAUTH_SCOPES",
+    ] as const) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is set but IP_GATEWAY_OAUTH is not "on" (see ${OAUTH_DOC})`);
+      }
+    }
+  } else {
+    const start = problems.length;
+    const url = (
+      k: "IP_GATEWAY_OAUTH_ISSUER" | "IP_GATEWAY_OAUTH_AUDIENCE" | "IP_GATEWAY_OAUTH_JWKS_URL",
+    ) => {
+      const v = e[k];
+      if (v === undefined) return undefined;
+      if (!isHttpUrl(v)) problems.push(`${k}: must be an http(s) URL (see ${OAUTH_DOC})`);
+      else if (e.NODE_ENV === "production" && !v.startsWith("https://")) {
+        problems.push(`${k}: must be an https URL when NODE_ENV=production (see ${OAUTH_DOC})`);
+      } else return v;
+      return undefined;
+    };
+    if (e.IP_GATEWAY_OAUTH_ISSUER === undefined) {
+      problems.push(
+        `IP_GATEWAY_OAUTH_ISSUER: is required when IP_GATEWAY_OAUTH=on (see ${OAUTH_DOC})`,
+      );
+    }
+    const issuer = url("IP_GATEWAY_OAUTH_ISSUER");
+    const audience = url("IP_GATEWAY_OAUTH_AUDIENCE");
+    const jwksUrl = url("IP_GATEWAY_OAUTH_JWKS_URL");
+    const claim = e.IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM ?? "mcp_upstreams";
+    if (!/^[A-Za-z_][A-Za-z0-9_.:-]{0,63}$/.test(claim)) {
+      problems.push(
+        `IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM: must be a claim name such as mcp_upstreams (see ${OAUTH_DOC})`,
+      );
+    }
+    const scopes = (e.IP_GATEWAY_OAUTH_SCOPES ?? "").split(/[\s,]+/).filter((s) => s !== "");
+    if (problems.length === start && issuer !== undefined) {
+      gatewayOAuth = {
+        enabled: true,
+        issuer: issuer.replace(/\/+$/, ""),
+        audience: (audience ?? e.IP_PUBLIC_URL).replace(/\/+$/, ""),
+        jwksUrl: jwksUrl ?? null,
+        upstreamsClaim: claim,
+        scopes,
+      };
+    }
+  }
   let mcpUpstreams: McpUpstreamsConfig | null = null;
   const mcpUpstreamsFile = e.IP_MCP_UPSTREAMS_FILE;
   if (e.IP_MCP_UPSTREAMS !== undefined && mcpUpstreamsFile !== undefined) {
@@ -4844,6 +5003,193 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
   } else if (mcpUpstreamsFile !== undefined) {
     const parsedFile = readMcpUpstreamsFile(mcpUpstreamsFile, read, problems);
     if (parsedFile) mcpUpstreams = { source: "file", file: mcpUpstreamsFile, ...parsedFile };
+  }
+  // Delegation (spec 180 D3, D4): the adapters named here are the ones an upstream may use; an
+  // upstream that names another is a start-up problem, with the adapter's docs page.
+  const delegationAdapters: DelegationAdapterName[] = [];
+  for (const name of (e.IP_DELEGATION_ADAPTERS ?? "").split(/[\s,]+/).filter((n) => n !== "")) {
+    const known = delegationAdapterSchema.safeParse(name);
+    if (!known.success) {
+      problems.push(
+        `IP_DELEGATION_ADAPTERS: unknown adapter "${name}"; use a comma list of ${DELEGATION_ADAPTERS.join(", ")} (see ${DELEGATION_DOC})`,
+      );
+    } else if (known.data === "fake" && e.NODE_ENV === "production") {
+      problems.push(
+        `IP_DELEGATION_ADAPTERS: fake is not allowed when NODE_ENV=production (see ${delegationDoc("fake")})`,
+      );
+    } else if (!delegationAdapters.includes(known.data)) delegationAdapters.push(known.data);
+  }
+  // Self-issued (spec 180 D5): the key's variable NAME, or an ephemeral key for a demo.
+  let selfIssued: DelegationConfig["selfIssued"] = null;
+  const siDoc = delegationDoc("self-issued");
+  if (!delegationAdapters.includes("self-issued")) {
+    for (const k of ["IP_DELEGATION_SIGNING_KEY_ENV", "IP_DELEGATION_SIGNING_KEY"] as const) {
+      if (e[k] !== undefined) {
+        problems.push(
+          `${k}: is set but self-issued is not in IP_DELEGATION_ADAPTERS (see ${siDoc})`,
+        );
+      }
+    }
+  } else {
+    const start = problems.length;
+    const keyEnv = e.IP_DELEGATION_SIGNING_KEY_ENV;
+    const ephemeral = e.IP_DELEGATION_SIGNING_KEY === "ephemeral";
+    if (keyEnv !== undefined && ephemeral) {
+      problems.push(
+        `IP_DELEGATION_SIGNING_KEY: not allowed together with IP_DELEGATION_SIGNING_KEY_ENV; choose one (see ${siDoc})`,
+      );
+    } else if (keyEnv === undefined && !ephemeral) {
+      problems.push(
+        `IP_DELEGATION_SIGNING_KEY_ENV: is required for the self-issued adapter; name the variable that holds the PEM key (see ${siDoc})`,
+      );
+    } else if (ephemeral && e.NODE_ENV === "production") {
+      problems.push(
+        `IP_DELEGATION_SIGNING_KEY: ephemeral is not allowed when NODE_ENV=production (see ${siDoc})`,
+      );
+    } else if (keyEnv !== undefined) {
+      const pem = values[keyEnv] ?? "";
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv)) {
+        problems.push(
+          `IP_DELEGATION_SIGNING_KEY_ENV: must be the name of an environment variable (see ${siDoc})`,
+        );
+      } else if (pem === "") {
+        problems.push(`IP_DELEGATION_SIGNING_KEY_ENV: ${keyEnv} is not set (see ${siDoc})`);
+      } else {
+        try {
+          const k = createPrivateKey(pem);
+          if (k.asymmetricKeyType !== "ec" || k.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
+            problems.push(
+              `IP_DELEGATION_SIGNING_KEY_ENV: ${keyEnv} must hold an EC P-256 key (ES256) (see ${siDoc})`,
+            );
+          }
+        } catch {
+          problems.push(
+            `IP_DELEGATION_SIGNING_KEY_ENV: ${keyEnv} must hold a PEM private key in PKCS#8 form (see ${siDoc})`,
+          );
+        }
+      }
+    }
+    if (problems.length === start) {
+      selfIssued = {
+        issuer: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
+        keyEnv: keyEnv ?? null,
+        ephemeral,
+      };
+    }
+  }
+  // Keycloak (spec 180 D6): the realm, the exchange client and where its secret comes from.
+  // Operators' refresh tokens (spec 180 D7): sealed under a key by variable name, only when asked.
+  const keepDoc = `${delegationDoc("keycloak")}#operator-sign-in`;
+  const keepRefresh = e.IP_OIDC_KEEP_REFRESH_TOKEN === "on";
+  const tokenKeyEnv = e.IP_SESSION_TOKEN_KEY_ENV;
+  if (!keepRefresh) {
+    if (tokenKeyEnv !== undefined) {
+      problems.push(
+        `IP_SESSION_TOKEN_KEY_ENV: is set but IP_OIDC_KEEP_REFRESH_TOKEN is not "on" (see ${keepDoc})`,
+      );
+    }
+  } else if (tokenKeyEnv === undefined) {
+    problems.push(
+      `IP_SESSION_TOKEN_KEY_ENV: is required when IP_OIDC_KEEP_REFRESH_TOKEN=on; name the variable that holds the 32-byte key (see ${keepDoc})`,
+    );
+  } else if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenKeyEnv)) {
+    problems.push(
+      `IP_SESSION_TOKEN_KEY_ENV: must be the name of an environment variable (see ${keepDoc})`,
+    );
+  } else if ((values[tokenKeyEnv] ?? "") === "") {
+    problems.push(`IP_SESSION_TOKEN_KEY_ENV: ${tokenKeyEnv} is not set (see ${keepDoc})`);
+  } else if (parseTokenKey(values[tokenKeyEnv] ?? "") === null) {
+    problems.push(
+      `IP_SESSION_TOKEN_KEY_ENV: ${tokenKeyEnv} must hold 32 random bytes as 64 hex characters or base64 (see ${keepDoc})`,
+    );
+  }
+  if (delegationAdapters.includes("keycloak") && !keepRefresh) {
+    problems.push(
+      `IP_OIDC_KEEP_REFRESH_TOKEN: must be "on" when the keycloak delegation adapter is on, so the app can get the operator's token (see ${keepDoc})`,
+    );
+  }
+  let keycloak: DelegationConfig["keycloak"] = null;
+  const kcDoc = delegationDoc("keycloak");
+  const kcKeys = [
+    "IP_DELEGATION_KEYCLOAK_URL",
+    "IP_DELEGATION_KEYCLOAK_CLIENT_ID",
+    "IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV",
+    "IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS",
+  ] as const;
+  if (!delegationAdapters.includes("keycloak")) {
+    for (const k of kcKeys) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is set but keycloak is not in IP_DELEGATION_ADAPTERS (see ${kcDoc})`);
+      }
+    }
+  } else {
+    const start = problems.length;
+    for (const k of kcKeys.slice(0, 3)) {
+      if (e[k] === undefined)
+        problems.push(`${k}: is required for the keycloak adapter (see ${kcDoc})`);
+    }
+    const url = e.IP_DELEGATION_KEYCLOAK_URL;
+    if (url !== undefined) {
+      if (!isHttpUrl(url)) {
+        problems.push(`IP_DELEGATION_KEYCLOAK_URL: must be an http(s) URL (see ${kcDoc})`);
+      } else if (e.NODE_ENV === "production" && !url.startsWith("https://")) {
+        problems.push(
+          `IP_DELEGATION_KEYCLOAK_URL: must be an https URL when NODE_ENV=production (see ${kcDoc})`,
+        );
+      }
+    }
+    const checkSecretEnv = (key: string, name: string | undefined) => {
+      if (name === undefined) return;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+        problems.push(`${key}: must be the name of an environment variable (see ${kcDoc})`);
+      } else if ((values[name] ?? "") === "") {
+        problems.push(`${key}: ${name} is not set (see ${kcDoc})`);
+      }
+    };
+    checkSecretEnv(
+      "IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV",
+      e.IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV,
+    );
+    // `<agentKeyId>=<clientId>:<SECRET_ENV_NAME>`, comma separated.
+    const agentClients: Record<string, { clientId: string; secretEnv: string }> = {};
+    for (const part of (e.IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS ?? "").split(",")) {
+      const item = part.trim();
+      if (item === "") continue;
+      const m = /^([^=:\s]+)=([^:\s]+):([A-Za-z_][A-Za-z0-9_]*)$/.exec(item);
+      if (!m) {
+        problems.push(
+          `IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS: "${item.split("=")[0]}" must look like <agent key id>=<client id>:<SECRET_ENV_NAME> (see ${kcDoc})`,
+        );
+        continue;
+      }
+      checkSecretEnv("IP_DELEGATION_KEYCLOAK_AGENT_CLIENTS", m[3]);
+      agentClients[m[1] as string] = { clientId: m[2] as string, secretEnv: m[3] as string };
+    }
+    if (
+      problems.length === start &&
+      url !== undefined &&
+      e.IP_DELEGATION_KEYCLOAK_CLIENT_ID !== undefined &&
+      e.IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV !== undefined
+    ) {
+      keycloak = {
+        url: url.replace(/\/+$/, ""),
+        clientId: e.IP_DELEGATION_KEYCLOAK_CLIENT_ID,
+        clientSecretEnv: e.IP_DELEGATION_KEYCLOAK_CLIENT_SECRET_ENV,
+        mode: e.IP_DELEGATION_KEYCLOAK_MODE,
+        timeoutMs: e.IP_DELEGATION_KEYCLOAK_TIMEOUT_MS,
+        agentClients,
+      };
+    }
+  }
+  if (mcpUpstreams?.source === "file") {
+    for (const entry of mcpUpstreams.entries) {
+      const d = entry.delegation;
+      if (d && !delegationAdapters.includes(d.adapter)) {
+        problems.push(
+          `IP_MCP_UPSTREAMS_FILE: ${mcpUpstreams.file}: "${entry.name}": delegation.adapter ${d.adapter} is not turned on; add it to IP_DELEGATION_ADAPTERS (see ${delegationDoc(d.adapter)})`,
+        );
+      }
+    }
   }
   let storage: StorageConfig | null = null;
   const storageFile = e.IP_STORAGE_FILE;
@@ -5365,6 +5711,8 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       perCaller: e.IP_GATEWAY_RATE_PER_CALLER ?? null,
       perUpstream: e.IP_GATEWAY_RATE_PER_UPSTREAM ?? null,
     },
+    gatewayOAuth,
+    delegation: { adapters: delegationAdapters, selfIssued, keycloak },
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
     databaseUrl: e.IP_DATABASE_URL,
@@ -5377,6 +5725,8 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       operatorGroup: e.IP_OIDC_OPERATOR_GROUP,
       operatorSubjects: e.IP_OIDC_OPERATOR_SUBJECTS,
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
+      keepRefreshToken: keepRefresh,
+      tokenKeyEnv: keepRefresh ? (tokenKeyEnv ?? null) : null,
     },
     authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
     guard,

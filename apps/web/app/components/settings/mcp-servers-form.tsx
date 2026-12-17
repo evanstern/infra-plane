@@ -1,7 +1,7 @@
 // The MCP servers add/edit form (spec 077 D9). Headers take the NAME of an environment variable,
 // never a value: there is no secret input anywhere. A save carries the version the editor saw; a
 // conflict keeps the form open with the edits.
-import type { McpUpstreamView } from "@infra-plane/contracts";
+import { DELEGATION_ADAPTERS, type McpUpstreamView } from "@infra-plane/contracts";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
@@ -15,6 +15,7 @@ import {
 } from "~/lib/mcp-upstreams";
 
 export const MCP_DOCS = "docs/mcp-gateway.md";
+const DELEGATION_DOCS = "docs/identity/delegation-self-issued.md";
 
 function Field({
   id,
@@ -198,6 +199,79 @@ export function McpServersForm({
           aria-invalid={errors.headers ? true : undefined}
         />
       </Field>
+      <fieldset className="space-y-3 rounded-md border p-3">
+        <legend className="px-1 text-sm font-medium">Delegation</legend>
+        <p className="text-xs text-muted-foreground">
+          Off by default: the gateway sends the Authorization header above. Choose an adapter to
+          send a short-lived token for the calling operator or agent instead; the adapter must be
+          turned on in the deployment config. See{" "}
+          <a href={DELEGATION_DOCS} className="underline underline-offset-2">
+            docs/identity/delegation-self-issued.md
+          </a>
+          .
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id={id("delegationAdapter")} label="Delegation adapter">
+            <select
+              id={id("delegationAdapter")}
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+              value={form.delegationAdapter}
+              onChange={(e) =>
+                set(
+                  "delegationAdapter",
+                  e.target.value as McpUpstreamFormState["delegationAdapter"],
+                )
+              }
+            >
+              <option value="">None: use the configured header</option>
+              {DELEGATION_ADAPTERS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {form.delegationAdapter !== "" ? (
+            <>
+              <Field
+                id={id("delegationAudience")}
+                label="Delegation audience"
+                error={errors.delegationAudience}
+                hint="The audience (aud) the upstream expects; not a secret."
+              >
+                <Input
+                  id={id("delegationAudience")}
+                  value={form.delegationAudience}
+                  onChange={(e) => set("delegationAudience", e.target.value)}
+                  placeholder="https://wiki.example.internal"
+                  aria-invalid={errors.delegationAudience ? true : undefined}
+                />
+              </Field>
+              <Field id={id("delegationScopes")} label="Delegation scopes (optional)">
+                <Input
+                  id={id("delegationScopes")}
+                  value={form.delegationScopes}
+                  onChange={(e) => set("delegationScopes", e.target.value)}
+                  placeholder="wiki.read"
+                />
+              </Field>
+              <Field
+                id={id("delegationTtl")}
+                label="Token lifetime (seconds, optional)"
+                error={errors.delegationTtl}
+              >
+                <Input
+                  id={id("delegationTtl")}
+                  value={form.delegationTtl}
+                  onChange={(e) => set("delegationTtl", e.target.value)}
+                  inputMode="numeric"
+                  aria-invalid={errors.delegationTtl ? true : undefined}
+                />
+              </Field>
+            </>
+          ) : null}
+        </div>
+      </fieldset>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>
           Save server

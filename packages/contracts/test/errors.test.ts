@@ -112,6 +112,8 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "gateway.not_in_bundle": [400, false],
   "gateway.hook_refused": [403, false],
   "gateway.rate_limited": [429, true],
+  "delegation.unavailable": [502, true],
+  "delegation.refused": [403, false],
   "mcp_bundle.conflict": [409, false],
   "mcp_bundle.not_found": [404, false],
   "mcp_bundle.invalid": [422, false],
