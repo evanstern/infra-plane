@@ -4,7 +4,7 @@ title: 'Sandbox: container adapter with gVisor'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T23:29:55Z'
-updated_date: '2026-12-17T19:14:54Z'
+updated_date: '2026-12-17T19:35:22Z'
 labels:
   - agent-gateway
   - stage-2
@@ -23,8 +23,8 @@ A Podman or Docker adapter for the sandbox port, running with gVisor for stronge
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The container adapter passes the sandbox contract tests
-- [ ] #2 Its doc page explains setup and how to verify gVisor is in use
+- [x] #1 The container adapter passes the sandbox contract tests
+- [x] #2 Its doc page explains setup and how to verify gVisor is in use
 <!-- AC:END -->
 
 ## Implementation Plan
