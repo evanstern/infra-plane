@@ -128,7 +128,11 @@ const make = async (
 
 for (const mode of ["standard", "jwt-grant"] as const) {
   delegationContract(`keycloak (${mode})`, async () => {
-    const { kc, port } = await make(mode, { timeoutMs: 200 });
+    // The deadline applies to every request, not only the "slow" case: the first fetch of a process
+    // is cold, and on a starved CI runner it can take longer than a few hundred ms. 200 ms made the
+    // happy path flake with "did not answer" (an aborted fetch); this is long enough that only the
+    // endpoint that never answers can hit it.
+    const { kc, port } = await make(mode, { timeoutMs: 2000 });
     return {
       port,
       request,
