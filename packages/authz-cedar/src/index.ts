@@ -32,6 +32,30 @@ export const schemaFor = (
   tools: readonly ToolActionSpec[] = toolActionSpecs(operationRegistry.list),
 ): string => `${SHIPPED_SCHEMA}\n${generatedSchemaText(tools)}`;
 
+/**
+ * True when `text` is Cedar that parses, holds only static policies (no template) and validates
+ * against the schema in strict mode (spec 184 D4). Text with no policy in it, only comments, is
+ * valid. Nothing is loaded or stored: the retrospective uses this to check a snippet it will only
+ * show to an operator.
+ */
+export const validatePolicySnippet = (
+  text: string,
+  tools: readonly ToolActionSpec[] = toolActionSpecs(operationRegistry.list),
+): boolean => {
+  const parts = cedar.policySetTextToParts(text);
+  if (parts.type === "failure" || parts.policy_templates.length > 0) return false;
+  const staticPolicies: Record<string, string> = {};
+  parts.policies.forEach((p, i) => {
+    staticPolicies[`snippet#${i}`] = p;
+  });
+  const v = cedar.validate({
+    schema: schemaFor(tools),
+    policies: { staticPolicies, templates: {} },
+    validationSettings: { mode: "strict" },
+  });
+  return v.type === "success" && v.validationErrors.length === 0;
+};
+
 export interface PolicySource {
   /** A name for messages and `policySources`: a file name, never a path. */
   readonly name: string;

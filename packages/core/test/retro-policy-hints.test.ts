@@ -1,8 +1,15 @@
 // Spec 184 T002: the policy-hints miner over seeded audit windows (store-memory). Synthetic data
 // only: vm 900, demo-web, example.internal.
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ApprovalRecord } from "../src/app/gate.js";
+import { parseRetroConfig } from "../src/app/retrospective/config.js";
+import { RETRO_MINERS } from "../src/app/retrospective/index.js";
 import { policyHintsMiner } from "../src/app/retrospective/miners/policy-hints.js";
+import { createRetroRunner } from "../src/app/retrospective/runner.js";
+import { createRetroService } from "../src/app/retrospective/service.js";
 import type { MinerContext } from "../src/app/retrospective/types.js";
 import { readAuditWindow } from "../src/app/retrospective/window.js";
 import type { PlanRecord } from "../src/domain/plan.js";
@@ -270,5 +277,71 @@ describe("policyHintsMiner: unchanged approvals (D3)", () => {
     for (let i = 0; i < 10; i++) await approved(rig, i);
     await approved(rig, 99, { reject: true });
     expect(await policyHintsMiner.mine(await windowOf(rig), ctxOf(rig))).toEqual([]);
+  });
+});
+
+describe("accepting a policy hint (D4, SC2)", () => {
+  it("only marks it noted: no policy store write, policy file untouched, no review opened", async () => {
+    const rig = createRig();
+    await denials(rig, 5, 2);
+    const dir = mkdtempSync(join(tmpdir(), "policy-"));
+    const file = join(dir, "policies.cedar");
+    writeFileSync(file, '@id("keep")\nforbid (principal, action, resource);\n');
+    const before = readFileSync(file, "utf8");
+
+    const writes: string[] = [];
+    const note = <T>(t: string, run: () => T): T => {
+      writes.push(t);
+      return run();
+    };
+    const store = {
+      ...rig.store,
+      put: (t: never, r: never) => note(t, () => rig.store.put(t, r)),
+      compareAndSet: (t: never, id: string, v: number, n: never) =>
+        note(t, () => rig.store.compareAndSet(t, id, v, n)),
+      append: (t: never, b: never) => note(t, () => rig.store.append(t, b)),
+      transact: (fn: never) => note("transact", () => rig.store.transact(fn)),
+    } as unknown as typeof rig.store;
+
+    const { config } = parseRetroConfig({ IP_RETRO_MINERS: "policy-hints" }, [
+      ...RETRO_MINERS.map((m) => m.id),
+    ]);
+    const runner = createRetroRunner({
+      store,
+      clock: rig.clock,
+      miners: RETRO_MINERS,
+      config,
+      validatePolicy: () => true,
+    });
+    const service = createRetroService({
+      store,
+      clock: rig.clock,
+      runner,
+      audit: rig.audit,
+      inbox: { openResearch: async () => ({}) as never },
+      evalDrafts: { create: async () => ({}) as never },
+    });
+    const out = await service.runNow(operator);
+    if (out.state !== "complete") throw new Error(out.state);
+    expect(out.run.proposals).toHaveLength(1);
+    const action = out.run.proposals[0]?.action;
+    if (action?.kind !== "policy-hint") throw new Error("kind");
+    expect(action.cedar).toContain("permit (");
+
+    writes.length = 0;
+    const done = await service.accept(operator, out.run.id, "p1");
+    expect(done.proposal.state).toBe("accepted");
+    expect(done.proposal.decidedBy).toBe("operator:https://idp.test|op-1");
+    expect(done.proposal.decidedAt).not.toBeNull();
+    expect(done.proposal.resultId).toBeNull();
+    // The only writes are the run record's decision; never a policy or binding record.
+    expect(new Set(writes)).toEqual(new Set(["retro-run"]));
+    for (const t of ["authz-binding", "authz-person"] as const) {
+      const page = await rig.store.query(t, {}, { limit: 5 });
+      expect(page.items).toEqual([]);
+    }
+    expect(readFileSync(file, "utf8")).toBe(before);
+    // The snippet is still on the proposal for the page to show.
+    expect(done.proposal.action).toEqual(action);
   });
 });

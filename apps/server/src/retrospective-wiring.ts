@@ -8,6 +8,7 @@
 // resting on a tainted turn is tainted. With no guard configured neither is passed, and nothing is
 // screened or tainted by its turn.
 
+import { validatePolicySnippet } from "@infra-plane/authz-cedar";
 import type { RecordStorePort } from "@infra-plane/core";
 import {
   type AuditEntry,
@@ -113,6 +114,8 @@ export const buildRetrospective = (d: {
     config: d.config.retro,
     lessonCaptureOn: () => lessons?.available() === true,
     runbookCaptureOn: () => runbooks?.available() === true,
+    // Policy hints: a snippet is checked against the generated schema before it is filed (spec 184).
+    validatePolicy: (cedar) => validatePolicySnippet(cedar),
     ...(d.runbooks?.cellTool ? { cellTool: d.runbooks.cellTool } : {}),
     ...(d.runbooks?.cellTools ? { runbookCellTools: d.runbooks.cellTools } : {}),
     ...(turnTainted ? { turnTainted } : {}),
