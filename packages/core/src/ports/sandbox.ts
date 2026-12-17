@@ -100,3 +100,26 @@ export interface SandboxPort {
   /** Everything this app opened that still exists, found by label or tag. */
   listLeftovers(): Promise<SandboxRef[]>;
 }
+
+/** What one command on the sandbox host returned. A command that fails is a result, not an error. */
+export interface HostRunResult {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  /** The runner's own deadline passed. */
+  readonly timedOut: boolean;
+  /** Either stream was cut at the runner's cap. */
+  readonly truncated: boolean;
+}
+
+/**
+ * Runs one program on the sandbox host, as a list, through host access. The runner quotes the elements for
+ * the remote shell; the adapter never builds a command string. `stdin` is text (the adapter sends
+ * base64 for files). Throws PortError (`Unreachable`) when the node cannot be reached.
+ */
+export interface SandboxHostRunner {
+  run(
+    argv: readonly string[],
+    opts: { readonly stdin?: string; readonly timeoutSec: number; readonly maxOutputBytes: number },
+  ): Promise<HostRunResult>;
+}

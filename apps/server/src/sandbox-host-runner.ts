@@ -4,7 +4,13 @@
 // word or a command; the adapter never composes a string. The account's key is read at the moment
 // of use and never appears in a command or an error.
 import { readFileSync } from "node:fs";
-import { type HostAccessService, isHostFactsError, PortError } from "@infra-plane/core";
+import {
+  type HostAccessService,
+  type HostRunResult,
+  isHostFactsError,
+  PortError,
+  type SandboxHostRunner,
+} from "@infra-plane/core";
 import {
   checkHostKey,
   type ExecRequest,
@@ -15,7 +21,6 @@ import {
   type SshExec,
   ssh2Exec,
 } from "@infra-plane/host-ssh";
-import type { HostRunResult, SandboxHostRunner } from "@infra-plane/sandbox-proxmox-lxc";
 import { knownOf } from "./host-wiring.js";
 
 export const shellQuote = (s: string): string => `'${s.replaceAll("'", `'\\''`)}'`;

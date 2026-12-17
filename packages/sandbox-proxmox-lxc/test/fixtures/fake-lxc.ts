@@ -1,9 +1,10 @@
 // Stateful stand-ins for the Proxmox VE API (LXC endpoints) and for the node's shell, shaped after
 // the calls the sandbox adapter makes. Both record every call so tests assert the exact sequence.
 // No real host data: node, template and container ids are invented.
+
+import type { HostRunResult, SandboxHostRunner } from "@infra-plane/core";
 import { PortError } from "@infra-plane/core";
 import type { PveClient, PveFormValue } from "@infra-plane/hypervisor-proxmox";
-import type { HostRunResult, SandboxHostRunner } from "../../src/index.js";
 
 export const NODE = "pve-demo";
 export const TEMPLATE = 9100;
