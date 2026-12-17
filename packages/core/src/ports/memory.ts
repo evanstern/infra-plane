@@ -12,6 +12,7 @@ import type {
   MemoryState,
 } from "@infra-plane/contracts";
 
+export { memoryNoteSchema } from "@infra-plane/contracts";
 export type {
   MemoryDraft,
   MemoryNote,
@@ -44,8 +45,8 @@ export interface MemoryAcceptOptions extends MemoryGuarded {
 export interface MemoryChangeResult {
   readonly id: string;
   readonly note: MemoryNote | null;
-  /** Opaque; pass to `undo` within the undo window. */
-  readonly undoToken: string;
+  /** Opaque; pass to `undo` within the undo window. Null for a renewal, which is not undone. */
+  readonly undoToken: string | null;
 }
 
 export interface MemoryListOptions {

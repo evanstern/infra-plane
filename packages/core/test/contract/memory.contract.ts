@@ -104,7 +104,7 @@ export const memoryContract = (name: string, make: () => Promise<MemoryHarness>)
       await withPort(async (port) => {
         const n = await propose(port, "Kernel", "Restart the media stack after a kernel update.");
         const res = await accept(port, n);
-        expect(res.undoToken.length).toBeGreaterThan(0);
+        expect(res.undoToken?.length).toBeGreaterThan(0);
         expect(res.note?.state).toBe("accepted");
         expect(res.note?.version).toBe(2);
         expect(res.note?.acceptedBy).toBe("operator:ada");
@@ -173,7 +173,7 @@ export const memoryContract = (name: string, make: () => Promise<MemoryHarness>)
       await withPort(async (port) => {
         const n = await propose(port, "Undo accept", "zebra marker text");
         const acc = await accept(port, n, 1);
-        const back = await port.undo(n.id, acc.undoToken, {
+        const back = await port.undo(n.id, acc.undoToken ?? "", {
           by: "operator:ada",
           at: at(5),
           windowMs: WINDOW,
@@ -194,7 +194,7 @@ export const memoryContract = (name: string, make: () => Promise<MemoryHarness>)
           by: "operator:ada",
           at: at(1),
         });
-        const back = await port.undo(n.id, dropped.undoToken, {
+        const back = await port.undo(n.id, dropped.undoToken ?? "", {
           by: "operator:ada",
           at: at(3),
           windowMs: WINDOW,
@@ -212,11 +212,11 @@ export const memoryContract = (name: string, make: () => Promise<MemoryHarness>)
         const n = await propose(port, "Late", "late undo");
         const acc = await accept(port, n, 1);
         await expect(
-          port.undo(n.id, acc.undoToken, { by: "x", at: at(1 + 16), windowMs: WINDOW }),
+          port.undo(n.id, acc.undoToken ?? "", { by: "x", at: at(1 + 16), windowMs: WINDOW }),
         ).rejects.toSatisfy((e: unknown) => isPortError(e, "Invalid"));
-        await port.undo(n.id, acc.undoToken, { by: "x", at: at(1 + 5), windowMs: WINDOW });
+        await port.undo(n.id, acc.undoToken ?? "", { by: "x", at: at(1 + 5), windowMs: WINDOW });
         await expect(
-          port.undo(n.id, acc.undoToken, { by: "x", at: at(1 + 6), windowMs: WINDOW }),
+          port.undo(n.id, acc.undoToken ?? "", { by: "x", at: at(1 + 6), windowMs: WINDOW }),
         ).rejects.toSatisfy((e: unknown) => isPortError(e, "Conflict"));
       });
     });
@@ -227,7 +227,7 @@ export const memoryContract = (name: string, make: () => Promise<MemoryHarness>)
         const b = await propose(port, "B", "beta body");
         const accA = await accept(port, a, 1);
         await expect(
-          port.undo(b.id, accA.undoToken, { by: "x", at: at(2), windowMs: WINDOW }),
+          port.undo(b.id, accA.undoToken ?? "", { by: "x", at: at(2), windowMs: WINDOW }),
         ).rejects.toSatisfy(
           (e: unknown) => isPortError(e, "Invalid") || isPortError(e, "Conflict"),
         );
@@ -238,7 +238,7 @@ export const memoryContract = (name: string, make: () => Promise<MemoryHarness>)
           expiresAt: at(60 * 24 * 400),
         });
         await expect(
-          port.undo(a.id, accA.undoToken, { by: "x", at: at(4), windowMs: WINDOW }),
+          port.undo(a.id, accA.undoToken ?? "", { by: "x", at: at(4), windowMs: WINDOW }),
         ).rejects.toSatisfy((e: unknown) => isPortError(e, "Conflict"));
       });
     });

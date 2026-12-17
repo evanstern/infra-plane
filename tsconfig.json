@@ -242,6 +242,15 @@
       "path": "packages/guard-fake"
     },
     {
+      "path": "packages/memory-fake"
+    },
+    {
+      "path": "packages/memory-git"
+    },
+    {
+      "path": "packages/source-memory"
+    },
+    {
       "path": "packages/guard-heuristic"
     },
     {

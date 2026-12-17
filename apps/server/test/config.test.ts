@@ -49,6 +49,36 @@ describe("loadConfig retrospective (spec 177)", () => {
   });
 });
 
+describe("loadConfig memory (spec 179)", () => {
+  it("offers no memory by default", () => {
+    expect(loadConfig(base).memory).toMatchObject({ adapter: null, git: null });
+  });
+
+  it("reads the git adapter", () => {
+    const c = loadConfig({
+      ...base,
+      IP_MEMORY: "git",
+      IP_MEMORY_GIT_DIR: "/data/memory",
+      IP_MEMORY_TTL_DAYS: "90",
+    });
+    expect(c.memory).toMatchObject({
+      adapter: "git",
+      ttlDays: 90,
+      git: { dir: "/data/memory", push: false },
+    });
+  });
+
+  it("names the variable and the doc page of each problem", () => {
+    const err = failure({ ...base, IP_MEMORY: "git" });
+    expect(err.problems.join("\n")).toMatch(/IP_MEMORY_GIT_DIR is required.*docs\/memory\/git\.md/);
+  });
+
+  it("refuses the fake adapter in production", () => {
+    const err = failure({ ...base, NODE_ENV: "production", IP_MEMORY: "fake" });
+    expect(err.problems.join("\n")).toContain("IP_MEMORY: fake");
+  });
+});
+
 describe("loadConfig", () => {
   it("applies defaults and trims the public URL", () => {
     const c = loadConfig(base);

@@ -57,6 +57,8 @@ import {
   type DrillExecCheck,
   isValidTimeZone,
   LOCAL_HTTP_HOSTS,
+  type MemoryConfig,
+  parseMemoryConfig,
   parseRetroConfig,
   RETRO_MINERS,
   type RetroConfig,
@@ -693,6 +695,11 @@ export interface Config {
    * much they read and propose. `miners` empty (the default) means nothing runs.
    */
   readonly retro: RetroConfig;
+  /**
+   * The memory wiki (spec 179 D2, docs/memory/README.md): which adapter holds the notes and for how
+   * long an accepted note is kept. `adapter` null (the default) means no memory is offered.
+   */
+  readonly memory: MemoryConfig;
   /**
    * Incidents (spec 066): how long a critical alert group stays open before it offers "Declare
    * incident" (D3), and which knowledge store postmortems are filed in (D10). `store` null: the one
@@ -4376,6 +4383,8 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     RETRO_MINERS.map((m) => m.id),
   );
   problems.push(...retroParsed.problems);
+  const memoryParsed = parseMemoryConfig({ ...values, NODE_ENV: e.NODE_ENV });
+  problems.push(...memoryParsed.problems);
   let subjectsConfig: SubjectsConfig = {
     defaults: { intervalHours: 24, graceRatio: 0.5 },
     services: [],
@@ -5159,6 +5168,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     evalSets,
     evalSetFiles,
     retro: retroParsed.config,
+    memory: memoryParsed.config,
     runtime,
     agentRuntime,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
