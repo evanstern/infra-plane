@@ -28,12 +28,25 @@ export const newMemoryId = (
   return time + rand;
 };
 
-/** Lower-cased terms of a query: letters and digits, at least two characters, no repeats. */
+/** Common English words that say nothing about which note a question wants. */
+const STOPWORDS: ReadonlySet<string> = new Set(
+  (
+    "a about after all also an and any are as at be been but by can could did do does for from had has have how " +
+    "i if in into is it its just may me more my no not of on one or our out over she should so some than that the " +
+    "their them then there these they this to up us was we were what when where which who why will with would " +
+    "you your"
+  ).split(" "),
+);
+
+/**
+ * Lower-cased meaningful terms of a query: letters and digits, at least three characters, not a
+ * common English stopword, no repeats. A query of only such words has no terms and matches nothing.
+ */
 export const memoryTerms = (query: string): string[] => {
   const terms = query
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((t) => t.length >= 2);
+    .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
   return [...new Set(terms)];
 };
 

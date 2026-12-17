@@ -16,10 +16,12 @@ test.describe("memory wiki", () => {
     await signIn(page);
     await expect(page.getByText("Memory is off")).toHaveCount(0);
 
-    const title = `Demo note ${Date.now()}`;
+    const title = `e2e memory note ${crypto.randomUUID()}`;
     const form = page.getByRole("form", { name: "Add a note" });
     await form.getByLabel("Title").fill(title);
-    await form.getByLabel("Note", { exact: true }).fill("The demo wiki VM restarts on Sunday.");
+    await form
+      .getByLabel("Note", { exact: true })
+      .fill("Placeholder demo-web restart order: the cache first, then the gateway.");
     await form.getByRole("button", { name: "File note" }).click();
 
     const note = page.getByRole("article", { name: title });
