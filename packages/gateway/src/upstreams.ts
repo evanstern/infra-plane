@@ -20,6 +20,7 @@ import {
   type McpUpstreamSources,
   type McpUpstreamView,
   mcpUpstreamFieldsSchema,
+  type UpstreamDelegation,
 } from "@infra-plane/contracts";
 import {
   adapterFor,
@@ -106,6 +107,7 @@ const EMPTY_SOURCES: McpUpstreamSources = {
   allowTools: null,
   offered: null,
   limits: null,
+  delegation: null,
 };
 
 const present = (f: McpUpstreamFields): boolean => Object.keys(f).length > 0;
@@ -150,6 +152,11 @@ export const mergeUpstream = (
   const allowTools = pick(app.allowTools, file?.allowTools, []);
   const offered = pick(app.offered, file?.offered, []);
   const limits = pick<GatewayLimits | undefined>(app.limits, file?.limits, undefined);
+  const delegation = pick<UpstreamDelegation | undefined>(
+    app.delegation,
+    file?.delegation,
+    undefined,
+  );
 
   const headerViews = headers.v.map((h) => {
     const value = h.valueRef.kind === "env" ? readEnv(h.valueRef.name) : undefined;
@@ -191,6 +198,7 @@ export const mergeUpstream = (
       allowTools: allowTools.s,
       offered: offered.s,
       limits: limits.s,
+      delegation: delegation.s,
     },
     status,
     toolCount: memory.toolCount,
@@ -204,6 +212,7 @@ export const mergeUpstream = (
           }
         : null,
     limits: limitStatus(name, limits.v),
+    delegation: delegation.v ?? null,
     overrides: app,
   };
   const effective: EffectiveUpstream | null =
@@ -221,6 +230,7 @@ export const mergeUpstream = (
           allowTools: allowTools.v,
           offered: offered.v,
           limits: limits.v ?? {},
+          ...(delegation.v ? { delegation: delegation.v } : {}),
         };
   return { view, effective };
 };

@@ -58,6 +58,8 @@ export interface AuthzContext {
   /** A pass-through tool's server and tool name (`ext.read`, `ext.change`). */
   readonly server?: string;
   readonly tool?: string;
+  /** The call carries a delegated credential for the upstream (spec 180 D9); `ext.*` only. */
+  readonly delegated?: boolean;
 }
 
 export interface AuthzBindingPrincipal {

@@ -1,5 +1,4 @@
 ---
-
 number: 0135
 title: Delegated credentials through an opt-in delegation port; operators sign in through Keycloak for its adapter
 date: 2026-12-17
@@ -33,10 +32,10 @@ run the gateway without an identity provider at all.
 ## Decision
 
 1. **A delegation port**, `DelegationPort.exchange({ subject, actor, audience, scopes, ttlSeconds })
-   → { token, expiresAt, tokenId }`, declared in the gateway (structurally, per ADR-0127's import
+→ { token, expiresAt, tokenId }`, declared in the gateway (structurally, per ADR-0127's import
    rule). Adapters are chosen in config, none on by assumption: `self-issued`, `keycloak`, `fake`.
 2. **Off by default, on per upstream.** An upstream's config names `delegation: { adapter,
-   audience, scopes }`. Without it, the upstream gets its configured credential as today.
+audience, scopes }`. Without it, the upstream gets its configured credential as today.
 3. **Self-issued** is the zero-dependency adapter: the gateway signs a short-lived JWT for the
    upstream's audience with its own key, with `sub` = the operator, `act` = the agent (RFC 8693
    actor claim), and publishes its JWKS so the upstream can verify it.
