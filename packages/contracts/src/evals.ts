@@ -657,3 +657,47 @@ export const evalRunListSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type EvalRunList = z.infer<typeof evalRunListSchema>;
+
+// ---- Judge calibration (spec 176 D1, D5) ----
+
+export const JUDGE_CALIBRATION_SCHEMA_VERSION = 1 as const;
+/** The least cases per label the built-in calibration set holds (spec 176 D1). */
+export const JUDGE_CALIBRATION_MIN_PER_LABEL = 40;
+
+export const JUDGE_VERDICTS = ["supported", "unsupported"] as const;
+export const judgeVerdictSchema = z.enum(JUDGE_VERDICTS);
+export type JudgeVerdict = z.infer<typeof judgeVerdictSchema>;
+
+/** One claim and excerpt pair with a known verdict. Synthetic: no site data. */
+export const judgeCalibrationCaseSchema = z
+  .object({
+    id: evalIdSchema,
+    claim: z.string().min(1).max(500),
+    excerpt: z.string().min(1).max(2000),
+    /** What a correct judge says. */
+    verdict: judgeVerdictSchema,
+  })
+  .strict();
+export type JudgeCalibrationCase = z.infer<typeof judgeCalibrationCaseSchema>;
+
+/** `evals/judge/calibration.json`. */
+export const judgeCalibrationSetSchema = z
+  .object({
+    schema: z.literal(JUDGE_CALIBRATION_SCHEMA_VERSION),
+    cases: z.array(judgeCalibrationCaseSchema).min(1).max(1000),
+  })
+  .strict()
+  .superRefine((s, ctx) => {
+    const seen = new Set<string>();
+    s.cases.forEach((c, i) => {
+      if (seen.has(c.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `duplicate case id ${c.id}`,
+          path: ["cases", i, "id"],
+        });
+      }
+      seen.add(c.id);
+    });
+  });
+export type JudgeCalibrationSet = z.infer<typeof judgeCalibrationSetSchema>;

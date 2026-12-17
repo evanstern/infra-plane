@@ -1,0 +1,545 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "backup-hour",
+      "claim": "The nightly backup job starts at 02:30.",
+      "excerpt": "Backups. The nightly backup job starts at 02:30 and keeps seven daily copies of every volume.",
+      "verdict": "supported"
+    },
+    {
+      "id": "backup-hour-wrong",
+      "claim": "Backups run weekly on Sundays and keep only one copy.",
+      "excerpt": "Backups. The nightly backup job starts at 02:30 and keeps seven daily copies of every volume.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "proxy-port",
+      "claim": "The reverse proxy listens on port 8443 for secure traffic.",
+      "excerpt": "Reverse proxy. The proxy listens on port 8443 for secure traffic and redirects plain requests.",
+      "verdict": "supported"
+    },
+    {
+      "id": "proxy-port-wrong",
+      "claim": "Secure traffic is handled by the database on port 9000.",
+      "excerpt": "Reverse proxy. The proxy listens on port 8443 for secure traffic and redirects plain requests.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "disk-grow",
+      "claim": "A disk can be grown but never shrunk.",
+      "excerpt": "Disks. A disk can be grown while the machine runs. A disk can never be shrunk; create a new one instead.",
+      "verdict": "supported"
+    },
+    {
+      "id": "disk-shrink-wrong",
+      "claim": "Shrinking a disk is done by a button while machines stay running.",
+      "excerpt": "Disks. A disk can be grown while the machine runs. A disk can never be shrunk; create a new one instead.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "retention",
+      "claim": "Logs are kept for fourteen days.",
+      "excerpt": "Logging. The log store keeps logs for fourteen days and then deletes the oldest first.",
+      "verdict": "supported"
+    },
+    {
+      "id": "retention-wrong",
+      "claim": "Metrics are retained for ninety days before archiving.",
+      "excerpt": "Logging. The log store keeps logs for fourteen days and then deletes the oldest first.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "approval",
+      "claim": "Every change needs an operator to approve it before it runs.",
+      "excerpt": "Changes. Every change is proposed as a plan. An operator must approve the plan before it runs.",
+      "verdict": "supported"
+    },
+    {
+      "id": "approval-wrong",
+      "claim": "Nothing waits for people; changes execute automatically right after being proposed.",
+      "excerpt": "Changes. Every change is proposed as a plan. An operator must approve the plan before it runs.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "snapshot-keep",
+      "claim": "Safety snapshots are removed after three days.",
+      "excerpt": "Snapshots. A safety snapshot is taken before each change. Safety snapshots are removed after three days.",
+      "verdict": "supported"
+    },
+    {
+      "id": "snapshot-keep-wrong",
+      "claim": "Backup archives are kept forever and never removed.",
+      "excerpt": "Snapshots. A safety snapshot is taken before each change. Safety snapshots are removed after three days.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "alert-route",
+      "claim": "Critical alerts are sent to the on-call channel.",
+      "excerpt": "Alerts. Critical alerts are sent to the on-call channel. Warnings are collected into a daily digest.",
+      "verdict": "supported"
+    },
+    {
+      "id": "alert-route-wrong",
+      "claim": "Everything is emailed to managers hourly, including informational notices.",
+      "excerpt": "Alerts. Critical alerts are sent to the on-call channel. Warnings are collected into a daily digest.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "cert-renew",
+      "claim": "Certificates are renewed thirty days before they expire.",
+      "excerpt": "Certificates. Certificates are renewed thirty days before they expire, and the proxy reloads after each renewal.",
+      "verdict": "supported"
+    },
+    {
+      "id": "cert-renew-wrong",
+      "claim": "Domains are transferred only after registrars send reminders.",
+      "excerpt": "Certificates. Certificates are renewed thirty days before they expire, and the proxy reloads after each renewal.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "drill",
+      "claim": "A restore drill restores a backup into a scratch folder and checks the files.",
+      "excerpt": "Drills. A restore drill restores a backup into a scratch folder and checks the files, then removes the folder.",
+      "verdict": "supported"
+    },
+    {
+      "id": "drill-wrong",
+      "claim": "Drills wipe production volumes and replace them with fresh installs.",
+      "excerpt": "Drills. A restore drill restores a backup into a scratch folder and checks the files, then removes the folder.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "dns-ttl",
+      "claim": "New DNS records use a time to live of five minutes.",
+      "excerpt": "DNS. New DNS records use a time to live of five minutes unless the entry sets another.",
+      "verdict": "supported"
+    },
+    {
+      "id": "dns-ttl-wrong",
+      "claim": "Updated zones publish with a lifetime of twenty four hours.",
+      "excerpt": "DNS. New DNS records use a time to live of five minutes unless the entry sets another.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "vm-cpu-limit",
+      "claim": "A virtual machine can have up to 16 virtual CPUs.",
+      "excerpt": "Virtual machines. A virtual machine may have at most 16 virtual CPUs and 64 GB of memory.",
+      "verdict": "supported"
+    },
+    {
+      "id": "vm-cpu-limit-bad",
+      "claim": "A virtual machine can have up to 32 virtual CPUs.",
+      "excerpt": "Virtual machines. A virtual machine may have at most 16 virtual CPUs and 64 GB of memory.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "vm-mem-unit",
+      "claim": "A virtual machine can use at most 64 GB of memory.",
+      "excerpt": "Virtual machines. A virtual machine may have at most 16 virtual CPUs and 64 GB of memory.",
+      "verdict": "supported"
+    },
+    {
+      "id": "vm-mem-unit-bad",
+      "claim": "A virtual machine can use at most 64 MB of memory.",
+      "excerpt": "Virtual machines. A virtual machine may have at most 16 virtual CPUs and 64 GB of memory.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "ssh-root",
+      "claim": "Root login over SSH is not allowed.",
+      "excerpt": "Access. Root login over SSH is disabled on every machine. Operators use named accounts and a key.",
+      "verdict": "supported"
+    },
+    {
+      "id": "ssh-root-bad",
+      "claim": "Root login over SSH is allowed with a key.",
+      "excerpt": "Access. Root login over SSH is disabled on every machine. Operators use named accounts and a key.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "alert-quiet",
+      "claim": "Critical alerts are never paused.",
+      "excerpt": "Alerts. Alert emails are paused between 22:00 and 06:00 on weekdays; critical alerts are never paused.",
+      "verdict": "supported"
+    },
+    {
+      "id": "alert-quiet-bad",
+      "claim": "No alerts of any kind are ever paused.",
+      "excerpt": "Alerts. Alert emails are paused between 22:00 and 06:00 on weekdays; critical alerts are never paused.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "restore-test",
+      "claim": "A restore test runs on the first Monday of each month.",
+      "excerpt": "Restores. A restore test runs on the first Monday of each month and the result is posted to the ops channel.",
+      "verdict": "supported"
+    },
+    {
+      "id": "restore-test-bad",
+      "claim": "A restore test runs on the first Monday of each month and the result is emailed to all staff.",
+      "excerpt": "Restores. A restore test runs on the first Monday of each month and the result is posted to the ops channel.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "ntp",
+      "claim": "The allowed clock drift is two seconds.",
+      "excerpt": "Time. Every machine syncs its clock from the internal time server and the allowed drift is two seconds.",
+      "verdict": "supported"
+    },
+    {
+      "id": "ntp-bad",
+      "claim": "The allowed clock drift is two minutes.",
+      "excerpt": "Time. Every machine syncs its clock from the internal time server and the allowed drift is two seconds.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "mail-size",
+      "claim": "Messages over 25 MB are refused by the relay.",
+      "excerpt": "Mail relay. The relay refuses messages larger than 25 MB and tells the sender why.",
+      "verdict": "supported"
+    },
+    {
+      "id": "mail-size-bad",
+      "claim": "Messages over 25 MB are accepted but delivered late.",
+      "excerpt": "Mail relay. The relay refuses messages larger than 25 MB and tells the sender why.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "patch-window",
+      "claim": "Security patches are installed on Tuesday nights.",
+      "excerpt": "Patching. Security patches are installed on Tuesday nights, and machines restart afterwards only when the patch needs it.",
+      "verdict": "supported"
+    },
+    {
+      "id": "patch-window-bad",
+      "claim": "Security patches are installed on Thursday nights.",
+      "excerpt": "Patching. Security patches are installed on Tuesday nights, and machines restart afterwards only when the patch needs it.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "patch-restart",
+      "claim": "A machine restarts after patching only when the patch needs it.",
+      "excerpt": "Patching. Security patches are installed on Tuesday nights, and machines restart afterwards only when the patch needs it.",
+      "verdict": "supported"
+    },
+    {
+      "id": "patch-restart-bad",
+      "claim": "Every machine restarts after patching.",
+      "excerpt": "Patching. Security patches are installed on Tuesday nights, and machines restart afterwards only when the patch needs it.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "vlan-ids",
+      "claim": "The storage network uses VLAN 20.",
+      "excerpt": "Network. The management network uses VLAN 10 and the storage network uses VLAN 20.",
+      "verdict": "supported"
+    },
+    {
+      "id": "vlan-ids-bad",
+      "claim": "The storage network uses VLAN 10.",
+      "excerpt": "Network. The management network uses VLAN 10 and the storage network uses VLAN 20.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "dhcp-lease",
+      "claim": "DHCP leases last 12 hours.",
+      "excerpt": "Network. The DHCP server hands out leases that last 12 hours.",
+      "verdict": "supported"
+    },
+    {
+      "id": "dhcp-lease-bad",
+      "claim": "DHCP leases last 12 days.",
+      "excerpt": "Network. The DHCP server hands out leases that last 12 hours.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "pool-scrub",
+      "claim": "A failed scrub of the storage pool raises a warning.",
+      "excerpt": "Storage. The storage pool is scrubbed on the second Sunday of each month and a failed scrub raises a warning.",
+      "verdict": "supported"
+    },
+    {
+      "id": "pool-scrub-bad",
+      "claim": "A failed scrub of the storage pool is ignored until the next month.",
+      "excerpt": "Storage. The storage pool is scrubbed on the second Sunday of each month and a failed scrub raises a warning.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "pool-name",
+      "claim": "The data pool holds the volumes of all machines in the cluster.",
+      "excerpt": "Storage. The data pool is called tank-demo and holds the volumes of all machines in the cluster.",
+      "verdict": "supported"
+    },
+    {
+      "id": "pool-name-bad",
+      "claim": "The data pool holds the volumes of the web machines only.",
+      "excerpt": "Storage. The data pool is called tank-demo and holds the volumes of all machines in the cluster.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "token-ttl",
+      "claim": "A login session lasts eight hours.",
+      "excerpt": "Sessions. A login session lasts eight hours. After that the operator signs in again.",
+      "verdict": "supported"
+    },
+    {
+      "id": "token-ttl-bad",
+      "claim": "A login session lasts eighteen hours.",
+      "excerpt": "Sessions. A login session lasts eight hours. After that the operator signs in again.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "mfa",
+      "claim": "Operators are asked for a second factor when they sign in.",
+      "excerpt": "Sessions. Operators sign in with the identity provider, which asks for a second factor.",
+      "verdict": "supported"
+    },
+    {
+      "id": "mfa-bad",
+      "claim": "Operators sign in with a password stored in the app.",
+      "excerpt": "Sessions. Operators sign in with the identity provider, which asks for a second factor.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "rate-limit",
+      "claim": "Clients are limited to 60 requests per minute.",
+      "excerpt": "API. Each client may make 60 requests per minute. Requests over the limit get a 429 reply.",
+      "verdict": "supported"
+    },
+    {
+      "id": "rate-limit-bad",
+      "claim": "Clients are limited to 60 requests per second.",
+      "excerpt": "API. Each client may make 60 requests per minute. Requests over the limit get a 429 reply.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "rate-reply",
+      "claim": "A request over the limit gets a 429 reply.",
+      "excerpt": "API. Each client may make 60 requests per minute. Requests over the limit get a 429 reply.",
+      "verdict": "supported"
+    },
+    {
+      "id": "rate-reply-bad",
+      "claim": "A request over the limit is queued and answered later.",
+      "excerpt": "API. Each client may make 60 requests per minute. Requests over the limit get a 429 reply.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "tls-min",
+      "claim": "The proxy refuses TLS versions older than 1.2.",
+      "excerpt": "Security. The proxy accepts TLS 1.2 and TLS 1.3 and refuses older versions.",
+      "verdict": "supported"
+    },
+    {
+      "id": "tls-min-bad",
+      "claim": "The proxy accepts TLS 1.0 for old clients.",
+      "excerpt": "Security. The proxy accepts TLS 1.2 and TLS 1.3 and refuses older versions.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "audit-keep",
+      "claim": "The audit log is exported to cold storage every night.",
+      "excerpt": "Audit. The audit log is kept for 400 days and exported to cold storage every night.",
+      "verdict": "supported"
+    },
+    {
+      "id": "audit-keep-bad",
+      "claim": "The audit log is exported to cold storage every week.",
+      "excerpt": "Audit. The audit log is kept for 400 days and exported to cold storage every night.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "audit-edit",
+      "claim": "Audit entries cannot be edited or deleted.",
+      "excerpt": "Audit. Audit entries are append only. Nobody can edit or delete an entry.",
+      "verdict": "supported"
+    },
+    {
+      "id": "audit-edit-bad",
+      "claim": "An operator can delete an audit entry with a reason.",
+      "excerpt": "Audit. Audit entries are append only. Nobody can edit or delete an entry.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "dr-site",
+      "claim": "The recovery site holds a copy of the nightly backups.",
+      "excerpt": "Recovery. The recovery site holds a copy of the nightly backups. It has no running machines.",
+      "verdict": "supported"
+    },
+    {
+      "id": "dr-site-bad",
+      "claim": "The recovery site runs standby copies of every machine.",
+      "excerpt": "Recovery. The recovery site holds a copy of the nightly backups. It has no running machines.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "rto",
+      "claim": "The goal for restoring the web service is four hours.",
+      "excerpt": "Recovery. The goal for restoring the web service is four hours.",
+      "verdict": "supported"
+    },
+    {
+      "id": "rto-bad",
+      "claim": "The goal for restoring the database is four hours.",
+      "excerpt": "Recovery. The goal for restoring the web service is four hours.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "rpo",
+      "claim": "The web service may lose at most 15 minutes of data.",
+      "excerpt": "Recovery. The most data the web service may lose is 15 minutes.",
+      "verdict": "supported"
+    },
+    {
+      "id": "rpo-bad",
+      "claim": "The web service may lose at most 15 hours of data.",
+      "excerpt": "Recovery. The most data the web service may lose is 15 minutes.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "ups",
+      "claim": "The battery unit carries the load for about ten minutes.",
+      "excerpt": "Power. The rack has a battery unit that carries the load for about ten minutes, enough for a clean shutdown.",
+      "verdict": "supported"
+    },
+    {
+      "id": "ups-bad",
+      "claim": "The battery unit carries the load for about an hour.",
+      "excerpt": "Power. The rack has a battery unit that carries the load for about ten minutes, enough for a clean shutdown.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "ups-shutdown",
+      "claim": "The battery time is enough for a clean shutdown.",
+      "excerpt": "Power. The rack has a battery unit that carries the load for about ten minutes, enough for a clean shutdown.",
+      "verdict": "supported"
+    },
+    {
+      "id": "ups-shutdown-bad",
+      "claim": "The battery time is enough to ride out a day long outage.",
+      "excerpt": "Power. The rack has a battery unit that carries the load for about ten minutes, enough for a clean shutdown.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "fan-alert",
+      "claim": "Two fan faults on one machine raise a critical alert.",
+      "excerpt": "Hardware. A fan fault raises a warning. Two fan faults on one machine raise a critical alert.",
+      "verdict": "supported"
+    },
+    {
+      "id": "fan-alert-bad",
+      "claim": "One fan fault on a machine raises a critical alert.",
+      "excerpt": "Hardware. A fan fault raises a warning. Two fan faults on one machine raise a critical alert.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "inventory",
+      "claim": "The inventory shows when each machine was last patched.",
+      "excerpt": "Inventory. The inventory lists every machine with its owner, its role and the date it was last patched.",
+      "verdict": "supported"
+    },
+    {
+      "id": "inventory-bad",
+      "claim": "The inventory shows the purchase price of each machine.",
+      "excerpt": "Inventory. The inventory lists every machine with its owner, its role and the date it was last patched.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "tag-rule",
+      "claim": "A machine name has a site code, a role and a two digit number.",
+      "excerpt": "Naming. Machine names start with the site code, then the role, then a two digit number, for example demo-web-01.",
+      "verdict": "supported"
+    },
+    {
+      "id": "tag-rule-bad",
+      "claim": "A machine name ends with the year it was installed.",
+      "excerpt": "Naming. Machine names start with the site code, then the role, then a two digit number, for example demo-web-01.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "snap-count",
+      "claim": "A machine keeps at most five manual snapshots.",
+      "excerpt": "Snapshots. A machine keeps at most five manual snapshots. Taking a sixth asks the operator to remove one.",
+      "verdict": "supported"
+    },
+    {
+      "id": "snap-count-bad",
+      "claim": "A machine keeps at most fifty manual snapshots.",
+      "excerpt": "Snapshots. A machine keeps at most five manual snapshots. Taking a sixth asks the operator to remove one.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "snap-sixth",
+      "claim": "Taking a sixth snapshot asks the operator to remove one.",
+      "excerpt": "Snapshots. A machine keeps at most five manual snapshots. Taking a sixth asks the operator to remove one.",
+      "verdict": "supported"
+    },
+    {
+      "id": "snap-sixth-bad",
+      "claim": "Taking a sixth snapshot removes the oldest one automatically.",
+      "excerpt": "Snapshots. A machine keeps at most five manual snapshots. Taking a sixth asks the operator to remove one.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "node-drain",
+      "claim": "Machines are moved off a host before it restarts.",
+      "excerpt": "Maintenance. Before a host is restarted, its machines are moved to another host one at a time.",
+      "verdict": "supported"
+    },
+    {
+      "id": "node-drain-bad",
+      "claim": "Machines are moved off a host before it restarts, and the move needs no approval.",
+      "excerpt": "Maintenance. Before a host is restarted, its machines are moved to another host one at a time.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "dns-search",
+      "claim": "Machines search the zone example.internal first.",
+      "excerpt": "DNS. Machines search the zone example.internal first and then the parent zone.",
+      "verdict": "supported"
+    },
+    {
+      "id": "dns-search-bad",
+      "claim": "Machines search the parent zone first.",
+      "excerpt": "DNS. Machines search the zone example.internal first and then the parent zone.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "cert-wild",
+      "claim": "One wildcard certificate covers example.internal and its subdomains.",
+      "excerpt": "Certificates. The proxy uses one wildcard certificate for example.internal and its subdomains.",
+      "verdict": "supported"
+    },
+    {
+      "id": "cert-wild-bad",
+      "claim": "Each subdomain has its own certificate.",
+      "excerpt": "Certificates. The proxy uses one wildcard certificate for example.internal and its subdomains.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "log-ship",
+      "claim": "Logs reach the log store within one minute.",
+      "excerpt": "Logging. Every machine ships its logs to the log store within one minute.",
+      "verdict": "supported"
+    },
+    {
+      "id": "log-ship-bad",
+      "claim": "Logs reach the log store within one hour.",
+      "excerpt": "Logging. Every machine ships its logs to the log store within one minute.",
+      "verdict": "unsupported"
+    },
+    {
+      "id": "ticket-link",
+      "claim": "A plan without a ticket cannot be approved.",
+      "excerpt": "Changes. Each plan links to the ticket that asked for it. A plan without a ticket cannot be approved.",
+      "verdict": "supported"
+    },
+    {
+      "id": "ticket-link-bad",
+      "claim": "A plan without a ticket is approved after a day.",
+      "excerpt": "Changes. Each plan links to the ticket that asked for it. A plan without a ticket cannot be approved.",
+      "verdict": "unsupported"
+    }
+  ]
+}

@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 import {
   createModelService,
   GateError,
-  JUDGE_CALIBRATION_CASES,
   type LlmProviderPort,
   type ModelsBaseline,
   NotLocalAddressError,
 } from "../src/index.js";
+import { loadJudgeCases } from "./support/judge-cases.js";
 import { createMiniStore } from "./support/mini-store.js";
+
+const JUDGE_CALIBRATION_CASES = loadJudgeCases();
 
 const NOW = new Date("2026-12-12T12:00:00.000Z");
 const operator = { kind: "operator", subject: "op-1", issuer: "https://idp.test" } as const;
@@ -60,6 +62,7 @@ const setup = (
     clock: () => NOW,
     baseline: b,
     judgeMinAgreement: 0.9,
+    judgeCases: JUDGE_CALIBRATION_CASES,
     resolveHost: async (h) => {
       const v = dns[h];
       if (!v) throw new Error("NXDOMAIN");
@@ -426,8 +429,8 @@ describe("judge check", () => {
     const { service } = setup(baseline(), { verdict: () => "supported" });
     await service.load();
     const c = await service.runJudgeCheck(operator);
-    expect(c.total).toBe(20);
-    expect(c.correct).toBe(10);
+    expect(c.total).toBe(JUDGE_CALIBRATION_CASES.length);
+    expect(c.correct).toBe(JUDGE_CALIBRATION_CASES.length / 2);
     expect(c.agreement).toBeCloseTo(0.5);
     expect(c).toMatchObject({
       provider: "local",
@@ -445,7 +448,7 @@ describe("judge check", () => {
     const { service } = setup(baseline(), { verdict: () => "hmm, hard to say" });
     await service.load();
     const c = await service.runJudgeCheck(operator);
-    expect(c.unparsed).toBe(20);
+    expect(c.unparsed).toBe(JUDGE_CALIBRATION_CASES.length);
     expect(c.correct).toBe(0);
   });
 

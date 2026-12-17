@@ -36,7 +36,7 @@ import {
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import { buildJudgeMessages, parseJudgeVerdict } from "../qa-prompts.js";
 import { classifyUrl, type HostResolver } from "./address.js";
-import { JUDGE_CALIBRATION_CASES } from "./judge-calibration.js";
+import type { JudgeCalibrationCase } from "./judge-calibration.js";
 import { createLlmRouter, type LlmRouter, type ModelDirectory } from "./router.js";
 
 /** The configuration under the app's records: the file, or the old variables as `default`. */
@@ -69,6 +69,12 @@ export interface ModelServiceOptions {
   readonly baseline: ModelsBaseline;
   /** The least agreement the judge check may show before Settings warns. */
   readonly judgeMinAgreement: number;
+  /**
+   * The calibration cases the judge check runs over (spec 176 D1), read by the server from
+   * `evals/judge/calibration.json` and validated with `parseJudgeCalibration`. Absent: the judge
+   * check cannot run.
+   */
+  readonly judgeCases?: readonly JudgeCalibrationCase[];
   /** DNS, injected. Rejecting or an empty list means "not local". */
   readonly resolveHost: HostResolver;
   /** Builds the adapter of one effective provider; null when its adapter is not available. */
@@ -649,13 +655,17 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
       const cur = judgeFingerprint();
       if (!cur)
         throw new GateError("models.unavailable", "No model is configured for the judge role.");
+      const cases = opts.judgeCases ?? [];
+      if (cases.length === 0) {
+        throw new GateError("models.unavailable", "No judge calibration cases are loaded.");
+      }
       const deadline = new Date(clock().getTime() + (opts.judgeCheckTimeoutMs ?? 120_000));
       let correct = 0;
       let unparsed = 0;
       let next = 0;
       const worker = async (): Promise<void> => {
         for (;;) {
-          const c = JUDGE_CALIBRATION_CASES[next++];
+          const c = cases[next++];
           if (!c) return;
           try {
             const reply = await llm.complete({
@@ -674,7 +684,7 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
         }
       };
       await Promise.all(Array.from({ length: 4 }, worker));
-      const total = JUDGE_CALIBRATION_CASES.length;
+      const total = cases.length;
       const stored: StoredCheck = {
         agreement: total === 0 ? 0 : correct / total,
         correct,

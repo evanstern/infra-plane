@@ -2,7 +2,7 @@
 
 ## Phase 1: Judge rates
 
-- [ ] T001 Calibration cases to `evals/judge/calibration.json` (zod), grown to ≥ 40 per label with near-misses; loader (D1)
+- [x] T001 Calibration cases to `evals/judge/calibration.json` (zod), grown to ≥ 40 per label with near-misses; loader (D1)
 - [ ] T002 TPR and TNR with Wilson intervals, parse counted apart; `IP_JUDGE_MIN_TPR`/`TNR` with the agreement fallback; stored result; warning names the rate (D2, SC1)
 
 ## Phase 2: Make eval case
