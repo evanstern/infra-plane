@@ -109,4 +109,13 @@ test.describe("answer quality", () => {
     await json.fill('{ "id": "x", "question": "q", "expect": "maybe" }');
     await expect(dialog.getByRole("alert")).toContainText("expect");
   });
+
+  // Spec 176 D4: Compare models offers the configured models and needs two of them to start.
+  test("offers Compare models and keeps it off until two models are chosen", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/settings?open=answer-quality");
+    const compare = page.locator("[data-slot=compare-models]");
+    await expect(compare.getByRole("heading", { name: "Compare models" })).toBeVisible();
+    await expect(compare.getByRole("button", { name: "Compare", exact: true })).toBeDisabled();
+  });
 });

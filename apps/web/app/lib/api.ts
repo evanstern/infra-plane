@@ -103,6 +103,8 @@ import {
   type ErrorCode,
   type EvalDraftAddResult,
   type EvalDraftView,
+  type EvalMatrixList,
+  type EvalMatrixView,
   type EvalRunList,
   type EvalRunView,
   type EvalSetList,
@@ -119,6 +121,8 @@ import {
   errorEnvelopeSchema,
   evalDraftAddResultSchema,
   evalDraftViewSchema,
+  evalMatrixListSchema,
+  evalMatrixViewSchema,
   evalRunListSchema,
   evalRunViewSchema,
   evalSetListSchema,
@@ -266,6 +270,7 @@ import {
   type SnapshotView,
   type StackDetail,
   type StackDrift,
+  type StartEvalMatrixRequest,
   type StartInvestigationRequest,
   type StartRunRequest,
   type StatusNoteInput,
@@ -1067,6 +1072,31 @@ export function addEvalDraft(
     csrf,
     evalDraftAddResultSchema,
     jsonPost({ ...body, confirm: true }),
+  );
+}
+
+// ---- Model comparison (spec 176 D4) ----
+
+export type { EvalMatrixList, EvalMatrixView };
+
+export function listEvalMatrices(): Promise<EvalMatrixList> {
+  return request("/api/evals/matrices", null, evalMatrixListSchema);
+}
+
+/** Starts a comparison of one set across models for one role; answers at once, state `running`. */
+export function startEvalMatrix(
+  body: StartEvalMatrixRequest,
+  csrf: string | null,
+): Promise<EvalMatrixView> {
+  return request("/api/evals/matrices", csrf, evalMatrixViewSchema, jsonPost(body));
+}
+
+export function cancelEvalMatrix(id: string, csrf: string | null): Promise<EvalMatrixView> {
+  return request(
+    `/api/evals/matrices/${encodeURIComponent(id)}/cancel`,
+    csrf,
+    evalMatrixViewSchema,
+    { method: "POST" },
   );
 }
 

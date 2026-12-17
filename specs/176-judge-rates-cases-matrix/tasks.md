@@ -13,7 +13,7 @@
 ## Phase 3: Model matrix
 
 - [x] T005 Runner override of one role's model per run, `matrixId` on runs, cancel, role setting untouched (D4)
-- [ ] T006 Settings "Compare models" and the side-by-side view (D4, SC3)
+- [x] T006 Settings "Compare models" and the side-by-side view (D4, SC3)
 
 ## Phase 4: Docs
 

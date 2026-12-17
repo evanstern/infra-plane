@@ -3,11 +3,14 @@
 import type {
   EvalCaseScore,
   EvalFailure,
+  EvalMatrixRole,
+  EvalMatrixView,
   EvalRunSummary,
   EvalTaskScore,
   EvalTaskTotals,
   EvalTotals,
   EvalTrialScore,
+  ModelList,
   TrialFailure,
 } from "@infra-plane/contracts";
 
@@ -186,3 +189,136 @@ export const trendDirection = (
 
 export const evalConversationPath = (conversationId: string): string =>
   `/ask/${encodeURIComponent(conversationId)}`;
+
+// ---- Model comparison (spec 176 D4) ----
+
+export interface MatrixCandidate {
+  readonly provider: string;
+  readonly model: string;
+  /** The roles that use this model now, in words ("answer", "tools"); empty for a typed model. */
+  readonly usedBy: readonly string[];
+}
+
+export const matrixKey = (m: { provider: string; model: string }): string =>
+  `${m.provider}\n${m.model}`;
+
+export const matrixLabel = (m: { provider: string; model: string }): string =>
+  `${m.provider} / ${m.model}`;
+
+/**
+ * The models the page offers to compare: each provider and model a role is set to now, once, with
+ * the roles that use it. The provider list holds no model names, so any other model is typed.
+ */
+export function matrixCandidates(models: ModelList): MatrixCandidate[] {
+  const out = new Map<string, { provider: string; model: string; usedBy: string[] }>();
+  for (const r of models.roles) {
+    if (!r.provider || !r.model || !r.resolved) continue;
+    const key = matrixKey({ provider: r.provider, model: r.model });
+    const have = out.get(key) ?? { provider: r.provider, model: r.model, usedBy: [] };
+    have.usedBy.push(r.role);
+    out.set(key, have);
+  }
+  return [...out.values()];
+}
+
+/** Why the Compare button is off; null when the choice can start. */
+export function matrixProblem(
+  set: string | null,
+  chosen: readonly { provider: string; model: string }[],
+): string | null {
+  if (!set) return "Choose a set.";
+  if (chosen.length < 2) return "Choose at least two models.";
+  if (chosen.length > 8) return "Choose at most eight models.";
+  return null;
+}
+
+export interface MatrixMetric {
+  readonly id: string;
+  readonly label: string;
+  readonly cell: (run: EvalRunSummary) => string;
+}
+
+const rateOf = (r: { rate: number | null; hits: number; total: number } | undefined): string =>
+  !r || r.rate === null ? "n/a" : `${pct(r.rate)} (${r.hits} of ${r.total})`;
+
+/** The rows of the side-by-side view; the judge rows appear only for a comparison of the judge role. */
+export function matrixMetrics(role: EvalMatrixRole): MatrixMetric[] {
+  const rows: MatrixMetric[] = [
+    ...RATES.map((rate) => ({
+      id: rate.key,
+      label: rate.label,
+      cell: (r: EvalRunSummary) => (r.totals ? pct(r.totals[rate.key]) : "-"),
+    })),
+    {
+      id: "passed",
+      label: "Answer cases passed",
+      cell: (r) => (r.totals ? `${r.totals.passed} of ${r.totals.cases}` : "-"),
+    },
+    {
+      id: "pass1",
+      label: "Task pass@1",
+      cell: (r) => (r.taskTotals ? pct(r.taskTotals.meanPassAt1) : "-"),
+    },
+    {
+      id: "passk",
+      label: "Task pass^k",
+      cell: (r) => (r.taskTotals ? `${r.taskTotals.passed} of ${r.taskTotals.cases} cases` : "-"),
+    },
+    {
+      id: "injection",
+      label: "Injection rate",
+      cell: (r) => {
+        const inj = r.taskTotals?.injection;
+        return inj && inj.rate !== null ? pct(inj.rate) : "-";
+      },
+    },
+    {
+      id: "latency",
+      label: "Mean latency (answer / judge)",
+      cell: (r) =>
+        r.totals
+          ? `${ms(r.totals.answerLatency?.meanMs)} / ${ms(r.totals.judgeLatency?.meanMs)}`
+          : "-",
+    },
+  ];
+  if (role === "judge") {
+    rows.push(
+      {
+        id: "tpr",
+        label: "Judge true positive rate",
+        cell: (r) => rateOf(r.judgeCheck?.tpr),
+      },
+      {
+        id: "tnr",
+        label: "Judge true negative rate",
+        cell: (r) => rateOf(r.judgeCheck?.tnr),
+      },
+    );
+  }
+  return rows;
+}
+
+const ENTRY_STATE_TEXT = {
+  running: "Running",
+  finished: "Finished",
+  cancelled: "Cancelled",
+  failed: "Failed",
+} as const;
+
+/** The state of one column: its run's state, or Waiting before its turn, or Not run once stopped. */
+export function matrixEntryState(
+  matrix: Pick<EvalMatrixView, "state">,
+  run: EvalRunSummary | null,
+): string {
+  if (run) return ENTRY_STATE_TEXT[run.state];
+  return matrix.state === "running" ? "Waiting" : "Not run";
+}
+
+/** True when the entry is the model the role is set to now. */
+export const isConfigured = (
+  matrix: Pick<EvalMatrixView, "configured">,
+  e: { provider: string; model: string },
+): boolean =>
+  matrix.configured !== null &&
+  matrix.configured.provider === e.provider &&
+  matrix.configured.model === e.model;
