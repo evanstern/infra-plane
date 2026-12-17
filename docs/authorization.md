@@ -126,10 +126,15 @@ the deciding policy ids.
 
 Both ship in `packages/authz-cedar/policies/`.
 
+- `generated.cedarschema` (generated from the tools; see [`help/write-a-policy.md`](help/write-a-policy.md)):
+  one action per tool, `tool:<name>`, inside the coarse action below, plus `ext.read` and
+  `ext.change` for pass-through tools. A policy sees the tool's arguments as `context.input`.
+  Write `action in Action::"change"`, never `action == Action::"change"`: `==` on a coarse action
+  stops the start-up (ADR-0133).
 - `schema.cedarschema`: `User`, `AgentKey` (with `tier`), `Group`, `Role`, and `Resource`, which
-  forms the tree. Eight actions: `read`, `record`, `change`, `plan.propose`, `plan.approve`,
+  forms the tree. Eight coarse actions: `read`, `record`, `change`, `plan.propose`, `plan.approve`,
   `plan.apply`, `plan.reject`, `settings.manage`. The context carries `effect`, `reversible`,
-  `destructive`, `proposedBySelf` and `otherApprovers` (how many other people could approve; the
+  `destructive`, `proposedBySelf`, `taint` and `otherApprovers` (how many other people could approve; the
   service computes it for a plan approval).
 - `base.cedar`: one template per role, linked once per binding, so a decision names the binding
   that granted it; and four forbids: agents never decide plans or manage Settings, the tier

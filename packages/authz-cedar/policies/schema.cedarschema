@@ -17,8 +17,12 @@ type CallContext = {
   destructive: Bool,
   proposedBySelf: Bool,
   otherApprovers: Long,
+  taint: String,
 };
 
+// Each registry operation is also an action, `tool:<operation id>`, inside the coarse action it falls
+// under (ADR-0133); those are generated at start (src/schema.ts) and written to
+// generated.cedarschema for reading. Pass-through tools share `ext.read` and `ext.change`.
 action "read", "record", "change", "plan.propose", "plan.approve", "plan.apply", "plan.reject",
   "settings.manage" appliesTo {
   principal: [User, AgentKey],

@@ -17,6 +17,13 @@ export const auditSurfaceSchema = z.enum(AUDIT_SURFACES);
 export type AuditOutcome = z.infer<typeof auditOutcomeSchema>;
 export type AuditSurface = z.infer<typeof auditSurfaceSchema>;
 
+/** The authorization decision of a call and the policies that made it (ADR-0133 decision 8). */
+export const auditAuthzSchema = z.object({
+  decision: z.enum(["allow", "deny"]),
+  policyIds: z.array(z.string()),
+});
+export type AuditAuthz = z.infer<typeof auditAuthzSchema>;
+
 export const auditEntrySchema = z.object({
   id: z.string(),
   version: z.number(),
@@ -43,6 +50,8 @@ export const auditEntrySchema = z.object({
   /** The conversation and turn (answer id) of an assistant call; absent otherwise. */
   conversationId: z.string().optional(),
   turnId: z.string().optional(),
+  /** Set on a decided operation or gateway call; absent on every other entry. */
+  authz: auditAuthzSchema.optional(),
   hash: z.string(),
 });
 export type AuditEntryView = z.infer<typeof auditEntrySchema>;

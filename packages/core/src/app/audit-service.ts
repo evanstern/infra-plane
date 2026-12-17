@@ -1,5 +1,6 @@
 import {
   type Actor,
+  type AuditAuthz,
   type AuditBody,
   type AuditEntry,
   type AuditKind,
@@ -35,6 +36,8 @@ export interface AuditInput {
   readonly via?: AuditVia;
   readonly conversationId?: string;
   readonly turnId?: string;
+  /** The decision and the policy ids behind it (ADR-0133); written, and hashed, only when present. */
+  readonly authz?: AuditAuthz;
 }
 
 export interface AuditService {
@@ -133,6 +136,7 @@ export const createAuditService = (
         ...(input.via === undefined ? {} : { via: input.via }),
         ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
         ...(input.turnId === undefined ? {} : { turnId: input.turnId }),
+        ...(input.authz === undefined ? {} : { authz: input.authz }),
       };
       return { ...base, hash: computeHash(base) };
     });

@@ -5,3 +5,4 @@ export * from "./legacy.js";
 export * from "./resources.js";
 export * from "./service.js";
 export * from "./tier.js";
+export * from "./tool-schema.js";

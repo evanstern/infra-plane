@@ -39,6 +39,7 @@ Start at [[overview]].
 - [[add-a-service]] — put a service in the catalogue.
 - [[set-up-host-access]] — tell infra-plane how to reach a host for hygiene, patching and drills.
 - [[export-audit-spans]] — download the audit log as OpenTelemetry spans, or push it to a collector.
+- [[write-a-policy]] — write a Cedar policy for a tool, its arguments or a pass-through tool, and try it log-only.
 - [[use-local-models]] — point infra-plane at models you host, pick a model for each job and check the judge.
 - [[add-a-wiki]] — let the assistant read another wiki, such as a lab or repository wiki, besides these docs.
 

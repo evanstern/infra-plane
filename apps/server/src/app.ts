@@ -88,6 +88,7 @@ import type { AppDeps, AppEnv, AppServices, GatewayHolder } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
+import { createGatewayPolicy } from "./gateway-policy.js";
 import { buildGateway } from "./gateway-wiring.js";
 import { type BuiltHostPorts, buildHostCommand, buildHostPorts } from "./host-wiring.js";
 import { type BuiltHousekeeping, buildHousekeeping } from "./housekeeping-wiring.js";
@@ -726,6 +727,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       store: deps.store,
       audit: deps.audit,
       agentKeys,
+      policy: createGatewayPolicy(authz),
       ...(deps.mcpUpstreamFake ? { fake: deps.mcpUpstreamFake } : {}),
     });
   // Role `app` reaches the gateway over HTTP; `all` uses it in process (spec 171 D6). The upstream

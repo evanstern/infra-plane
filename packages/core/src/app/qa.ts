@@ -53,6 +53,7 @@ import {
   readContextChunks,
   resolveProfileToolSet,
 } from "./assist/index.js";
+import { visibleOperations } from "./authz/enforce.js";
 import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
 import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
@@ -700,7 +701,7 @@ export const createQa = (opts: QaOptions): Qa => {
           };
           send({ type: "tool", data: extNotice });
         }
-        const operations = c.profile
+        const offeredOps = c.profile
           ? [
               ...resolveProfileToolSet(
                 opts.tools.registry,
@@ -718,6 +719,8 @@ export const createQa = (opts: QaOptions): Qa => {
               ),
               ...ext,
             ];
+        // Policy may forbid a tool for this caller: it is not offered (ADR-0133 decision 6).
+        const operations = await visibleOperations(services.authz, c.actor, offeredOps);
         docsOffered = operations.some((o) => o.id === DOCS_READ_OPERATION_ID);
         knowledgeOffered = operations.some((o) => o.id === KNOWLEDGE_SEARCH_OPERATION_ID);
         const capabilities = buildCapabilitiesChunk({ profile: c.profile, operations, clock });

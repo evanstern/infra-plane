@@ -5,13 +5,20 @@
 // granted it. Nothing here touches the network or the disk after start-up.
 import { readFileSync } from "node:fs";
 import cedar from "@cedar-policy/cedar-wasm/nodejs";
-import type {
-  AuthorizationPort,
-  AuthzBinding,
-  AuthzDecision,
-  AuthzRequest,
-  AuthzValidation,
+import {
+  AUTHZ_ACTIONS,
+  type AuthorizationPort,
+  type AuthzBinding,
+  type AuthzDecision,
+  type AuthzRequest,
+  type AuthzValidation,
+  operationRegistry,
+  type ToolActionSpec,
+  toolActionSpecs,
 } from "@infra-plane/core";
+import { generatedSchemaText } from "./schema.js";
+
+export { generatedSchemaText } from "./schema.js";
 
 const policiesUrl = (name: string): URL => new URL(`../policies/${name}`, import.meta.url);
 
@@ -19,6 +26,11 @@ const policiesUrl = (name: string): URL => new URL(`../policies/${name}`, import
 export const SHIPPED_SCHEMA: string = readFileSync(policiesUrl("schema.cedarschema"), "utf8");
 /** The shipped base policy set (role templates, tier caps, the approval rule), as Cedar text. */
 export const SHIPPED_BASE_POLICIES: string = readFileSync(policiesUrl("base.cedar"), "utf8");
+
+/** The shipped schema plus the actions generated from these tools (the whole registry by default). */
+export const schemaFor = (
+  tools: readonly ToolActionSpec[] = toolActionSpecs(operationRegistry.list),
+): string => `${SHIPPED_SCHEMA}\n${generatedSchemaText(tools)}`;
 
 export interface PolicySource {
   /** A name for messages and `policySources`: a file name, never a path. */
@@ -29,8 +41,10 @@ export interface PolicySource {
 export interface CedarAuthorizationOptions {
   /** Extra policies from the deployment; validated against the schema. */
   readonly extraPolicies?: readonly PolicySource[];
-  /** Replaces the shipped schema; tests only. */
+  /** Replaces the shipped schema, generated part included; tests only. */
   readonly schema?: string;
+  /** The tool actions the schema is generated from; the operation registry when absent. */
+  readonly tools?: readonly ToolActionSpec[];
   /** Replaces the shipped base set; tests only. */
   readonly basePolicies?: string;
 }
@@ -40,8 +54,13 @@ interface Loaded {
   readonly templates: Record<string, string>;
   /** Policy id to its `@reason` text. */
   readonly reasons: Map<string, string>;
+  /** Ids of policies annotated `@mode("log-only")` (ADR-0133 decision 7). */
+  readonly logOnly: Set<string>;
   readonly errors: { policyId: string; message: string }[];
 }
+
+/** The page that explains tool actions and `in` (spec 172 D2, D10). */
+export const POLICY_HELP_PAGE = "docs/help/write-a-policy.md";
 
 const ENTITY = (type: string, id: string) => ({ type, id });
 const ESTATE = "estate";
@@ -52,7 +71,13 @@ const errorText = (e: { message: string; help?: string | null }): string =>
   e.help ? `${e.message} (${e.help})` : e.message;
 
 const load = (sources: readonly PolicySource[]): Loaded => {
-  const out: Loaded = { staticPolicies: {}, templates: {}, reasons: new Map(), errors: [] };
+  const out: Loaded = {
+    staticPolicies: {},
+    templates: {},
+    reasons: new Map(),
+    logOnly: new Set(),
+    errors: [],
+  };
   for (const src of sources) {
     const parts = cedar.policySetTextToParts(src.text);
     if (parts.type === "failure") {
@@ -70,6 +95,19 @@ const load = (sources: readonly PolicySource[]): Loaded => {
         }
         const ann = json.json.annotations ?? {};
         const id = ann.id ?? `${src.name}#${template ? "t" : "p"}${i}`;
+        // ADR-0133 decision 2: `action ==` a coarse action no longer matches the tool calls inside it.
+        const scope = json.json.action as { op?: string; entity?: { type?: string; id?: string } };
+        if (
+          scope.op === "==" &&
+          scope.entity?.type === "Action" &&
+          (AUTHZ_ACTIONS as readonly string[]).includes(scope.entity.id ?? "")
+        ) {
+          out.errors.push({
+            policyId: id,
+            message: `compares action == Action::"${scope.entity.id}", which no longer matches the tool calls inside that action; write action in Action::"${scope.entity.id}" (see ${POLICY_HELP_PAGE})`,
+          });
+          return;
+        }
         const taken = id in out.staticPolicies || id in out.templates;
         if (taken) {
           out.errors.push({ policyId: id, message: `policy id "${id}" is used twice` });
@@ -78,6 +116,15 @@ const load = (sources: readonly PolicySource[]): Loaded => {
         if (template) out.templates[id] = text;
         else out.staticPolicies[id] = text;
         if (ann.reason) out.reasons.set(id, ann.reason);
+        if (ann.mode !== undefined) {
+          if (ann.mode === "log-only") out.logOnly.add(id);
+          else {
+            out.errors.push({
+              policyId: id,
+              message: `@mode must be "log-only" (the only mode there is), not "${ann.mode}"`,
+            });
+          }
+        }
       });
     };
     take(parts.policies, false);
@@ -130,7 +177,7 @@ const baseId = (id: string): string => {
 export const createCedarAuthorization = (
   options: CedarAuthorizationOptions = {},
 ): AuthorizationPort => {
-  const schema = options.schema ?? SHIPPED_SCHEMA;
+  const schema = options.schema ?? schemaFor(options.tools);
   const sources: PolicySource[] = [
     { name: "base.cedar", text: options.basePolicies ?? SHIPPED_BASE_POLICIES },
     ...(options.extraPolicies ?? []),
@@ -146,6 +193,13 @@ export const createCedarAuthorization = (
   const policySet = {
     staticPolicies: loaded.staticPolicies,
     templates: loaded.templates,
+  };
+  // The enforced set leaves out the log-only policies; the full set is evaluated beside it.
+  const without = (all: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(Object.entries(all).filter(([id]) => !loaded.logOnly.has(id)));
+  const enforcedSet = {
+    staticPolicies: without(loaded.staticPolicies),
+    templates: without(loaded.templates),
   };
 
   const validate = (): AuthzValidation => {
@@ -196,25 +250,66 @@ export const createCedarAuthorization = (
           ? { uid: ENTITY("User", principal.id), attrs: {}, parents: groups }
           : { uid: ENTITY("AgentKey", principal.id), attrs: { tier: principal.tier }, parents: [] },
       );
+      // A tool action is a member of its coarse group, so `action in Action::"read"` matches it.
+      const actions: unknown[] = [];
+      if (request.group !== undefined && request.group !== request.action) {
+        actions.push(
+          {
+            uid: ENTITY("Action", request.action),
+            attrs: {},
+            parents: [ENTITY("Action", request.group)],
+          },
+          { uid: ENTITY("Action", request.group), attrs: {}, parents: [] },
+        );
+      }
+      entities.push(...actions);
       const links = request.bindings.flatMap((b) => linksFor(b, new Set([ESTATE, ...chain])));
-      const answer = cedar.isAuthorized({
-        principal: ENTITY(principal.kind === "user" ? "User" : "AgentKey", principal.id),
-        action: ENTITY("Action", request.action),
-        resource: ENTITY("Resource", resource.key),
-        context: {
-          effect: context.effect ?? "change",
-          reversible: context.reversible ?? true,
-          destructive: context.destructive ?? false,
-          proposedBySelf: context.proposedBySelf ?? false,
-          otherApprovers: context.otherApprovers ?? 1,
-        },
-        policies: { ...policySet, templateLinks: links },
-        entities: entities as never,
-      });
+      const callContext = {
+        effect: context.effect ?? "change",
+        reversible: context.reversible ?? true,
+        destructive: context.destructive ?? false,
+        proposedBySelf: context.proposedBySelf ?? false,
+        otherApprovers: context.otherApprovers ?? 1,
+        taint: context.taint ?? "clean",
+        ...(context.input === undefined ? {} : { input: context.input as never }),
+        ...(request.action === "ext.read" || request.action === "ext.change"
+          ? { server: context.server ?? "", tool: context.tool ?? "" }
+          : {}),
+      };
+      const evaluate = (set: typeof policySet, templateLinks: typeof links) =>
+        cedar.isAuthorized({
+          principal: ENTITY(principal.kind === "user" ? "User" : "AgentKey", principal.id),
+          action: ENTITY("Action", request.action),
+          resource: ENTITY("Resource", resource.key),
+          context: callContext,
+          policies: { ...set, templateLinks },
+          entities: entities as never,
+        });
+      const answer = evaluate(
+        loaded.logOnly.size === 0 ? policySet : enforcedSet,
+        links.filter((l) => !loaded.logOnly.has(l.templateId)),
+      );
       if (answer.type === "failure") return deny("the policy engine could not decide");
       const { decision, diagnostics } = answer.response;
       const ids = [...new Set(diagnostics.reason.map(baseId))];
       if (decision === "allow") {
+        if (loaded.logOnly.size > 0) {
+          // Would the log-only policies, added to the enforced ones, have denied this?
+          const full = evaluate(policySet, links);
+          if (full.type === "success" && full.response.decision === "deny") {
+            const wouldIds = [...new Set(full.response.diagnostics.reason.map(baseId))].filter(
+              (id) => loaded.logOnly.has(id),
+            );
+            if (wouldIds.length > 0) {
+              return {
+                decision: "allow",
+                policyIds: ids,
+                reason: "allowed",
+                wouldDeny: { policyIds: wouldIds },
+              };
+            }
+          }
+        }
         return { decision: "allow", policyIds: ids, reason: "allowed" };
       }
       const reasons = ids.map((id) => loaded.reasons.get(id)).filter((r): r is string => !!r);
