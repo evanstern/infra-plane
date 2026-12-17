@@ -817,28 +817,36 @@ Built; extended by TASK-86, TASK-47 and TASK-64. The plan card as built (`PlanCa
 
 ### 8.2 Approval in chat
 
-**Operator (decision 6).** A non-destructive plan can be approved in the plan block in the
-conversation once its raw change has been opened. A destructive plan can be approved only on
-the plan page.
+**Operator (decision 6; ADR-0080, ADR-0130; spec 147).** A plan that is not destructive can be
+approved, and run, in the plan block in the conversation. A destructive plan can be approved and
+run only on the plan page. The block is the plan's brief (§8.1) cut to fit one column, with the
+buttons of its state. The same block is what the Inbox's evidence pane, the run page and the
+incident page embed.
 
-- The plan block is the plan card in one column: summary, target, the snapshot step, blast
-  radius, the raw change in a collapsed section that shows its first lines, and "Open full
-  size".
-- Approve and Reject are in the block. Approve is disabled, with the reason in text ("Open the
-  raw change to enable Approve"), until the raw change section has been opened in this block.
-- Approving sends the plan version the block showed, as the plan page does. The settled line
-  names who approved which version, where and when. The block offers "Approve and run" and
-  "Approve only" for a plan that is not destructive; an approved plan nothing has applied shows
-  the "Approved. Nothing has run yet." band with Run now, in the block too (ADR-0130, which
-  replaces "Apply stays a second step, on the plan page").
-- A destructive plan's block shows the amber band and the sentence "Destructive. Review and
-  approve on the plan page", with a link. It has no approve control.
+- **The block**: the brief's plain title and the state pill in its head; the brief's sentence; the
+  first three facts, the rest behind "N more facts", which opens in place; the buttons of the
+  state; a foot of links into the plan page's tabs ("N steps", "Exactly what will run", "What it
+  touches", and "History" once decided) and "Open the plan". A plan made before briefs existed
+  shows its target and expected result in the brief's place.
+- **Pending**: "Approve and run" (the two gate calls in order), "Approve only" and "Reject",
+  with when the plan lapses. Approving sends the plan version the block showed, as the plan page
+  does. A plan with an unaccepted warning offers no approval here and says to open the plan page.
+- **Approved, not run**: "Approved. Nothing has run yet.", when the approval lapses and Run now.
+  Run now runs the plan from the block (Q1 of the phase 2 decision, ADR-0130). If the apply is
+  refused, the plan stays approved and the band says why.
+- **Running**: "Step n of m: what it is doing" with a bar of the steps done, read again every two
+  seconds until the run settles. It keeps running if the page is left.
+- **Finished**: the outcome in words, from the plan's outcome message ("Done. The backup restores
+  and boots."), and how long it took. A failed run says so and gives the message.
+- **Rejected**: who rejected it and when, and that nothing ran. **Expired** reads "Lapsed." and
+  **invalid** "No longer valid.", each with its reason and a link to the plan page.
+- **Destructive**: the amber band, the sentence "Destructive. Review and approve on the plan
+  page", and a link. No approve or run control in any state.
+- The raw change is not drawn in the block. "Exactly what will run" opens it on the plan page, one
+  click away, and approving does not wait on it; the gate, not the screen, is the enforcement
+  point (ADR-0080 decision 3). Blast radius and previews are on the plan page's tabs likewise.
 - The model can call `plan_change` and never `apply_change` (TASK-89). The assistant never says
   a plan is safe to approve; the plan view's profile says so in its preamble.
-- The guard proves the section was opened, not that it was read. That limit is accepted: it is
-  still more than nothing, and the gate, not the guard, is the enforcement point.
-- The raw change section must exist on the plan card before in-chat approval ships. That is the
-  I7 half of TASK-86; TASK-93 builds on it or builds it. (Spec.)
 
 ### 8.3 The plans list
 
@@ -1149,7 +1157,7 @@ result was cut.
 | `table`    | Rows with typed columns; states as pills                                       | 200 rows                                                                 | 1     | TASK-92 |
 | `entity`   | One VM, service, share or disk; two make a comparison                          | One entity a block                                                       | 1     | TASK-92 |
 | `log`      | Timestamped lines in a scrolling well                                          | 500 lines                                                                | 1     | TASK-92 |
-| `plan`     | The plan card in one column, with the guard (§8.2)                             | One plan a block                                                         | 1     | TASK-93 |
+| `plan`     | The plan's brief in one column, with the buttons of its state (§8.2)           | One plan a block                                                         | 1     | TASK-93 |
 | `steps`    | The tool calls of a turn                                                       | Eight calls a turn                                                       | 1     | TASK-92 |
 | `chart`    | A time series or a comparison                                                  | Two series and a threshold; the data also as a table behind a disclosure | 2     | TASK-95 |
 | `diff`     | A unified diff, in the Diff view                                               | Folded past a screen; "Open full size"                                   | 2     | TASK-95 |

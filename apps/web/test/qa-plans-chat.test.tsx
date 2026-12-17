@@ -3,7 +3,10 @@
 // and "approved in chat".
 import type { ConfirmationView, DisplayPart } from "@infra-plane/contracts";
 import {
+  chatDrillBrief,
+  chatDrillSteps,
   chatPlanCompact,
+  chatPlanDrill,
   chatPlanFull,
   chatPlanRow,
   confirmationPending,
@@ -130,7 +133,7 @@ describe("a plan block in an answer", () => {
     expect(approve.disabled).toBe(false);
     expect(screen.queryByText(/Open the raw change to enable Approve/)).toBeNull();
     await userEvent.click(approve);
-    await screen.findByText(/approved plan-demo-0041 version 1 in chat/);
+    await screen.findByText(/approved version 1 in chat/);
     const post = calls.find((c) => c.method === "POST");
     expect(post?.url).toBe("/api/plans/plan-demo-0041/approve");
     expect(post?.body).toEqual({ planVersion: 1, via: "chat" });
@@ -171,7 +174,8 @@ describe("a plan block in an answer", () => {
     t = applyEvent(t, { type: "display", data: part(chatPlanFull) });
     inRouter(<TurnView turn={t} />);
     await userEvent.click(await screen.findByRole("button", { name: /^Approve and run/ }));
-    await screen.findByText(/approved plan-demo-0041 version 1 in chat/);
+    // Applying: the block shows the run's progress, not the buttons.
+    await screen.findByRole("progressbar", { name: "Steps done" });
     const posts = calls.filter((c) => c.method === "POST");
     expect(posts.map((c) => c.url)).toEqual([
       "/api/plans/plan-demo-0041/approve",
@@ -179,6 +183,65 @@ describe("a plan block in an answer", () => {
     ]);
     expect(posts[0]?.body).toEqual({ planVersion: 1, via: "chat" });
   });
+
+  it("Run now shows its progress in the block as the plan is read again, then the result (SC2)", async () => {
+    {
+      const steps = (done: number, running: boolean) =>
+        chatDrillSteps(done, running).map((s) => ({ ...s }));
+      let view: PlanDetail = detail({
+        action: "drill.run",
+        status: "approved",
+        approval: approvalOf(),
+        steps: steps(0, false),
+        brief: chatDrillBrief,
+      });
+      let finishApply: () => void = () => undefined;
+      const calls = stubFetch({
+        "GET /api/plans/plan-demo-0041": () => json(view),
+        "POST /api/plans/plan-demo-0041/apply": () => {
+          view = { ...view, status: "applying", steps: steps(1, true) } as PlanDetail;
+          return new Response(null, { status: 204 });
+        },
+      });
+      // The apply call returns only when the run ends: hold it open.
+      const realFetch = globalThis.fetch;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const res = await (realFetch as typeof fetch)(input, init);
+          if (String(input).endsWith("/apply")) {
+            await new Promise<void>((r) => {
+              finishApply = r;
+            });
+            return json({ ...view, status: "applied" });
+          }
+          return res;
+        }),
+      );
+      let t = newTurn("k", "Run the drill");
+      t = applyEvent(t, {
+        type: "display",
+        data: part({ ...chatPlanDrill, planId: "plan-demo-0041" }),
+      });
+      inRouter(<TurnView turn={t} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Run now" }));
+      // The block reads the plan every 2 s while the run is on.
+      await screen.findByText("Step 2 of 5: Start the temporary VM", {}, { timeout: 4000 });
+      view = { ...view, status: "applying", steps: steps(3, true) } as PlanDetail;
+      await screen.findByText("Step 4 of 5: Record the restore proof", {}, { timeout: 4000 });
+      view = {
+        ...view,
+        status: "applied",
+        outcome: "succeeded",
+        outcomeMessage: "The backup restores and boots.",
+        steps: steps(5, false),
+      } as PlanDetail;
+      finishApply();
+      await screen.findByText(/The backup restores and boots\./);
+      expect(screen.getByText("Done.")).toBeTruthy();
+      expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    }
+  }, 15000);
 
   it("a refused apply leaves the plan approved, with the band and the reason, and Run now retries", async () => {
     let status: "pending" | "approved" | "applying" = "pending";
@@ -308,7 +371,8 @@ describe("a plan block in an answer", () => {
       confirmation: { ...confirmationPending, expiresAt: "2099-01-01T00:00:00Z" },
     } as unknown as AnswerView;
     inRouter(<TurnView turn={turnFromAnswer(answer)} />);
-    await screen.findByText(/approved plan-demo-0041 version 1 in chat/);
+    // Applied: the outcome in words, no approve control.
+    await screen.findByText("Done.");
     expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
     // The pending confirmation is there too.
     expect(screen.getByText(confirmationPending.summary)).toBeTruthy();

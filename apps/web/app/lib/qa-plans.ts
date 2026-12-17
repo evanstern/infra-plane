@@ -1,23 +1,23 @@
 // Plans and record writes inside an answer (spec 040): the pure parts. A plan block is built from
 // the payload the stream carried; the plan as it stands now is read from the plan endpoint, so a
 // reloaded answer shows the status and the approval the plan has today, not the ones it had then.
-import type { ApprovalView, PlanPayload } from "@infra-plane/contracts";
+import type { PlanPayload } from "@infra-plane/contracts";
+import type { PlanBlockCurrent } from "@infra-plane/ui/components/ds/plan-block";
 import type { PlanDetail } from "./api";
 
 type PlanFull = Extract<PlanPayload, { variant: "full" }>;
 
 /** What the block shows of a plan the page has read. */
-export interface PlanNow {
-  status: PlanDetail["status"];
-  version: number;
-  approval: ApprovalView | null;
-  rawChange?: NonNullable<PlanDetail["rawChange"]>;
-}
+export type PlanNow = PlanBlockCurrent;
 
 export const planNow = (d: PlanDetail): PlanNow => ({
   status: d.status,
   version: d.version,
   approval: d.approval,
+  steps: d.steps,
+  outcome: d.outcome,
+  outcomeMessage: d.outcomeMessage,
+  ...(d.brief ? { brief: d.brief } : {}),
   ...(d.rawChange ? { rawChange: d.rawChange } : {}),
 });
 
@@ -58,6 +58,7 @@ export function fullFromDetail(title: string, planPath: string, d: PlanDetail): 
       params: d.params,
       steps: d.steps.map((s) => ({ index: s.index, kind: s.kind, params: s.params })),
     },
+    ...(d.brief ? { brief: d.brief } : {}),
   };
 }
 

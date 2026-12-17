@@ -7,6 +7,7 @@ import { blastRadiusSchema } from "./dependencies.js";
 import { deployPreviewSchema } from "./deploys.js";
 import {
   planActionSchema,
+  planBriefSchema,
   planRawChangeSchema,
   planStatusSchema,
   planStepKindSchema,
@@ -199,6 +200,8 @@ export const planPayloadSchema = z.discriminatedUnion("variant", [
     previews: z.array(deployPreviewSchema).optional(),
     /** Spec 081: warnings an approval must override on the plan page; absent when none. */
     warnings: z.array(planWarningSchema).optional(),
+    /** The plan's brief (spec 140), so the block opens on it; absent on plans made before it. */
+    brief: planBriefSchema.optional(),
   }),
   z.object({ variant: z.literal("row"), ...planCommon }),
   z.object({
