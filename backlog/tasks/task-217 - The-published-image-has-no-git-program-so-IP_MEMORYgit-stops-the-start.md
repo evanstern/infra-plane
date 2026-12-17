@@ -1,9 +1,10 @@
 ---
 id: TASK-217
 title: The published image has no git program, so IP_MEMORY=git stops the start
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-17T15:50:00Z'
+updated_date: '2026-12-17T15:51:52Z'
 labels:
   - bug
   - memory
@@ -24,3 +25,9 @@ The git memory adapter (TASK-206, ADR-0134) runs the git program. The runtime st
 - [ ] #2 A check on the built image, not only on the repository, starts the app with IP_MEMORY=git and a writable directory, and proposes and accepts one note
 - [ ] #3 docs/memory/git.md says that the directory must be a persistent volume that the container's user can write to
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Dockerfile runtime stage: install git beside openssh-client (no-install-recommends); set safe.directory handling so the node user can run git in a mounted dir it owns (no global '*' unless needed; document). 2. Built-image check: deploy/compose.demo.yaml (the image CI e2e builds and runs) turns on IP_MEMORY=git with a named volume writable by node; a startup check that git runs; an e2e walk (e2e/memory.spec.ts) that has the demo assistant propose a note, accepts it from the Inbox, and sees it under Accepted on /memory. Must be run locally before the PR if possible, else rely on CI e2e. 3. docs/memory/git.md: the directory must be a persistent volume the container user (node, uid 1000) can write; compose example. Dispatch sonnet-implementer.
+<!-- SECTION:PLAN:END -->
