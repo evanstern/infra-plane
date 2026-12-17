@@ -1,4 +1,5 @@
 export * from "./bundles.js";
+export * from "./caller-auth-chain.js";
 export * from "./client.js";
 export * from "./era.js";
 export * from "./errors.js";

@@ -153,9 +153,26 @@ export interface GatewayOptions {
   readonly hooks?: readonly GatewayHookPort[];
   /** Binds task handles to the caller they were given to (D6); absent: tasks are not relayed. */
   readonly tasks?: TaskBindings;
+  /**
+   * The canonical resource URL and the protected-resource metadata URL of an endpoint (spec 180
+   * D2). Set when OAuth callers are on: the resource goes to the caller-auth adapter as the
+   * audience a token may name, and a 401 carries `resource_metadata`. Absent: a bare challenge.
+   */
+  readonly resources?: GatewayResourceUrls;
   readonly clock: () => Date;
   readonly readEnv?: UpstreamEnvReader;
   readonly mode?: "http" | "fake";
+}
+
+/** The endpoint a request came to: an upstream's, or a bundle's (spec 180 D2). */
+export interface GatewayEndpoint {
+  readonly upstream?: string;
+  readonly bundle?: string;
+}
+
+export interface GatewayResourceUrls {
+  resourceUrl(endpoint: GatewayEndpoint): string;
+  metadataUrl(endpoint: GatewayEndpoint): string;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -1600,6 +1617,17 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         };
       }
 
+      const endpoint: GatewayEndpoint =
+        req.bundle !== undefined ? { bundle: req.bundle } : { upstream: req.upstream };
+      const challenge = (error?: string): string => {
+        const params = [
+          ...(opts.resources
+            ? [`resource_metadata="${opts.resources.metadataUrl(endpoint)}"`]
+            : []),
+          ...(error ? [error] : []),
+        ];
+        return params.length > 0 ? `Bearer ${params.join(", ")}` : "Bearer";
+      };
       // 1. Who is calling. A session cookie alone is never enough.
       if (req.authorization === undefined && req.hasSessionCookie) {
         const ok = await record(
@@ -1613,14 +1641,17 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         if (!ok) return auditDown();
         return {
           status: 401,
-          headers: { ...HEADERS, "www-authenticate": 'Bearer error="invalid_request"' },
+          headers: { ...HEADERS, "www-authenticate": challenge('error="invalid_request"') },
           body: errorEnvelope(
             "unauthenticated",
             "An agent key is required; session cookies are not accepted.",
           ),
         };
       }
-      const auth = await opts.callerAuth.authenticate(req.authorization);
+      const auth = await opts.callerAuth.authenticate(
+        req.authorization,
+        opts.resources ? { resource: opts.resources.resourceUrl(endpoint) } : undefined,
+      );
       if (!auth.ok) {
         const ok = await record(
           anonymous,
@@ -1632,7 +1663,8 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         );
         if (!ok) return auditDown();
         return envelopeReply("unauthenticated", {
-          "www-authenticate": auth.reason === "missing" ? "Bearer" : 'Bearer error="invalid_token"',
+          "www-authenticate":
+            auth.reason === "missing" ? challenge() : challenge('error="invalid_token"'),
         });
       }
       const caller = auth.caller;

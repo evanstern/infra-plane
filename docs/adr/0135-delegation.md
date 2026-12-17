@@ -1,4 +1,5 @@
 ---
+
 number: 0135
 title: Delegated credentials through an opt-in delegation port; operators sign in through Keycloak for its adapter
 date: 2026-12-17

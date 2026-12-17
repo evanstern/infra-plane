@@ -325,6 +325,9 @@ importers:
       '@infra-plane/broker-proxmox':
         specifier: workspace:*
         version: link:../../packages/broker-proxmox
+      '@infra-plane/caller-auth-oauth':
+        specifier: workspace:*
+        version: link:../../packages/caller-auth-oauth
       '@infra-plane/catalog-akashic':
         specifier: workspace:*
         version: link:../../packages/catalog-akashic
@@ -596,6 +599,9 @@ importers:
       ai:
         specifier: 7.1.4
         version: 7.1.4(zod@4.6.7)
+      jose:
+        specifier: ^6.3.0
+        version: 6.3.0
       ws:
         specifier: 8.23.1
         version: 8.23.1
@@ -844,6 +850,19 @@ importers:
       '@infra-plane/hypervisor-proxmox':
         specifier: workspace:*
         version: link:../hypervisor-proxmox
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/caller-auth-oauth:
+    dependencies:
+      '@infra-plane/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      jose:
+        specifier: ^6.3.0
+        version: 6.3.0
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*

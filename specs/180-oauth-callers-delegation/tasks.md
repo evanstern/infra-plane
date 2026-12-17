@@ -3,7 +3,7 @@
 ## Phase 1: OAuth callers
 
 - [x] T001 Contracts: error codes `delegation.unavailable` (502), `delegation.refused` (403), upstream `delegation` field, audit `delegation` shape, Inbox kind `delegation.sign_in_needed`; Cedar `context.delegated` (regenerate the generated Cedar schema) (D4, D9)
-- [ ] T002 `packages/caller-auth-oauth` (jose; JWKS cache, iss/aud/exp checks, upstreams claim) + caller-auth chain with agent keys; config `IP_GATEWAY_OAUTH*` with doc-page errors (D1, SC1)
+- [x] T002 `packages/caller-auth-oauth` (jose; JWKS cache, iss/aud/exp checks, upstreams claim) + caller-auth chain with agent keys; config `IP_GATEWAY_OAUTH*` with doc-page errors (D1, SC1)
 - [ ] T003 RFC 9728 protected-resource metadata (root and per endpoint, bundles too) and `WWW-Authenticate` on 401 (D2, SC1)
 
 ## Phase 2: Delegation port and adapters

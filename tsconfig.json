@@ -83,6 +83,9 @@
       "path": "packages/logs-loki"
     },
     {
+      "path": "packages/caller-auth-oauth"
+    },
+    {
       "path": "packages/embed-openai"
     },
     {

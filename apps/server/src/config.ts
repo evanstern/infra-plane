@@ -534,6 +534,20 @@ export type Role = (typeof ROLES)[number];
 const ROLES_DOC = "docs/deploy.md#roles";
 const SEARCH_DOC = "docs/mcp-gateway.md#tool-search";
 const RATE_DOC = "docs/mcp-gateway.md#rate-limits";
+const OAUTH_DOC = "docs/identity/oauth-callers.md";
+
+/** OAuth callers on the gateway (spec 180 D1): off, or the issuer the tokens must come from. */
+export interface GatewayOAuthConfig {
+  readonly enabled: boolean;
+  readonly issuer: string | null;
+  /** The gateway's resource URL a token's `aud` must name; defaults to the public URL. */
+  readonly audience: string | null;
+  /** Where the issuer's keys are; null: read from the issuer's discovery document. */
+  readonly jwksUrl: string | null;
+  readonly upstreamsClaim: string;
+  /** `scopes_supported` of the protected-resource metadata. */
+  readonly scopes: readonly string[];
+}
 
 /** Tool search on the gateway (spec 178 D2): off, or an adapter with its settings. */
 export interface GatewaySearchConfig {
@@ -574,6 +588,8 @@ export interface Config {
   readonly gatewaySearch: GatewaySearchConfig;
   /** The gateway's default rate limits (spec 178 D4). */
   readonly gatewayLimits: GatewayLimitsConfig;
+  /** OAuth callers beside agent keys (spec 180 D1); off unless asked. */
+  readonly gatewayOAuth: GatewayOAuthConfig;
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
   readonly publicUrl: string;
@@ -1278,6 +1294,15 @@ const schema = z.object({
       error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
     })
     .optional(),
+  // OAuth callers (spec 180 D1): nothing is on by assumption.
+  IP_GATEWAY_OAUTH: z
+    .enum(["on", "off"], { error: `must be "on" or "off" (see ${OAUTH_DOC})` })
+    .default("off"),
+  IP_GATEWAY_OAUTH_ISSUER: optional,
+  IP_GATEWAY_OAUTH_AUDIENCE: optional,
+  IP_GATEWAY_OAUTH_JWKS_URL: optional,
+  IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM: optional,
+  IP_GATEWAY_OAUTH_SCOPES: optional,
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
   IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
@@ -4823,6 +4848,67 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       );
     }
   }
+  // OAuth callers (spec 180 D1): the issuer is required when on; the other keys mean nothing off.
+  const oauthOn = e.IP_GATEWAY_OAUTH === "on";
+  let gatewayOAuth: GatewayOAuthConfig = {
+    enabled: false,
+    issuer: null,
+    audience: null,
+    jwksUrl: null,
+    upstreamsClaim: "mcp_upstreams",
+    scopes: [],
+  };
+  if (!oauthOn) {
+    for (const k of [
+      "IP_GATEWAY_OAUTH_ISSUER",
+      "IP_GATEWAY_OAUTH_AUDIENCE",
+      "IP_GATEWAY_OAUTH_JWKS_URL",
+      "IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM",
+      "IP_GATEWAY_OAUTH_SCOPES",
+    ] as const) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is set but IP_GATEWAY_OAUTH is not "on" (see ${OAUTH_DOC})`);
+      }
+    }
+  } else {
+    const start = problems.length;
+    const url = (
+      k: "IP_GATEWAY_OAUTH_ISSUER" | "IP_GATEWAY_OAUTH_AUDIENCE" | "IP_GATEWAY_OAUTH_JWKS_URL",
+    ) => {
+      const v = e[k];
+      if (v === undefined) return undefined;
+      if (!isHttpUrl(v)) problems.push(`${k}: must be an http(s) URL (see ${OAUTH_DOC})`);
+      else if (e.NODE_ENV === "production" && !v.startsWith("https://")) {
+        problems.push(`${k}: must be an https URL when NODE_ENV=production (see ${OAUTH_DOC})`);
+      } else return v;
+      return undefined;
+    };
+    if (e.IP_GATEWAY_OAUTH_ISSUER === undefined) {
+      problems.push(
+        `IP_GATEWAY_OAUTH_ISSUER: is required when IP_GATEWAY_OAUTH=on (see ${OAUTH_DOC})`,
+      );
+    }
+    const issuer = url("IP_GATEWAY_OAUTH_ISSUER");
+    const audience = url("IP_GATEWAY_OAUTH_AUDIENCE");
+    const jwksUrl = url("IP_GATEWAY_OAUTH_JWKS_URL");
+    const claim = e.IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM ?? "mcp_upstreams";
+    if (!/^[A-Za-z_][A-Za-z0-9_.:-]{0,63}$/.test(claim)) {
+      problems.push(
+        `IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM: must be a claim name such as mcp_upstreams (see ${OAUTH_DOC})`,
+      );
+    }
+    const scopes = (e.IP_GATEWAY_OAUTH_SCOPES ?? "").split(/[\s,]+/).filter((s) => s !== "");
+    if (problems.length === start && issuer !== undefined) {
+      gatewayOAuth = {
+        enabled: true,
+        issuer: issuer.replace(/\/+$/, ""),
+        audience: (audience ?? e.IP_PUBLIC_URL).replace(/\/+$/, ""),
+        jwksUrl: jwksUrl ?? null,
+        upstreamsClaim: claim,
+        scopes,
+      };
+    }
+  }
   let mcpUpstreams: McpUpstreamsConfig | null = null;
   const mcpUpstreamsFile = e.IP_MCP_UPSTREAMS_FILE;
   if (e.IP_MCP_UPSTREAMS !== undefined && mcpUpstreamsFile !== undefined) {
@@ -5356,6 +5442,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       perCaller: e.IP_GATEWAY_RATE_PER_CALLER ?? null,
       perUpstream: e.IP_GATEWAY_RATE_PER_UPSTREAM ?? null,
     },
+    gatewayOAuth,
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
     databaseUrl: e.IP_DATABASE_URL,

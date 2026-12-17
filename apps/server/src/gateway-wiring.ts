@@ -38,6 +38,7 @@ import {
 import { createHttpMcpUpstream } from "@infra-plane/mcp-upstream-http";
 import type { Config, Env } from "./config.js";
 import { createAgentKeyCallerAuth } from "./gateway-caller-auth.js";
+import { buildCallerAuth, buildResourceUrls } from "./gateway-oauth.js";
 
 export interface GatewayWiringOptions {
   readonly clock: () => Date;
@@ -55,6 +56,8 @@ export interface GatewayWiringOptions {
   readonly fake?: FakeMcpUpstream;
   /** Where header variables are read from. Default: process.env. */
   readonly env?: Env;
+  /** The fetch the OAuth adapter reads discovery and keys with; default: the global one. */
+  readonly oauthFetch?: typeof fetch;
 }
 
 /** The demo's one baseline upstream: the in-process server, its three tools named and offered. */
@@ -153,8 +156,13 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
   });
   const toolSearch = buildToolSearch(config, readEnv);
   const hooks = buildHooks(config, readEnv);
+  const resources = buildResourceUrls(config);
   return createGateway({
-    callerAuth: createAgentKeyCallerAuth(options.agentKeys),
+    callerAuth: buildCallerAuth(config, createAgentKeyCallerAuth(options.agentKeys), {
+      clock: options.clock,
+      ...(options.oauthFetch ? { fetch: options.oauthFetch } : {}),
+    }),
+    ...(resources ? { resources } : {}),
     upstreams,
     bundles,
     adapters,

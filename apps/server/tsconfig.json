@@ -265,6 +265,9 @@
       "path": "../../packages/mcp-upstream-http"
     },
     {
+      "path": "../../packages/caller-auth-oauth"
+    },
+    {
       "path": "../../packages/embed-openai"
     },
     {
