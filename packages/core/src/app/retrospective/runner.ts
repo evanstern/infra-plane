@@ -46,6 +46,8 @@ export interface RetroRunnerDeps {
   /** Whether an operation id may be a runbook cell, and the cell tools of existing runbooks. */
   readonly cellTool?: MinerContext["cellTool"];
   readonly runbookCellTools?: MinerContext["runbookCellTools"];
+  /** Checks a Cedar snippet against the schema (spec 184 D4); absent: hints carry text only. */
+  readonly validatePolicy?: MinerContext["validatePolicy"];
   /** Called after each run is stored; the service uses it to write the run's audit row. */
   readonly onRun?: (run: RetroRunRecord, actor: Actor) => Promise<void>;
 }
@@ -173,6 +175,9 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
             runbookGapMin: config.runbookGapMin,
             runbookMinLen: config.runbookMinLen,
             runbookMinCount: config.runbookMinCount,
+            hintDenyMin: config.hintDenyMin,
+            hintApproveMin: config.hintApproveMin,
+            ...(deps.validatePolicy ? { validatePolicy: deps.validatePolicy } : {}),
             ...(deps.cellTool ? { cellTool: deps.cellTool } : {}),
             ...(deps.runbookCellTools ? { runbookCellTools: deps.runbookCellTools } : {}),
             ...(deps.turnTainted ? { turnTainted: deps.turnTainted } : {}),

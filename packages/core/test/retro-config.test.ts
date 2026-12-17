@@ -18,6 +18,25 @@ describe("parseRetroConfig", () => {
     expect(config.runbookGapMin).toBe(30);
     expect(config.runbookMinLen).toBe(3);
     expect(config.runbookMinCount).toBe(3);
+    expect(config.hintDenyMin).toBe(5);
+    expect(config.hintApproveMin).toBe(10);
+  });
+
+  it("reads the policy-hints miner's two keys and names them when out of range", () => {
+    const ok = parseRetroConfig(
+      { IP_RETRO_HINT_DENY_MIN: "8", IP_RETRO_HINT_APPROVE_MIN: "20" },
+      KNOWN,
+    );
+    expect(ok.problems).toEqual([]);
+    expect(ok.config.hintDenyMin).toBe(8);
+    expect(ok.config.hintApproveMin).toBe(20);
+    const bad = parseRetroConfig(
+      { IP_RETRO_HINT_DENY_MIN: "1", IP_RETRO_HINT_APPROVE_MIN: "x" },
+      KNOWN,
+    );
+    for (const k of ["DENY_MIN", "APPROVE_MIN"]) {
+      expect(bad.problems.some((m) => m.includes(`IP_RETRO_HINT_${k}`))).toBe(true);
+    }
   });
 
   it("reads the runbook-drafts miner's three keys and names them when out of range", () => {
