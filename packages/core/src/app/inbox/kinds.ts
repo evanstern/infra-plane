@@ -18,6 +18,7 @@ import { iacDrifted } from "./kinds/iac-drifted.js";
 import { imageUpdate } from "./kinds/image-update.js";
 import { incidentOpen } from "./kinds/incident-open.js";
 import { networkOutOfSync } from "./kinds/network-out-of-sync.js";
+import { planApprovedNotRun } from "./kinds/plan-approved-not-run.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { researchOpen } from "./kinds/research-open.js";
 import { runWaiting } from "./kinds/run-waiting.js";
@@ -32,6 +33,7 @@ export type { CollectContext, InboxKind, StorageFact } from "./types.js";
 export const INBOX_KINDS: readonly InboxKind[] = [
   incidentOpen,
   planPending,
+  planApprovedNotRun,
   drillLeftover,
   deployFailed,
   backupVerificationFailed,

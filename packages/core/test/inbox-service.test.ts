@@ -84,6 +84,58 @@ const codeOf = async (p: Promise<unknown>): Promise<string | null> => {
 
 const ids = (items: readonly InboxItem[]) => items.map((i) => i.id);
 
+describe("plan.approved-not-run (spec 149)", () => {
+  const ID = "plan.approved-not-run:urn:infra-plane:plan:p1";
+  const cannotWait = async (svc: InboxService) => ids((await svc.list()).groups[0]?.items ?? []);
+  const approve = (store: ReturnType<typeof setup>["store"], over: Record<string, unknown> = {}) =>
+    store.seed(
+      "plan",
+      pendingPlan("urn:infra-plane:plan:p1", {
+        status: "approved",
+        updatedAt: ago(HOUR).toISOString(),
+        ...over,
+      }),
+    );
+
+  it("replaces the pending item the moment the plan is approved, under Cannot wait, and counts", async () => {
+    const { svc, store } = setup();
+    expect(await cannotWait(svc)).toContain("plan.pending:urn:infra-plane:plan:p1");
+    approve(store);
+    const now = await cannotWait(svc);
+    expect(now).toContain(ID);
+    expect(now).not.toContain("plan.pending:urn:infra-plane:plan:p1");
+    expect((await svc.list()).counts["cannot-wait"]).toBe(2);
+  });
+
+  it.each([
+    ["applying", { status: "applying" }],
+    ["applied", { status: "applied", outcome: "succeeded" }],
+    ["rejected (withdrawn)", { status: "rejected" }],
+    ["invalid", { status: "invalid" }],
+  ])("leaves when the plan is %s", async (_label, over) => {
+    const { svc, store } = setup();
+    approve(store);
+    expect(await cannotWait(svc)).toContain(ID);
+    approve(store, over);
+    expect(await cannotWait(svc)).not.toContain(ID);
+  });
+
+  it("leaves when the approval lapses", async () => {
+    const { svc, store, advance } = setup();
+    approve(store);
+    expect(await cannotWait(svc)).toContain(ID);
+    advance(3 * HOUR); // expires at 14:20, now 15:00
+    expect(await cannotWait(svc)).not.toContain(ID);
+  });
+
+  it("can be read as an item by id", async () => {
+    const { svc, store } = setup();
+    approve(store);
+    const res = await svc.item(ID);
+    expect(res.item.title).toMatch(/^Approved, not run:/);
+  });
+});
+
 describe("list", () => {
   it("groups and ranks items, oldest first, and counts them", async () => {
     const { svc } = setup();

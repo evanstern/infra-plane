@@ -1,10 +1,61 @@
 // plan.pending (D2): a plan waiting for approval. Cannot wait; the next action opens the plan
 // page. The Inbox never approves.
 import { fingerprintOf, type InboxItem } from "../../../domain/inbox.js";
-import { effectiveStatus, planTargetName } from "../../../domain/plan.js";
+import { effectiveStatus, type PlanRecord, planTargetName } from "../../../domain/plan.js";
 import { planRawChangeLine } from "../../plan-display.js";
 import type { InboxKind } from "../types.js";
 import { imageEvidence } from "./image-update.js";
+
+/** The entity a plan item names: the plan's target, with where to open it. */
+export const planEntity = (p: PlanRecord, name: string): InboxItem["entity"] =>
+  p.target.kind === "workload"
+    ? {
+        kind: "workload",
+        id: p.target.workloadId,
+        name,
+        href: `/estate/stacks/${encodeURIComponent(p.target.stack)}`,
+      }
+    : p.target.kind === "stack"
+      ? {
+          kind: "stack",
+          id: `${p.target.host}/${p.target.stack}`,
+          name,
+          href: `/estate/stacks/${encodeURIComponent(`${p.target.host}/${p.target.stack}`)}`,
+        }
+      : p.target.kind === "mount"
+        ? {
+            kind: "share",
+            id: `share:${p.target.share}`,
+            name,
+            href: `/estate/shares/${p.target.share.split("/").map(encodeURIComponent).join("/")}`,
+          }
+        : p.target.kind === "network"
+          ? {
+              kind: "network",
+              id: p.target.instance,
+              name,
+              href: `/plans/${encodeURIComponent(p.id)}`,
+            }
+          : p.target.kind === "iac"
+            ? {
+                kind: "iac-workspace",
+                id: p.target.workspace,
+                name,
+                href: `/plans/${encodeURIComponent(p.id)}`,
+              }
+            : p.target.kind === "drill"
+              ? {
+                  kind: "drill-target",
+                  id: p.target.targetId,
+                  name,
+                  href: `/plans/${encodeURIComponent(p.id)}`,
+                }
+              : {
+                  kind: "vm",
+                  id: String(p.target.vmid),
+                  name,
+                  href: `/estate/vms/${p.target.vmid}`,
+                };
 
 const hhmm = (iso: string): string => {
   const d = new Date(iso);
@@ -26,55 +77,7 @@ export const planPending: InboxKind = {
           group: "cannot-wait",
           pill: { family: "Plan", state: "pending" },
           title: `${p.action} on ${name}: plan waiting for approval`,
-          entity:
-            p.target.kind === "workload"
-              ? {
-                  kind: "workload",
-                  id: p.target.workloadId,
-                  name,
-                  href: `/estate/stacks/${encodeURIComponent(p.target.stack)}`,
-                }
-              : p.target.kind === "stack"
-                ? {
-                    kind: "stack",
-                    id: `${p.target.host}/${p.target.stack}`,
-                    name,
-                    href: `/estate/stacks/${encodeURIComponent(`${p.target.host}/${p.target.stack}`)}`,
-                  }
-                : p.target.kind === "mount"
-                  ? {
-                      kind: "share",
-                      id: `share:${p.target.share}`,
-                      name,
-                      href: `/estate/shares/${p.target.share.split("/").map(encodeURIComponent).join("/")}`,
-                    }
-                  : p.target.kind === "network"
-                    ? {
-                        kind: "network",
-                        id: p.target.instance,
-                        name,
-                        href: `/plans/${encodeURIComponent(p.id)}`,
-                      }
-                    : p.target.kind === "iac"
-                      ? {
-                          kind: "iac-workspace",
-                          id: p.target.workspace,
-                          name,
-                          href: `/plans/${encodeURIComponent(p.id)}`,
-                        }
-                      : p.target.kind === "drill"
-                        ? {
-                            kind: "drill-target",
-                            id: p.target.targetId,
-                            name,
-                            href: `/plans/${encodeURIComponent(p.id)}`,
-                          }
-                        : {
-                            kind: "vm",
-                            id: String(p.target.vmid),
-                            name,
-                            href: `/estate/vms/${p.target.vmid}`,
-                          },
+          entity: planEntity(p, name),
           since: created,
           sinceWord: "waiting",
           deadline: new Date(p.expiresAt),
