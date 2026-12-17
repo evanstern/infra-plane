@@ -241,6 +241,12 @@
       "path": "../../packages/alerts-intake"
     },
     {
+      "path": "../../packages/guard-fake"
+    },
+    {
+      "path": "../../packages/guard-heuristic"
+    },
+    {
       "path": "../../packages/notifier-fake"
     },
     {

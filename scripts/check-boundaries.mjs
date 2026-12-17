@@ -129,6 +129,9 @@ const PURE_ADAPTERS = [
     dir: "packages/metrics-hypervisor",
     testOnly: new Set(["vitest", "@infra-plane/hypervisor-fake"]),
   },
+  // Spec 173 (ADR-0127 decision 6): the guard adapters import the core port and nothing else.
+  { dir: "packages/guard-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/guard-heuristic", testOnly: new Set(["vitest"]) },
   // Spec 062 (ADR-0034): the media-server adapters import the core port and nothing else.
   { dir: "packages/media-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/media-emby", testOnly: new Set(["vitest"]) },

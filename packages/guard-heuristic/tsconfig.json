@@ -1,0 +1,14 @@
+{
+  "extends": "@infra-plane/config/tsconfig/base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "resolveJsonModule": true
+  },
+  "include": ["src", "src/**/*.json"],
+  "references": [
+    {
+      "path": "../core"
+    }
+  ]
+}

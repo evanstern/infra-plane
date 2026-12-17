@@ -9,7 +9,7 @@ plan page, tool part; `evals/guard/` and `eval:guard`; docs.
 ## Phase 1: Port and adapters
 
 - [x] T001 Contracts schemas and core `GuardPort`; shared adapter contract-test suite (D1)
-- [ ] T002 `guard-fake` and `guard-heuristic` with rule file and tests (D2)
+- [x] T002 `guard-fake` and `guard-heuristic` with rule file and tests (D2)
 - [ ] T003 `guard-http-classifier` with injected fetch, thresholds, timeout (D2)
 - [ ] T004 `llm-judge` with the `guard` model role (falls back to `judge`) (D2)
 - [ ] T005 Chain: order, worst verdict, chunking with span mapping, per-stage fail modes, timeouts; config `IP_GUARD*` zod-checked with doc-page errors (D3, D4)
