@@ -93,6 +93,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "gateway.upstream_timeout": [504, true],
   "gateway.upstream_error": [502, false],
   "gateway.unavailable": [503, true],
+  "guard.blocked": [422, false],
   "backup_skip.conflict": [409, false],
   "backup_skip.not_found": [404, false],
   "backup_skip.invalid": [400, false],

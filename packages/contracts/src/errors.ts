@@ -373,6 +373,12 @@ export const ERROR_CODES = {
     retryable: true,
     message: "The tool gateway can't be reached right now.",
   },
+  // Guard port (spec 173): a relayed tool result the guard held back.
+  "guard.blocked": {
+    status: 422,
+    retryable: false,
+    message: "The guard held that result back.",
+  },
   "mcp_upstream.conflict": {
     status: 409,
     retryable: false,
