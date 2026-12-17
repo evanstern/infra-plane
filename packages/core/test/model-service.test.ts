@@ -131,6 +131,31 @@ describe("layering over the baseline", () => {
     });
   });
 
+  it("the guard role falls back to the judge role, then to the answer role (spec 173 D2)", async () => {
+    const { service } = setup(
+      baseline({
+        roles: {
+          answer: { provider: "local", model: "small" },
+          judge: { provider: "lan", model: "judge-m" },
+        },
+      }),
+    );
+    await service.load();
+    const l = await service.list();
+    expect(l.roles.find((r) => r.role === "guard")).toMatchObject({
+      provider: "lan",
+      model: "judge-m",
+      fallback: true,
+    });
+    const bare = setup();
+    await bare.service.load();
+    expect((await bare.service.list()).roles.find((r) => r.role === "guard")).toMatchObject({
+      provider: "local",
+      model: "small",
+      fallback: true,
+    });
+  });
+
   it("an app record overrides the file entry of the same name, and applies at once", async () => {
     const { service, seen } = setup();
     await service.load();

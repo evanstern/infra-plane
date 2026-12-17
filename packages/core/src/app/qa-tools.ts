@@ -22,7 +22,8 @@ import { z } from "zod";
 
 type NavigateEntity = { kind: NavigableEntityKind; key: string; tab?: string | undefined };
 
-import type { Actor, AuditSurface } from "../domain/audit.js";
+import type { GuardNote } from "@infra-plane/contracts";
+import type { Actor, AuditGuard, AuditSurface } from "../domain/audit.js";
 import { redact, redactSecrets } from "../domain/redact.js";
 import type {
   LlmProviderPort,
@@ -34,6 +35,13 @@ import type {
 import { profilesAllowingPlanKind } from "./assist/profiles.js";
 import { confirmationExtras } from "./confirmation-view.js";
 import { makeDisplaySource } from "./displays.js";
+import {
+  fenceFlagged,
+  noteOf,
+  offTurnGuard,
+  type TurnGuard,
+  withheldContent,
+} from "./guard/taint.js";
 import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
 import { invokeOperation } from "./operations/invoke.js";
 import { KNOWLEDGE_SEARCH_OPERATION_ID } from "./operations/knowledge-search.js";
@@ -140,6 +148,8 @@ export interface ToolPhaseInput {
   readonly scope?: ToolPhaseScope;
   /** Called with each valid UI intent; the browser applies it. Nothing is written. */
   readonly emitIntent?: (part: UiIntentPart) => void;
+  /** The turn's guard (spec 173): screens each result, holds the taint. Absent: no guard. */
+  readonly turn?: TurnGuard;
 }
 
 /** What a succeeded step keeps on the record (spec 039): server-only. */
@@ -290,6 +300,7 @@ const validTime = (iso: string | null): string | null =>
 
 export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResult> => {
   const { llm, operations, clock } = input;
+  const turn = input.turn ?? offTurnGuard;
   const maxCalls = input.maxCalls ?? MAX_TOOL_CALLS;
   const chunks: ToolChunk[] = [];
   const steps: ToolStepView[] = [];
@@ -361,6 +372,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
       summary: string,
       chunk: ToolChunk | null,
       content: string,
+      guard?: GuardNote,
     ) => {
       const step: ToolStepView = {
         ...running,
@@ -368,6 +380,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
         durationMs: Math.max(0, clock().getTime() - startedAt.getTime()),
         summary,
         handle: null,
+        ...(guard ? { guard } : {}),
       };
       return {
         step,
@@ -401,6 +414,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           via: "assistant",
           conversationId: input.conversationId,
           turnId: input.turnId,
+          ...(turn.auditMark() ? { guard: turn.auditMark() as AuditGuard } : {}),
         });
       } catch (err) {
         const why = oneLine(err instanceof Error ? err.message : "the call could not run");
@@ -549,6 +563,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
         conversationId: input.conversationId,
         turnId: input.turnId,
         displays: host,
+        turn,
       });
     } catch (err) {
       // The audit log could not take the intent entry, so the operation did not run.
@@ -558,7 +573,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
 
     switch (outcome.kind) {
       case "ok": {
-        const text = capToolOutput(outcome.value);
+        let text = capToolOutput(outcome.value);
         const op = registry.get(call.name);
         // `show` reads nothing: its answer is the request, not a source.
         if (call.name === SHOW_OPERATION_ID) {
@@ -573,6 +588,38 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
         const proposesPlan =
           call.name === PLAN_CHANGE_OPERATION_ID ||
           (op?.ext !== undefined && op.effect === "change");
+        // The guard screens the result after redaction and before the model reads it (spec 173
+        // D5). The plan a proposal created is our own record, not untrusted text, so it is not
+        // screened here. A block withholds the result; a flag lets it through inside a data fence.
+        let flagged: GuardNote | undefined;
+        if (turn.enabled && !proposesPlan) {
+          const parsedForDoc = op?.input.safeParse(call.arguments);
+          const docOf = op?.evidence?.document;
+          const docText =
+            docOf && parsedForDoc?.success
+              ? docOf(parsedForDoc.data, outcome.value)?.text
+              : undefined;
+          const verdict = await turn.screen({
+            stage: "tool_result",
+            text: docText === undefined ? text : `${text}\n${capToolText(docText)}`,
+            origin: { kind: "tool", id: call.name },
+            tool: call.name,
+          });
+          if (verdict.decision === "block") {
+            const why = verdict.reasons[0]?.code ?? "guard";
+            return settle(
+              "refused",
+              `held back by the guard: ${why}`,
+              null,
+              withheldContent(verdict.reasons),
+              noteOf(verdict),
+            );
+          }
+          if (verdict.decision === "flag") {
+            flagged = noteOf(verdict);
+            text = fenceFlagged(text, verdict.reasons);
+          }
+        }
         if (proposesPlan && typeof outcome.value.id === "string") {
           // The block is built from the plan as stored, not from what the model asked for.
           try {
@@ -604,7 +651,12 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
                 ref: { locator: documented.locator, version: documented.version, url: null },
                 updatedAt: validTime(documented.updatedAt ?? null) ?? asOf,
                 kind: "document",
-                text: documented.text === undefined ? text : capToolText(documented.text),
+                text:
+                  documented.text === undefined
+                    ? text
+                    : flagged
+                      ? fenceFlagged(capToolText(documented.text), flagged.reasons)
+                      : capToolText(documented.text),
               }
             : null
           : {
@@ -636,7 +688,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           showOffered && source
             ? `\n[handle ${handle}: call show with this handle to show the result as a ${source.display.kinds.join(" or ")} block]`
             : "";
-        return settle("succeeded", summaryOf(outcome.value), chunk, text + hint);
+        return settle("succeeded", summaryOf(outcome.value), chunk, text + hint, flagged);
       }
       case "refused": {
         const reason = oneLine(outcome.detail);

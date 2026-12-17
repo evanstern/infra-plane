@@ -4,6 +4,7 @@ import {
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
   type AuditAuthz,
+  type AuditGuard,
   type AuditKind,
   type AuditOutcome,
   type AuditSurface,
@@ -20,6 +21,7 @@ export {
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
   type AuditAuthz,
+  type AuditGuard,
   type AuditKind,
   type AuditOutcome,
   type AuditSurface,
@@ -63,6 +65,8 @@ export interface AuditBody extends StoredRecord {
   readonly turnId?: string;
   /** The authorization decision and the policy ids behind it; set on a decided call only. */
   readonly authz?: AuditAuthz;
+  /** The turn's taint and guard verdicts; set on rows of a guarded turn only (spec 173 D7). */
+  readonly guard?: AuditGuard;
 }
 
 /** `operator:<issuer>|<subject>`, `agent:<keyId>`, `system` or `anonymous`. */

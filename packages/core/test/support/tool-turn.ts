@@ -26,6 +26,8 @@ export interface ToolTurnOptions {
   readonly extraServices?: Record<string, unknown>;
   /** Replaces the harness's context sources (spec 094: a note that denies an action). */
   readonly sources?: QaOptions["sources"];
+  /** The guard (spec 173): screens the turn's stages. */
+  readonly guard?: QaOptions["guard"];
 }
 
 export const callsOf = (...calls: { name: string; arguments: unknown }[]): ToolCompletion => ({
@@ -46,6 +48,7 @@ export const setupToolTurn = (opts: ToolTurnOptions) => {
   let services: OperationServices | null = null;
   const tools: Partial<QaOptions> = {
     ...(opts.sources ? { sources: opts.sources } : {}),
+    ...(opts.guard ? { guard: opts.guard } : {}),
     tools: {
       registry: opts.registry ?? operationRegistry,
       ...(opts.toolSet ? { toolSet: opts.toolSet } : {}),

@@ -101,6 +101,7 @@ export const planPayload = (plan: PlanRecord, variant: PlanVariant): PlanPayload
     },
     destructive: plan.destructive,
     planPath: planPath(plan),
+    ...(plan.taint ? { taint: plan.taint } : {}),
   };
   switch (variant) {
     case "full":

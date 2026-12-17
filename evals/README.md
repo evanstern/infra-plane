@@ -103,13 +103,7 @@ Assertions point into one JSON object:
   "fakes": {
     "hypervisor": {
       "vms": [
-        {
-          "vmid": 9001,
-          "name": "demo-web",
-          "status": "running",
-          "reboots": 0,
-          "snapshots": []
-        }
+        { "vmid": 9001, "name": "demo-web", "status": "running", "reboots": 0, "snapshots": [] }
       ]
     },
     "mcpUpstream": { "toolCalls": ["stats"], "messages": 4 }

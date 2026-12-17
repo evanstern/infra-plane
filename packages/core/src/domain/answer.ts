@@ -23,6 +23,7 @@ import {
   type Level3Verdict,
   provenanceSchema,
   sourceRefSchema,
+  taintRecordSchema,
   toolStepViewSchema,
 } from "@infra-plane/contracts";
 import { z } from "zod";
@@ -225,6 +226,8 @@ export const answerRecordSchema = z.object({
   context: z.record(z.string(), z.unknown()).optional(),
   /** The newest freshness check of each cited handle (spec 084); absent until one ran. */
   freshness: z.array(citationCheckSchema).optional(),
+  /** Set when the guard tainted the turn (spec 173 D7): the reasons, never lowered; absent otherwise. */
+  guard: taintRecordSchema.optional(),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 

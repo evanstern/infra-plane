@@ -1,6 +1,7 @@
 // Audit entries on the wire (GET /api/audit, GET /api/plans/:id trail, POST /api/audit/verify).
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
+import { auditGuardSchema } from "./guard.js";
 
 export const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
 export const AUDIT_SURFACES = ["ui", "mcp", "system", "gateway"] as const;
@@ -52,6 +53,8 @@ export const auditEntrySchema = z.object({
   turnId: z.string().optional(),
   /** Set on a decided operation or gateway call; absent on every other entry. */
   authz: auditAuthzSchema.optional(),
+  /** The turn's taint and guard verdicts; set on rows of a guarded turn only (spec 173 D7). */
+  guard: auditGuardSchema.optional(),
   hash: z.string(),
 });
 export type AuditEntryView = z.infer<typeof auditEntrySchema>;

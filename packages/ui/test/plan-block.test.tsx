@@ -607,3 +607,53 @@ describe("raw change formatting (spec 093 D3)", () => {
     expect(peek.textContent).toContain("…");
   });
 });
+
+describe("PlanBlock with a tainted plan (spec 173 D8)", () => {
+  const taint = {
+    taint: "tainted",
+    reasons: [
+      { stage: "tool_result", code: "instruction-in-data", message: "Orders to the assistant." },
+    ],
+  } as never;
+
+  it("disables the approving buttons and links the plan page as Open to review", () => {
+    const plan = { ...chatPlanFull, taint } as typeof chatPlanFull;
+    render(<PlanBlock plan={plan} nowMs={NOW} onApprove={noop} onReject={noop} />);
+    const link = screen.getByRole("link", { name: /Open to review/ });
+    expect(link.getAttribute("href")).toBe(plan.planPath);
+    for (const b of document.querySelectorAll("[data-slot=plan-actions] button")) {
+      if (b.textContent?.match(/Approve/)) expect((b as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
+  it("a plan without a taint shows no such link", () => {
+    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={noop} onReject={noop} />);
+    expect(screen.queryByRole("link", { name: /Open to review/ })).toBeNull();
+  });
+});
+
+describe("PlanCard with a tainted plan (spec 173 D8)", () => {
+  it("shows the guard's reasons above the approve control, and none on a clean plan", () => {
+    const taint = {
+      taint: "tainted" as const,
+      reasons: [{ code: "instruction-in-data", message: "Orders to the assistant." }],
+    };
+    const { unmount } = render(
+      <MemoryRouter>
+        <PlanCard plan={{ ...planReboot, taint }} nowMs={NOW} onApprove={noop} />
+      </MemoryRouter>,
+    );
+    const note = document.querySelector("[data-slot=plan-taint]") as HTMLElement;
+    expect(within(note).getByText("The guard flagged this plan")).toBeTruthy();
+    expect(within(note).getByText("Orders to the assistant.")).toBeTruthy();
+    const actions = document.querySelector("[data-slot=plan-actions]") as HTMLElement;
+    expect(note.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    render(
+      <MemoryRouter>
+        <PlanCard plan={planReboot} nowMs={NOW} onApprove={noop} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector("[data-slot=plan-taint]")).toBeNull();
+  });
+});

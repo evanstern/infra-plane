@@ -31,6 +31,7 @@ import type {
   ExpiryService,
   Gate,
   GatewayAdminPort,
+  GuardService,
   HealthService,
   HostAccessService,
   HouseholdStatusService,
@@ -208,6 +209,8 @@ export interface ApiServices {
   readonly evalDrafts: EvalDraftService;
   /** Model comparisons over a set (spec 176 D4); absent without a model service. */
   readonly evalMatrix?: EvalMatrixService;
+  /** The guard: status for Settings and the corpus eval (spec 173 D9). */
+  readonly guardService: GuardService;
 }
 
 export interface ApiEnv {

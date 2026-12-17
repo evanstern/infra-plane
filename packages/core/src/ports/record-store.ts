@@ -29,6 +29,7 @@ export type RecordType =
   | "eval-transcript"
   | "eval-case-draft"
   | "eval-matrix"
+  | "guard-eval"
   | "host-facts"
   | "research-item"
   | "deploy"

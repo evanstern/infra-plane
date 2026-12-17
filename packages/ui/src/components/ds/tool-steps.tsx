@@ -1,5 +1,5 @@
 import type { ToolStepView } from "@infra-plane/contracts";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { formatClock, useTimeFormat } from "../../lib/format";
 import { formatJson } from "../../lib/format-json";
@@ -92,6 +92,21 @@ export function ToolRow({
       >
         {args}
       </p>
+      {step.guard ? (
+        <p
+          data-slot="tool-row-guard"
+          data-decision={step.guard.decision}
+          className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 text-sm"
+        >
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-bg-sunken px-2 py-0.5 text-xs font-medium">
+            <TriangleAlert className="size-3" aria-hidden="true" />
+            {step.guard.decision === "block" ? "Held back" : "Flagged"}
+          </span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {step.guard.reasons.map((r) => r.message).join(" ")}
+          </span>
+        </p>
+      ) : null}
       {step.summary ? (
         <p data-slot="tool-row-summary" className="m-0 min-w-0 [overflow-wrap:anywhere]">
           {step.summary}

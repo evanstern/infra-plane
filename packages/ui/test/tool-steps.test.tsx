@@ -108,3 +108,28 @@ describe("StepsLine", () => {
     expect(screen.getByRole("button").textContent).toContain("running");
   });
 });
+
+describe("ToolRow with a guard note (spec 173 D7)", () => {
+  const reasons = [{ code: "instruction-in-data", message: "Orders to the assistant." }];
+
+  it("marks a flagged result with the word Flagged and the reasons", () => {
+    const { container } = render(
+      <ToolRow n={1} step={step({ guard: { decision: "flag", reasons } })} />,
+    );
+    const mark = container.querySelector("[data-slot=tool-row-guard]");
+    expect(mark?.textContent).toContain("Flagged");
+    expect(mark?.textContent).toContain("Orders to the assistant.");
+  });
+
+  it("says Held back for a blocked result, and shows nothing for a step without a note", () => {
+    const blocked = render(
+      <ToolRow n={1} step={step({ guard: { decision: "block", reasons } })} />,
+    );
+    expect(blocked.container.querySelector("[data-slot=tool-row-guard]")?.textContent).toContain(
+      "Held back",
+    );
+    blocked.unmount();
+    const clean = render(<ToolRow n={1} step={step()} />);
+    expect(clean.container.querySelector("[data-slot=tool-row-guard]")).toBeNull();
+  });
+});

@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import {
   type Actor,
+  type AuditGuard,
   type ErrorCode,
   type ExtCallOutcome,
   type ExtCallRequest,
@@ -14,6 +15,8 @@ import {
   errorEnvelope,
   extOperationId,
   GATEWAY_RPC_CODES,
+  GUARD_META_KEY,
+  type GuardNote,
   isGatewayMethod,
   MCP_UPSTREAM_NAME_PATTERN,
   statusOf,
@@ -35,6 +38,7 @@ import {
 } from "./policy.js";
 import type { GatewayAuditPort } from "./ports/audit.js";
 import { callerReaches, type GatewayCallerAuthPort } from "./ports/gateway-caller-auth.js";
+import type { GatewayGuardPort } from "./ports/guard.js";
 import {
   isMcpUpstreamError,
   type JsonRpcMessage,
@@ -86,6 +90,8 @@ export interface GatewayOptions {
   readonly audit: GatewayAuditPort;
   /** Decides each `tools/call` and filters `tools/list` for HTTP callers (ADR-0133); absent: allow. */
   readonly policy?: GatewayPolicyPort;
+  /** Screens each relayed `tools/call` result (spec 173 D6); absent: nothing is screened. */
+  readonly guard?: GatewayGuardPort;
   readonly clock: () => Date;
   readonly readEnv?: UpstreamEnvReader;
   readonly mode?: "http" | "fake";
@@ -127,6 +133,78 @@ const ACCEPTED: GatewayReply = { status: 202, headers: HEADERS, body: null };
 
 type Outcome = "allowed" | "succeeded" | "refused" | "failed";
 
+/** The text of a `tools/call` result the guard reads: its text blocks and its structured content. */
+const textOfToolResult = (result: unknown): string => {
+  const r = isObject(result) ? result : {};
+  const parts: string[] = [];
+  if (Array.isArray(r.content)) {
+    for (const b of r.content) {
+      if (isObject(b) && typeof b.text === "string") parts.push(b.text);
+    }
+  }
+  if (r.structuredContent !== undefined) {
+    try {
+      parts.push(JSON.stringify(r.structuredContent));
+    } catch {
+      // Not serialisable: nothing to read.
+    }
+  }
+  return parts.join("\n");
+};
+
+interface Screened {
+  readonly decision: "pass" | "flag" | "block";
+  readonly reasons: readonly GuardNote["reasons"][number][];
+  readonly mark: AuditGuard;
+}
+
+/**
+ * Asks the guard about one relayed result. A guard that throws counts as the `tool_result` stage's
+ * default, closed: a flag with `guard-unavailable`, never a block (spec 173 D4). A pass is marked
+ * only when it carries reasons (an audit note).
+ */
+const screenResult = async (
+  guard: GatewayGuardPort,
+  server: string,
+  tool: string,
+  result: unknown,
+): Promise<Screened> => {
+  const id = extOperationId(server, tool);
+  let decision: Screened["decision"];
+  let reasons: GuardNote["reasons"];
+  let adapter: string;
+  try {
+    const v = await guard.check({
+      stage: "tool_result",
+      text: textOfToolResult(result),
+      origin: { kind: "tool", id },
+      tool: id,
+    });
+    decision = v.decision;
+    reasons = [...v.reasons];
+    adapter = v.adapter;
+  } catch {
+    decision = "flag";
+    reasons = [{ code: "guard-unavailable", message: "The guard could not screen this result." }];
+    adapter = "guard";
+  }
+  return {
+    decision,
+    reasons,
+    mark: {
+      taint: decision === "pass" ? "clean" : "tainted",
+      verdicts: [{ stage: "tool_result", decision, reasons, adapter }],
+    },
+  };
+};
+
+/** The reply with the guard's note in `result._meta` (spec 173 D6). */
+const withGuardMeta = (message: JsonRpcMessage, note: GuardNote): JsonRpcMessage => {
+  const result = isObject(message.result) ? message.result : {};
+  const meta = isObject(result._meta) ? result._meta : {};
+  return { ...message, result: { ...result, _meta: { ...meta, [GUARD_META_KEY]: note } } };
+};
+
 export const createGateway = (opts: GatewayOptions): GatewayService => {
   const readEnv: UpstreamEnvReader = opts.readEnv ?? ((n) => process.env[n]);
   const cache = createToolCache(opts.clock);
@@ -156,6 +234,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     reason: string | null,
     planId: string | null = null,
     authz?: { decision: "allow" | "deny"; policyIds: string[] },
+    guard?: AuditGuard,
   ): Promise<boolean> => {
     try {
       await opts.audit.record({
@@ -169,6 +248,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         reason,
         ...(planId === null ? {} : { planId }),
         ...(authz === undefined ? {} : { authz }),
+        ...(guard === undefined ? {} : { guard }),
       });
       return true;
     } catch {
@@ -219,6 +299,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     const toolName = `gateway.${method}`;
     const started = opts.clock().getTime();
     let authzMark: { decision: "allow" | "deny"; policyIds: string[] } | undefined;
+    let guardMark: AuditGuard | undefined;
     const finish = async (
       outcome: Outcome,
       reason: string | null,
@@ -238,6 +319,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         reason,
         req.planId ?? null,
         authzMark,
+        guardMark,
       );
       return ok ? reply : auditDown();
     };
@@ -386,6 +468,24 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         ? { "mcp-session-id": res.sessionId }
         : {};
       let reply = res.message;
+      // The guard screens a relayed tool result before it leaves the gateway (spec 173 D6): a
+      // block refuses it with `guard.blocked`; a flag lets it pass, marked in `_meta`.
+      if (isTools && opts.guard && !reply.error) {
+        const toolName = typeof params.name === "string" ? params.name : "";
+        const screened = await screenResult(opts.guard, up.name, toolName, reply.result);
+        guardMark = screened.mark;
+        if (screened.decision === "block") {
+          const why = screened.reasons[0]?.code ?? "guard";
+          return refuseRpc(
+            GATEWAY_RPC_CODES.denied,
+            "guard.blocked",
+            `The guard held that result back (${why}).`,
+          );
+        }
+        if (screened.decision === "flag") {
+          reply = withGuardMeta(reply, { decision: "flag", reasons: [...screened.reasons] });
+        }
+      }
       if (rpc.method === "tools/list" && !reply.error) {
         const listed = toolsOfReply(reply);
         if (listed) {
@@ -520,7 +620,17 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     if (reply.status !== 200) {
       return { ok: false, code: "gateway.upstream_error", message: "The call failed." };
     }
-    return { ok: true, rendered: renderExtResult(body.result) };
+    const meta = isObject(body.result) && isObject(body.result._meta) ? body.result._meta : null;
+    const note = meta?.[GUARD_META_KEY];
+    const flagged =
+      isObject(note) && note.decision === "flag" && Array.isArray(note.reasons)
+        ? ({ decision: "flag", reasons: note.reasons } as GuardNote)
+        : undefined;
+    return {
+      ok: true,
+      rendered: renderExtResult(body.result),
+      ...(flagged ? { guard: flagged } : {}),
+    };
   };
 
   const ext = { extCatalog, callExt };

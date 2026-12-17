@@ -257,7 +257,8 @@ export function RunbookPage({
           return;
         }
       }
-      if (plan.destructive || (plan.warnings?.length ?? 0) > 0) return;
+      // A plan the guard tainted is reviewed on the plan page (spec 173 D8), never approved here.
+      if (plan.destructive || (plan.warnings?.length ?? 0) > 0 || plan.taint !== undefined) return;
       setRefusals((r) => ({ ...r, [plan.id]: "" }));
       try {
         await decidePlan(plan.id, "approve", plan.version, csrf);

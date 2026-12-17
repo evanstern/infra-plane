@@ -44,6 +44,7 @@ const ROLE_HELP: Record<ModelRoleName, string> = {
   judge: "Checks each citation against its source.",
   tools: "Chooses tools in the assistant's tool phase.",
   draft: "Drafts for captures, incidents, logs, reports and update summaries.",
+  guard: "Screens text for hidden instructions when the guard's llm-judge adapter is on.",
 };
 
 const SourceMark = ({ source }: { source: "file" | "app" | null }) =>

@@ -655,6 +655,16 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
       {turn.abstain ? (
         <p role="status" className="mt-2 text-sm" data-slot="abstain">
           <span className="font-medium">No answer.</span> {ABSTAIN_TEXT[turn.abstain.reason]}
+          {turn.abstain.guardReasons && turn.abstain.guardReasons.length > 0
+            ? ` ${turn.abstain.guardReasons.map((r) => r.message).join(" ")}`
+            : ""}
+        </p>
+      ) : null}
+      {turn.guard ? (
+        <p role="status" className="mt-2 text-sm" data-slot="guard-note">
+          <span className="font-medium">The guard flagged something in this turn.</span>{" "}
+          {turn.guard.reasons.map((r) => r.message).join(" ")} Any change proposed here needs a full
+          review on its plan page.
         </p>
       ) : null}
       {turn.abstain && turn.answerId && turn.status !== "streaming" ? (

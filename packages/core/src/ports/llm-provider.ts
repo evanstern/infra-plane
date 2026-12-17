@@ -3,7 +3,7 @@
 import { PortError } from "./errors.js";
 
 /** The jobs a model does (spec 122, ADR-0110). The router maps each to a provider and a model. */
-export type LlmPurpose = "answer" | "judge" | "tools" | "draft";
+export type LlmPurpose = "answer" | "judge" | "tools" | "draft" | "guard";
 
 /** A provider that `localOnly` refuses: it is not on a private address. The answer says so. */
 export class NotLocalAddressError extends PortError {
