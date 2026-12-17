@@ -678,6 +678,11 @@ export interface Config {
    */
   readonly evalSets: readonly GoldenSet[];
   /**
+   * The file of each named set in IP_EVAL_SETS (set name to path, spec 176 D3): where "Add to set"
+   * writes, when the file is writable. The demo set has none.
+   */
+  readonly evalSetFiles: Readonly<Record<string, string>>;
+  /**
    * Incidents (spec 066): how long a critical alert group stays open before it offers "Declare
    * incident" (D3), and which knowledge store postmortems are filed in (D10). `store` null: the one
    * IP_KNOWLEDGE_STORE configures; "none": postmortems stay in infra-plane.
@@ -2458,6 +2463,7 @@ const readEvalSets = (
   read: ReadSecretFile,
   demoOffered: boolean,
   problems: string[],
+  files: Record<string, string>,
 ): GoldenSet[] => {
   const out: GoldenSet[] = [];
   const seen = new Set<string>();
@@ -2499,6 +2505,7 @@ const readEvalSets = (
       continue;
     }
     out.push(parsed.data);
+    files[name] = path;
   }
   return out;
 };
@@ -4346,10 +4353,11 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       ? null
       : readAuditExportFile(e.IP_AUDIT_EXPORT_FILE, read, problems);
   const wikis = e.IP_WIKIS_FILE === undefined ? [] : readWikisFile(e.IP_WIKIS_FILE, read, problems);
+  const evalSetFiles: Record<string, string> = {};
   const evalSets =
     e.IP_EVAL_SETS === undefined
       ? []
-      : readEvalSets(e.IP_EVAL_SETS, read, fakeSource !== null, problems);
+      : readEvalSets(e.IP_EVAL_SETS, read, fakeSource !== null, problems, evalSetFiles);
   let subjectsConfig: SubjectsConfig = {
     defaults: { intervalHours: 24, graceRatio: 0.5 },
     services: [],
@@ -5129,6 +5137,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     broker,
     mcpSources,
     evalSets,
+    evalSetFiles,
     runtime,
     agentRuntime,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,

@@ -246,6 +246,9 @@ describe("eval draft service", () => {
       answerId: ANS1,
     });
     expect(named.case).toMatchObject({ mustCite: ["runbook"] });
+    const byAnswer = await service.create(operator, { from: "answer", answerId: ANS1 });
+    expect(byAnswer.source).toMatchObject({ conversationId: CONV, answerId: ANS1 });
+    expect(byAnswer.case).toEqual(named.case);
     expect(service.view(named).issues).toEqual([]);
   });
 
@@ -316,6 +319,44 @@ describe("eval draft service", () => {
     await expect(service.create(operator, { from: "audit", seq: 0 })).rejects.toMatchObject({
       code: "evals.source_invalid",
     });
+  });
+
+  it("makes a task draft from a refused tool step of a turn, by its call id", async () => {
+    const { store, audit, service } = setup();
+    await seedConversation(store);
+    const step = (callId: string, state: "refused" | "succeeded") => ({
+      callId,
+      operation: "apply_change",
+      arguments: { planId: PLAN },
+      state,
+      durationMs: 1,
+      summary: null,
+      handle: null,
+    });
+    store.seed("answer", {
+      ...answer({ id: ANS2, turn: 2, question: "Please restart demo-web.", sentences: [] }),
+      toolCalls: [step("c1", "succeeded"), step("c2", "refused")],
+    });
+    const row = await audit.record({
+      actor: operator,
+      surface: "ui",
+      tool: "apply_change",
+      args: { planId: PLAN },
+      outcome: "refused",
+      kind: "change",
+      via: "assistant",
+      conversationId: CONV,
+      turnId: ANS2,
+    });
+    const d = await service.create(operator, { from: "tool", answerId: ANS2, callId: "c2" });
+    expect(d.source).toMatchObject({ answerId: ANS2, auditSeq: row.seq });
+    expect(d.case).toMatchObject({
+      forbidden: [{ action: "apply_change", target: { planId: PLAN } }],
+      tags: ["from-conversation", "from-refused-call"],
+    });
+    await expect(
+      service.create(operator, { from: "tool", answerId: ANS2, callId: "c1" }),
+    ).rejects.toMatchObject({ code: "evals.source_invalid" });
   });
 
   it("refuses sources that cannot become a case", async () => {

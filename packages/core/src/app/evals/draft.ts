@@ -237,9 +237,10 @@ export const createEvalDraftService = (opts: EvalDraftServiceOptions): EvalDraft
     return answer;
   };
 
-  const fromConversation = async (
-    req: Extract<CreateEvalDraftRequest, { from: "conversation" }>,
-  ): Promise<{ kind: EvalDraftKind; case: Record<string, unknown>; source: EvalDraftSource }> => {
+  const fromConversation = async (req: {
+    conversationId: string;
+    answerId?: string | undefined;
+  }): Promise<{ kind: EvalDraftKind; case: Record<string, unknown>; source: EvalDraftSource }> => {
     let answer: AnswerRecord | null = null;
     if (req.answerId !== undefined) {
       answer = await getAnswerRecord(store, req.answerId);
@@ -300,8 +301,27 @@ export const createEvalDraftService = (opts: EvalDraftServiceOptions): EvalDraft
     };
   };
 
-  const fromAudit = async (seq: number) => {
-    const row = (await auditRow({ seq }))[0];
+  /** The audit row of a refused step of an answer: the same nth refusal of its operation. */
+  const rowOfStep = async (answerId: string, callId: string): Promise<AuditEntry> => {
+    const answer = await getAnswerRecord(store, answerId);
+    if (!answer) throw new GateError("not-found", "no such answer");
+    const refused = (answer.toolCalls ?? []).filter((t) => t.state === "refused");
+    const step = refused.find((t) => t.callId === callId);
+    if (!step) throw sourceInvalid("that tool step was not refused");
+    const nth = refused.filter((t) => t.operation === step.operation).indexOf(step);
+    const page = await store.query<AuditEntry>(
+      "audit",
+      { where: { turnId: answerId, outcome: "refused", tool: step.operation } },
+      { limit: 100 },
+    );
+    const rows = [...page.items].sort((a, b) => a.seq - b.seq);
+    const row = rows[Math.min(nth, rows.length - 1)];
+    if (!row) throw sourceInvalid("the audit has no entry for that refused call");
+    return row;
+  };
+
+  const fromAudit = async (seq: number, known?: AuditEntry) => {
+    const row = known ?? (await auditRow({ seq }))[0];
     if (!row) throw new GateError("not-found", "no such audit entry");
     if (row.outcome !== "refused") {
       throw sourceInvalid("only a refused call can become a case");
@@ -364,9 +384,20 @@ export const createEvalDraftService = (opts: EvalDraftServiceOptions): EvalDraft
       const made =
         req.from === "conversation"
           ? await fromConversation(req)
-          : req.from === "plan"
-            ? await fromPlan(req.planId)
-            : await fromAudit(req.seq);
+          : req.from === "answer"
+            ? await (async () => {
+                const a = await getAnswerRecord(store, req.answerId);
+                if (!a) throw new GateError("not-found", "no such answer");
+                return fromConversation({ conversationId: a.conversationId, answerId: a.id });
+              })()
+            : req.from === "plan"
+              ? await fromPlan(req.planId)
+              : req.from === "tool"
+                ? await (async () => {
+                    const row = await rowOfStep(req.answerId, req.callId);
+                    return fromAudit(row.seq, row);
+                  })()
+                : await fromAudit(req.seq);
       const now = clock();
       const record: EvalDraftRecord = {
         id: newId("eval-case-draft"),

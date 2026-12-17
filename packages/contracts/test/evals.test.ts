@@ -373,8 +373,10 @@ describe("draft eval cases (spec 176)", () => {
     for (const body of [
       { from: "conversation", conversationId: "c1" },
       { from: "conversation", conversationId: "c1", answerId: "a1" },
+      { from: "answer", answerId: "a1" },
       { from: "plan", planId: "p1" },
       { from: "audit", seq: 7 },
+      { from: "tool", answerId: "a1", callId: "call-1" },
     ]) {
       expect(createEvalDraftRequestSchema.safeParse(body).success).toBe(true);
     }

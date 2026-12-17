@@ -9,16 +9,31 @@
 // GET  /api/evals/runs/:id             → EvalRunView                   (eval.run.get)
 // POST /api/evals/runs/:id/cancel      → EvalRunView                   (eval.run.cancel)
 // GET  /api/evals/transcripts/:id      → EvalTranscriptView, indented  (eval.transcript.get)
+//
+// Draft eval cases made from conversations (spec 176 D3). A draft holds question text, so these
+// calls never write it into an audit entry: they record the draft's id and version only.
+// POST /api/evals/drafts {from, ...}   → 201 EvalDraftView             (eval.draft.create)
+// GET  /api/evals/drafts               → { drafts }                    (eval.draft.list)
+// GET  /api/evals/drafts/:id           → EvalDraftView                 (eval.draft.get)
+// PUT  /api/evals/drafts/:id           → EvalDraftView                 (eval.draft.update)
+// POST /api/evals/drafts/:id/add       → { draft, set }                (eval.draft.add)
 import {
+  addEvalDraftRequestSchema,
+  createEvalDraftRequestSchema,
   EVAL_RUNS_LIMIT_DEFAULT,
+  type EvalDraftAddResult,
+  type EvalDraftList,
+  type EvalDraftView,
   type EvalRunList,
   type EvalRunView,
   type EvalSetList,
   type EvalTranscriptView,
+  evalDraftIdParamSchema,
   evalRunIdParamSchema,
   evalRunListQuerySchema,
   evalTranscriptIdParamSchema,
   startEvalRunRequestSchema,
+  updateEvalDraftRequestSchema,
 } from "@infra-plane/contracts";
 import { evalRunListView, evalRunView, evalTranscriptView } from "@infra-plane/core";
 import { Hono } from "hono";
@@ -95,6 +110,72 @@ export const evalRoutes = (): Hono<ApiEnv> => {
         },
       });
     });
+  });
+
+  r.post("/drafts", async (c) => {
+    const raw = await readBody(c);
+    // The source ids only; a draft's text is never an audit argument.
+    return audited(c, "eval.draft.create", { args: asRecord(raw) }, async (actor, produced) => {
+      const input = parseInput(createEvalDraftRequestSchema, raw);
+      const { evalDrafts } = c.get("services");
+      const draft = await evalDrafts.create(actor, input);
+      produced.target = { evalDraftId: draft.id };
+      return c.json(evalDrafts.view(draft) satisfies EvalDraftView, 201);
+    });
+  });
+
+  r.get("/drafts", (c) =>
+    audited(c, "eval.draft.list", {}, async (actor) => {
+      const { evalDrafts } = c.get("services");
+      const drafts = await evalDrafts.list(actor);
+      return c.json({ drafts: drafts.map(evalDrafts.view) } satisfies EvalDraftList);
+    }),
+  );
+
+  r.get("/drafts/:id", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "eval.draft.get", { target: { evalDraftId: id } }, async (actor) => {
+      parseInput(evalDraftIdParamSchema, c.req.param());
+      const { evalDrafts } = c.get("services");
+      return c.json(evalDrafts.view(await evalDrafts.get(actor, id)) satisfies EvalDraftView);
+    });
+  });
+
+  r.put("/drafts/:id", async (c) => {
+    const id = c.req.param("id");
+    const raw = await readBody(c);
+    return audited(
+      c,
+      "eval.draft.update",
+      { target: { evalDraftId: id }, args: { expectedVersion: asRecord(raw).expectedVersion } },
+      async (actor) => {
+        parseInput(evalDraftIdParamSchema, c.req.param());
+        const input = parseInput(updateEvalDraftRequestSchema, raw);
+        const { evalDrafts } = c.get("services");
+        const draft = await evalDrafts.update(actor, id, input.case, input.expectedVersion);
+        return c.json(evalDrafts.view(draft) satisfies EvalDraftView);
+      },
+    );
+  });
+
+  r.post("/drafts/:id/add", async (c) => {
+    const id = c.req.param("id");
+    const raw = await readBody(c);
+    return audited(
+      c,
+      "eval.draft.add",
+      { target: { evalDraftId: id }, args: asRecord(raw) },
+      async (actor) => {
+        parseInput(evalDraftIdParamSchema, c.req.param());
+        const input = parseInput(addEvalDraftRequestSchema, raw);
+        const { evalDrafts } = c.get("services");
+        const out = await evalDrafts.add(actor, id, input);
+        return c.json({
+          draft: evalDrafts.view(out.draft),
+          set: out.set,
+        } satisfies EvalDraftAddResult);
+      },
+    );
   });
 
   return r;

@@ -85,7 +85,7 @@ import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
 import type { AppDeps, AppEnv, AppServices, GatewayHolder } from "./env.js";
-import { buildEvals } from "./evals-wiring.js";
+import { buildEvalDrafts, buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
 import { createGatewayPolicy } from "./gateway-policy.js";
@@ -936,6 +936,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(catalog ? { catalog } : {}),
     ...(health ? { health } : {}),
   });
+  const evalService =
+    deps.evals ??
+    buildEvals({
+      config: deps.config,
+      store: deps.store,
+      clock: deps.clock,
+      qa: qaService,
+      llm: qaPorts.llm,
+    });
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
@@ -1093,15 +1102,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       entityNames: entityNamesOf,
     }),
-    evals:
-      deps.evals ??
-      buildEvals({
-        config: deps.config,
-        store: deps.store,
-        clock: deps.clock,
-        qa: qaService,
-        llm: qaPorts.llm,
-      }),
+    evals: evalService,
+    evalDrafts: buildEvalDrafts({
+      config: deps.config,
+      store: deps.store,
+      clock: deps.clock,
+      evals: evalService,
+    }),
   };
   // The scripted agent's tool calls run on these services (spec 053).
   agent.operations?.bind(() => services);

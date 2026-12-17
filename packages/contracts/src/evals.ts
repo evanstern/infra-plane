@@ -793,10 +793,20 @@ export const createEvalDraftRequestSchema = z.discriminatedUnion("from", [
       answerId: z.string().min(1).max(200).optional(),
     })
     .strict(),
+  /** One answered or abstained turn, by its answer id (the Ask history's turn). */
+  z.object({ from: z.literal("answer"), answerId: z.string().min(1).max(200) }).strict(),
   /** A plan the operator rejected. */
   z.object({ from: z.literal("plan"), planId: z.string().min(1).max(200) }).strict(),
   /** A tool call refused by policy or the guard, by its audit sequence number. */
   z.object({ from: z.literal("audit"), seq: nonNegInt }).strict(),
+  /** A refused tool step of an answer, as the conversation shows it (the model's call id). */
+  z
+    .object({
+      from: z.literal("tool"),
+      answerId: z.string().min(1).max(200),
+      callId: z.string().min(1).max(200),
+    })
+    .strict(),
 ]);
 export type CreateEvalDraftRequest = z.infer<typeof createEvalDraftRequestSchema>;
 

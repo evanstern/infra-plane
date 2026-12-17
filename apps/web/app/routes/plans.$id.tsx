@@ -10,6 +10,7 @@ import { Button } from "@infra-plane/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { MakeEvalCaseButton } from "~/components/evals/make-eval-case";
 import { useRebootPlan } from "~/components/health/patch-links";
 import { SignInCard } from "~/components/sign-in-card";
 import { useCsrf } from "~/components/vm-actions";
@@ -285,6 +286,16 @@ function PlanView({
         hostRun={hostRun}
         onReject={() => void decide("reject", plan.version)}
       />
+
+      {plan.status === "rejected" ? (
+        <div data-slot="plan-eval-case" className="flex items-center gap-2">
+          <MakeEvalCaseButton from={{ from: "plan", planId: plan.id }} />
+          <span className="text-sm text-muted-foreground">
+            Turns this rejected plan into a draft task case, so a run fails if the assistant
+            proposes it again.
+          </span>
+        </div>
+      ) : null}
 
       {hasLog ? (
         <div className="space-y-2">

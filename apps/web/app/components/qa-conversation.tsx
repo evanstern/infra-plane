@@ -37,6 +37,7 @@ import {
 import { Link, useInRouterContext, useNavigate } from "react-router";
 import { ViewMarker } from "~/components/assistant/now-looking-card";
 import { CaptureFlow } from "~/components/capture/capture-flow";
+import { MakeEvalCaseButton } from "~/components/evals/make-eval-case";
 import { TurnConfirmation } from "~/components/qa-confirmation";
 import { useCsrf } from "~/components/vm-actions";
 import {
@@ -567,6 +568,32 @@ function OpenResearch({ answerId }: { answerId: string }) {
   );
 }
 
+/**
+ * "Make eval case" on a finished turn and on each tool step the guard or policy refused (spec 176
+ * D3). The draft is a record; nothing reaches a set file until the operator adds it there.
+ */
+function EvalCaseActions({
+  answerId,
+  steps,
+}: {
+  answerId: string;
+  steps: readonly { callId: string; operation: string; state: string }[];
+}) {
+  const refused = steps.filter((s) => s.state === "refused");
+  return (
+    <div data-slot="eval-case-actions" className="mt-2 flex flex-wrap items-start gap-2">
+      <MakeEvalCaseButton from={{ from: "answer", answerId }} />
+      {refused.map((s) => (
+        <MakeEvalCaseButton
+          key={s.callId}
+          from={{ from: "tool", answerId, callId: s.callId }}
+          label={`Make eval case from refused ${s.operation}`}
+        />
+      ))}
+    </div>
+  );
+}
+
 export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
   const freshness = useFreshness(turn.answerId);
   const summary = citationSummary(
@@ -632,6 +659,9 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
       ) : null}
       {turn.abstain && turn.answerId && turn.status !== "streaming" ? (
         <OpenResearch answerId={turn.answerId} />
+      ) : null}
+      {turn.answerId && turn.status === "done" && !turn.error ? (
+        <EvalCaseActions answerId={turn.answerId} steps={turn.toolCalls ?? []} />
       ) : null}
       {turn.error ? (
         <p role="alert" className="mt-2 text-sm text-destructive" data-slot="turn-error">

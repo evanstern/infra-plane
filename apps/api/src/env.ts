@@ -25,6 +25,7 @@ import type {
   DriftCheckService,
   DriftService,
   DrillService,
+  EvalDraftService,
   EvalService,
   ExpiryService,
   Gate,
@@ -202,6 +203,8 @@ export interface ApiServices {
   readonly reports: ReportService;
   /** Answer-quality evals: golden sets and their runs (spec 068). */
   readonly evals: EvalService;
+  /** Draft eval cases made from conversations (spec 176). */
+  readonly evalDrafts: EvalDraftService;
 }
 
 export interface ApiEnv {
