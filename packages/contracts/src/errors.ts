@@ -229,6 +229,32 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That model comparison is not valid.",
   },
+  // Memory notes (spec 179).
+  "memory.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The note changed; reload and try again.",
+  },
+  "memory.not_pending": {
+    status: 409,
+    retryable: false,
+    message: "That note is not waiting for a decision.",
+  },
+  "memory.needs_review": {
+    status: 409,
+    retryable: false,
+    message: "This note needs your review: open it and read the full note first.",
+  },
+  "memory.blocked": {
+    status: 409,
+    retryable: false,
+    message: "The guard held this note back; it can only be dropped.",
+  },
+  "memory.undo_expired": {
+    status: 409,
+    retryable: false,
+    message: "Undo is no longer offered for this change.",
+  },
   // Retrospective proposals (spec 177).
   "retro.conflict": {
     status: 409,

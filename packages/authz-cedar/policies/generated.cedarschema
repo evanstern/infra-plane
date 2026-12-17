@@ -793,3 +793,8 @@ action "tool:knowledge_fetch" in ["read"] appliesTo {
   principal: [User, AgentKey], resource: [Resource],
   context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, input?: { "source": String, "itemId": String } },
 };
+
+action "tool:memory_propose" in ["record"] appliesTo {
+  principal: [User, AgentKey], resource: [Resource],
+  context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, input?: { "title": String, "body": String, "tags"?: Set<String> } },
+};

@@ -107,6 +107,7 @@ import { buildIncidents } from "./incidents-wiring.js";
 import { buildKnowledgeGraph } from "./knowledge-graph-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildMedia } from "./media-wiring.js";
+import { buildMemory, buildMemoryPort } from "./memory-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
 import { createPluginsService } from "./plugins-wiring.js";
@@ -679,6 +680,17 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     deps.networkJob ?? (domain.network ? domain.network.job : undefined);
   // Image updates (spec 075): handed in, or built over the desired-state ports, the model and the gate.
   // The model is the Q&A ports' (the demo's fake or the configured one), so the Q&A ports come first.
+  // The memory wiki (spec 179): the adapter IP_MEMORY names, shared with the Q&A source and the
+  // service; null with IP_MEMORY unset, and then nothing below is built or offered.
+  const memoryPort = deps.memoryPort ?? buildMemoryPort(deps.config.memory);
+  const memory = buildMemory({
+    config: deps.config.memory,
+    port: memoryPort,
+    clock: deps.clock,
+    audit: deps.audit,
+    guard: guardChain.enabled ? guardChain : null,
+  });
+  if (memory && deps.memoryHolder) deps.memoryHolder.current = memory.tick;
   const qaBase =
     deps.qa ??
     buildQaPorts(
@@ -691,6 +703,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
       { store: deps.store, clock: deps.clock },
+      memoryPort ?? undefined,
     );
   // Model settings the app holds (spec 122): read when this function built the ports; start-up
   // that hands in its own ports has loaded them already.
@@ -791,6 +804,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(drills ? { drills } : {}),
       ...(discovery ? { discovery } : {}),
       incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
+      ...(memory ? { memory: memory.service } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -1153,6 +1167,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(evalMatrix ? { evalMatrix } : {}),
     evalDrafts,
     ...(retro ? { retro: retro.service } : {}),
+    ...(memory ? { memory: memory.service } : {}),
     guardService: createGuardService({
       chain: guardChain,
       evals: createGuardEvalStore(deps.store, deps.clock),

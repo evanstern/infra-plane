@@ -48,6 +48,7 @@ import type {
   KeepRule,
   KnowledgeGraphService,
   LogService,
+  MemoryService,
   ModelService,
   NetworkService,
   ProvisioningService,
@@ -215,6 +216,8 @@ export interface ApiServices {
   readonly evalMatrix?: EvalMatrixService;
   /** The weekly retrospective (spec 177); absent while no miner is enabled. */
   readonly retro?: RetroService;
+  /** The memory wiki (spec 179); absent while IP_MEMORY is unset. */
+  readonly memory?: MemoryService;
   /** The guard: status for Settings and the corpus eval (spec 173 D9). */
   readonly guardService: GuardService;
 }

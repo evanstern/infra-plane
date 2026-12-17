@@ -196,6 +196,12 @@ import {
   type McpUpstreamList,
   type McpUpstreamResetResult,
   type McpUpstreamView,
+  type MemoryChange,
+  type MemoryCreated,
+  type MemoryListResponse,
+  type MemoryNote,
+  type MemoryState,
+  type MemoryStatus,
   type MountProbeStatusView,
   mcpBundleListSchema,
   mcpBundleResetResultSchema,
@@ -204,6 +210,11 @@ import {
   mcpUpstreamListSchema,
   mcpUpstreamResetResultSchema,
   mcpUpstreamViewSchema,
+  memoryChangeSchema,
+  memoryCreatedSchema,
+  memoryListResponseSchema,
+  memoryNoteSchema,
+  memoryStatusSchema,
   mountProbeStatusSchema,
   type NetworkSource,
   type NewSinceQuery,
@@ -2621,4 +2632,75 @@ export function dismissRetroProposal(
     retroDecisionSchema,
     jsonPost({}),
   );
+}
+
+// The memory wiki (spec 179). Operator session only.
+
+/** GET /api/memory: the adapter, where it lives and the counts. */
+export function getMemoryStatus(): Promise<MemoryStatus> {
+  return request("/api/memory", null, memoryStatusSchema);
+}
+
+/** GET /api/memory/notes?state=: one state's notes, newest first. */
+export function listMemoryNotes(state: MemoryState): Promise<MemoryListResponse> {
+  return request(
+    `/api/memory/notes?state=${encodeURIComponent(state)}&limit=200`,
+    null,
+    memoryListResponseSchema,
+  );
+}
+
+/** GET /api/memory/notes/:id. */
+export function getMemoryNote(id: string): Promise<MemoryNote> {
+  return request(`/api/memory/notes/${encodeURIComponent(id)}`, null, memoryNoteSchema);
+}
+
+/** POST /api/memory/notes: the operator adds a note by hand; it is filed pending like any other. */
+export function createMemoryNote(
+  draft: { title: string; body: string; tags: string[] },
+  csrf: string | null,
+): Promise<MemoryCreated> {
+  return request("/api/memory/notes", csrf, memoryCreatedSchema, jsonPost(draft));
+}
+
+const memoryPath = (id: string, verb: string) =>
+  `/api/memory/notes/${encodeURIComponent(id)}/${verb}`;
+
+/** Accepts a pending note. `opened` says the full note was opened; a tainted one needs it. */
+export function acceptMemoryNote(
+  id: string,
+  expectedVersion: number,
+  opened: boolean,
+  csrf: string | null,
+): Promise<MemoryChange> {
+  return request(
+    memoryPath(id, "accept"),
+    csrf,
+    memoryChangeSchema,
+    jsonPost({ expectedVersion, opened }),
+  );
+}
+
+export function dropMemoryNote(
+  id: string,
+  expectedVersion: number,
+  csrf: string | null,
+): Promise<MemoryChange> {
+  return request(memoryPath(id, "drop"), csrf, memoryChangeSchema, jsonPost({ expectedVersion }));
+}
+
+export function renewMemoryNote(
+  id: string,
+  expectedVersion: number,
+  csrf: string | null,
+): Promise<MemoryChange> {
+  return request(memoryPath(id, "renew"), csrf, memoryChangeSchema, jsonPost({ expectedVersion }));
+}
+
+export function undoMemoryChange(
+  id: string,
+  token: string,
+  csrf: string | null,
+): Promise<MemoryNote> {
+  return request(memoryPath(id, "undo"), csrf, memoryNoteSchema, jsonPost({ token }));
 }

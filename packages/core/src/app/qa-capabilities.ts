@@ -36,6 +36,7 @@ const compose = (
   view: string,
   planLines: readonly string[],
   recordLines: readonly string[],
+  proposeLines: readonly string[],
   elsewhere: string | null,
   reads: readonly string[],
 ): string =>
@@ -48,6 +49,12 @@ const compose = (
       ? [
           "Record writes offered (each asks the operator first):",
           ...recordLines.map((l) => `- ${l}`),
+        ]
+      : []),
+    ...(proposeLines.length > 0
+      ? [
+          "Proposals offered (filed for the operator to accept or drop later; nothing takes effect until they do):",
+          ...proposeLines.map((l) => `- ${l}`),
         ]
       : []),
     ...(elsewhere ? [elsewhere] : []),
@@ -68,7 +75,11 @@ export const buildCapabilitiesChunk = (input: CapabilitiesInput): ToolChunk | nu
     return label ? `${k} (${label} a VM or target)` : k;
   });
   const recordLines = operations
-    .filter((o) => o.effect === "record" && o.ext === undefined)
+    .filter((o) => o.effect === "record" && o.ext === undefined && o.direct !== true)
+    .map((o) => `${o.id}: ${firstSentence(o.description)}`);
+  // A direct record (spec 179) files a proposal the operator decides later: no confirmation first.
+  const proposeLines = operations
+    .filter((o) => o.effect === "record" && o.ext === undefined && o.direct === true)
     .map((o) => `${o.id}: ${firstSentence(o.description)}`);
   const reads = operations
     .filter((o) => o.effect === "read" && o.ext === undefined)
@@ -88,9 +99,9 @@ export const buildCapabilitiesChunk = (input: CapabilitiesInput): ToolChunk | nu
   }
 
   // Over the cap: read-tool ids go first, then the text is cut.
-  let text = compose(view, planLines, recordLines, elsewhere, reads);
+  let text = compose(view, planLines, recordLines, proposeLines, elsewhere, reads);
   if (text.length > CAPABILITIES_MAX_CHARS)
-    text = compose(view, planLines, recordLines, elsewhere, []);
+    text = compose(view, planLines, recordLines, proposeLines, elsewhere, []);
   if (text.length > CAPABILITIES_MAX_CHARS) text = `${text.slice(0, CAPABILITIES_MAX_CHARS - 1)}…`;
 
   const at = input.clock().toISOString();

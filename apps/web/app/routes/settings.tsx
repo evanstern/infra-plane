@@ -14,6 +14,7 @@ import { EnginesLinkSection } from "~/components/settings/engines-link-section";
 import { ExpiryWindowsSection } from "~/components/settings/expiry-windows-section";
 import { HostAccessSection } from "~/components/settings/host-access-section";
 import { McpServersSection } from "~/components/settings/mcp-servers-section";
+import { MemorySection } from "~/components/settings/memory-section";
 import { ModelsSection } from "~/components/settings/models-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
@@ -213,6 +214,7 @@ function SettingsForOwners({
         models: <ModelsSection csrf={csrf} />,
         "answer-quality": <AnswerQualitySection />,
         retrospective: <RetrospectiveSection csrf={csrf} />,
+        memory: <MemorySection />,
         notifications: <NotificationsSection csrf={csrf} />,
         "expiry-windows": <ExpiryWindowsSection csrf={csrf} />,
         "audit-export": <AuditExportSection csrf={csrf} />,

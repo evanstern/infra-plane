@@ -17,6 +17,7 @@ import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { iacDrifted } from "./kinds/iac-drifted.js";
 import { imageUpdate } from "./kinds/image-update.js";
 import { incidentOpen } from "./kinds/incident-open.js";
+import { memoryExpiring, memoryProposed } from "./kinds/memory.js";
 import { networkOutOfSync } from "./kinds/network-out-of-sync.js";
 import { planApprovedNotRun } from "./kinds/plan-approved-not-run.js";
 import { planPending } from "./kinds/plan-pending.js";
@@ -57,6 +58,8 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   researchOpen,
   retrospectiveWeekly,
   retrospectiveStopped,
+  memoryProposed,
+  memoryExpiring,
   secretRotationOverdue,
   expiryUpcoming,
   expiryExpiring,

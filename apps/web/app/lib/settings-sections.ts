@@ -22,6 +22,7 @@ export type SettingsSectionId =
   | "models"
   | "answer-quality"
   | "retrospective"
+  | "memory"
   | "notifications"
   | "expiry-windows"
   | "audit-export";
@@ -73,6 +74,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
       { id: "models", label: "Models" },
       { id: "answer-quality", label: "Answer quality" },
       { id: "retrospective", label: "Weekly retrospective" },
+      { id: "memory", label: "Memory" },
     ],
   },
   {

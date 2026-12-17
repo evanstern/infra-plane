@@ -52,7 +52,7 @@ for (const theme of ["light", "dark"] as const) {
     // Every state in every family shows, in both frames, with its icon and label (116 with the Source check family (4), the Coverage family of spec 046, the Run family of spec 052, the Hygiene family of spec 048, the Hypothesis family of spec 053, the Drift family of spec 056, the Capacity family of spec 060 and the Provenance family and sources-disagree marker of spec 069 the Secret family of spec 057 and the Network family of spec 074 and the Expiry family of spec 065 and the Engine and Capability families of spec 082 and the Incident family of spec 066, plus the Backup flag "Not scheduled" of spec 109).
     for (const frame of ["frame-light", "frame-dark"]) {
       const states = page.locator(`#states [data-testid=${frame}] [data-slot=status-badge]`);
-      await expect(states).toHaveCount(120);
+      await expect(states).toHaveCount(126);
     }
     await expect(page.getByTestId("greyscale")).toHaveCount(2);
 
