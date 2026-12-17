@@ -294,7 +294,8 @@ describe("Automation page", () => {
 });
 
 describe("run page", () => {
-  it("lists the pull requests the run opened, linked to the forge, and shows no section when none (spec 117 D10)", async () => {
+  it("lists the pull requests the run opened, linked to the forge, and shows none when none (spec 117 D10)", async () => {
+    const user = userEvent.setup();
     mount(
       "/agents/runs/run-1",
       fakeApi({
@@ -310,35 +311,35 @@ describe("run page", () => {
         ],
       }),
     );
+    await user.click(await screen.findByRole("tab", { name: "About this run" }));
     const list = await screen.findByRole("list", { name: "Pull requests" });
-    expect(screen.getByRole("heading", { name: "Pull requests", level: 2 })).toBeTruthy();
     const link = within(list).getByRole("link", { name: "Pin the relay image" });
     expect(link.getAttribute("href")).toBe("https://forge.example.internal/demo/infra/pull/7");
     expect(list.textContent).toContain("demo/infra");
     expect(list.textContent).toContain("repin");
     cleanup();
     mount("/agents/runs/run-1", fakeApi());
-    await screen.findByRole("heading", { name: "Agent run", level: 1 });
-    expect(screen.queryByRole("heading", { name: "Pull requests" })).toBeNull();
+    await screen.findByRole("heading", { name: RUN.task, level: 1 });
+    await user.click(screen.getByRole("tab", { name: "About this run" }));
+    expect(screen.queryByRole("list", { name: "Pull requests" })).toBeNull();
   });
 
-  it("shows the question, the pill, the tool row, the plan link and the waiting notice", async () => {
+  it("shows the question as the title, the pill, the tool line and the plan link while it waits", async () => {
     mount("/agents/runs/run-1", fakeApi());
-    await screen.findByRole("heading", { name: "Agent run", level: 1 });
-    expect(screen.getByText(/Propose a plan only if a change is needed/)).toBeTruthy();
-    expect(document.querySelector("header [data-slot=status-badge]")?.textContent).toBe(
-      "input required",
-    );
+    await screen.findByRole("heading", { name: RUN.task, level: 1 });
+    expect(
+      document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent,
+    ).toBe("input required");
     const events = screen.getByRole("list", { name: "Run events" });
-    const toolRow = events.querySelector("[data-slot=tool-row]");
+    const toolRow = events.querySelector("[data-slot=run-call]");
     expect(toolRow?.textContent).toContain("get_vm");
     expect(toolRow?.textContent).toContain("state read");
     expect(within(events).getByText("Reading the state of the target.")).toBeTruthy();
-    const notice = screen.getByRole("status");
-    expect(notice.textContent).toMatch(/waits on approval of the plan/);
-    expect(within(notice).getByRole("link", { name: "Review the plan" }).getAttribute("href")).toBe(
-      "/plans/plan-example-1",
-    );
+    // The plan could not be read here, so the section links to the plan page.
+    const waiting = document.querySelector("[data-slot=run-waiting]") as HTMLElement;
+    expect(
+      within(waiting).getByRole("link", { name: "Review the plan" }).getAttribute("href"),
+    ).toBe("/plans/plan-example-1");
     expect(screen.getAllByRole("link", { name: "Open the plan" })[0]?.getAttribute("href")).toBe(
       "/plans/plan-example-1",
     );
@@ -350,25 +351,25 @@ describe("run page", () => {
     mount("/agents/runs/run-1", api);
     await user.click(await screen.findByRole("button", { name: "Cancel run" }));
     await waitFor(() =>
-      expect(document.querySelector("header [data-slot=status-badge]")?.textContent).toBe(
-        "canceled",
-      ),
+      expect(
+        document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent,
+      ).toBe("canceled"),
     );
     expect(
       api.calls.some((c) => c.method === "POST" && c.path === "/api/agents/runs/run-1/cancel"),
     ).toBe(true);
     expect(screen.queryByRole("button", { name: "Cancel run" })).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.querySelector("[data-slot=run-waiting]")).toBeNull();
   });
 
   it("has no Cancel and no notice for a completed run, and shows its result", async () => {
     const done = { ...RUN, state: "completed" as const, waitingOnPlanId: null, result: "Handled." };
     mount("/agents/runs/run-1", fakeApi({ runs: [done] }));
-    await screen.findByRole("heading", { name: "Agent run", level: 1 });
+    await screen.findByRole("heading", { name: RUN.task, level: 1 });
     expect(screen.queryByRole("button", { name: "Cancel run" })).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByText("Handled.")).toBeTruthy();
-    expect(screen.getByText(/Written by the agent/)).toBeTruthy();
+    expect(document.querySelector("[data-slot=run-waiting]")).toBeNull();
+    expect(document.querySelector("[data-slot=run-sentence]")?.textContent).toBe("Handled.");
+    expect(screen.getByText(/the sentence above is its own words/)).toBeTruthy();
   });
 
   it("refreshes while the run is not finished", async () => {
@@ -376,7 +377,7 @@ describe("run page", () => {
     try {
       const api = fakeApi();
       mount("/agents/runs/run-1", api);
-      await screen.findByRole("heading", { name: "Agent run", level: 1 });
+      await screen.findByRole("heading", { name: RUN.task, level: 1 });
       const before = api.calls.filter((c) => c.path === "/api/agents/runs/run-1").length;
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2500);
@@ -563,20 +564,24 @@ describe("run page: runtime and the Paperclip issue (spec 079 D6)", () => {
   };
 
   it("shows the runtime name and kind, and the issue URL as text only", async () => {
+    const user = userEvent.setup();
     mount("/agents/runs/run-1", fakeApi({ runs: [PAPERCLIP_RUN], runtimes: [PAPERCLIP_RT] }));
+    await user.click(await screen.findByRole("tab", { name: "About this run" }));
     const issue = await screen.findByText("https://paperclip.example.internal/issues/issue-7");
     expect(issue.closest("a")).toBeNull();
-    expect(document.querySelector("[data-slot=run-runtime]")?.textContent).toBe(
-      "Runtime: paperclip (paperclip)",
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=run-runtime]")?.textContent).toBe(
+        "· runtime of kind paperclip",
+      ),
     );
   });
 
   it("shows no issue URL for another kind of runtime", async () => {
     mount("/agents/runs/run-1", fakeApi());
-    await screen.findByText(/Runtime: demo-agent/);
+    await screen.findByRole("heading", { name: RUN.task, level: 1 });
     await waitFor(() =>
       expect(document.querySelector("[data-slot=run-runtime]")?.textContent).toBe(
-        "Runtime: demo-agent (fake)",
+        "· runtime of kind fake",
       ),
     );
     expect(document.querySelector("[data-slot=run-issue-url]")).toBeNull();

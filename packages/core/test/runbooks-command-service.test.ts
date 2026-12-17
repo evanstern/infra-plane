@@ -163,6 +163,32 @@ describe("running a command step (SC3)", () => {
   });
 });
 
+describe("two commands in one run (spec 153 SC2)", () => {
+  it("each command makes its own plan, with its own approval and apply audit entry", async () => {
+    const { svc, ctx, h, start, applyPlan } = setup();
+    const run = await start({ entity: "vm:101", note: "x" });
+    const first = await svc.runStep(ctx, run.id, { confirm: true });
+    const firstId = first.run.steps[0]?.planId ?? "";
+    await applyPlan(firstId);
+    const second = await svc.runStep(ctx, run.id, { confirm: true });
+    const secondId = second.run.steps[1]?.planId ?? "";
+    await applyPlan(secondId);
+    expect(firstId).not.toBe("");
+    expect(secondId).not.toBe(firstId);
+    const entries = await h.auditEntries();
+    for (const id of [firstId, secondId]) {
+      const mine = entries.filter((e) => e.planId === id).map((e) => e.tool);
+      expect(mine).toContain("runbook.command.plan");
+      expect(mine).toContain("apply_change.intent");
+      expect(mine).toContain("apply_change.outcome");
+      const plan = await h.gate.getPlan(id);
+      expect(plan.approvalId).not.toBeNull();
+      expect(plan.status).toBe("applied");
+    }
+    expect((await svc.getRun(run.id)).state).toBe("finished");
+  });
+});
+
 describe("a command that was approved (SC4)", () => {
   it("runs once; exit 0 succeeds the step, records the output, and the next step can run", async () => {
     const { svc, ctx, port, start, applyPlan } = setup();
