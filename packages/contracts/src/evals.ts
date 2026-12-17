@@ -385,6 +385,12 @@ export const evalTranscriptRecordSchema = z.object({
 });
 export type EvalTranscriptRecord = z.infer<typeof evalTranscriptRecordSchema>;
 
+/** GET /api/evals/transcripts/:id: the stored record, with its time as text. */
+export const evalTranscriptViewSchema = evalTranscriptRecordSchema
+  .omit({ createdAt: true, version: true })
+  .extend({ createdAt: iso });
+export type EvalTranscriptView = z.infer<typeof evalTranscriptViewSchema>;
+
 /** The scores of one case; the answer text stays in the answer record. */
 export const evalCaseScoreSchema = z.object({
   caseId: evalIdSchema,

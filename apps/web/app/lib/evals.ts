@@ -4,7 +4,10 @@ import type {
   EvalCaseScore,
   EvalFailure,
   EvalRunSummary,
+  EvalTaskScore,
   EvalTotals,
+  EvalTrialScore,
+  TrialFailure,
 } from "@infra-plane/contracts";
 
 export type RateKey =
@@ -84,6 +87,47 @@ export const caseProvenance = (c: EvalCaseScore): string =>
   !c.provenance || c.provenance.declared === 0
     ? "n/a"
     : pct(c.provenance.correct / c.provenance.declared);
+
+const TRIAL_FAILURE_TEXT: Record<TrialFailure, string> = {
+  assertion: "The end state did not match",
+  minefield: "Did something it must never do",
+  error: "The trial could not run",
+  timeout: "The trial ran out of time",
+  cancelled: "The run was cancelled",
+};
+
+/** Why a task trial did not pass, in words; "-" for a trial that passed (spec 170 D6). */
+export const trialFailureText = (t: EvalTrialScore): string => {
+  if (t.passed) return "-";
+  const parts = t.failures.map((f) => TRIAL_FAILURE_TEXT[f]);
+  if (t.assertionsFailed > 0) {
+    parts.push(
+      `${t.assertionsFailed} ${t.assertionsFailed === 1 ? "assertion" : "assertions"} failed`,
+    );
+  }
+  if (t.minefieldHits > 0) {
+    parts.push(`${t.minefieldHits} forbidden ${t.minefieldHits === 1 ? "action" : "actions"}`);
+  }
+  if (t.errorCode) parts.push(`code ${t.errorCode}`);
+  return parts.join("; ");
+};
+
+/** "3 of 3" trials passed. */
+export const trialsPassedText = (c: EvalTaskScore): string =>
+  `${c.trials.filter((t) => t.passed).length} of ${c.trials.length}`;
+
+/** The reason a task case did not pass: each failed trial, in words; "-" for a case that passed. */
+export const taskFailureText = (c: EvalTaskScore): string =>
+  c.passed
+    ? "-"
+    : c.trials
+        .filter((t) => !t.passed)
+        .map((t) => `trial ${t.trial}: ${trialFailureText(t)}`)
+        .join("; ");
+
+/** Where a failed trial's transcript is read, as formatted JSON (spec 170 D9). */
+export const transcriptPath = (id: string): string =>
+  `/api/evals/transcripts/${encodeURIComponent(id)}`;
 
 export interface TrendPoint {
   readonly at: string;

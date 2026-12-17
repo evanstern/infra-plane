@@ -14,6 +14,7 @@ import {
   type EvalRunSummary,
   type EvalRunView,
   type EvalSetSummary,
+  type EvalTranscriptView,
   type EvalTranscriptRecord,
   type GoldenSet,
 } from "@infra-plane/contracts";
@@ -96,6 +97,12 @@ export const evalRunView = (r: EvalRunRecord): EvalRunView => ({
   // Records written before spec 170 have no task fields.
   taskCases: r.taskCases ?? [],
 });
+
+/** A transcript record as the wire carries it: no version, the time as text. */
+export const evalTranscriptView = (r: EvalTranscriptRecord): EvalTranscriptView => {
+  const { createdAt, version: _version, ...rest } = r;
+  return { ...rest, createdAt: createdAt.toISOString() };
+};
 
 export const evalRunListView = (page: PageResult<EvalRunRecord>): EvalRunList => ({
   runs: page.items.map(evalRunSummaryView),
