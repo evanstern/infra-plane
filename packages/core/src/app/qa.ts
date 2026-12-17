@@ -53,9 +53,9 @@ import {
   readContextChunks,
   resolveProfileToolSet,
 } from "./assist/index.js";
+import { visibleOperations } from "./authz/enforce.js";
 import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
-import { visibleOperations } from "./authz/enforce.js";
 import { DOCS_READ_OPERATION_ID } from "./operations/docs.js";
 import {
   CHAT_BASE_TOOL_SET,

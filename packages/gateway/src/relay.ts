@@ -41,8 +41,8 @@ import {
   type McpSendOptions,
   type McpUpstreamPort,
 } from "./ports/mcp-upstream.js";
-import { createToolCache } from "./tool-cache.js";
 import type { ExtAction, GatewayPolicyPort } from "./ports/policy.js";
+import { createToolCache } from "./tool-cache.js";
 import type { GatewayUpstreamService } from "./upstreams.js";
 import { canonicalJson } from "./util/canonical-json.js";
 
@@ -155,7 +155,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     outcome: Outcome,
     reason: string | null,
     planId: string | null = null,
-    authz?: { decision: "allow" | "deny"; policyIds: readonly string[] },
+    authz?: { decision: "allow" | "deny"; policyIds: string[] },
   ): Promise<boolean> => {
     try {
       await opts.audit.record({
@@ -218,7 +218,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     if (method === "prompts/get" && typeof params.name === "string") subject.prompt = params.name;
     const toolName = `gateway.${method}`;
     const started = opts.clock().getTime();
-    let authzMark: { decision: "allow" | "deny"; policyIds: readonly string[] } | undefined;
+    let authzMark: { decision: "allow" | "deny"; policyIds: string[] } | undefined;
     const finish = async (
       outcome: Outcome,
       reason: string | null,
@@ -352,7 +352,10 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           const action = actionOf(up, name);
           const d = await opts.policy.decide(actor, action, { server: up.name, tool: name });
           if (d.enforcing) {
-            authzMark = { decision: d.allowed ? "allow" : "deny", policyIds: d.policyIds };
+            authzMark = {
+              decision: d.allowed ? "allow" : "deny",
+              policyIds: [...d.policyIds],
+            };
           }
           if (!d.allowed) {
             return refuseRpc(
@@ -370,7 +373,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
               "allowed",
               "a log-only policy would have denied this call",
               null,
-              { decision: "allow", policyIds: d.wouldDeny },
+              { decision: "allow", policyIds: [...d.wouldDeny] },
             );
             if (!ok) return auditDown();
           }

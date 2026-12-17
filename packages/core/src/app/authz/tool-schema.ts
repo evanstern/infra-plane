@@ -6,7 +6,6 @@
 // Anything else (non-integer numbers, unions of different types, records with dynamic keys,
 // transforms, literals) is left out; `omitted` lists the paths so the generated schema and the
 // policy help page can say so. Pure: no Cedar, no I/O.
-import type { z } from "zod";
 
 export type CedarType =
   | { readonly kind: "String" }

@@ -16,10 +16,10 @@ import type { StoredRecord } from "../ports/record-store.js";
 export type Actor = ContractActor;
 
 export {
-  type AuditAuthz,
   AUDIT_KINDS,
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
+  type AuditAuthz,
   type AuditKind,
   type AuditOutcome,
   type AuditSurface,

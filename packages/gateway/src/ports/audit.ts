@@ -16,7 +16,7 @@ export interface GatewayAuditEvent {
   readonly reason: string | null;
   readonly planId?: string;
   /** The policy decision and the ids behind it (ADR-0133 decision 8); only when a policy decided. */
-  readonly authz?: { readonly decision: "allow" | "deny"; readonly policyIds: readonly string[] };
+  readonly authz?: { readonly decision: "allow" | "deny"; readonly policyIds: string[] };
 }
 
 export interface GatewayAuditPort {
