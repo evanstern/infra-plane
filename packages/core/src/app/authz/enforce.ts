@@ -143,12 +143,35 @@ export const authorizeOperation = async (
   };
 };
 
-/** True when a key's tier lets it see this operation at all (the MCP tools/list filter). */
+/**
+ * True when this caller may be offered the operation (the MCP and chat tools/list filter): an agent
+ * key's tier first (ADR-0100 decision 5), then policy, with `context.input` absent (ADR-0133
+ * decision 6). A call to a tool that is offered can still be refused by its arguments.
+ */
 export const operationVisible = async (
   authz: OperationServices["authz"],
   actor: Actor,
   op: AnyOperation,
 ): Promise<boolean> => {
-  if (!authz?.enforcing || actor.kind !== "agent") return true;
-  return authz.tierAllows(actor.keyId, actionOfOperation(op), contextOfOperation(op));
+  if (!authz?.enforcing) return true;
+  const group = actionOfOperation(op);
+  if (
+    actor.kind === "agent" &&
+    !(await authz.tierAllows(actor.keyId, group, contextOfOperation(op)))
+  ) {
+    return false;
+  }
+  return authz.toolAllowed(actor, toolActionOf(op), group, callContextOf(op, undefined));
+};
+
+/** The operations this caller may be offered, in order. */
+export const visibleOperations = async (
+  authz: OperationServices["authz"],
+  actor: Actor,
+  ops: readonly AnyOperation[],
+): Promise<AnyOperation[]> => {
+  if (!authz?.enforcing) return [...ops];
+  const out: AnyOperation[] = [];
+  for (const op of ops) if (await operationVisible(authz, actor, op)) out.push(op);
+  return out;
 };

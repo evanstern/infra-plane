@@ -5,9 +5,11 @@ import {
   type Actor,
   createAuthorizationService,
   createFakeAuthorization,
+  createLegacyAuthorization,
   invokeOperation,
   type OperationServices,
   operationRegistry,
+  visibleOperations,
 } from "../src/index.js";
 import { roleRule } from "./support/authz-rule.js";
 import { makeHarness } from "./support/harness.js";
@@ -114,5 +116,29 @@ describe("policy ids on every decision", () => {
     ).toMatchObject({
       "authz.decision": "allow",
     });
+  });
+});
+
+describe("the tool set a caller is offered (chat and /mcp)", () => {
+  it("keeps only tools policy allows for that caller, and everything under legacy", async () => {
+    const store = createMiniStore();
+    const audit = createAuditService(store, () => new Date("2026-01-01T00:00:00Z"));
+    const port = createFakeAuthorization((r) => {
+      const d = roleRule(r);
+      // A policy forbidding one tool for alice only.
+      return r.action === "tool:plan_change" && r.principal.id === "alice"
+        ? { decision: "deny", policyIds: ["no-plans-for-alice"], reason: "no" }
+        : d;
+    });
+    const authz = createAuthorizationService({ store, port, audit });
+    const ops = operationRegistry.list.filter((o) => ["plan_change", "get_vm"].includes(o.id));
+    const bob: Actor = { kind: "operator", subject: "bob", issuer: "https://idp.test" };
+    expect((await visibleOperations(authz, ALICE, ops)).map((o) => o.id)).toEqual(["get_vm"]);
+    expect((await visibleOperations(authz, bob, ops)).map((o) => o.id).sort()).toEqual([
+      "get_vm",
+      "plan_change",
+    ]);
+    const legacy = createAuthorizationService({ store, port: createLegacyAuthorization(), audit });
+    expect(await visibleOperations(legacy, ALICE, ops)).toHaveLength(2);
   });
 });

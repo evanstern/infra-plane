@@ -136,6 +136,18 @@ export interface AuthorizationService {
    */
   tierAllows(keyId: string, action: AuthzAction, context?: AuthzContext): Promise<boolean>;
   /**
+   * True when policy lets this caller offer the tool: decided with the tool's action, the estate as
+   * resource, no `context.input`, and the caller's role replaced by a probe grant over everything
+   * (as `tierAllows` does), so only a forbid or a tier hides a tool; a role or scope gap still
+   * shows at call time (ADR-0133 decision 6). Always true under `legacy`.
+   */
+  toolAllowed(
+    actor: Actor,
+    action: AuthzRequestAction,
+    group: AuthzAction,
+    context?: AuthzContext,
+  ): Promise<boolean>;
+  /**
    * How many other people could approve a plan on this resource: owners, and operators whose scope
    * covers it, without the actor. A group binding that covers it counts as one (its members cannot
    * be listed). Agent keys never count.
@@ -504,6 +516,24 @@ export const createAuthorizationService = (
           },
         ],
       );
+      return d.decision === "allow";
+    },
+
+    async toolAllowed(actor, action, group, context = {}) {
+      if (!enforcing || actor.kind === "system") return true;
+      const principal = await principalOf(actor);
+      if (principal === null) return false;
+      const probe: AuthzBinding = {
+        id: "tool-probe",
+        principal: { kind: principal.kind === "agent" ? "agent" : "user", id: principal.id },
+        // A person's probe is an owner (so settings tools are not hidden by the role ladder); an
+        // agent key's an operator, as in `tierAllows`.
+        role: principal.kind === "agent" ? "operator" : "owner",
+        scope: "all",
+        createdBy: "system",
+        createdAt: "",
+      };
+      const d = await decide(principal, action, ESTATE_RESOURCE, context, [probe], group);
       return d.decision === "allow";
     },
 
