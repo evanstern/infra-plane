@@ -78,6 +78,11 @@ stay variables.
 | `IP_MCP_UPSTREAMS_FILE`                                | no                                         | Path of a YAML or JSON file that lists the internal MCP servers behind the auth gateway (`/mcp/gateway/<name>`): name, URL, tool policy, timeout and headers; format in `docs/mcp-gateway.md`. A header's value is named by an environment variable, never written in the file. Servers can also be added in the app (Settings, MCP servers), which overrides the file field by field. Unset: only servers added in the app.                                                                                                                                                                                                                                                                                                                                                                            |
 | `IP_MCP_UPSTREAMS`                                     | no                                         | Demo only: `fake` serves one built-in upstream, `demo`, in process, behind the gateway. Not allowed together with `IP_MCP_UPSTREAMS_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `IP_MCP_UPSTREAMS_CONTROL_PORT`                        | no                                         | Demo only, with `IP_MCP_UPSTREAMS=fake`: port that makes the demo upstream slow or down and lists what reached it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `IP_ROLE`                                              | no                                         | Which half this process serves: `all` (default), `app` or `gateway`. See [Roles](#roles).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `IP_GATEWAY_URL`                                       | with `IP_ROLE=app`                         | Where the app reaches the tool gateway, for example `http://gateway.example.internal:8080`. See [Roles](#roles).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `IP_GATEWAY_TOKEN_ENV`                                 | no                                         | Name of the variable that holds the gateway service token. Default `IP_GATEWAY_TOKEN`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `IP_GATEWAY_TOKEN` / `IP_GATEWAY_TOKEN_FILE`           | with `IP_ROLE=app` or `gateway`            | Service token for the internal gateway routes, sent by the app as a bearer. Secret. In role `all` the internal routes exist only when it is set.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `IP_GATEWAY_TIMEOUT_MS`                                | no                                         | How long the app waits for the gateway before it counts as unavailable. Default `10000`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `IP_AGENT_RUNTIME`                                     | no                                         | Selects the agent runtime that is configured at start-up: `fake` (demo only: a scripted agent; not allowed when `NODE_ENV=production`), `paperclip` or `openclaw` (spec 079; set the variables below, setup in `docs/agent-runtimes.md`). Unset: no runtime is configured at start-up, and Hermes (and any other kind on offer) is added in Settings, Agent runtimes. One runtime at a time.                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `IP_PAPERCLIP_URL`                                     | with `paperclip`                           | Base URL of the Paperclip server (an http(s) URL, without `/api`). Required when `IP_AGENT_RUNTIME=paperclip`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `IP_PAPERCLIP_API_KEY`                                 | with `paperclip`                           | The Paperclip agent API key, sent as a bearer token. Read from the environment only (or `IP_PAPERCLIP_API_KEY_FILE`); never logged or shown. Required when `IP_AGENT_RUNTIME=paperclip`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -501,7 +506,9 @@ The container health check calls `/healthz`. It reports the record store and the
 health check. It needs no sign-in. It probes the gateway with `GET <IP_LLM_URL>/models` and Akashic
 with `list_repos`. Each probe has a 2 second deadline. The server caches the result for 30 seconds.
 
-The body is `{"ready": true, "checks": {"gateway": "ok", "akashic": "ok"}}`. Each check is `ok`,
+The body is `{"ready": true, "checks": {"gateway": "ok", "akashic": "ok"}}`. In role `app` it also
+carries `toolGateway`: `ok` or `degraded` (the MCP tool gateway cannot be reached). `degraded` never
+makes the app not ready; see [Roles](#roles). Each check is `ok`,
 `unreachable`, `unauthorized` or `not-configured`. `unauthorized` means the dependency refused the
 credential. A check that is `not-configured` does not count against readiness. The status is `200`
 when every configured check is `ok`, and `503` otherwise. The body holds no URL, host or key.
@@ -571,6 +578,71 @@ Choose one setting for the Proxmox certificate.
   Set `IP_PVE_CA_FILE` to its path inside the container.
 - **No verification.** Set `IP_PVE_INSECURE_TLS=true`. Use it only on a network you trust.
   It exposes the API token to anyone who can intercept the connection.
+
+## Roles
+
+One image runs in three roles, picked with `IP_ROLE` (ADR-0127, spec 171). The default is `all`,
+which is how infra-plane has always run: one container serves the app and the MCP gateway.
+
+| Role      | Serves                                                                                                                                                                                  | Needs                                                                  |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `all`     | Everything. The tool gateway runs in process. The internal gateway routes exist only when `IP_GATEWAY_TOKEN` is set.                                                                    | The usual settings.                                                    |
+| `app`     | Everything except `ALL /mcp/gateway/:upstream`. Pass-through tools reach the gateway over HTTP.                                                                                         | `IP_GATEWAY_URL` and `IP_GATEWAY_TOKEN`, plus the usual ones.          |
+| `gateway` | Only `ALL /mcp/gateway/:upstream`, the internal routes `POST /gateway/internal/ext/catalog` and `/call`, `/healthz`, `/readyz`. No UI, no `/api`, no sign-in, no `/mcp`, no schedulers. | The database, `IP_GATEWAY_TOKEN` and the `IP_MCP_UPSTREAMS*` settings. |
+
+A value other than these three stops start-up with a message that names this section. In both
+`app` and `gateway` the token is read from the variable `IP_GATEWAY_TOKEN_ENV` names (default
+`IP_GATEWAY_TOKEN`; the `_FILE` form works for the default name). The app sends it as
+`Authorization: Bearer <token>`. A missing or wrong token is a `401` with `gateway.not_allowed`.
+The token is never logged or stored.
+
+Both roles use the same database, so the upstream records, the agent keys and the audit chain are
+shared. The `app` role still edits the upstream list itself (Settings, MCP servers) over that
+database. The `gateway` role does not run sign-in, so give it no OIDC settings.
+
+### Run one image as two services
+
+This example runs the `app` and `gateway` services from one image. Put the secrets in files, as
+in [Secrets](#secrets). `example.internal` names are placeholders.
+
+```yaml
+services:
+  app:
+    image: ${IP_IMAGE}
+    environment:
+      IP_ROLE: app
+      IP_GATEWAY_URL: http://gateway:8080
+      IP_GATEWAY_TOKEN_FILE: /run/secrets/gateway_token
+      # ...the usual settings and secrets (docs/adopting.md)
+    depends_on:
+      gateway:
+        condition: service_healthy
+    secrets: [gateway_token, database_url, session_secret, oidc_client_secret]
+  gateway:
+    image: ${IP_IMAGE}
+    environment:
+      IP_ROLE: gateway
+      IP_GATEWAY_TOKEN_FILE: /run/secrets/gateway_token
+      IP_DATABASE_URL_FILE: /run/secrets/database_url
+      IP_MCP_UPSTREAMS_FILE: /config/mcp-upstreams.yaml
+    volumes:
+      - ./mcp-upstreams.yaml:/config/mcp-upstreams.yaml:ro
+    secrets: [gateway_token, database_url]
+```
+
+Do not publish the gateway's port to the network: agents reach `/mcp/gateway/<name>` through
+whatever proxy you put in front of it, and the internal routes belong to the app alone.
+
+### Check it
+
+1. On the gateway container, `POST /mcp/gateway/<name>` with an agent key answers. On the app
+   container the same path answers `404`.
+2. On the gateway container, `/api/...` and `/` answer `404`.
+3. `GET /readyz` on the app lists `toolGateway`: `ok` while the gateway answers, `degraded` when it
+   does not. The app stays ready.
+4. Stop the gateway container and ask the assistant a question: it still answers from the knowledge
+   sources, and shows a failed step that says "Tools from MCP servers are unavailable right now."
+   An approved `ext.call` plan then fails with `gateway.unavailable` and is not retried.
 
 ## Connect an MCP client
 

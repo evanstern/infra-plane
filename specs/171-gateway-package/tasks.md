@@ -23,4 +23,4 @@
 
 - [x] T011 Chat turn without `ext.*` tools and with the notice when the catalog is unavailable; apply fails with `gateway.unavailable`, no retry (SC4)
 - [x] T012 Gateway import rule in `scripts/check-boundaries.mjs` with a fixture test (SC3, D9)
-- [ ] T013 Dockerfile and build graph include the new packages; `docs/deploy.md#roles`, `docs/architecture/layers/tool-gateway.md` (D10)
+- [x] T013 Dockerfile and build graph include the new packages; `docs/deploy.md#roles`, `docs/architecture/layers/tool-gateway.md` (D10)
