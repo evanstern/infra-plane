@@ -127,7 +127,7 @@ const mainGateway = async (config: Config): Promise<void> => {
     ...(guardChain.enabled ? { guard: guardChain } : {}),
     ...(mcpUpstreamFake ? { fake: mcpUpstreamFake } : {}),
   });
-  const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token });
+  const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token, config });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane gateway listening on :${info.port}`);
   });

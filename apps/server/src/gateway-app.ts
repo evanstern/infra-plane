@@ -6,7 +6,9 @@ import type { RecordStorePort } from "@infra-plane/core";
 import type { GatewayService } from "@infra-plane/gateway";
 import { createGatewayHandler } from "@infra-plane/mcp";
 import { Hono } from "hono";
+import type { Config } from "./config.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
+import { mountProtectedResourceMetadata } from "./gateway-oauth.js";
 import { cachedProbe } from "./middleware/store-guard.js";
 
 export interface GatewayAppDeps {
@@ -15,6 +17,8 @@ export interface GatewayAppDeps {
   readonly clock: () => Date;
   /** The service token the internal routes check; absent: they are not mounted. */
   readonly token?: string | undefined;
+  /** Serves the protected-resource metadata when OAuth callers are on (spec 180 D2). */
+  readonly config?: Config;
 }
 
 export const createGatewayApp = (deps: GatewayAppDeps): Hono => {
@@ -35,6 +39,7 @@ export const createGatewayApp = (deps: GatewayAppDeps): Hono => {
     );
   });
 
+  if (deps.config) mountProtectedResourceMetadata(app, deps.config);
   app.all(
     "/mcp/gateway/bundle/:bundle",
     createGatewayHandler(deps.gateway, { sessionCookieName: SESSION_COOKIE }),

@@ -94,6 +94,7 @@ import { configuredEvalAdapters, loadGuardCorpus } from "./eval-guard.js";
 import { buildEvalDrafts, buildEvalMatrix, buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
+import { mountProtectedResourceMetadata } from "./gateway-oauth.js";
 import { createGatewayPolicy } from "./gateway-policy.js";
 import { buildGateway } from "./gateway-wiring.js";
 import { buildGuardChain } from "./guard-wiring.js";
@@ -1219,6 +1220,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     app.all("/mcp/gateway/:upstream", notFound);
     app.all("/mcp/gateway/bundle/:bundle", notFound);
   } else {
+    // RFC 9728 metadata for OAuth callers (spec 180 D2); none are mounted when they are off.
+    mountProtectedResourceMetadata(app, deps.config);
     app.all(
       "/mcp/gateway/bundle/:bundle",
       createGatewayHandler(gateway, { sessionCookieName: SESSION_COOKIE }),
