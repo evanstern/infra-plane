@@ -38,13 +38,13 @@ that trigger in its notes, so it is scheduled, not parked.
 
 A card starts when every card it depends on is merged, not when its wave ends.
 
-| Wave | Cards                                  | Waits on                                         |
-| ---- | -------------------------------------- | ------------------------------------------------ |
-| 1    | 195                                    | —                                                |
-| 2    | 196, 201, 214                          | 195                                              |
-| 3    | 197, 198, 199, 200, 202, 203           | 196 (197–199); 201 (200, 202, 203)               |
-| 4    | 204, 205, 206, 207, 210, 211, 213      | 201; 202; 202+203; 199; 199+203                  |
-| 5    | 208, 209, 212                          | 207; 199+206                                     |
+| Wave | Cards                             | Waits on                           |
+| ---- | --------------------------------- | ---------------------------------- |
+| 1    | 195                               | —                                  |
+| 2    | 196, 201, 214                     | 195                                |
+| 3    | 197, 198, 199, 200, 202, 203      | 196 (197–199); 201 (200, 202, 203) |
+| 4    | 204, 205, 206, 207, 210, 211, 213 | 201; 202; 202+203; 199; 199+203    |
+| 5    | 208, 209, 212                     | 207; 199+206                       |
 
 - **TASK-200** (MCP 2026-07-28) depends on 195 on the board; the sweep also waits on 201, because
   both change the gateway code and 201 moves it.
@@ -126,6 +126,6 @@ As in the product build sweep, plus:
 
 ## Execution log
 
-| Wave | Task     | Spec | Status | Dispatches | PR  | Merged | Notes                 |
-| ---- | -------- | ---- | ------ | ---------- | --- | ------ | --------------------- |
-| 1    | TASK-195 | —    | doing  |            |     |        | docs only; no spec    |
+| Wave | Task     | Spec | Status | Dispatches | PR  | Merged | Notes              |
+| ---- | -------- | ---- | ------ | ---------- | --- | ------ | ------------------ |
+| 1    | TASK-195 | —    | doing  |            |     |        | docs only; no spec |
