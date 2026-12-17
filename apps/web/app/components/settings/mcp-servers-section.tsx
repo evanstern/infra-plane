@@ -34,6 +34,7 @@ import {
 } from "~/lib/api";
 import { parseUpstreamStatus, upstreamOverrideNames } from "~/lib/mcp-upstreams";
 import { COULD_NOT_BE_READ, mcpServersState } from "~/lib/settings-states";
+import { GatewayCallersCard } from "./gateway-callers-card";
 import { LimitsStatus, McpBundlesSection } from "./mcp-bundles-card";
 import { MCP_DOCS, McpServersForm } from "./mcp-servers-form";
 import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
@@ -311,6 +312,16 @@ function UpstreamEdit({
             ) : (
               "none"
             ),
+          ],
+          [
+            "Delegation",
+            <span key="dg" data-testid={`delegation-${u.name}`}>
+              {u.delegation
+                ? `${u.delegation.adapter}, audience ${u.delegation.audience}${
+                    u.delegation.scopes?.length ? `, scopes ${u.delegation.scopes.join(" ")}` : ""
+                  }`
+                : "none: sends the configured header"}
+            </span>,
           ],
           ["Status", <UpstreamStatus key="st" status={u.status} />],
           [
@@ -662,6 +673,7 @@ export function McpServersSection({ csrf }: { csrf: string | null }) {
   return (
     <div className="space-y-8">
       <McpServersCard list={list} csrf={csrf} onChanged={load} />
+      <GatewayCallersCard />
       <McpBundlesSection csrf={csrf} />
     </div>
   );

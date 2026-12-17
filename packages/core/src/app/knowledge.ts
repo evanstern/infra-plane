@@ -50,7 +50,15 @@ export interface KnowledgeService {
   /** `sources` names the sources to ask; every name must be one of `names()`. */
   search(
     query: string,
-    options?: { readonly sources?: readonly string[]; readonly limit?: number },
+    options?: {
+      readonly sources?: readonly string[];
+      readonly limit?: number;
+      /**
+       * Also ask the opt-in sources (spec 179 D3) when no names are given. Default false: only the
+       * assistant, speaking for an operator, searches memory without naming it.
+       */
+      readonly includeOptIn?: boolean;
+    },
   ): Promise<KnowledgeSearchResult>;
   /** Null when `source` is not a knowledge source. */
   fetch(source: string, itemId: string): Promise<KnowledgeFetchResult | null>;
@@ -101,7 +109,9 @@ export const createKnowledgeService = (opts: KnowledgeOptions): KnowledgeService
     names: () => sources.map((s) => s.name),
     async search(query, options = {}) {
       const wanted = options.sources;
-      const asked = wanted ? sources.filter((s) => wanted.includes(s.name)) : sources;
+      const asked = wanted
+        ? sources.filter((s) => wanted.includes(s.name))
+        : sources.filter((s) => options.includeOptIn === true || s.capabilities().optIn !== true);
       const limit = options.limit ?? KNOWLEDGE_DEFAULT_LIMIT;
       const tracker = createMissTracker();
       const { top, hits } = await searchAndFuse(

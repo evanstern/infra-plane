@@ -4,6 +4,7 @@
 // field that could carry one.
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
+import { upstreamDelegationSchema } from "./delegation.js";
 import { errorCodeSchema } from "./errors.js";
 import { guardNoteSchema } from "./guard.js";
 import { hostKeyNameSchema, hostKeyRefKindSchema } from "./host-access.js";
@@ -213,6 +214,8 @@ export const mcpUpstreamFieldsSchema = z
     offered: offeredSchema.optional(),
     /** Rate limits (spec 178 D4). */
     limits: gatewayLimitsSchema.optional(),
+    /** Delegated credentials (spec 180 D4): absent = the configured header, as before. */
+    delegation: upstreamDelegationSchema.optional(),
   })
   .strict();
 export type McpUpstreamFields = z.infer<typeof mcpUpstreamFieldsSchema>;
@@ -258,6 +261,7 @@ export const mcpUpstreamSourcesSchema = z
     allowTools: sourceOrNull,
     offered: sourceOrNull,
     limits: sourceOrNull,
+    delegation: sourceOrNull,
   })
   .strict();
 export type McpUpstreamSources = z.infer<typeof mcpUpstreamSourcesSchema>;
@@ -362,6 +366,8 @@ export const mcpUpstreamViewSchema = z
     protocolEra: mcpUpstreamProtocolEraSchema.nullable(),
     /** The limits in force now with the bucket's fill (spec 178 D4); read-only. */
     limits: limitStatusSchema,
+    /** The delegation the upstream is configured for (spec 180); null = its own credential. */
+    delegation: upstreamDelegationSchema.nullable(),
     /** The fields the app record sets: what "reset" would drop. */
     overrides: mcpUpstreamFieldsSchema,
   })

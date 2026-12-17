@@ -54,6 +54,8 @@ import type {
   KnowledgeService,
   KnowledgeStorePort,
   LogService,
+  MemoryPort,
+  MemoryService,
   NetworkService,
   ProvisioningService,
   Qa,
@@ -234,9 +236,16 @@ export interface AppDeps {
    * Where createApp puts the sandbox reaper (spec 181 D6) for start-up to run once and then tick;
    * left undefined while IP_SANDBOX is unset.
    */
+  readonly sandboxHolder?: { current: import("@infra-plane/core").SandboxReaper | undefined };
   /** The built sandbox (spec 181); createApp builds it from the configuration when omitted. */
   readonly sandboxBuilt?: import("./sandbox-wiring.js").BuiltSandbox | null;
-  readonly sandboxHolder?: { current: import("@infra-plane/core").SandboxReaper | undefined };
+  /**
+   * The memory adapter (spec 179), started by the caller (the git adapter is initialised at
+   * start-up); createApp builds one from `config.memory` when omitted.
+   */
+  readonly memoryPort?: MemoryPort | null;
+  /** Where createApp puts the memory expiry tick for start-up's ticker to call; absent in tests. */
+  readonly memoryHolder?: { current: (() => Promise<void>) | undefined };
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
@@ -309,6 +318,8 @@ export interface AppServices extends AppDeps {
   readonly evalDrafts: EvalDraftService;
   /** The weekly retrospective (spec 177); absent while no miner is enabled (IP_RETRO_MINERS). */
   readonly retro?: RetroService;
+  /** The memory wiki (spec 179); absent while IP_MEMORY is unset. */
+  readonly memory?: MemoryService;
   /** Model comparisons over a set (spec 176 D4); absent without a model service. */
   readonly evalMatrix?: EvalMatrixService;
   /** The guard: status for Settings and the corpus eval (spec 173 D9). */
@@ -329,6 +340,8 @@ export interface AppServices extends AppDeps {
   readonly agentPr?: AgentPrConfig;
   /** The effective configuration with each part's source (spec 125); no secret value. */
   readonly realm?: import("@infra-plane/contracts").RealmView;
+  /** Whether OAuth callers and delegation are on (spec 180); no secret. */
+  readonly callerAuth?: import("@infra-plane/contracts").GatewayCallerAuthStatus;
   /** The context engines (spec 082); absent when none is configured. */
   readonly engines?: ContextEngineService;
   /** Search and fetch over the knowledge sources (spec 120). */

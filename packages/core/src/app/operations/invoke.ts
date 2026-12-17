@@ -107,7 +107,7 @@ export const invokeOperation = async (
     surface: opts.surface,
     tool: op.id,
     kind: auditKindOfEffect(op.effect),
-    args: input,
+    args: op.audit?.args ? op.audit.args(input) : input,
     target: withExtra(op.audit?.target?.(input) ?? null),
     planId: op.audit?.planId?.(input) ?? null,
     ...(opts.via === undefined ? {} : { via: opts.via }),
@@ -189,6 +189,8 @@ export const invokeOperation = async (
     ...(opts.caller ? { caller: opts.caller } : {}),
     ...(opts.displays ? { displays: opts.displays } : {}),
     ...(opts.turn ? { turn: opts.turn } : {}),
+    ...(opts.conversationId ? { conversationId: opts.conversationId } : {}),
+    ...(opts.turnId ? { turnId: opts.turnId } : {}),
   };
   try {
     let result = (await op.run(ctx, input)) as Record<string, unknown>;

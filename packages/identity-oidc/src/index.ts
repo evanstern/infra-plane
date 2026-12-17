@@ -22,6 +22,11 @@ export interface OidcIdentityOptions {
   readonly operatorSubjects?: readonly string[];
   /** Permit http:// issuers. Tests only. */
   readonly allowInsecureHttp?: boolean;
+  /**
+   * Hand the provider's refresh token to the caller at sign-in and offer `refresh` (spec 180 D7).
+   * Off by default: without it no refresh token leaves this adapter.
+   */
+  readonly keepRefreshToken?: boolean;
 }
 
 interface SavedSignIn {
@@ -158,8 +163,42 @@ export const createOidcIdentity = async (opts: OidcIdentityOptions): Promise<Ide
         ...nameOf(claims),
         groups: toGroups(claims[groupsClaim]),
         idToken,
+        ...(opts.keepRefreshToken && tokens.refresh_token
+          ? { refreshToken: tokens.refresh_token }
+          : {}),
       };
     },
+
+    ...(opts.keepRefreshToken
+      ? {
+          async refresh(refreshToken: string) {
+            let tokens: Awaited<ReturnType<typeof client.refreshTokenGrant>>;
+            try {
+              tokens = await client.refreshTokenGrant(config, refreshToken);
+            } catch (err) {
+              const code = errorCode(err);
+              // The provider answered and said no: an OAuth error code. Anything else (a failed
+              // connection is a bare TypeError, a timeout or request error has its own code) is
+              // "could not ask".
+              if (
+                code === undefined ||
+                code === "OAUTH_TIMEOUT" ||
+                code === "OAUTH_REQUEST_ERROR"
+              ) {
+                throw new PortError("Unreachable", "OIDC provider could not be reached");
+              }
+              // Only the library's short error code survives, never a token.
+              throw new PortError("Forbidden", `refresh refused (${code})`);
+            }
+            return {
+              accessToken: tokens.access_token,
+              ...(tokens.id_token ? { idToken: tokens.id_token } : {}),
+              ...(tokens.refresh_token ? { refreshToken: tokens.refresh_token } : {}),
+              expiresInSeconds: tokens.expires_in ?? 60,
+            };
+          },
+        }
+      : {}),
 
     isOperator(identity) {
       if (operatorSubjects.has(identity.subject)) return true;

@@ -8,7 +8,7 @@ import {
 } from "../app/lib/settings-sections";
 
 describe("settings registry", () => {
-  it("holds five tabs and twenty-two sections in the decided order", () => {
+  it("holds five tabs and twenty-three sections in the decided order", () => {
     expect(SETTINGS_TABS.map((t) => t.label)).toEqual([
       "General",
       "Access",
@@ -29,11 +29,11 @@ describe("settings registry", () => {
         "logs",
         "storage",
       ],
-      ["models", "answer-quality", "retrospective"],
+      ["models", "answer-quality", "retrospective", "memory"],
       ["notifications", "expiry-windows", "audit-export"],
     ]);
-    expect(SETTINGS_SECTIONS).toHaveLength(22);
-    expect(new Set(SETTINGS_SECTIONS.map((s) => s.id)).size).toBe(22);
+    expect(SETTINGS_SECTIONS).toHaveLength(23);
+    expect(new Set(SETTINGS_SECTIONS.map((s) => s.id)).size).toBe(23);
   });
 
   it("uses the renamed section names", () => {

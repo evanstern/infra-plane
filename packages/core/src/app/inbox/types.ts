@@ -11,6 +11,7 @@ import type {
   HealthReportView,
   HygieneReportView,
   ImageUpdateView,
+  MemoryNote,
   SandboxView,
   SecretInventory,
   StorageSubject,
@@ -88,6 +89,14 @@ export interface CollectContext {
   readonly devices?: readonly DeviceView[];
   /** Sandboxes the adapter could not close (spec 181); absent when no sandbox is configured. */
   readonly sandboxStuck?: readonly SandboxView[];
+  /**
+   * The memory wiki's pending notes and the accepted notes about to expire (spec 179); absent
+   * while IP_MEMORY is unset, so no memory item exists.
+   */
+  readonly memory?: {
+    readonly pending: readonly MemoryNote[];
+    readonly expiring: readonly MemoryNote[];
+  };
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

@@ -26,6 +26,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "mcp-bundle",
   "sandbox",
   "gateway-task",
+  "delegation-signin",
   "agent-runtime",
   "agent-run",
   "capacity-sample",

@@ -32,7 +32,8 @@ export type Family =
   | "Engine"
   | "Capability"
   | "Incident"
-  | "Device";
+  | "Device"
+  | "Memory";
 
 export type Hue =
   | "ok"
@@ -236,6 +237,15 @@ export const STATES: readonly StateEntry[] = [
   entry("Device", "unknown", "CircleHelp", "action", "solid", { label: "unadopted" }),
   entry("Device", "adopted", "Circle:filled", "ok", "mid"),
   entry("Device", "ignored", "CircleDashed", "neutral", "pale"),
+
+  // Memory (spec 179): a note waits for an operator, needs its full text read first, was held back
+  // by the guard, is kept, or has passed its expiry.
+  entry("Memory", "proposed", "CircleDashed", "action", "solid"),
+  entry("Memory", "needs-review", "CircleAlert", "action", "solid"),
+  entry("Memory", "blocked", "Ban", "neutral", "mid"),
+  entry("Memory", "accepted", "CircleCheck:filled", "ok", "mid"),
+  entry("Memory", "expiring", "Clock", "stale", "pale"),
+  entry("Memory", "expired", "Hourglass", "neutral", "pale"),
   entry("Expiry", "valid", "Circle:filled", "ok", "mid"),
   entry("Expiry", "expiring", "Hourglass", "action", "solid"),
   entry("Expiry", "expired", "CircleX:filled", "danger", "solid"),

@@ -14,6 +14,7 @@ import {
   createKnowledgeService,
   createQaReview,
   type HypervisorPort,
+  parseTokenKey,
   type Qa,
   type RecordRouting,
   recoverQa,
@@ -78,6 +79,7 @@ import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
+import { buildMemoryPort } from "./memory-wiring.js";
 import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -87,6 +89,7 @@ import { assertSandboxHost } from "./sandbox-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
+import { createSessionSubjectTokens } from "./subject-tokens.js";
 import { withWikis } from "./wikis-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
@@ -121,7 +124,35 @@ const mainGateway = async (config: Config): Promise<void> => {
     config.mcpUpstreams?.source === "fake" ? createFakeMcpUpstream() : undefined;
   // The gateway role has no model service, so the llm-judge adapter is left out (spec 173 D6).
   const guardChain = buildGuardChain(config.guard, { llm: () => null, withoutLlmJudge: true });
+  // The Keycloak delegation adapter reads the operator's token from the sessions the app role
+  // sealed (spec 180 D7): this role asks the provider to refresh it, so it needs the sign-in
+  // adapter (discovery only) and the sealing key. Without the adapter nothing of this is built.
+  const tokenKey = config.oidc.tokenKeyEnv
+    ? parseTokenKey(process.env[config.oidc.tokenKeyEnv] ?? "")
+    : null;
+  const subjectTokens =
+    config.delegation.adapters.includes("keycloak") && tokenKey
+      ? createSessionSubjectTokens({
+          store,
+          identity: await createOidcIdentity({
+            issuerUrl: config.oidc.issuer,
+            clientId: config.oidc.clientId,
+            clientSecret: config.oidc.clientSecret,
+            redirectUri: `${config.publicUrl}/auth/callback`,
+            groupsClaim: config.oidc.groupsClaim,
+            operatorSubjects: config.oidc.operatorSubjects,
+            allowInsecureHttp: config.oidc.allowInsecureHttp,
+            keepRefreshToken: true,
+            ...(config.oidc.operatorGroup !== undefined
+              ? { operatorGroup: config.oidc.operatorGroup }
+              : {}),
+          }),
+          key: tokenKey,
+          clock,
+        })
+      : undefined;
   const gateway = buildGateway(config, {
+    ...(subjectTokens ? { subjectTokens } : {}),
     clock,
     store,
     audit,
@@ -129,7 +160,7 @@ const mainGateway = async (config: Config): Promise<void> => {
     ...(guardChain.enabled ? { guard: guardChain } : {}),
     ...(mcpUpstreamFake ? { fake: mcpUpstreamFake } : {}),
   });
-  const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token });
+  const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token, config });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane gateway listening on :${info.port}`);
   });
@@ -187,6 +218,7 @@ const main = async (): Promise<void> => {
     groupsClaim: config.oidc.groupsClaim,
     operatorSubjects: config.oidc.operatorSubjects,
     allowInsecureHttp: config.oidc.allowInsecureHttp,
+    keepRefreshToken: config.oidc.keepRefreshToken,
     ...(config.oidc.operatorGroup !== undefined
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),
@@ -375,6 +407,12 @@ const main = async (): Promise<void> => {
     );
   }
 
+  // The memory wiki (spec 179): the adapter IP_MEMORY names, started here so a git directory or a
+  // missing git binary stops the start-up with the doc page, not the first proposal.
+  const memoryPort = buildMemoryPort(config.memory);
+  if (memoryPort && "init" in memoryPort && typeof memoryPort.init === "function") {
+    await memoryPort.init();
+  }
   // Demo only: the scripted document source has its own control port (pnpm demo:qa).
   const qaPortsBase = buildQaPorts(
     config,
@@ -386,6 +424,7 @@ const main = async (): Promise<void> => {
     storage ?? undefined,
     alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     { store, clock },
+    memoryPort ?? undefined,
   );
   // Model providers and roles (spec 122): read the app's records, refuse local-only with a
   // provider that is not on a private address, then probe tool calling without holding start-up.
@@ -698,9 +737,12 @@ const main = async (): Promise<void> => {
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const retroHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
   const sandboxHolder: { current: SandboxReaper | undefined } = { current: undefined };
+  const memoryHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
   const app = createApp({
     retroHolder,
     sandboxHolder,
+    memoryHolder,
+    memoryPort,
     ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
     guard,
     config,
@@ -783,6 +825,17 @@ const main = async (): Promise<void> => {
   });
   // The weekly retrospective runs its own slot (IP_RETRO_SCHEDULE); nothing is built, and this
   // does nothing, until a miner is enabled (spec 177).
+  // Accepted memory notes past their expiry move to expired once a day (spec 179 D6); nothing is
+  // built, and this does nothing, while IP_MEMORY is unset.
+  const stopMemory = startTicker({
+    service: {
+      tick: async () => {
+        await memoryHolder.current?.();
+        return [];
+      },
+    },
+    onError: () => console.error("memory tick failed"),
+  });
   const stopRetro = startTicker({
     service: {
       tick: async () => {
@@ -845,6 +898,7 @@ const main = async (): Promise<void> => {
     stopAuditExport();
     stopRetro();
     stopSandbox();
+    stopMemory();
     inventory.stop();
     backups.stop();
     runtime?.stop();

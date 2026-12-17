@@ -50,6 +50,7 @@ export type RecordType =
   | "mcp-bundle"
   | "sandbox"
   | "gateway-task"
+  | "delegation-signin"
   | "vm-proposal"
   | "iac-apply"
   | "engine-call"

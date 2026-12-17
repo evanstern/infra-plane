@@ -7,6 +7,7 @@ import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
+import { delegationSignInNeeded } from "./kinds/delegation-sign-in-needed.js";
 import { deployFailed } from "./kinds/deploy-failed.js";
 import { deviceUnknown } from "./kinds/device-unknown.js";
 import { driftDetected } from "./kinds/drift-detected.js";
@@ -17,6 +18,7 @@ import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { iacDrifted } from "./kinds/iac-drifted.js";
 import { imageUpdate } from "./kinds/image-update.js";
 import { incidentOpen } from "./kinds/incident-open.js";
+import { memoryExpiring, memoryProposed } from "./kinds/memory.js";
 import { networkOutOfSync } from "./kinds/network-out-of-sync.js";
 import { planApprovedNotRun } from "./kinds/plan-approved-not-run.js";
 import { planPending } from "./kinds/plan-pending.js";
@@ -59,6 +61,8 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   retrospectiveWeekly,
   retrospectiveStopped,
   sandboxLeftover,
+  memoryProposed,
+  memoryExpiring,
   secretRotationOverdue,
   expiryUpcoming,
   expiryExpiring,
@@ -66,4 +70,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   tunnelDown,
   vmProposal,
   deviceUnknown,
+  delegationSignInNeeded,
 ];

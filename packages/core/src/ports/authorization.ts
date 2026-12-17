@@ -74,6 +74,8 @@ export interface AuthzContext {
     readonly network: string;
     readonly purpose: string;
   };
+  /** The call carries a delegated credential for the upstream (spec 180 D9); `ext.*` only. */
+  readonly delegated?: boolean;
 }
 
 export interface AuthzBindingPrincipal {

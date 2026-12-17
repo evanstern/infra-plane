@@ -26,6 +26,7 @@ const enableMcpUpstream = vi.fn();
 const resetMcpUpstream = vi.fn();
 const checkMcpUpstream = vi.fn();
 const getMcpBundles = vi.fn();
+const getGatewayCallers = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
   ...(await orig<typeof import("../app/lib/api")>()),
   getMcpUpstreams: (...a: unknown[]) => getMcpUpstreams(...a),
@@ -35,6 +36,7 @@ vi.mock("../app/lib/api", async (orig) => ({
   resetMcpUpstream: (...a: unknown[]) => resetMcpUpstream(...a),
   checkMcpUpstream: (...a: unknown[]) => checkMcpUpstream(...a),
   getMcpBundles: (...a: unknown[]) => getMcpBundles(...a),
+  getGatewayCallers: (...a: unknown[]) => getGatewayCallers(...a),
 }));
 
 beforeEach(() => {
@@ -46,13 +48,19 @@ beforeEach(() => {
     resetMcpUpstream,
     checkMcpUpstream,
     getMcpBundles,
+    getGatewayCallers,
   ]) {
     m.mockReset();
   }
   getMcpBundles.mockResolvedValue({ bundles: [], searchEnabled: false });
+  getGatewayCallers.mockResolvedValue(callersOff);
 });
 afterEach(cleanup);
 
+const callersOff = {
+  oauth: { enabled: false, issuer: null, audience: null, upstreamsClaim: "mcp_upstreams" },
+  delegation: { adapters: [] },
+};
 const src = (s: "file" | "app" | null) => ({
   url: s,
   transport: null,
@@ -64,6 +72,7 @@ const src = (s: "file" | "app" | null) => ({
   allowTools: s,
   offered: null,
   limits: null,
+  delegation: null,
 });
 const fileUp: McpUpstreamView = {
   name: "wiki",
@@ -93,6 +102,7 @@ const fileUp: McpUpstreamView = {
     perCaller: { rate: 30, burst: 5, source: "own" },
     perUpstream: null,
   },
+  delegation: null,
   overrides: {},
 };
 const appUp: McpUpstreamView = {
@@ -358,6 +368,94 @@ describe("the form", () => {
     expect((screen.getByLabelText("Description (optional)") as HTMLInputElement).value).toContain(
       "more",
     );
+  });
+});
+
+describe("delegation (spec 180)", () => {
+  it("says an upstream with no delegation sends the configured header", async () => {
+    await show(list());
+    const e1 = await openEdit("wiki");
+    expect(e1.getByTestId("delegation-wiki").textContent).toMatch(/none/);
+  });
+
+  it("shows the adapter, audience and scopes of a delegated upstream", async () => {
+    const delegated: McpUpstreamView = {
+      ...appUp,
+      delegation: {
+        adapter: "self-issued",
+        audience: "https://notes.example.internal",
+        scopes: ["notes.read"],
+      },
+    };
+    await show(list({ upstreams: [fileUp, delegated] }));
+    const e = await openEdit("notes");
+    expect(e.getByTestId("delegation-notes").textContent).toBe(
+      "self-issued, audience https://notes.example.internal, scopes notes.read",
+    );
+  });
+
+  it("saves the delegation chosen in the form, and asks for an audience first", async () => {
+    await show(list());
+    await userEvent.click(screen.getByRole("button", { name: "Add server" }));
+    await userEvent.type(screen.getByLabelText("Name"), "calc");
+    await userEvent.type(screen.getByLabelText("URL"), "http://calc.example.internal/mcp");
+    await userEvent.selectOptions(screen.getByLabelText("Delegation adapter"), "self-issued");
+    await userEvent.click(screen.getByRole("button", { name: "Save server" }));
+    expect(await screen.findByText(/audience the upstream expects is required/)).toBeTruthy();
+    expect(putMcpUpstream).not.toHaveBeenCalled();
+    await userEvent.type(
+      screen.getByLabelText("Delegation audience"),
+      "https://calc.example.internal",
+    );
+    await userEvent.type(screen.getByLabelText("Delegation scopes (optional)"), "calc.read");
+    putMcpUpstream.mockResolvedValue({ ...appUp, name: "calc" });
+    await userEvent.click(screen.getByRole("button", { name: "Save server" }));
+    await waitFor(() => expect(putMcpUpstream).toHaveBeenCalled());
+    expect(putMcpUpstream.mock.calls[0]?.[1]).toMatchObject({
+      delegation: {
+        adapter: "self-issued",
+        audience: "https://calc.example.internal",
+        scopes: ["calc.read"],
+      },
+    });
+  });
+
+  it("choosing none drops the app's delegation", () => {
+    const delegated: McpUpstreamView = {
+      ...appUp,
+      delegation: { adapter: "fake", audience: "https://x.example.internal" },
+      overrides: {
+        ...appUp.overrides,
+        delegation: { adapter: "fake", audience: "https://x.example.internal" },
+      },
+    };
+    const form = { ...formFromUpstream(delegated), delegationAdapter: "" as const };
+    const r = fieldsFromUpstreamForm(form, delegated);
+    expect(r.ok && r.fields.delegation).toBeFalsy();
+  });
+});
+
+describe("callers and delegation status (spec 180)", () => {
+  it("says both are off by default", async () => {
+    await show(list());
+    expect((await screen.findByTestId("oauth-state")).textContent).toBe("off");
+    expect(screen.getByTestId("delegation-adapters").textContent).toBe("none");
+  });
+
+  it("shows the issuer and the adapters that are on, and no secret", async () => {
+    getGatewayCallers.mockResolvedValue({
+      oauth: {
+        enabled: true,
+        issuer: "https://auth.example.internal/realms/ops",
+        audience: "https://gateway.example.internal",
+        upstreamsClaim: "mcp_upstreams",
+      },
+      delegation: { adapters: ["self-issued", "keycloak"] },
+    });
+    await show(list());
+    expect((await screen.findByTestId("oauth-state")).textContent).toBe("on");
+    expect(await screen.findByText("https://auth.example.internal/realms/ops")).toBeTruthy();
+    expect(screen.getByTestId("delegation-adapters").textContent).toBe("self-issued, keycloak");
   });
 });
 

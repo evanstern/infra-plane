@@ -101,6 +101,7 @@ const main = async (): Promise<void> => {
     groupsClaim: config.oidc.groupsClaim,
     operatorSubjects: config.oidc.operatorSubjects,
     allowInsecureHttp: config.oidc.allowInsecureHttp,
+    keepRefreshToken: config.oidc.keepRefreshToken,
     ...(config.oidc.operatorGroup !== undefined
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),

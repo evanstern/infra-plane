@@ -111,6 +111,7 @@ describe("Settings: Offer to the assistant", () => {
       allowTools: "file",
       offered: "file",
       limits: null,
+      delegation: null,
     } as const;
     const list = {
       mode: "fake",
@@ -136,6 +137,7 @@ describe("Settings: Offer to the assistant", () => {
           lastCheck: null,
           protocolEra: null,
           limits: { perCaller: null, perUpstream: null },
+          delegation: null,
           overrides: { offered: [{ tool: "stats", effect: "read" }] },
         },
       ],

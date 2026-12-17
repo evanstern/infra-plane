@@ -63,6 +63,7 @@ import {
   type OperationServices,
   operationRegistry,
   type ProvisioningService,
+  parseTokenKey,
   passGuard,
   type Qa,
   type RuntimeInventoryService,
@@ -95,6 +96,7 @@ import { configuredEvalAdapters, loadGuardCorpus } from "./eval-guard.js";
 import { buildEvalDrafts, buildEvalMatrix, buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
+import { mountDelegationJwks, mountProtectedResourceMetadata } from "./gateway-oauth.js";
 import { createGatewayPolicy } from "./gateway-policy.js";
 import { buildGateway } from "./gateway-wiring.js";
 import { buildGuardChain } from "./guard-wiring.js";
@@ -108,6 +110,7 @@ import { buildIncidents } from "./incidents-wiring.js";
 import { buildKnowledgeGraph } from "./knowledge-graph-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildMedia } from "./media-wiring.js";
+import { buildMemory, buildMemoryPort } from "./memory-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
 import { createPluginsService } from "./plugins-wiring.js";
@@ -121,6 +124,7 @@ import { type BuiltSandbox, buildSandbox } from "./sandbox-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
+import { createSessionSubjectTokens } from "./subject-tokens.js";
 import { mountWeb } from "./web.js";
 import { withWikis } from "./wikis-wiring.js";
 
@@ -720,6 +724,17 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     deps.networkJob ?? (domain.network ? domain.network.job : undefined);
   // Image updates (spec 075): handed in, or built over the desired-state ports, the model and the gate.
   // The model is the Q&A ports' (the demo's fake or the configured one), so the Q&A ports come first.
+  // The memory wiki (spec 179): the adapter IP_MEMORY names, shared with the Q&A source and the
+  // service; null with IP_MEMORY unset, and then nothing below is built or offered.
+  const memoryPort = deps.memoryPort ?? buildMemoryPort(deps.config.memory);
+  const memory = buildMemory({
+    config: deps.config.memory,
+    port: memoryPort,
+    clock: deps.clock,
+    audit: deps.audit,
+    guard: guardChain.enabled ? guardChain : null,
+  });
+  if (memory && deps.memoryHolder) deps.memoryHolder.current = memory.tick;
   const qaBase =
     deps.qa ??
     buildQaPorts(
@@ -732,6 +747,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
       { store: deps.store, clock: deps.clock },
+      memoryPort ?? undefined,
     );
   // Model settings the app holds (spec 122): read when this function built the ports; start-up
   // that hands in its own ports has loaded them already.
@@ -777,9 +793,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const hostAccess = deps.hostAccess ?? domain.hostPorts?.hostAccess;
+  // Operators' refresh tokens (spec 180 D7): sealed under a key read by variable name; off unless
+  // IP_OIDC_KEEP_REFRESH_TOKEN=on. The Keycloak delegation adapter reads them through this port.
+  const tokenKeyEnv = deps.config.oidc.tokenKeyEnv;
+  const sessionTokenKey = tokenKeyEnv ? parseTokenKey(process.env[tokenKeyEnv] ?? "") : null;
+  const subjectTokens =
+    sessionTokenKey && deps.config.oidc.keepRefreshToken
+      ? createSessionSubjectTokens({
+          store: deps.store,
+          identity: deps.identity,
+          key: sessionTokenKey,
+          clock: deps.clock,
+        })
+      : undefined;
   const gateway =
     deps.gatewayService ??
     buildGateway(deps.config, {
+      ...(subjectTokens ? { subjectTokens } : {}),
       clock: deps.clock,
       store: deps.store,
       audit: deps.audit,
@@ -833,6 +863,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(sandbox ? { sandbox: sandbox.service } : {}),
       ...(discovery ? { discovery } : {}),
       incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
+      ...(memory ? { memory: memory.service } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -1036,6 +1067,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
+    callerAuth: {
+      oauth: {
+        enabled: deps.config.gatewayOAuth.enabled,
+        issuer: deps.config.gatewayOAuth.issuer,
+        audience: deps.config.gatewayOAuth.audience,
+        upstreamsClaim: deps.config.gatewayOAuth.upstreamsClaim,
+      },
+      delegation: { adapters: [...deps.config.delegation.adapters] },
+    },
     ...(deps.config.plugins.length > 0
       ? { plugins: createPluginsService(deps.config, { clock: deps.clock }) }
       : {}),
@@ -1044,6 +1084,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       store: deps.store,
       clock: deps.clock,
       publicUrl: deps.config.publicUrl,
+      ...(sessionTokenKey ? { tokenKey: sessionTokenKey } : {}),
     }),
     agentKeys,
     ...agent,
@@ -1198,6 +1239,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(evalMatrix ? { evalMatrix } : {}),
     evalDrafts,
     ...(retro ? { retro: retro.service } : {}),
+    ...(memory ? { memory: memory.service } : {}),
     guardService: createGuardService({
       chain: guardChain,
       evals: createGuardEvalStore(deps.store, deps.clock),
@@ -1264,6 +1306,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     app.all("/mcp/gateway/:upstream", notFound);
     app.all("/mcp/gateway/bundle/:bundle", notFound);
   } else {
+    // RFC 9728 metadata for OAuth callers (spec 180 D2); none are mounted when they are off.
+    mountProtectedResourceMetadata(app, deps.config);
+    mountDelegationJwks(app, gateway);
     app.all(
       "/mcp/gateway/bundle/:bundle",
       createGatewayHandler(gateway, { sessionCookieName: SESSION_COOKIE }),

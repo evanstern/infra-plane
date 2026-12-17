@@ -82,6 +82,7 @@ export {
   type MediaServerHarness,
   mediaServerContract,
 } from "./media-server.contract.js";
+export { type MemoryHarness, memoryContract } from "./memory.contract.js";
 export {
   type MetricsHistoryFixtures,
   type MetricsHistoryHarness,

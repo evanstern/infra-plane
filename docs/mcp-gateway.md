@@ -323,8 +323,27 @@ and refills at `rate` calls a minute. Only `tools/call` and `resources/read` cou
 - **Status.** Settings shows each server's and bundle's limits and the current fill of its shared
   bucket, read-only.
 
+## OAuth callers and delegation
+
+Two opt-in features, off by default ([ADR-0135](adr/0135-delegation.md)).
+
+- **OAuth callers.** An agent or client may call with an OAuth access token from your identity
+  provider instead of an agent key; the gateway publishes RFC 9728 protected-resource metadata so
+  MCP clients find the authorization server. See [OAuth callers](identity/oauth-callers.md).
+- **Delegation.** An upstream with `delegation: { adapter, audience, scopes?, ttlSeconds? }` gets a
+  short-lived bearer token for the calling operator (`sub`) and agent (`act`) in place of its
+  configured `Authorization` header. If the token cannot be made the call fails (`delegation.unavailable`
+  or `delegation.refused`); the shared credential is never used instead. The audit entry names the
+  adapter, token id, audience and expiry, never a token. Cedar sees `context.delegated` on `ext.*`
+  calls. An upstream with delegation cannot be checked from Settings, since Check has no caller.
+
+| Adapter       | What it does                                                          | Page                                                         |
+| ------------- | --------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `self-issued` | The gateway signs an ES256 JWT and publishes its keys; no dependency. | [delegation-self-issued](identity/delegation-self-issued.md) |
+| `keycloak`    | RFC 8693 token exchange at Keycloak, in two modes.                    | [delegation-keycloak](identity/delegation-keycloak.md)       |
+| `fake`        | Deterministic, for tests and the demo.                                | [delegation-fake](identity/delegation-fake.md)               |
+
 ## Not in this card
 
-stdio servers (run a stdio-to-HTTP bridge on the private network), OIDC access tokens as the caller
-(a later adapter behind `GatewayCallerAuthPort`), a shared rate-limit store, per-tool limits and
-bundle-level OAuth scopes (TASK-205).
+stdio servers (run a stdio-to-HTTP bridge on the private network), a shared rate-limit store,
+per-tool limits and bundle-level OAuth scopes.

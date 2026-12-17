@@ -10,24 +10,31 @@ Core.
 
 ## Ports
 
-new memory port, read through the context-source port
+memory port, read through the context-source port
 
-- New **memory** port, planned. Reads go through the context-source port ([ADR-0015](../../adr/0015-context-source-port-versions.md)).
+- **Memory** port (`MemoryPort`, [ADR-0134](../../adr/0134-memory-wiki.md)): propose, get, list, accept, drop, renew, undo, expire, search. Adapters: **git** (a repository of its own, one commit per change) and **fake**.
+- Reads go through the context-source port ([ADR-0015](../../adr/0015-context-source-port-versions.md)): the `memory` source serves accepted notes only and is opt-in for agents and schedules.
 
 ## Built today and planned
 
-State: **Missing**.
+State: **Built**.
 
-Missing as a port. Lessons are captured with one confirmation and Undo ([ADR-0051](../../adr/0051-knowledge-capture-approval.md)).
-The weekly retrospective ([spec 177](../../retrospective.md)) is the interface later memory and lesson
-miners plug into (TASK-210, TASK-212); none of those miners exists yet.
+Notes are proposed by the assistant (`memory_propose`, which files a pending note and nothing more), an
+agent or an operator, screened by the guard's `memory` stage, and accepted or dropped by an operator
+with one confirmation and Undo for 15 minutes ([ADR-0051](../../adr/0051-knowledge-capture-approval.md)).
+Only accepted notes are read back; they expire after 180 days unless renewed. The Memory page, the
+Inbox kinds `memory.proposed` and `memory.expiring`, and Settings > Assistant > Memory are the
+operator's surfaces. See [the memory docs](../../memory/README.md).
+
+Still open: an external memory-service adapter, embedding search over notes, and the retrospective
+memory miner (TASK-212). The weekly retrospective ([spec 177](../../retrospective.md)) is the interface
+later memory and lesson miners plug into (TASK-210, TASK-212).
 
 Cards that change this layer:
 
-- TASK-206: the memory port.
+- TASK-206: the memory port and the memory wiki.
 - TASK-199: the retrospective.
 - TASK-210 to TASK-213: the retrospective miners.
-- Open question: where the memory wiki lives. Recommendation: its own git repository, and always confirm at first.
 
 ## Reference pattern
 

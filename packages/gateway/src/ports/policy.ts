@@ -10,6 +10,8 @@ export type ExtAction = "ext.read" | "ext.change";
 export interface GatewayPolicyContext {
   readonly server: string;
   readonly tool: string;
+  /** The upstream is configured for delegation, so the call carries a delegated token (spec 180). */
+  readonly delegated?: boolean;
 }
 
 export interface GatewayPolicyDecision {

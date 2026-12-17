@@ -250,6 +250,15 @@
       "path": "../../packages/guard-fake"
     },
     {
+      "path": "../../packages/memory-fake"
+    },
+    {
+      "path": "../../packages/memory-git"
+    },
+    {
+      "path": "../../packages/source-memory"
+    },
+    {
       "path": "../../packages/guard-heuristic"
     },
     {
@@ -269,6 +278,15 @@
     },
     {
       "path": "../../packages/mcp-upstream-http"
+    },
+    {
+      "path": "../../packages/caller-auth-oauth"
+    },
+    {
+      "path": "../../packages/delegation-keycloak"
+    },
+    {
+      "path": "../../packages/delegation-self-issued"
     },
     {
       "path": "../../packages/embed-openai"

@@ -30,6 +30,7 @@ export * from "./knowledge-store.js";
 export * from "./llm-provider.js";
 export * from "./log-query.js";
 export * from "./media-server.js";
+export * from "./memory.js";
 export * from "./metrics-history.js";
 export * from "./metrics-source.js";
 export * from "./mount-probe.js";

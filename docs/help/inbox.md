@@ -38,6 +38,7 @@ approve or run button here: its block links to the plan page, where you review a
 - "Declare incident" opens an incident: see [[declare-an-incident]].
 - "Ask about this" opens the [[assistant]] with the item as context.
 - "Weekly retrospective" lists proposals from the audit log, none accepted until you do: see [[weekly-retrospective]].
+- "Memory note" is a note the assistant proposed to remember; you read it and accept or drop it: see [[memory]].
 
 ## See what was checked and is fine
 
