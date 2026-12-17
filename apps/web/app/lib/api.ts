@@ -243,6 +243,10 @@ import {
   type RescanResult,
   type ResearchOpened,
   type RestoreProofView,
+  type RetroDecisionView,
+  type RetroListView,
+  type RetroRunNowView,
+  type RetroRunView,
   type RoutesResponse,
   type RunList,
   type RunPullRequestView,
@@ -254,6 +258,10 @@ import {
   rescanResultSchema,
   researchOpenedSchema,
   restoreProofSchema,
+  retroDecisionSchema,
+  retroListSchema,
+  retroRunNowSchema,
+  retroRunSchema,
   revokedAgentKeySchema,
   revokedAgentRuntimeSchema,
   routesResponseSchema,
@@ -2564,4 +2572,53 @@ export function createDeviceIgnorePlan(
   csrf: string | null,
 ): Promise<Plan> {
   return planWith("device.ignore", params, csrf);
+}
+
+// The weekly retrospective (spec 177). Operator session only.
+
+/** GET /api/retrospective: whether a miner is on, and every run, newest first. */
+export function listRetroRuns(): Promise<RetroListView> {
+  return request("/api/retrospective", null, retroListSchema);
+}
+
+/** GET /api/retrospective/runs/:run. */
+export function getRetroRun(runId: string): Promise<RetroRunView> {
+  return request(`/api/retrospective/runs/${encodeURIComponent(runId)}`, null, retroRunSchema);
+}
+
+/** POST /api/retrospective/run: "Run now". A disabled or busy retrospective answers with no run. */
+export function runRetroNow(csrf: string | null): Promise<RetroRunNowView> {
+  return request("/api/retrospective/run", csrf, retroRunNowSchema, jsonPost({}));
+}
+
+const retroProposalPath = (runId: string, id: string) =>
+  `/api/retrospective/runs/${encodeURIComponent(runId)}/proposals/${encodeURIComponent(id)}`;
+
+/** Accepts one proposal. `opened` says the full preview was opened; a tainted one needs it. */
+export function acceptRetroProposal(
+  runId: string,
+  id: string,
+  opened: boolean,
+  csrf: string | null,
+): Promise<RetroDecisionView> {
+  return request(
+    `${retroProposalPath(runId, id)}/accept`,
+    csrf,
+    retroDecisionSchema,
+    jsonPost({ opened }),
+  );
+}
+
+/** Dismisses one proposal. */
+export function dismissRetroProposal(
+  runId: string,
+  id: string,
+  csrf: string | null,
+): Promise<RetroDecisionView> {
+  return request(
+    `${retroProposalPath(runId, id)}/dismiss`,
+    csrf,
+    retroDecisionSchema,
+    jsonPost({}),
+  );
 }

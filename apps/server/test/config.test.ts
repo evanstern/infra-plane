@@ -24,6 +24,31 @@ const failure = (env: Env, read?: (p: string) => string): ConfigError => {
   throw new Error("expected ConfigError");
 };
 
+describe("loadConfig retrospective (spec 177)", () => {
+  it("runs nothing by default and reads the variables when set", () => {
+    expect(loadConfig(base).retro.miners).toEqual([]);
+    const c = loadConfig({
+      ...base,
+      IP_RETRO_MINERS: "knowledge-gaps,eval-cases",
+      IP_RETRO_SCHEDULE: "30 7 * * 2",
+      IP_RETRO_WINDOW_DAYS: "14",
+      IP_RETRO_MAX_PROPOSALS: "5",
+    });
+    expect(c.retro).toMatchObject({
+      miners: ["knowledge-gaps", "eval-cases"],
+      schedule: { kind: "weekly", day: "tue", at: "07:30" },
+      windowDays: 14,
+      maxProposals: 5,
+    });
+  });
+
+  it("names the variable and the docs page of each problem", () => {
+    const err = failure({ ...base, IP_RETRO_MINERS: "nope", IP_RETRO_WINDOW_DAYS: "0" });
+    expect(err.problems.filter((p) => p.includes("IP_RETRO_"))).toHaveLength(2);
+    expect(err.problems.join("\n")).toContain("docs/retrospective.md");
+  });
+});
+
 describe("loadConfig", () => {
   it("applies defaults and trims the public URL", () => {
     const c = loadConfig(base);

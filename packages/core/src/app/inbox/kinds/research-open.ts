@@ -49,7 +49,14 @@ export const researchOpen: InboxKind = {
         action: { label: "Open the conversation", href },
         secondary: null,
         evidence: [
-          { fact: `Asked: ${r.question}`, source: "ask", at, stale: false },
+          ...(r.questions && r.questions.length > 1
+            ? r.questions.map((q) => ({
+                fact: `Asked: ${q}`,
+                source: "ask",
+                at,
+                stale: false,
+              }))
+            : [{ fact: `Asked: ${r.question}`, source: "ask", at, stale: false }]),
           {
             fact:
               r.sourcesSearched.length > 0

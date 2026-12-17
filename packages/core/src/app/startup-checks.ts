@@ -83,6 +83,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "guard-eval": ["conditionalWrite"],
   // An open research item the operator asked for on an abstained answer (spec 072 D5).
   "research-item": ["conditionalWrite"],
+  // One record per retrospective run; a proposal on it is decided in place (spec 177).
+  "retro-run": ["conditionalWrite"],
   // A check is written into a ring slot over the oldest (spec 073), so compare-and-set is needed.
   "drift-check": ["conditionalWrite"],
   // One record per stack, switched on and off in place (spec 073).

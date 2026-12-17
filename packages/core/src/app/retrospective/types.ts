@@ -1,0 +1,80 @@
+// Retrospective miners (spec 177 D1). A miner reads a window of audit rows and finds a pattern in
+// code; the runner owns windowing, de-dup, wording, screening and filing. Miners are pure over the
+// rows they are given plus read-only lookups: they never write and never accept anything.
+import type { CreateEvalDraftRequest } from "@infra-plane/contracts";
+import type { AuditEntry } from "../../domain/audit.js";
+import type { RecordType, StoredRecord } from "../../ports/record-store.js";
+
+/** One audit row a finding rests on: its sequence number and chain hash. */
+export interface EvidenceRef {
+  readonly seq: number;
+  readonly hash: string;
+}
+
+/** The rows of one run: verified against the chain, oldest first, `fromSeq..toSeq` inclusive. */
+export interface AuditWindow {
+  readonly rows: readonly AuditEntry[];
+  readonly fromSeq: number;
+  readonly toSeq: number;
+  readonly from: Date;
+  readonly to: Date;
+}
+
+/** Read-only record lookups a miner may make. There is no write here by construction. */
+export interface ReadOnlyRecords {
+  get<T extends StoredRecord>(type: RecordType, id: string): Promise<T | null>;
+}
+
+export interface MinerContext {
+  readonly now: Date;
+  readonly records: ReadOnlyRecords;
+  /** A group of this many questions becomes a knowledge-gap finding (IP_RETRO_GAP_MIN_QUESTIONS). */
+  readonly gapMinQuestions: number;
+  /**
+   * True when the turn was a tainted one (spec 173). Absent until the guard is wired: nothing is
+   * then tainted by its turn.
+   */
+  readonly turnTainted?: (turnId: string) => boolean | Promise<boolean>;
+}
+
+/** Code-built facts only: scalars and lists of scalars. The model words a finding from these. */
+export type FactValue = string | number | boolean | readonly (string | number | boolean)[];
+export type Facts = Readonly<Record<string, FactValue>>;
+
+/** What accepting a proposal does. Built by the miner from stored records, never by the model. */
+export type ProposalAction =
+  | {
+      readonly kind: "research-item";
+      readonly conversationId: string;
+      readonly question: string;
+      readonly questions: readonly string[];
+      readonly sourcesSearched: readonly string[];
+      readonly abstainReason: string;
+    }
+  | { readonly kind: "eval-case-draft"; readonly request: CreateEvalDraftRequest };
+
+/** The fixed-template wording of a proposal, and the action accepting it takes. */
+export interface ProposalDraft {
+  readonly title: string;
+  readonly body: string;
+  readonly action: ProposalAction;
+}
+
+export interface Finding {
+  /** The proposal's family, for example `knowledge-gap` or `eval-case`. */
+  readonly kind: string;
+  /** Stable de-dup key: the same pattern in a later run has the same key. */
+  readonly key: string;
+  /** At least one audit row. */
+  readonly evidence: readonly EvidenceRef[];
+  readonly facts: Facts;
+  readonly tainted: boolean;
+  readonly proposal: ProposalDraft;
+}
+
+export interface RetrospectiveMiner {
+  readonly id: string;
+  /** One line for Settings and the docs: what the miner looks for. */
+  readonly describe: string;
+  mine(window: AuditWindow, ctx: MinerContext): Promise<readonly Finding[]> | readonly Finding[];
+}

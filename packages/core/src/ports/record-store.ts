@@ -32,6 +32,7 @@ export type RecordType =
   | "guard-eval"
   | "host-facts"
   | "research-item"
+  | "retro-run"
   | "deploy"
   | "drift-check"
   | "reconcile-setting"

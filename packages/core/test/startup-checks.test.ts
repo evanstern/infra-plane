@@ -54,6 +54,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "eval-matrix": s,
     "guard-eval": s,
     "research-item": s,
+    "retro-run": s,
     "drift-check": s,
     incident: s,
     postmortem: s,

@@ -29,11 +29,11 @@ describe("settings registry", () => {
         "logs",
         "storage",
       ],
-      ["models", "answer-quality"],
+      ["models", "answer-quality", "retrospective"],
       ["notifications", "expiry-windows", "audit-export"],
     ]);
-    expect(SETTINGS_SECTIONS).toHaveLength(20);
-    expect(new Set(SETTINGS_SECTIONS.map((s) => s.id)).size).toBe(20);
+    expect(SETTINGS_SECTIONS).toHaveLength(21);
+    expect(new Set(SETTINGS_SECTIONS.map((s) => s.id)).size).toBe(21);
   });
 
   it("uses the renamed section names", () => {

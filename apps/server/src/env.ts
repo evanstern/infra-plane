@@ -63,6 +63,7 @@ import type {
   Reconciler,
   RecordStorePort,
   ReportService,
+  RetroService,
   RunbookService,
   RuntimeInventoryService,
   SchedulerService,
@@ -224,6 +225,11 @@ export interface AppDeps {
   readonly incidents?: IncidentService;
   /** The `incident.draft` job kind; built with the incident service and given to the scheduler. */
   readonly incidentJob?: JobKind;
+  /**
+   * Where createApp puts the retrospective's tick (spec 177) for start-up's ticker to call; absent
+   * in tests. Left undefined while no miner is enabled.
+   */
+  readonly retroHolder?: { current: (() => Promise<void>) | undefined };
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
@@ -294,6 +300,8 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Draft eval cases made from conversations (spec 176). */
   readonly evalDrafts: EvalDraftService;
+  /** The weekly retrospective (spec 177); absent while no miner is enabled (IP_RETRO_MINERS). */
+  readonly retro?: RetroService;
   /** Model comparisons over a set (spec 176 D4); absent without a model service. */
   readonly evalMatrix?: EvalMatrixService;
   /** The guard: status for Settings and the corpus eval (spec 173 D9). */
