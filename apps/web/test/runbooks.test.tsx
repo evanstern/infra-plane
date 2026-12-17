@@ -106,6 +106,7 @@ const freshRun = (over: Partial<RunbookRunView> = {}): RunbookRunView => ({
   documentChanged: false,
   currentVersion: "v1",
   nextStep: 0,
+  approval: null,
   ...over,
 });
 
@@ -134,14 +135,49 @@ const isWrite = (s: RunbookStepView) => s.effect === "change" || s.effect === "r
 // The server's step loop, in small: run the step, and with `toNextWrite` run on through reads.
 function stepLoop(
   api: Api,
-  body: { step?: number; confirm?: boolean; toNextWrite?: boolean },
+  body: { step?: number; confirm?: boolean; toNextWrite?: boolean; useRunApproval?: boolean },
 ): { run: RunbookRunView; preview: unknown } {
   let r = api.run as RunbookRunView;
   const nextOf = (run: RunbookRunView) =>
     run.steps.find((s) => s.state === "pending" && !s.invalid)?.index ?? null;
   let idx = body.step ?? r.nextStep;
+  // ADR-0131: with the operator's press, a command the run approval covers runs without a plan press.
+  const coveredAt = (i: number) =>
+    body.useRunApproval === true &&
+    r.approval?.state === "live" &&
+    r.approval.covers.some((c) => c.step === i);
   while (idx !== null) {
     const step = r.steps[idx] as RunbookStepView;
+    if (coveredAt(idx)) {
+      const steps = r.steps.map((s) =>
+        s.index !== idx
+          ? s
+          : ({
+              ...s,
+              state: "succeeded" as const,
+              planId: `urn:infra-plane:plan:00000000-0000-4000-8000-0000000000b${idx}`,
+              planState: "applied",
+              approvedWithRun: r.approval?.at ?? null,
+              exitCode: 0,
+              durationMs: 800,
+              stdout: `output ${idx + 1}`,
+              stderr: "",
+              command: null,
+            } as RunbookStepView),
+      );
+      const open = steps.some((s) => s.state === "pending" && !s.invalid);
+      r = {
+        ...r,
+        steps,
+        state: open ? "open" : "finished",
+        finishedAt: open ? null : at,
+        nextStep: steps.find((s) => s.state === "pending" && !s.invalid)?.index ?? null,
+      };
+      api.run = r;
+      if (body.toNextWrite !== true || r.nextStep === null) break;
+      idx = r.nextStep;
+      continue;
+    }
     if (isWrite(step) && body.confirm !== true) {
       return {
         run: r,
@@ -360,6 +396,22 @@ function fakeApi(over: Partial<Api> = {}): Api & { fetch: typeof fetch } {
     if (path === "/api/runbooks/runs" && method === "POST") {
       api.run = freshRun({ params: body.params });
       return json(api.run, 201);
+    }
+    if (/^\/api\/runbooks\/runs\/[^/]+\/approval$/.test(path) && api.run) {
+      const shown = (body as { fingerprints: { step: number }[] }).fingerprints;
+      api.run = {
+        ...api.run,
+        approval: {
+          id: "urn:infra-plane:run-approval:00000000-0000-4000-8000-000000000001",
+          by: { subject: "op-1", issuer: "https://issuer.example.internal", displayName: "Op" },
+          at: "2026-12-11T10:05:00.000Z",
+          expiresAt: "2026-12-11T10:20:00.000Z",
+          covers: shown.map((f) => ({ step: f.step, fingerprint: "f".repeat(64) })),
+          state: "live",
+          endedReason: null,
+        },
+      };
+      return json(api.run);
     }
     const step = /^\/api\/runbooks\/runs\/[^/]+\/step$/.exec(path);
     if (step && api.run) return json(stepLoop(api, body));
@@ -911,6 +963,13 @@ const cmdStep = (index: number, command: string, over: Partial<RunbookStepView> 
     effect: "change",
     host: "vm:9004",
     input: { command, timeoutSec: 30 },
+    command: {
+      host: "vm:9004",
+      account: "ip-runbook",
+      timeoutSec: 30,
+      text: command,
+      commandSha256: `${index}`.repeat(64),
+    },
     ...over,
   } as never);
 
@@ -941,7 +1000,13 @@ describe("planMatchesPreview", () => {
     effect: "change" as const,
     records: [],
     reasonRequired: false,
-    command: { host: "vm:9004", account: "ip-runbook", timeoutSec: 30, text: "uptime" },
+    command: {
+      host: "vm:9004",
+      account: "ip-runbook",
+      timeoutSec: 30,
+      text: "uptime",
+      commandSha256: null,
+    },
   };
   const step = cmdStep(0, "uptime");
   const plan = (over: Record<string, unknown> = {}) =>
@@ -1223,5 +1288,186 @@ describe("Runbook step plan", () => {
     await screen.findByText("Run this command on vm:9004?");
     await user.click(await screen.findByRole("button", { name: "Skip this step" }));
     expect(await screen.findByLabelText("Reason for skipping")).toBeTruthy();
+  });
+});
+
+// Spec 154, ADR-0131: one approval for a run's commands. ----------------------------------------------
+
+const noParams: RunbookView = { ...twoCommands, params: [] };
+
+describe("Run approval", () => {
+  const radios = () => screen.queryAllByRole("radio");
+
+  it("SC2: two commands offer the two ways to approve at the start, the first chosen", async () => {
+    mount(PATH, fakeApi({ runbook: noParams }));
+    await screen.findByRole("heading", { name: RUNBOOK.title, level: 1 });
+    const group = screen.getByRole("group", { name: "How to approve the commands" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(2);
+    expect(
+      (within(group).getByRole("radio", { name: "Ask me at each command" }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    expect(
+      within(group).getByRole("radio", { name: "Show me both commands now and approve once" }),
+    ).toBeTruthy();
+  });
+
+  it("SC2: one command, or none, offers no choice", async () => {
+    mount(PATH, fakeApi({ runbook: COMMAND_RUNBOOK }));
+    await screen.findByRole("heading", { name: RUNBOOK.title, level: 1 });
+    expect(radios()).toHaveLength(0);
+    cleanup();
+    mount(PATH, fakeApi());
+    await screen.findByRole("heading", { name: RUNBOOK.title, level: 1 });
+    expect(radios()).toHaveLength(0);
+  });
+
+  it("starting with the first choice shows no commands to approve", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ runbook: noParams });
+    mount(PATH, api);
+    await user.click(await screen.findByRole("button", { name: "Start the run" }));
+    await waitFor(() => expect(api.run).not.toBeNull());
+    await screen.findByText(/is waiting for you/);
+    expect(screen.queryByRole("button", { name: /^Approve these/ })).toBeNull();
+  });
+
+  it("SC7: choosing approve once shows every command in full before anything runs", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ runbook: noParams });
+    const real = api.fetch;
+    mount(PATH, api);
+    void real;
+    await user.click(
+      await screen.findByRole("radio", { name: "Show me both commands now and approve once" }),
+    );
+    // The fake starts runs with the default steps; give it the two commands.
+    const start = api.fetch;
+    vi.stubGlobal("fetch", (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await start(input, init);
+      if (String(input) === "/api/runbooks/runs" && init?.method === "POST") {
+        api.run = commandRun([cmdStep(0, "uptime"), cmdStep(1, "df -h")]);
+        return json(api.run, 201);
+      }
+      return res;
+    }) as typeof fetch);
+    await user.click(screen.getByRole("button", { name: "Start the run" }));
+    const offer = await screen.findByRole("region", { name: "Approve the commands" });
+    const text = offer.textContent ?? "";
+    expect(text).toContain("uptime");
+    expect(text).toContain("df -h");
+    expect(text).toContain("vm:9004");
+    expect(text).toContain("ip-runbook");
+    expect(text).toContain("30 s");
+    expect(within(offer).getByRole("button", { name: "Approve these 2 commands" })).toBeTruthy();
+    expect(within(offer).getByRole("button", { name: "Ask me at each instead" })).toBeTruthy();
+    // Showing is not approving: no approval, no plan call, nothing run.
+    expect(api.calls.some((c) => c.path.endsWith("/approval"))).toBe(false);
+    expect(mutations(api)).toEqual([]);
+    expect(api.calls.some((c) => (c.body as { useRunApproval?: boolean })?.useRunApproval)).toBe(
+      false,
+    );
+  });
+
+  const openOffer = (api: ReturnType<typeof fakeApi>) => {
+    const run = api.run as RunbookRunView;
+    mount(`${PATH}?run=${encodeURIComponent(run.id)}&approve=once`, api);
+  };
+
+  it("SC3: approving sends what was shown, then the band says what was approved and when", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime"), cmdStep(1, "df -h")]),
+      runbook: noParams,
+    });
+    openOffer(api);
+    await user.click(await screen.findByRole("button", { name: "Approve these 2 commands" }));
+    const call = api.calls.find((c) => c.path.endsWith("/approval"));
+    expect(call?.body).toEqual({
+      fingerprints: [
+        { step: 0, commandSha256: "0".repeat(64), host: "vm:9004", account: "ip-runbook" },
+        { step: 1, commandSha256: "1".repeat(64), host: "vm:9004", account: "ip-runbook" },
+      ],
+    });
+    const band = await waitFor(() => {
+      const b = document.querySelector("[data-slot=run-band]") as HTMLElement;
+      expect(b.textContent).toMatch(/You approved the 2 commands at /);
+      return b;
+    });
+    expect(band.textContent).toContain("They run when their step is reached.");
+    expect(screen.queryByRole("region", { name: "Approve the commands" })).toBeNull();
+  });
+
+  it("SC3: the operator's press runs both commands to the end without another approval", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime"), cmdStep(1, "df -h")]),
+      runbook: noParams,
+    });
+    openOffer(api);
+    await user.click(await screen.findByRole("button", { name: "Approve these 2 commands" }));
+    await user.click(await screen.findByRole("button", { name: "Run the approved commands" }));
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=run-band]")?.textContent).toMatch(/Run finished/),
+    );
+    const step = api.calls.filter((c) => c.path.endsWith("/step")).map((c) => c.body);
+    expect(step).toContainEqual({ toNextWrite: true, useRunApproval: true });
+    expect(mutations(api)).toEqual([]);
+    for (const row of rows()) {
+      expect(row.getAttribute("data-state")).toBe("succeeded");
+      expect(row.textContent).toMatch(/Approved with the run/);
+      expect(within(row).getByRole("link", { name: /plan/i }).getAttribute("href")).toContain(
+        "/plans/",
+      );
+    }
+  });
+
+  it("Ask me at each instead takes the offer away and approves nothing", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime"), cmdStep(1, "df -h")]),
+      runbook: noParams,
+    });
+    openOffer(api);
+    await user.click(await screen.findByRole("button", { name: "Ask me at each instead" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Approve the commands" })).toBeNull(),
+    );
+    expect(api.calls.some((c) => c.path.endsWith("/approval"))).toBe(false);
+    // The step asks as usual.
+    expect(await screen.findByRole("button", { name: /^Approve and run/ })).toBeTruthy();
+  });
+
+  it("a failed command says the approval ended and the next commands ask again", async () => {
+    const approval = {
+      id: "urn:infra-plane:run-approval:00000000-0000-4000-8000-000000000001",
+      by: { subject: "op-1", issuer: "https://issuer.example.internal", displayName: "Op" },
+      at: "2026-12-11T10:05:00.000Z",
+      expiresAt: "2026-12-11T10:20:00.000Z",
+      covers: [
+        { step: 0, fingerprint: "f".repeat(64) },
+        { step: 1, fingerprint: "f".repeat(64) },
+      ],
+      state: "ended" as const,
+      endedReason:
+        "Step 1 failed, so the approval for the rest of the commands has ended. The next commands ask you again.",
+    };
+    const api = fakeApi({
+      run: commandRun(
+        [
+          cmdStep(0, "uptime", { state: "failed", exitCode: 2, errorCode: "exit.2" }),
+          cmdStep(1, "df -h"),
+        ],
+        { approval, nextStep: 0 },
+      ),
+      runbook: noParams,
+    });
+    mount(`${PATH}?run=${encodeURIComponent((api.run as RunbookRunView).id)}`, api);
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=run-band]")?.textContent).toContain(
+        "Step 1 failed, so the approval for the rest of the commands has ended.",
+      ),
+    );
+    expect(screen.queryByRole("button", { name: "Run the approved commands" })).toBeNull();
   });
 });
