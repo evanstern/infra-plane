@@ -18,11 +18,18 @@ authorization (ADR-0100), one policy set, evaluated where the call is
 
 State: **Partial**.
 
-Cedar sits behind the authorization port. Its actions are coarse and it does not see tool arguments.
+Cedar sits behind the authorization port ([ADR-0100](../../adr/0100-authorization-policy-engine.md)).
+Each operation is its own Cedar action, `tool:<id>`, inside its coarse action, and a policy sees the
+tool's validated arguments as `context.input` and the turn's `context.taint` ([ADR-0133](../../adr/0133-cedar-over-tool-calls.md),
+Proposed; spec 172). Pass-through tools share `ext.read` and `ext.change`, and the gateway asks the
+same policy set through its own port. Tool lists show only what the caller may call. A policy marked
+`@mode("log-only")` is evaluated beside the enforced set and audited as `authz.would_deny`. Every
+decided call names its policy ids on its audit row and span. `context.taint` is always `clean` until
+the guard port sets it.
 
 Cards that change this layer:
 
-- TASK-203: Cedar over tool calls, including arguments.
+- TASK-203: Cedar over tool calls, including arguments (built, ADR-0133 awaiting acceptance).
 
 ## Reference pattern
 

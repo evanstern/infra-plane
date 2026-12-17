@@ -11,6 +11,7 @@ import {
   createGateway,
   createGatewayUpstreams,
   type GatewayAuditPort,
+  type GatewayPolicyPort,
   type GatewayService,
   type McpUpstreamPort,
 } from "@infra-plane/gateway";
@@ -28,6 +29,8 @@ export interface GatewayWiringOptions {
   readonly store: RecordStorePort;
   readonly audit: GatewayAuditPort;
   readonly agentKeys: AgentKeyService;
+  /** Decides pass-through calls and filters lists for HTTP callers (spec 172); absent: allow. */
+  readonly policy?: GatewayPolicyPort;
   /** A demo upstream built by start-up (so its control port and the app share one); else built here. */
   readonly fake?: FakeMcpUpstream;
   /** Where header variables are read from. Default: process.env. */
@@ -79,6 +82,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     upstreams,
     adapters,
     audit: options.audit,
+    ...(options.policy ? { policy: options.policy } : {}),
     clock: options.clock,
     readEnv,
     mode,

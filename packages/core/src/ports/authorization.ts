@@ -7,6 +7,13 @@ import { AUTHZ_ACTIONS, AUTHZ_ROLES, AUTHZ_TIERS } from "@infra-plane/contracts"
 export { AUTHZ_ACTIONS, AUTHZ_ROLES, AUTHZ_TIERS };
 export type AuthzRole = (typeof AUTHZ_ROLES)[number];
 export type AuthzAction = (typeof AUTHZ_ACTIONS)[number];
+/**
+ * The action of one tool call (ADR-0133): `tool:<operation id>` for a core operation, `ext.read` or
+ * `ext.change` for a pass-through tool. Each is a member of a coarse action group (`AuthzAction`).
+ */
+export type AuthzToolAction = `tool:${string}` | "ext.read" | "ext.change";
+/** What a request names: a coarse action, or one tool's own action. */
+export type AuthzRequestAction = AuthzAction | AuthzToolAction;
 /** Agent tiers (ADR-0100 decision 5): what an agent key may do, whatever tools it lists. */
 export type AuthzTier = (typeof AUTHZ_TIERS)[number];
 
@@ -44,6 +51,13 @@ export interface AuthzContext {
    * The service computes it for a plan approval. Absent means "assume another approver exists".
    */
   readonly otherApprovers?: number;
+  /** The tool's validated input, cut to the attributes the generated schema types (ADR-0133 d3). */
+  readonly input?: Readonly<Record<string, unknown>>;
+  /** Whether the turn read untrusted content (ADR-0127 decision 6). `clean` until TASK-202 sets it. */
+  readonly taint?: "clean" | "tainted";
+  /** A pass-through tool's server and tool name (`ext.read`, `ext.change`). */
+  readonly server?: string;
+  readonly tool?: string;
 }
 
 export interface AuthzBindingPrincipal {
@@ -64,7 +78,9 @@ export interface AuthzBinding {
 
 export interface AuthzRequest {
   readonly principal: AuthzPrincipal;
-  readonly action: AuthzAction;
+  readonly action: AuthzRequestAction;
+  /** The coarse group the action belongs to; absent when `action` is itself a coarse action. */
+  readonly group?: AuthzAction;
   readonly resource: AuthzResource;
   readonly context: AuthzContext;
   /** The bindings that can apply to the principal (its own and its groups'). */
@@ -77,6 +93,11 @@ export interface AuthzDecision {
   readonly policyIds: readonly string[];
   /** A short reason that never names other people's bindings. */
   readonly reason: string;
+  /**
+   * Set on an allow when policies marked `@mode("log-only")` would have denied it (ADR-0133
+   * decision 7): their ids. The decision itself is unchanged.
+   */
+  readonly wouldDeny?: { readonly policyIds: readonly string[] };
 }
 
 export interface AuthzValidation {

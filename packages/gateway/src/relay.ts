@@ -41,6 +41,7 @@ import {
   type McpSendOptions,
   type McpUpstreamPort,
 } from "./ports/mcp-upstream.js";
+import type { ExtAction, GatewayPolicyPort } from "./ports/policy.js";
 import { createToolCache } from "./tool-cache.js";
 import type { GatewayUpstreamService } from "./upstreams.js";
 import { canonicalJson } from "./util/canonical-json.js";
@@ -83,6 +84,8 @@ export interface GatewayOptions {
   readonly upstreams: GatewayUpstreamService;
   readonly adapters: Readonly<Record<string, McpUpstreamPort>>;
   readonly audit: GatewayAuditPort;
+  /** Decides each `tools/call` and filters `tools/list` for HTTP callers (ADR-0133); absent: allow. */
+  readonly policy?: GatewayPolicyPort;
   readonly clock: () => Date;
   readonly readEnv?: UpstreamEnvReader;
   readonly mode?: "http" | "fake";
@@ -122,7 +125,7 @@ const rpcRefusal = (
 
 const ACCEPTED: GatewayReply = { status: 202, headers: HEADERS, body: null };
 
-type Outcome = "succeeded" | "refused" | "failed";
+type Outcome = "allowed" | "succeeded" | "refused" | "failed";
 
 export const createGateway = (opts: GatewayOptions): GatewayService => {
   const readEnv: UpstreamEnvReader = opts.readEnv ?? ((n) => process.env[n]);
@@ -152,6 +155,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     outcome: Outcome,
     reason: string | null,
     planId: string | null = null,
+    authz?: { decision: "allow" | "deny"; policyIds: string[] },
   ): Promise<boolean> => {
     try {
       await opts.audit.record({
@@ -164,6 +168,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         outcome,
         reason,
         ...(planId === null ? {} : { planId }),
+        ...(authz === undefined ? {} : { authz }),
       });
       return true;
     } catch {
@@ -186,7 +191,13 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     /** Fields added to the audit target: the surface and operation of a pass-through call (D4). */
     readonly auditExtra?: Readonly<Record<string, unknown>>;
     readonly planId?: string | null;
+    /** True for a caller over HTTP: the policy port decides its calls and filters its lists. */
+    readonly decide?: boolean;
   }
+
+  /** The action of a tool by its offer; a tool that is not offered counts as a change. */
+  const actionOf = (up: EffectiveUpstream, name: string): ExtAction =>
+    up.offered.find((o) => o.tool === name)?.effect === "read" ? "ext.read" : "ext.change";
 
   const dispatch = async (req: DispatchInput): Promise<GatewayReply> => {
     const actor = req.actor;
@@ -207,6 +218,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     if (method === "prompts/get" && typeof params.name === "string") subject.prompt = params.name;
     const toolName = `gateway.${method}`;
     const started = opts.clock().getTime();
+    let authzMark: { decision: "allow" | "deny"; policyIds: string[] } | undefined;
     const finish = async (
       outcome: Outcome,
       reason: string | null,
@@ -225,6 +237,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         outcome,
         reason,
         req.planId ?? null,
+        authzMark,
       );
       return ok ? reply : auditDown();
     };
@@ -333,6 +346,38 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         if (!toolDecision(up.policy, up.allowTools, name, tool).allowed) {
           return refuseRpc(GATEWAY_RPC_CODES.denied, "gateway.tool_not_allowed");
         }
+        // Policy (ADR-0133): the same engine that decides core tools decides this one, with the
+        // server and tool names as context.
+        if (opts.policy && req.decide === true) {
+          const action = actionOf(up, name);
+          const d = await opts.policy.decide(actor, action, { server: up.name, tool: name });
+          if (d.enforcing) {
+            authzMark = {
+              decision: d.allowed ? "allow" : "deny",
+              policyIds: [...d.policyIds],
+            };
+          }
+          if (!d.allowed) {
+            return refuseRpc(
+              GATEWAY_RPC_CODES.denied,
+              "authz.denied",
+              d.reason ?? "that tool is not allowed for this caller",
+            );
+          }
+          if (d.wouldDeny && d.wouldDeny.length > 0) {
+            const ok = await record(
+              actor,
+              "authz.would_deny",
+              { action, resource: "estate", via: toolName, upstream: up.name, tool: name },
+              { action, resource: "estate", policyIds: d.wouldDeny },
+              "allowed",
+              "a log-only policy would have denied this call",
+              null,
+              { decision: "allow", policyIds: [...d.wouldDeny] },
+            );
+            if (!ok) return auditDown();
+          }
+        }
       }
 
       const res = await port.send(built.target, rpc, options);
@@ -350,6 +395,9 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
             opts.upstreams.noteToolCount(up.name, listed.tools.length);
           }
           reply = filterToolsReply(reply, up.policy, up.allowTools);
+          if (opts.policy && req.decide === true) {
+            reply = await filterByPolicy(reply, up, actor, opts.policy);
+          }
         }
       }
       const out: GatewayReply = {
@@ -363,6 +411,25 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     } catch (err) {
       return failure(err);
     }
+  };
+
+  /** A `tools/list` reply cut to the tools the policy lets this caller call (ADR-0133 decision 6). */
+  const filterByPolicy = async (
+    message: JsonRpcMessage,
+    up: EffectiveUpstream,
+    actor: Actor,
+    policy: GatewayPolicyPort,
+  ): Promise<JsonRpcMessage> => {
+    const result = message.result;
+    if (!isObject(result) || !Array.isArray(result.tools)) return message;
+    const kept: unknown[] = [];
+    for (const raw of result.tools) {
+      const name = isObject(raw) && typeof raw.name === "string" ? raw.name : null;
+      if (name === null) continue;
+      const d = await policy.decide(actor, actionOf(up, name), { server: up.name, tool: name });
+      if (d.allowed) kept.push(raw);
+    }
+    return { ...message, result: { ...result, tools: kept } };
   };
 
   /** The catalog of offers: each upstream's tools are read once (cached) and judged (D2, D7). */
@@ -513,6 +580,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         reaches: (name) => callerReaches(caller, name),
         upstream: req.upstream,
         body: req.body,
+        decide: true,
         ...(req.bodyInvalid ? { bodyInvalid: true } : {}),
         ...(req.sessionId ? { sessionId: req.sessionId } : {}),
         ...(req.protocolVersion ? { protocolVersion: req.protocolVersion } : {}),

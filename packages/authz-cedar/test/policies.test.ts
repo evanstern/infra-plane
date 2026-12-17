@@ -17,7 +17,7 @@ describe("cedar adapter policy loading", () => {
           name: "household.cedar",
           text: `@id("night-freeze")
 @reason("changes are frozen")
-forbid (principal, action == Action::"plan.apply", resource) when { context.destructive };`,
+forbid (principal, action in Action::"plan.apply", resource) when { context.destructive };`,
         },
       ],
     });
@@ -50,7 +50,7 @@ forbid (principal, action == Action::"plan.apply", resource) when { context.dest
         {
           name: "bad.cedar",
           text: `@id("typo-attribute")
-permit (principal, action == Action::"read", resource) when { principal.nonexistent == "x" };`,
+permit (principal, action in Action::"read", resource) when { principal.nonexistent == "x" };`,
         },
       ],
     });
@@ -94,5 +94,31 @@ permit (principal, action == Action::"read", resource) when { principal.nonexist
       ],
     });
     expect(d.decision).toBe("deny");
+  });
+});
+
+describe("policies that compare a coarse action with ==", () => {
+  const lint = (text: string) =>
+    createCedarAuthorization({ extraPolicies: [{ name: "mine.cedar", text }] }).validate();
+
+  it("refuses start-up naming the policy id and the help page", () => {
+    const v = lint(`@id("no-reboots")
+forbid (principal, action == Action::"change", resource);`);
+    expect(v.ok).toBe(false);
+    const e = v.errors.find((x) => x.policyId === "no-reboots");
+    expect(e?.message).toContain('action in Action::"change"');
+    expect(e?.message).toContain("docs/help/write-a-policy.md");
+  });
+
+  it("names an unannotated policy by file and position", () => {
+    const v = lint('forbid (principal, action == Action::"plan.apply", resource);');
+    expect(v.errors[0]?.policyId).toBe("mine.cedar#p0");
+  });
+
+  it("accepts == on a tool action and `in` on a coarse one", () => {
+    expect(
+      lint(`@id("a") forbid (principal, action == Action::"tool:get_vm", resource);
+@id("b") forbid (principal, action in Action::"change", resource);`),
+    ).toEqual({ ok: true, errors: [] });
   });
 });

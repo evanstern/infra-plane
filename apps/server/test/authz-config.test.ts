@@ -22,7 +22,7 @@ const files: Record<string, string> = {
   "/etc/ip/bindings.json": JSON.stringify([
     { principal: { kind: "user", id: "sub-viewer" }, role: "viewer", scope: "all" },
   ]),
-  "/etc/ip/policies.cedar": 'forbid (principal, action == Action::"read", resource);',
+  "/etc/ip/policies.cedar": 'forbid (principal, action in Action::"read", resource);',
   "/etc/ip/broken.cedar": "this is not cedar",
 };
 const read = (p: string): string => {

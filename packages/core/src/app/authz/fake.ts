@@ -19,11 +19,12 @@ const householdOnly = (r: AuthzRequest): boolean =>
 export const createFakeAuthorization = (
   rule: (request: AuthzRequest) => AuthzDecision | "allow" | "deny" = (r) => {
     // A household person may read the status page and nothing else.
+    const group = r.group ?? r.action;
     if (householdOnly(r)) {
-      return r.action === "read" && r.resource.key === HOUSEHOLD_RESOURCE ? "allow" : "deny";
+      return group === "read" && r.resource.key === HOUSEHOLD_RESOURCE ? "allow" : "deny";
     }
     return r.principal.kind === "agent" &&
-      (r.action === "plan.approve" || r.action === "plan.reject" || r.action === "settings.manage")
+      (group === "plan.approve" || group === "plan.reject" || group === "settings.manage")
       ? "deny"
       : "allow";
   },

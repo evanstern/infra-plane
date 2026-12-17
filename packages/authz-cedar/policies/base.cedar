@@ -26,12 +26,12 @@ permit (
 
 // viewer: read within the bound scope.
 @id("role-viewer")
-permit (principal in ?principal, action == Action::"read", resource in ?resource);
+permit (principal in ?principal, action in Action::"read", resource in ?resource);
 
 // household (ADR-0126): read the household status page and nothing else. The resource is fixed,
 // so the template has no resource slot; the adapter links it once per binding.
 @id("role-household")
-permit (principal in ?principal, action == Action::"read", resource == Resource::"household-status");
+permit (principal in ?principal, action in Action::"read", resource == Resource::"household-status");
 
 // An agent key never decides a plan and never manages Settings, whatever its role.
 @id("forbid-agent-decides")
@@ -63,5 +63,5 @@ when {
 // and the approval is recorded and audited as a self-approval (ADR-0100 decision 6).
 @id("forbid-self-approval")
 @reason("the person who proposed a destructive plan cannot approve it while another owner or operator can")
-forbid (principal, action == Action::"plan.approve", resource)
+forbid (principal, action in Action::"plan.approve", resource)
 when { context.destructive && context.proposedBySelf && context.otherApprovers > 0 };
