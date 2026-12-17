@@ -55,9 +55,11 @@ and `plan_change`). Not allowed: `apply_change` (a plan is applied on its plan p
 that only shape a display, operations outside the default set, and any shell or host command (a host command is a separate cell kind, see "Host command cells").
 
 - A read operation runs on its own once the run has started (see Runs).
-- A step that writes first shows what it will do. Nothing happens until you confirm. A step that
-  proposes a plan then waits (`waiting-plan`) until the plan is applied, rejected or expired; you
-  approve and apply it on its plan page.
+- A step that writes shows what it will do as soon as the run stops at it (fetching the preview
+  changes nothing). Nothing happens until you press **Approve and run** (or **Approve only**). A
+  step that proposes a plan then waits (`waiting-plan`) until the plan is applied, rejected or
+  expired. Where the plan is not destructive you approve and run it in the step (ADR-0132); a
+  destructive plan keeps its plan page.
 
 ## Host command cells
 
@@ -74,8 +76,11 @@ uptime
 
 - **Quoting.** A `{{name}}` in the body is inserted single-quoted, so it is always one word to the
   shell and cannot add syntax. Do not put a placeholder inside quotes of your own.
-- **Every command is a plan.** The step shows the host, account, timeout and exact text first ("Review this step").
-  Confirming proposes a plan; you approve and apply it on its plan page. The command runs once when
+- **Every command is a plan.** The step shows the host, account, timeout and exact text in place.
+  **Approve and run** proposes the plan, approves it only if it is the one shown (same text, host
+  and account), and applies it; each call is checked and audited on its own (ADR-0132). **Approve
+  only** stops after the approval and shows "Approved. Nothing has run yet." with Run now. The plan
+  page stays reachable from the step's fine print. The command runs once when
   applied; it is not retried, and a retry of the step makes a new plan. A command is not marked
   risky and takes no snapshot.
 - **The account.** The command runs as the host's `runbook` account (Settings, Host access, or a

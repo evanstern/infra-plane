@@ -89,3 +89,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0126](0126-household-status-page.md)                  | A household status page: a household role, four plain states, operator-written reasons                | Accepted           |
 | [0127](0127-agent-gateway-and-layer-map.md)            | An agent gateway beside the core, eleven layers mapped, three stages                                  | Proposed           |
 | [0130](0130-approve-and-run.md)                        | Approve and run as one press for a plan that is not destructive (amends 0080)                         | Accepted           |
+| [0132](0132-a-runbook-step-shows-its-plan.md)          | A runbook step shows its plan and is approved and run in place (amends 0075, 0130)                    | Accepted           |
