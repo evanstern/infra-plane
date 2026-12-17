@@ -7,6 +7,12 @@ export interface SourceHit {
   readonly snippet: string | null;
   /** 1-based position in this source's result list. Never compared across sources. */
   readonly rank: number;
+  /** Passage-level locator when the engine matched inside a document, for example "akashic:<id>#page=2". */
+  readonly locator?: string;
+  /** 1-based page of the matched passage, when the format has pages. */
+  readonly page?: number;
+  /** Heading the matched passage sits under. */
+  readonly heading?: string;
 }
 
 export interface SourceRef {
