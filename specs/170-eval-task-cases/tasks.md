@@ -10,7 +10,7 @@
 ## Phase 2: Worlds and the runner
 
 - [x] T005 `TaskWorldFactory` port in core; task runner running k trials per case, each in a fresh world, bounded and cancellable; transcript record per failed trial (D3, D6, D8)
-- [ ] T006 Fake `snapshot()` (hypervisor fake first) and `apps/server/src/task-world.ts` over `store-memory` + fakes with the configured model; refuses a non-fake adapter (SC2)
+- [x] T006 Fake `snapshot()` (hypervisor fake first) and `apps/server/src/task-world.ts` over `store-memory` + fakes with the configured model; refuses a non-fake adapter (SC2)
 - [ ] T007 Fake LLM demo rules and three demo task cases in `evals/golden/demo.json`; thresholds (D7, D10)
 - [ ] T008 `eval:demo` runs both kinds and prints task metrics per case; a test proves it fails when a task case breaks (SC5)
 
