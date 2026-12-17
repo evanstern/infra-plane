@@ -94,7 +94,7 @@ const confined = (path: string): string => {
   if (parts.includes("..")) throw new PortError("Invalid", "a sandbox path may not hold `..`");
   const norm = `/${parts.join("/")}`;
   if (norm !== WORKDIR && !norm.startsWith(`${WORKDIR}/`)) {
-    throw new PortError("Invalid", `a sandbox path must be inside ${WORKDIR}`);
+    throw new PortError("Forbidden", `a sandbox path must be inside ${WORKDIR}`);
   }
   return norm;
 };

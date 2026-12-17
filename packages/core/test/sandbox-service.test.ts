@@ -161,6 +161,30 @@ describe("sandbox service: open", () => {
   });
 });
 
+describe("sandbox service: allowed images", () => {
+  it("refuses an image the adapter does not list, with its own code, and opens a listed one", async () => {
+    const s = setup();
+    s.port.capabilities = () => ({
+      network: "none",
+      maxCpu: 8,
+      maxMemoryMb: 8192,
+      maxDiskMb: 32768,
+      images: ["check-tools"],
+    });
+    const err = await s.svc.open(operator, { ...req, image: "other" }).catch((e: unknown) => e);
+    expect(isGateError(err) && err.code).toBe("sandbox.image_not_allowed");
+    expect(s.port.live.size).toBe(0);
+    await s.svc.open(operator, req);
+    expect(s.port.live.size).toBe(1);
+  });
+
+  it("shows the adapter's detail line in the status", async () => {
+    const s = setup();
+    s.port.detail = () => "docker, runsc, verified gVisor";
+    expect((await s.svc.status()).detail).toBe("docker, runsc, verified gVisor");
+  });
+});
+
 describe("sandbox service: exec", () => {
   it("passes argv as a list, audits argv and exit code, and keeps only an excerpt", async () => {
     const s = setup();
