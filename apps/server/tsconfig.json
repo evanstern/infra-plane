@@ -166,6 +166,9 @@
       "path": "../../packages/sandbox-fake"
     },
     {
+      "path": "../../packages/sandbox-proxmox-lxc"
+    },
+    {
       "path": "../../packages/drill-proxmox"
     },
     {

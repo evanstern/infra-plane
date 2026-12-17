@@ -4,7 +4,7 @@
 
 - [x] T001 Contracts (sandbox record, evidence entry `sandbox-check`, preview kind, error codes `sandbox.*`, Inbox kind `sandbox.leftover`), core `SandboxPort`, contract suite (D1)
 - [x] T002 `packages/sandbox-fake` (D2) and config `IP_SANDBOX*` zod-checked with doc-page errors (D4, SC5)
-- [ ] T003 `packages/sandbox-proxmox-lxc` against Proxmox API fakes only (clone from template, limits, no net device by default, tags, pct exec/push/pull over host access with argv) (D3, SC1)
+- [x] T003 `packages/sandbox-proxmox-lxc` against Proxmox API fakes only (clone from template, limits, no net device by default, tags, pct exec/push/pull over host access with argv) (D3, SC1)
 
 ## Phase 2: Service, policy, reaper
 
