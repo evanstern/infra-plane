@@ -2,14 +2,14 @@
 // header values resolved from the environment, and listing every page of `tools/list`. A header
 // value is read here, handed to the port in the target, and kept nowhere else.
 import type { UpstreamHeader } from "@infra-plane/contracts";
+import { toolsOfReply, type UpstreamTool } from "./policy.js";
 import {
   type JsonRpcMessage,
   type McpSendOptions,
   McpUpstreamError,
   type McpUpstreamPort,
   type McpUpstreamTarget,
-} from "../../ports/mcp-upstream.js";
-import { toolsOfReply, type UpstreamTool } from "./policy.js";
+} from "./ports/mcp-upstream.js";
 
 /** Reads one environment variable by name; injected so tests need no real environment. */
 export type UpstreamEnvReader = (name: string) => string | undefined;

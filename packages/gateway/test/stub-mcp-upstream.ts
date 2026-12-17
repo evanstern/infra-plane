@@ -9,7 +9,7 @@ import {
   type McpUpstreamErrorCode,
   type McpUpstreamPort,
   type McpUpstreamTarget,
-} from "../../src/index.js";
+} from "../src/index.js";
 
 export interface StubTool {
   name: string;

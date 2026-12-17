@@ -556,6 +556,9 @@ importers:
       '@infra-plane/store-postgres':
         specifier: workspace:*
         version: link:../../packages/store-postgres
+      '@infra-plane/tool-gateway-http':
+        specifier: workspace:*
+        version: link:../../packages/tool-gateway-http
       '@infra-plane/wiki-folder':
         specifier: workspace:*
         version: link:../../packages/wiki-folder
@@ -1362,9 +1365,9 @@ importers:
 
   packages/mcp-upstream-fake:
     dependencies:
-      '@infra-plane/core':
+      '@infra-plane/gateway':
         specifier: workspace:*
-        version: link:../core
+        version: link:../gateway
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
@@ -1372,9 +1375,9 @@ importers:
 
   packages/mcp-upstream-http:
     dependencies:
-      '@infra-plane/core':
+      '@infra-plane/gateway':
         specifier: workspace:*
-        version: link:../core
+        version: link:../gateway
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
@@ -1757,6 +1760,19 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+
+  packages/tool-gateway-http:
+    dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/ui:
     dependencies:

@@ -1,4 +1,4 @@
-import { mcpUpstreamContract } from "@infra-plane/core/test/contract";
+import { mcpUpstreamContract } from "@infra-plane/gateway/test/contract";
 import { createFakeMcpUpstream, DEMO_URL, demoMcpServer } from "../src/index.js";
 
 const SECRET = "demo-only-secret-value";

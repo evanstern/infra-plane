@@ -2,7 +2,7 @@
 // gateway gates on what it can see: the `readOnlyHint` of a tool's `tools/list` entry and the
 // operator's `allowTools`. Pure functions; the 60 s cache of tool lists is in `tool-cache.ts`.
 import type { CheckedTool, ToolPolicy } from "@infra-plane/contracts";
-import type { JsonRpcMessage } from "../../ports/mcp-upstream.js";
+import type { JsonRpcMessage } from "./ports/mcp-upstream.js";
 
 /** One tool as the upstream's `tools/list` reported it. `raw` is relayed unchanged. */
 export interface UpstreamTool {

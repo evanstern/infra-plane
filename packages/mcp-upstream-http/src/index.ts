@@ -9,7 +9,7 @@ import {
   McpUpstreamError,
   type McpUpstreamPort,
   type McpUpstreamTarget,
-} from "@infra-plane/core";
+} from "@infra-plane/gateway";
 
 /** The largest reply the adapter reads (bytes of text). */
 export const MAX_REPLY_CHARS = 8 * 1024 * 1024;
