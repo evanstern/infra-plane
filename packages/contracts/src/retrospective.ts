@@ -49,6 +49,8 @@ export const retroRunSchema = z.object({
   found: z.number().int(),
   deduped: z.number().int(),
   capped: z.number().int(),
+  /** Findings dropped before filing, by reason (spec 182), for example `lessons: capture-off`. */
+  skipped: z.record(z.string(), z.number().int()).optional(),
   proposals: z.array(retroProposalSchema),
 });
 export type RetroRunView = z.infer<typeof retroRunSchema>;

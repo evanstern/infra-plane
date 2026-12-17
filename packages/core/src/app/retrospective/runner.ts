@@ -33,6 +33,11 @@ export interface RetroRunnerDeps {
   /** Words a finding (D4). Defaults to the fixed template. */
   readonly wording?: RetroWording;
   readonly turnTainted?: MinerContext["turnTainted"];
+  /**
+   * Whether lesson capture is configured (spec 182 D4). Absent counts as off: a `lesson-draft`
+   * finding could not be accepted, so it is not filed and the run counts it as skipped.
+   */
+  readonly lessonCaptureOn?: () => boolean;
   /** Called after each run is stored; the service uses it to write the run's audit row. */
   readonly onRun?: (run: RetroRunRecord, actor: Actor) => Promise<void>;
 }
@@ -167,8 +172,17 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
           }
         }
 
+        const skipped: Record<string, number> = {};
+        const fileable = found.filter((f) => {
+          if (f.proposal.action.kind !== "lesson-draft" || deps.lessonCaptureOn?.() === true) {
+            return true;
+          }
+          skipped["lessons: capture-off"] = (skipped["lessons: capture-off"] ?? 0) + 1;
+          return false;
+        });
+
         const seen = new Set<string>();
-        const fresh = found.filter((f) => {
+        const fresh = fileable.filter((f) => {
           if (seen.has(f.key)) return false;
           seen.add(f.key);
           return !suppressedBy(f, earlier, now);
@@ -215,7 +229,8 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
           rowsRead: window?.rows.length ?? 0,
           fromSeq: window?.fromSeq ?? null,
           found: found.length,
-          deduped: found.length - fresh.length,
+          deduped: fileable.length - fresh.length,
+          ...(Object.keys(skipped).length > 0 ? { skipped } : {}),
           capped: fresh.length - kept.length,
           proposals,
         };
