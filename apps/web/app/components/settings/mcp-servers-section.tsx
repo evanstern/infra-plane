@@ -8,6 +8,7 @@ import type {
   ExtToolState,
   McpUpstreamCheckResult,
   McpUpstreamList,
+  McpUpstreamProtocolEra,
   McpUpstreamView,
 } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
@@ -80,6 +81,12 @@ const CHECK_WORDS: Record<McpUpstreamCheckResult["result"], string> = {
   unreachable: "unreachable",
   timeout: "timed out",
   error: "error",
+};
+
+/** The protocol era the last `server/discover` probe found (spec 175 D9). */
+const ERA_WORDS: Record<McpUpstreamProtocolEra["era"], string> = {
+  "2026": "MCP 2026-07-28 (stateless)",
+  "2025": "MCP 2025 (initialize and sessions)",
 };
 
 const OFFER_STATE_WORDS: Record<ExtToolState, string> = {
@@ -334,6 +341,14 @@ function UpstreamEdit({
             u.lastCheck
               ? `${CHECK_WORDS[u.lastCheck.result]}, ${formatTime(u.lastCheck.at)}`
               : "never",
+          ],
+          [
+            "Protocol",
+            <span key="pe" data-testid={`protocol-${u.name}`}>
+              {u.protocolEra
+                ? `${ERA_WORDS[u.protocolEra.era]}, probed ${formatTime(u.protocolEra.checkedAt)}`
+                : "not probed yet"}
+            </span>,
           ],
         ]}
       />

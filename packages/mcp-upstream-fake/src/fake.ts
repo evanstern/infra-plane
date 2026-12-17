@@ -38,6 +38,14 @@ export interface FakeMcpServer {
   readonly requireHeader?: { readonly name: string; readonly value: string };
   /** This server alone answers this slowly (added to `setDelayMs`). */
   readonly delayMs?: number;
+  /**
+   * The protocol era the server speaks (spec 175 D9). `2025` (the default) has the `initialize`
+   * handshake and answers `server/discover` method-not-found; `2026` answers `server/discover`,
+   * stamps `resultType` on results, and has no `initialize` or `ping`.
+   */
+  readonly era?: "2025" | "2026";
+  /** A 2026 server advertises the Tasks extension in `server/discover`. */
+  readonly tasks?: boolean;
 }
 
 /** One message the fake saw, for tests that assert what reached the upstream. */
@@ -129,8 +137,29 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const answer = (server: FakeMcpServer, msg: JsonRpcMessage): JsonRpcMessage => {
   const id = msg.id ?? null;
   const params = isObject(msg.params) ? msg.params : {};
-  const ok = (result: unknown): JsonRpcMessage => ({ jsonrpc: "2.0", id, result });
+  const modern = server.era === "2026";
+  const ok = (result: unknown): JsonRpcMessage => ({
+    jsonrpc: "2.0",
+    id,
+    result: modern && isObject(result) ? { resultType: "complete", ...result } : result,
+  });
+  if (modern && (msg.method === "initialize" || msg.method === "ping")) {
+    return rpcError(id, -32601, `Method not found: ${String(msg.method)}`);
+  }
   switch (msg.method) {
+    case "server/discover":
+      if (!modern) return rpcError(id, -32601, "Method not found: server/discover");
+      return ok({
+        supportedVersions: ["2026-07-28"],
+        capabilities: {
+          tools: {},
+          resources: {},
+          ...(server.tasks ? { extensions: { "io.modelcontextprotocol/tasks": {} } } : {}),
+        },
+        _meta: { "io.modelcontextprotocol/serverInfo": { name: server.name, version: "0.0.0" } },
+        ttlMs: 0,
+        cacheScope: "public",
+      });
     case "initialize":
       return ok({
         protocolVersion:
@@ -142,6 +171,7 @@ const answer = (server: FakeMcpServer, msg: JsonRpcMessage): JsonRpcMessage => {
       return ok({});
     case "tools/list":
       return ok({
+        ...(modern ? { ttlMs: 0, cacheScope: "public" } : {}),
         tools: server.tools.map((t) => ({
           name: t.name,
           description: t.description,

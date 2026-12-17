@@ -53,6 +53,47 @@ export const parseSse = (text: string): unknown[] => {
   return out;
 };
 
+/** The reserved `_meta` key a 2026-07-28 request names its protocol version in. */
+const PROTOCOL_VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
+
+/** `Mcp-Name` source by method (streamable-http, standard request headers). */
+const nameOf = (message: JsonRpcMessage): string | undefined => {
+  const params = isObject(message.params) ? message.params : {};
+  if (message.method === "tools/call" || message.method === "prompts/get") {
+    return typeof params.name === "string" ? params.name : undefined;
+  }
+  if (message.method === "resources/read") {
+    return typeof params.uri === "string" ? params.uri : undefined;
+  }
+  return undefined;
+};
+
+/** A header value that is not plain visible ASCII (or looks like the sentinel) is base64 encoded. */
+const headerValue = (value: string): string =>
+  /^[\x20-\x7e]*$/.test(value) &&
+  value === value.trim() &&
+  !(value.startsWith("=?base64?") && value.endsWith("?="))
+    ? value
+    : `=?base64?${Buffer.from(value, "utf8").toString("base64")}?=`;
+
+/**
+ * The headers a 2026-07-28 request carries (spec 175 D9): the protocol version, `Mcp-Method`, and
+ * `Mcp-Name` for calls and reads. No session id goes with it: that revision has none. A message with
+ * no 2026 `_meta` is a 2025 message and gets none of these.
+ */
+const modernHeaders = (message: JsonRpcMessage): Record<string, string> | null => {
+  const params = isObject(message.params) ? message.params : {};
+  const meta = isObject(params._meta) ? params._meta : {};
+  const version = meta[PROTOCOL_VERSION_KEY];
+  if (typeof version !== "string" || message.method === undefined) return null;
+  const name = nameOf(message);
+  return {
+    "mcp-protocol-version": version,
+    "mcp-method": message.method,
+    ...(name !== undefined ? { "mcp-name": headerValue(name) } : {}),
+  };
+};
+
 export const createHttpMcpUpstream = (options: HttpMcpUpstreamOptions = {}): McpUpstreamPort => {
   const doFetch = options.fetch ?? fetch;
   return {
@@ -62,6 +103,7 @@ export const createHttpMcpUpstream = (options: HttpMcpUpstreamOptions = {}): Mcp
       message: JsonRpcMessage,
       opts: McpSendOptions = {},
     ): Promise<McpSendResult> {
+      const modern = modernHeaders(message);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), target.timeoutMs);
       try {
@@ -75,8 +117,9 @@ export const createHttpMcpUpstream = (options: HttpMcpUpstreamOptions = {}): Mcp
               ...target.headers,
               "content-type": "application/json",
               accept: "application/json, text/event-stream",
-              ...(opts.sessionId ? { "mcp-session-id": opts.sessionId } : {}),
+              ...(opts.sessionId && !modern ? { "mcp-session-id": opts.sessionId } : {}),
               ...(opts.protocolVersion ? { "mcp-protocol-version": opts.protocolVersion } : {}),
+              ...(modern ?? {}),
             },
             body: JSON.stringify(message),
           });

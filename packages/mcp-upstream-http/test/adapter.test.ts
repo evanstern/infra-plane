@@ -73,3 +73,75 @@ describe("mcp-upstream-http", () => {
     ]);
   });
 });
+
+describe("2026-07-28 messages (spec 175 D9)", () => {
+  const META = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+
+  it("sets MCP-Protocol-Version, Mcp-Method and Mcp-Name and sends no session id", async () => {
+    await port.send(
+      at("/json"),
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "echo", arguments: {}, _meta: META },
+      },
+      { sessionId: "s-9", protocolVersion: "2025-06-18" },
+    );
+    const h = fx.lastHeaders();
+    expect(h["mcp-protocol-version"]).toBe("2026-07-28");
+    expect(h["mcp-method"]).toBe("tools/call");
+    expect(h["mcp-name"]).toBe("echo");
+    expect(h["mcp-session-id"]).toBeUndefined();
+  });
+
+  it("names resources/read by uri and omits Mcp-Name for methods without one", async () => {
+    await port.send(at("/json"), {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "resources/read",
+      params: { uri: "demo://notes", _meta: META },
+    });
+    expect(fx.lastHeaders()["mcp-name"]).toBe("demo://notes");
+    await port.send(at("/json"), {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "server/discover",
+      params: { _meta: META },
+    });
+    expect(fx.lastHeaders()["mcp-method"]).toBe("server/discover");
+    expect(fx.lastHeaders()["mcp-name"]).toBeUndefined();
+  });
+
+  it("base64-encodes a name that is not plain ASCII, and one that looks like the sentinel", async () => {
+    const send = (name: string) =>
+      port.send(at("/json"), {
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: { name, arguments: {}, _meta: META },
+      });
+    await send("caf\u00e9");
+    expect(fx.lastHeaders()["mcp-name"]).toBe(
+      `=?base64?${Buffer.from("caf\u00e9", "utf8").toString("base64")}?=`,
+    );
+    await send("=?base64?x?=");
+    expect(fx.lastHeaders()["mcp-name"]).toMatch(/^=\?base64\?.+\?=$/);
+    expect(fx.lastHeaders()["mcp-name"]).not.toBe("=?base64?x?=");
+  });
+
+  it("a message with no 2026 _meta gets none of these headers", async () => {
+    await port.send(at("/json"), {
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "echo", arguments: {} },
+    });
+    const h = fx.lastHeaders();
+    expect(h["mcp-method"]).toBeUndefined();
+    expect(h["mcp-name"]).toBeUndefined();
+  });
+});
