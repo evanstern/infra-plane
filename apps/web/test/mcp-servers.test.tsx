@@ -395,19 +395,23 @@ describe("delegation (spec 180)", () => {
   });
 
   it("saves the delegation chosen in the form, and asks for an audience first", async () => {
+    // Fill the fields with one paste each, not `type`: ~100 keystrokes re-render the whole section
+    // once apiece, with a timer tick between them, which a loaded CI runner stretched past the 5 s
+    // test timeout (PR 195). The values reaching the form are the same.
+    const fill = async (label: string, value: string) => {
+      await userEvent.click(screen.getByLabelText(label));
+      await userEvent.paste(value);
+    };
     await show(list());
     await userEvent.click(screen.getByRole("button", { name: "Add server" }));
-    await userEvent.type(screen.getByLabelText("Name"), "calc");
-    await userEvent.type(screen.getByLabelText("URL"), "http://calc.example.internal/mcp");
+    await fill("Name", "calc");
+    await fill("URL", "http://calc.example.internal/mcp");
     await userEvent.selectOptions(screen.getByLabelText("Delegation adapter"), "self-issued");
     await userEvent.click(screen.getByRole("button", { name: "Save server" }));
     expect(await screen.findByText(/audience the upstream expects is required/)).toBeTruthy();
     expect(putMcpUpstream).not.toHaveBeenCalled();
-    await userEvent.type(
-      screen.getByLabelText("Delegation audience"),
-      "https://calc.example.internal",
-    );
-    await userEvent.type(screen.getByLabelText("Delegation scopes (optional)"), "calc.read");
+    await fill("Delegation audience", "https://calc.example.internal");
+    await fill("Delegation scopes (optional)", "calc.read");
     putMcpUpstream.mockResolvedValue({ ...appUp, name: "calc" });
     await userEvent.click(screen.getByRole("button", { name: "Save server" }));
     await waitFor(() => expect(putMcpUpstream).toHaveBeenCalled());
