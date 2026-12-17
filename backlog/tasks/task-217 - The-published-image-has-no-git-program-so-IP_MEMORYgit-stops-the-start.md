@@ -1,10 +1,10 @@
 ---
 id: TASK-217
 title: The published image has no git program, so IP_MEMORY=git stops the start
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-17T15:50:00Z'
-updated_date: '2026-12-17T17:16:53Z'
+updated_date: '2026-12-17T18:15:04Z'
 labels:
   - bug
   - memory
@@ -21,8 +21,8 @@ The git memory adapter (TASK-206, ADR-0134) runs the git program. The runtime st
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The published image holds the git program and runs it as the node user
-- [ ] #2 A check on the built image, not only on the repository, starts the app with IP_MEMORY=git and a writable directory, and proposes and accepts one note
+- [x] #1 The published image holds the git program and runs it as the node user
+- [x] #2 A check on the built image, not only on the repository, starts the app with IP_MEMORY=git and a writable directory, and proposes and accepts one note
 - [x] #3 docs/memory/git.md says that the directory must be a persistent volume that the container's user can write to
 <!-- AC:END -->
 
@@ -40,4 +40,13 @@ AC #1 and #2 are proven by CI's e2e job, which builds the image from the Dockerf
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 CI e2e on the built image passed the memory walk; the Q&A walk then failed because memory search matched stopwords. Fixed: memory search drops stopwords/short terms; qa walk expects memory among searched sources.
+
+CI e2e on 8cef41ab passed the memory walk on the built image (git present, IP_MEMORY=git, note proposed and accepted). Flake fix: delegation-keycloak contract harness used a 200 ms timeout for every request; a cold first fetch on a starved runner exceeded it (reproduced 12/20 on one pinned core). Raised to 2000 ms and the adapter keeps the fetch error as cause (0e26241a).
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The runtime image now installs git and makes /var/lib/infra-plane/memory owned by node; memory-git passes safe.directory per call. The demo compose runs IP_MEMORY=git on a named volume and a new e2e walk proposes and accepts a note against the built image. docs/memory/git.md says the directory must be a persistent volume the container user can write. Memory search drops stopwords and short terms. Also fixed a timing flake in the delegation-keycloak contract test.
+<!-- SECTION:FINAL_SUMMARY:END -->
