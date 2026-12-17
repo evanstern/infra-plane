@@ -10,7 +10,9 @@ import { StatusBadge } from "./status-badge";
 
 /** `allowed` and `refused` belong to the audit family; the rest are plan outcomes. */
 export function outcomeFamily(outcome: string): "Audit outcome" | "Outcome" {
-  return outcome === "allowed" || outcome === "refused" ? "Audit outcome" : "Outcome";
+  return outcome === "allowed" || outcome === "refused" || outcome === "input_required"
+    ? "Audit outcome"
+    : "Outcome";
 }
 
 const truncate = (value: string, max: number) =>

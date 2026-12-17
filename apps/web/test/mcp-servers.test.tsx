@@ -83,6 +83,7 @@ const fileUp: McpUpstreamView = {
   status: "header-missing:IP_MCP_WIKI_TOKEN",
   toolCount: null,
   lastCheck: null,
+  protocolEra: null,
   overrides: {},
 };
 const appUp: McpUpstreamView = {
@@ -98,6 +99,7 @@ const appUp: McpUpstreamView = {
   status: "ok",
   toolCount: 3,
   lastCheck: { result: "ok", at: "2026-12-12T12:00:00.000Z", detail: null },
+  protocolEra: { era: "2026", checkedAt: "2026-12-12T12:00:00.000Z", tasks: false },
   sources: src("app"),
   overrides: { url: "http://notes.example.internal/mcp", policy: "all" },
 };
@@ -183,6 +185,33 @@ describe("the rows", () => {
     const e2 = await openEdit("notes");
     expect(e2.getByTestId("policy-all-warning")).toBeTruthy();
     expect(e2.getByText(/ok, /)).toBeTruthy();
+  });
+
+  it("shows the protocol era the probe found, or that none was probed (spec 175 D9)", async () => {
+    await show(list());
+    await openEdit("wiki");
+    expect(screen.getByTestId("protocol-wiki").textContent).toBe("not probed yet");
+    await closeDialog();
+    await openEdit("notes");
+    expect(screen.getByTestId("protocol-notes").textContent).toMatch(
+      /^MCP 2026-07-28 \(stateless\), probed /,
+    );
+    await closeDialog();
+    cleanup();
+    await show(
+      list({
+        upstreams: [
+          {
+            ...fileUp,
+            protocolEra: { era: "2025", checkedAt: "2026-12-12T12:00:00.000Z", tasks: false },
+          },
+        ],
+      }),
+    );
+    await openEdit("wiki");
+    expect(screen.getByTestId("protocol-wiki").textContent).toMatch(
+      /^MCP 2025 \(initialize and sessions\)/,
+    );
   });
 
   it("words a disabled server and an empty list", async () => {

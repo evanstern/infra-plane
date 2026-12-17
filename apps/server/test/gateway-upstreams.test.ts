@@ -212,7 +212,13 @@ describe("check", () => {
     const { service, stub } = setup({ IP_MCP_WIKI_TOKEN: "x" });
     const r = await service.check("wiki");
     expect(r.result).toBe("ok");
-    expect(stub.methods()).toEqual(["initialize", "notifications/initialized", "tools/list"]);
+    // Spec 175 D9: one `server/discover` probe first; the 2025 stub answers method-not-found.
+    expect(stub.methods()).toEqual([
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+    ]);
     expect(stub.received[0]?.target.headers).toEqual({ Authorization: "x" });
     expect(r.tools.map((t) => [t.name, t.readOnlyHint, t.allowed, t.reason])).toEqual([
       ["search", true, true, "read-only"],

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   createFakeMcpUpstream,
   DEMO_URL,
+  demoMcpServer,
   type McpUpstreamControl,
   startMcpUpstreamControl,
 } from "../src/index.js";
@@ -97,5 +98,36 @@ describe("fake MCP upstream control port", () => {
     expect((await fetch(`${base}/calls`, { method: "DELETE" })).status).toBe(204);
     expect(fake.calls).toHaveLength(0);
     expect((await fetch(`http://127.0.0.1:${control.port}/other`)).status).toBe(404);
+  });
+});
+
+describe("fake MCP upstream, 2026-07-28 era (spec 175)", () => {
+  const modernTarget = {
+    name: "new",
+    url: "http://new.example.internal/mcp",
+    headers: {},
+    timeoutMs: 1000,
+  };
+  const servers = () => ({ "new.example.internal": { ...demoMcpServer(), era: "2026" as const } });
+
+  it("answers server/discover and stamps resultType; has no initialize or ping", async () => {
+    const fake = createFakeMcpUpstream({ servers: servers() });
+    const send = async (method: string) => {
+      const r = await fake.send(modernTarget, { jsonrpc: "2.0", id: 1, method });
+      return r.kind === "response" ? r.message : null;
+    };
+    expect((await send("server/discover"))?.result).toMatchObject({
+      resultType: "complete",
+      supportedVersions: ["2026-07-28"],
+    });
+    expect((await send("tools/list"))?.result).toMatchObject({ resultType: "complete", ttlMs: 0 });
+    expect((await send("initialize"))?.error?.code).toBe(-32601);
+    expect((await send("ping"))?.error?.code).toBe(-32601);
+  });
+
+  it("a 2025 server answers server/discover method-not-found", async () => {
+    const fake = createFakeMcpUpstream();
+    const r = await fake.send(target, { jsonrpc: "2.0", id: 1, method: "server/discover" });
+    expect(r.kind === "response" && r.message.error?.code).toBe(-32601);
   });
 });

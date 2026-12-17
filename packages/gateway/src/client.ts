@@ -2,6 +2,7 @@
 // header values resolved from the environment, and listing every page of `tools/list`. A header
 // value is read here, handed to the port in the target, and kept nowhere else.
 import type { UpstreamHeader } from "@infra-plane/contracts";
+import { gatewayMeta, withMeta } from "./era.js";
 import { toolsOfReply, type UpstreamTool } from "./policy.js";
 import {
   type JsonRpcMessage,
@@ -65,16 +66,19 @@ export const listAllTools = async (
   port: McpUpstreamPort,
   target: McpUpstreamTarget,
   options: McpSendOptions = {},
+  /** Send each page as a 2026-07-28 request (per-request `_meta`, no session). */
+  modern = false,
 ): Promise<UpstreamTool[]> => {
   const out: UpstreamTool[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const request: JsonRpcMessage = {
+    const plain: JsonRpcMessage = {
       jsonrpc: "2.0",
       id: `gateway-tools-${page}`,
       method: "tools/list",
       ...(cursor ? { params: { cursor } } : {}),
     };
+    const request = modern ? withMeta(plain, gatewayMeta()) : plain;
     const res = await port.send(target, request, options);
     if (res.kind !== "response") throw new McpUpstreamError("error", "tools/list was not answered");
     if (res.message.error) {

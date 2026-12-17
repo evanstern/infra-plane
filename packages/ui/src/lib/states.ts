@@ -145,6 +145,7 @@ export const STATES: readonly StateEntry[] = [
 
   entry("Audit outcome", "allowed", "CircleCheck:ring", "ok", "mid"),
   entry("Audit outcome", "refused", "Ban", "danger", "solid"),
+  entry("Audit outcome", "input_required", "CircleDashed", "action", "pale"),
 
   entry("Step", "pending", "CircleDashed", "neutral", "pale"),
   entry("Step", "running", "HalfCircle", "action", "solid"),

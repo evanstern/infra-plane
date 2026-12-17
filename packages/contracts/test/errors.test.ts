@@ -89,6 +89,8 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "gateway.not_allowed": [403, false],
   "gateway.tool_not_allowed": [403, false],
   "gateway.method_not_allowed": [405, false],
+  "gateway.header_mismatch": [400, false],
+  "gateway.task_not_yours": [403, false],
   "gateway.upstream_unreachable": [502, true],
   "gateway.upstream_timeout": [504, true],
   "gateway.upstream_error": [502, false],
