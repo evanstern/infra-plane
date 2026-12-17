@@ -125,6 +125,25 @@ export const invokeOperation = async (
       detail: guard.error.message,
     };
   }
+  // A log-only policy that would have denied this call: the call goes ahead, the row says so
+  // (ADR-0133 decision 7).
+  const would = guard.decision?.wouldDeny;
+  if (guard.decision && would && would.length > 0) {
+    await audit.record({
+      kind: "change",
+      actor: opts.actor,
+      surface: opts.surface,
+      tool: "authz.would_deny",
+      target: { action: guard.decision.action, resource: guard.decision.resource, via: op.id },
+      args: { action: guard.decision.action, resource: guard.decision.resource, policyIds: would },
+      planId: base.planId,
+      outcome: "allowed",
+      reason: "a log-only policy would have denied this call",
+      ...(opts.via === undefined ? {} : { via: opts.via }),
+      ...(opts.conversationId === undefined ? {} : { conversationId: opts.conversationId }),
+      ...(opts.turnId === undefined ? {} : { turnId: opts.turnId }),
+    });
+  }
   // Intent first: if the audit log cannot take it, the operation does not run.
   await audit.record({ ...base, actor: opts.actor, outcome: "allowed" });
   const ctx: OperationContext = {

@@ -80,8 +80,18 @@ export const callContextOf = (op: AnyOperation, input: unknown): AuthzContext =>
     : { ...base, input: projected as Readonly<Record<string, unknown>> };
 };
 
+/** What a decision that allowed the call also says (spec 172 D8, D9). */
+export interface GuardDecision {
+  /** The action the call was decided with (`tool:<id>`, `ext.read`, `ext.change`). */
+  readonly action: string;
+  readonly resource: string;
+  readonly policyIds: readonly string[];
+  /** Log-only policies that would have denied it; the call goes ahead. */
+  readonly wouldDeny?: readonly string[];
+}
+
 export type OperationGuard =
-  | { readonly allowed: true }
+  | { readonly allowed: true; readonly decision?: GuardDecision }
   | { readonly allowed: false; readonly error: GateError };
 
 /** Asks the authorization service whether this actor may run this operation on this input. */
@@ -110,7 +120,17 @@ export const authorizeOperation = async (
     if (await authz.mayList(actor)) return { allowed: true };
   }
   const d = await authz.check(actor, toolActionOf(op), resource, context, action);
-  if (d.decision === "allow") return { allowed: true };
+  if (d.decision === "allow") {
+    return {
+      allowed: true,
+      decision: {
+        action: toolActionOf(op),
+        resource,
+        policyIds: d.policyIds,
+        ...(d.wouldDeny ? { wouldDeny: d.wouldDeny.policyIds } : {}),
+      },
+    };
+  }
   // The refusal text and the `authz.denied` row name the coarse action, as they always have.
   return {
     allowed: false,

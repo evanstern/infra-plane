@@ -14,7 +14,7 @@ and the MCP/chat tool-set builders (list filter), `packages/gateway` (`GatewayPo
 ## Phase 2: Decisions
 
 - [x] T004 `authorizeOperation` decides with `tool:<id>`, projected `context.input`, `context.taint = "clean"` (D4, D5, SC1)
-- [ ] T005 Log-only split and `authz.would_deny` audit row and span attributes (D8, SC3)
+- [x] T005 Log-only split and `authz.would_deny` audit row and span attributes (D8, SC3)
 - [ ] T006 Policy ids on every decision in audit and spans (D9, SC4)
 
 ## Phase 3: Lists and the gateway

@@ -112,3 +112,52 @@ when { context.server == "demo" && context.tool == "restart_thing" };`,
     ).toBe("allow");
   });
 });
+
+describe("log-only policies", () => {
+  const policy = `@id("trial-no-reboot")
+@mode("log-only")
+@reason("trial: no reboots")
+forbid (principal, action == Action::"tool:plan_change", resource)
+when { context has input && context.input.action == "vm.reboot" };`;
+  const port = createCedarAuthorization({ extraPolicies: [{ name: "trial.cedar", text: policy }] });
+  const reboot = request({
+    context: { effect: "change", input: { action: "vm.reboot", vmid: 7 } },
+  });
+
+  it("validates, never changes the decision, and says what it would have denied", () => {
+    expect(port.validate().ok).toBe(true);
+    const d = port.decide(reboot);
+    expect(d.decision).toBe("allow");
+    expect(d.wouldDeny).toEqual({ policyIds: ["trial-no-reboot"] });
+    const other = port.decide(
+      request({ context: { effect: "change", input: { action: "vm.start", vmid: 7 } } }),
+    );
+    expect(other.decision).toBe("allow");
+    expect(other.wouldDeny).toBeUndefined();
+  });
+
+  it("does not report a would-deny when the enforced set already denies", () => {
+    const both = createCedarAuthorization({
+      extraPolicies: [
+        { name: "trial.cedar", text: policy },
+        {
+          name: "real.cedar",
+          text: `@id("real") forbid (principal, action == Action::"tool:plan_change", resource);`,
+        },
+      ],
+    });
+    const d = both.decide(reboot);
+    expect(d.decision).toBe("deny");
+    expect(d.policyIds).toEqual(["real"]);
+    expect(d.wouldDeny).toBeUndefined();
+  });
+
+  it("refuses an unknown @mode", () => {
+    const bad = createCedarAuthorization({
+      extraPolicies: [
+        { name: "m.cedar", text: '@id("m") @mode("shadow") forbid (principal, action, resource);' },
+      ],
+    });
+    expect(bad.validate().errors.map((e) => e.policyId)).toContain("m");
+  });
+});

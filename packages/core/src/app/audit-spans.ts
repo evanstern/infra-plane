@@ -56,6 +56,9 @@ const asRecord = (v: unknown): Record<string, unknown> =>
 
 const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
+/** The audit tool name of a log-only policy's would-deny row (ADR-0133 decision 7). */
+export const WOULD_DENY_TOOL = "authz.would_deny";
+
 const MAX_TARGET_KEYS = 12;
 const MAX_VALUE = 200;
 
@@ -78,6 +81,11 @@ const rowAttributes = (
   if (e.via !== undefined) a["infra_plane.via"] = e.via;
   if (e.reason !== null) a["infra_plane.reason"] = clip(e.reason);
   if (e.planId !== null) a["infra_plane.plan_id"] = e.planId;
+  if (e.tool === WOULD_DENY_TOOL) {
+    a["authz.would_deny"] = true;
+    const ids = asRecord(e.args).policyIds;
+    if (Array.isArray(ids)) a["authz.would_deny_policy_ids"] = ids.join(",");
+  }
   if (typeof e.vmid === "number") a["infra_plane.vmid"] = e.vmid;
   let n = 0;
   for (const [k, v] of Object.entries(e.target ?? {}).sort(([x], [y]) => x.localeCompare(y))) {

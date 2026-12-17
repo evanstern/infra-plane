@@ -54,6 +54,8 @@ interface Loaded {
   readonly templates: Record<string, string>;
   /** Policy id to its `@reason` text. */
   readonly reasons: Map<string, string>;
+  /** Ids of policies annotated `@mode("log-only")` (ADR-0133 decision 7). */
+  readonly logOnly: Set<string>;
   readonly errors: { policyId: string; message: string }[];
 }
 
@@ -69,7 +71,13 @@ const errorText = (e: { message: string; help?: string | null }): string =>
   e.help ? `${e.message} (${e.help})` : e.message;
 
 const load = (sources: readonly PolicySource[]): Loaded => {
-  const out: Loaded = { staticPolicies: {}, templates: {}, reasons: new Map(), errors: [] };
+  const out: Loaded = {
+    staticPolicies: {},
+    templates: {},
+    reasons: new Map(),
+    logOnly: new Set(),
+    errors: [],
+  };
   for (const src of sources) {
     const parts = cedar.policySetTextToParts(src.text);
     if (parts.type === "failure") {
@@ -108,6 +116,15 @@ const load = (sources: readonly PolicySource[]): Loaded => {
         if (template) out.templates[id] = text;
         else out.staticPolicies[id] = text;
         if (ann.reason) out.reasons.set(id, ann.reason);
+        if (ann.mode !== undefined) {
+          if (ann.mode === "log-only") out.logOnly.add(id);
+          else {
+            out.errors.push({
+              policyId: id,
+              message: `@mode must be "log-only" (the only mode there is), not "${ann.mode}"`,
+            });
+          }
+        }
       });
     };
     take(parts.policies, false);
@@ -177,6 +194,13 @@ export const createCedarAuthorization = (
     staticPolicies: loaded.staticPolicies,
     templates: loaded.templates,
   };
+  // The enforced set leaves out the log-only policies; the full set is evaluated beside it.
+  const without = (all: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(Object.entries(all).filter(([id]) => !loaded.logOnly.has(id)));
+  const enforcedSet = {
+    staticPolicies: without(loaded.staticPolicies),
+    templates: without(loaded.templates),
+  };
 
   const validate = (): AuthzValidation => {
     const errors = [...loadErrors];
@@ -240,29 +264,52 @@ export const createCedarAuthorization = (
       }
       entities.push(...actions);
       const links = request.bindings.flatMap((b) => linksFor(b, new Set([ESTATE, ...chain])));
-      const answer = cedar.isAuthorized({
-        principal: ENTITY(principal.kind === "user" ? "User" : "AgentKey", principal.id),
-        action: ENTITY("Action", request.action),
-        resource: ENTITY("Resource", resource.key),
-        context: {
-          effect: context.effect ?? "change",
-          reversible: context.reversible ?? true,
-          destructive: context.destructive ?? false,
-          proposedBySelf: context.proposedBySelf ?? false,
-          otherApprovers: context.otherApprovers ?? 1,
-          taint: context.taint ?? "clean",
-          ...(context.input === undefined ? {} : { input: context.input as never }),
-          ...(request.action === "ext.read" || request.action === "ext.change"
-            ? { server: context.server ?? "", tool: context.tool ?? "" }
-            : {}),
-        },
-        policies: { ...policySet, templateLinks: links },
-        entities: entities as never,
-      });
+      const callContext = {
+        effect: context.effect ?? "change",
+        reversible: context.reversible ?? true,
+        destructive: context.destructive ?? false,
+        proposedBySelf: context.proposedBySelf ?? false,
+        otherApprovers: context.otherApprovers ?? 1,
+        taint: context.taint ?? "clean",
+        ...(context.input === undefined ? {} : { input: context.input as never }),
+        ...(request.action === "ext.read" || request.action === "ext.change"
+          ? { server: context.server ?? "", tool: context.tool ?? "" }
+          : {}),
+      };
+      const evaluate = (set: typeof policySet, templateLinks: typeof links) =>
+        cedar.isAuthorized({
+          principal: ENTITY(principal.kind === "user" ? "User" : "AgentKey", principal.id),
+          action: ENTITY("Action", request.action),
+          resource: ENTITY("Resource", resource.key),
+          context: callContext,
+          policies: { ...set, templateLinks },
+          entities: entities as never,
+        });
+      const answer = evaluate(
+        loaded.logOnly.size === 0 ? policySet : enforcedSet,
+        links.filter((l) => !loaded.logOnly.has(l.templateId)),
+      );
       if (answer.type === "failure") return deny("the policy engine could not decide");
       const { decision, diagnostics } = answer.response;
       const ids = [...new Set(diagnostics.reason.map(baseId))];
       if (decision === "allow") {
+        if (loaded.logOnly.size > 0) {
+          // Would the log-only policies, added to the enforced ones, have denied this?
+          const full = evaluate(policySet, links);
+          if (full.type === "success" && full.response.decision === "deny") {
+            const wouldIds = [...new Set(full.response.diagnostics.reason.map(baseId))].filter(
+              (id) => loaded.logOnly.has(id),
+            );
+            if (wouldIds.length > 0) {
+              return {
+                decision: "allow",
+                policyIds: ids,
+                reason: "allowed",
+                wouldDeny: { policyIds: wouldIds },
+              };
+            }
+          }
+        }
         return { decision: "allow", policyIds: ids, reason: "allowed" };
       }
       const reasons = ids.map((id) => loaded.reasons.get(id)).filter((r): r is string => !!r);
