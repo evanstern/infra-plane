@@ -7,7 +7,7 @@
 
 ## Phase 2: Service, retrieval, proposing
 
-- [ ] T003 Core memory service: propose with provenance, guard `screenProposal` at stage `memory`, taint; accept/drop/undo (15 min) with versions; expiry tick; audit rows (D4, D5, D6)
+- [x] T003 Core memory service: propose with provenance, guard `screenProposal` at stage `memory`, taint; accept/drop/undo (15 min) with versions; expiry tick; audit rows (D4, D5, D6)
 - [ ] T004 `packages/source-memory` context source over accepted notes; registered when memory is on (D3, SC1)
 - [ ] T005 Assistant tool `memory.propose` (Cedar `tool:memory.propose`, record group), operator-only API routes, Inbox items with Accept/Drop/Open and Undo (D4, D5, SC2, SC3)
 

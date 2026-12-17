@@ -12,13 +12,13 @@ import type {
   MemoryState,
 } from "@infra-plane/contracts";
 
-export { memoryNoteSchema } from "@infra-plane/contracts";
 export type {
   MemoryDraft,
   MemoryNote,
   MemoryProvenance,
   MemoryState,
 } from "@infra-plane/contracts";
+export { memoryNoteSchema } from "@infra-plane/contracts";
 
 export interface MemoryActing {
   /** The acting actor's key (`operator:<id>`, `system`); goes in history, never a note body. */
