@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T23:29:37Z'
-updated_date: '2026-12-17T06:46:00Z'
+updated_date: '2026-12-17T06:54:33Z'
 labels:
   - agent-gateway
   - stage-2
@@ -45,6 +45,9 @@ ADR-0133 accepted by Evan 2026-12-17 05:55Z (decision card). Deviations in specs
 
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 (deny-list fix: example VM id replaced with a placeholder; served= from the report.)
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+(clock-shift CI failed on a pre-existing race in apps/web/test/health-report.test.tsx: synchronous getByText after a tab click; fixed with findByText. Main was green on the same test, the race shows under load.)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
