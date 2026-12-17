@@ -93,6 +93,31 @@ uptime
 - **Operators only.** An agent key cannot propose or apply one: `plan_change` and `POST /api/plans`
   refuse `host.command`.
 
+### Approve a run's commands once
+
+A runbook with two or more command cells offers a choice before the run starts: "Ask me at each
+command" (the default) or "Show me both commands now and approve once" (ADR-0131). Choose the
+second and press "Start the run": the page shows every command in full (the exact text with the
+run's parameters filled in, the host, the account and the time limit) before anything runs. "Approve
+these N commands" records one approval on the run, and "Ask me at each instead" keeps today's
+behaviour.
+
+- **Each command is still its own plan.** The run band says "You approved the N commands at
+  HH:MM. They run when their step is reached." and offers "Run the approved commands". Your press
+  proposes each covered command's plan; the gate approves it with via "runbook run" only when its
+  fingerprint (text, host, account) is the one you were shown, and applies it. Each command has
+  its own approval and apply audit entry, and the approval has one `runbook.run.approved` entry
+  listing the fingerprints. A step's fine print says "Approved with the run" and links its plan.
+- **Commands only.** A tool cell, and any destructive plan, is never covered; it asks at its step.
+  A changed host record, account or text is not covered either: that step asks as usual.
+- **Your press, your right.** Nothing is approved or applied in the background, an agent cannot
+  approve or continue a run, and your right to approve is checked again for each plan.
+- **A failure stops it.** A covered command that exits non-zero, times out or is refused ends the
+  approval: the run stops at that step and says "Step K failed, so the approval for the rest of the
+  commands has ended. The next commands ask you again."
+- **It lapses** when the run finishes, and after the plan expiry window (`IP_PLAN_TTL_MINUTES`)
+  from the approval.
+
 ## Runs
 
 The page is a brief (the title, one line of step counts, the intro), one main button, and tabs:

@@ -115,4 +115,44 @@ test.describe("runbooks walk", () => {
     const rows = page.getByRole("list", { name: "Runbooks" });
     await expect(rows.getByRole("listitem").filter({ hasText: TITLE })).not.toContainText("never");
   });
+
+  // Spec 154, ADR-0131: the start offers to approve both commands at once.
+  test("approve a run's two commands once, then run them to the end", async ({ page }) => {
+    test.setTimeout(180_000);
+    await signIn(page, "/agents#runbooks");
+    await page.goto(`/agents/runbooks/${encodeURIComponent("docs:runbook-check-disk")}`);
+    await expect(
+      page.getByRole("heading", { name: "Runbook: check a VM's disk and uptime", level: 1 }),
+    ).toBeVisible();
+
+    // Two commands offer the choice at the start; the first is chosen.
+    const choice = page.getByRole("group", { name: "How to approve the commands" });
+    await expect(choice.getByRole("radio", { name: "Ask me at each command" })).toBeChecked();
+    await choice.getByRole("radio", { name: "Show me both commands now and approve once" }).check();
+    await page.getByRole("button", { name: "Start the run" }).click();
+    const form = page.getByRole("form", { name: "Run runbook" });
+    await form.getByLabel("entity").fill("vm:9004");
+    await form.getByRole("button", { name: "Start run" }).click();
+
+    // Both commands show in full before anything runs.
+    const offer = page.getByRole("region", { name: "Approve the commands" });
+    await expect(offer).toContainText("df -h");
+    await expect(offer).toContainText("uptime");
+    await expect(offer).toContainText("vm:9004");
+    await expect(step(page, 0)).toHaveAttribute("data-state", "pending");
+    await offer.getByRole("button", { name: "Approve these 2 commands" }).click();
+    await expect(page.locator("[data-slot=run-band]")).toContainText(
+      "You approved the 2 commands at",
+    );
+    await expect(step(page, 0)).toHaveAttribute("data-state", "pending");
+
+    // One press runs both, each through its own plan, with no further approval.
+    await page.getByRole("button", { name: "Run the approved commands" }).click();
+    await expect(step(page, 0)).toHaveAttribute("data-state", "succeeded", { timeout: 60_000 });
+    await expect(step(page, 1)).toHaveAttribute("data-state", "succeeded", { timeout: 60_000 });
+    await expect(page.locator("[data-slot=run-band]")).toContainText("Run finished");
+    await openStep(page, 1);
+    await expect(step(page, 1)).toContainText("Approved with the run");
+    await expect(step(page, 1).locator("[data-slot=output-stdout]")).toContainText("load average");
+  });
 });

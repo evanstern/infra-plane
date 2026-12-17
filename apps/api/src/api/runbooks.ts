@@ -9,12 +9,15 @@
 // GET  /api/runbooks/runs/:runId             → runbookRunSchema (settles steps whose plan was decided)
 // POST /api/runbooks/runs/:runId/step        body { step?, toNextWrite?, confirm?, reason? }
 //                                            → runbookStepResultSchema; a write previews until confirm
+// POST /api/runbooks/runs/:runId/approval   body { fingerprints: [{ step, commandSha256, host, account }] }
+//                                            → runbookRunSchema (ADR-0131: one approval of the commands)
 // POST /api/runbooks/runs/:runId/skip        body { step, reason } → runbookRunSchema
 //
 // A step out of order or a finished run is 422 precheck-failed; an agent session is 403.
 
 import {
   runbookIdSchema,
+  runbookRunApproveRequestSchema,
   runbookRunIdSchema,
   runbookRunsQuerySchema,
   runbookSkipRequestSchema,
@@ -83,6 +86,26 @@ export const runbookRoutes = (): Hono<ApiEnv> => {
         const req = parseInput(runbookStepRequestSchema, body);
         return c.json(
           await svc(c).runStep({ actor, surface: "ui" }, parseInput(runbookRunIdSchema, id), req),
+        );
+      },
+    );
+  });
+
+  r.post("/runs/:runId/approval", async (c) => {
+    const id = c.req.param("runId");
+    const body = await readBody(c);
+    return audited(
+      c,
+      "runbook.run.approve",
+      { target: { runId: id }, args: asRecord(body) },
+      async (actor) => {
+        const req = parseInput(runbookRunApproveRequestSchema, body);
+        return c.json(
+          await svc(c).approveRun(
+            { actor, surface: "ui" },
+            parseInput(runbookRunIdSchema, id),
+            req.fingerprints,
+          ),
         );
       },
     );

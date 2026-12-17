@@ -280,7 +280,12 @@ export function PlanBlock({
             {decided}
             <span>
               approved version {approval?.planVersion}{" "}
-              {approval?.via === "chat" ? "in chat" : "on the plan page"}, at {whenDecided}.
+              {approval?.via === "chat"
+                ? "in chat"
+                : approval?.via === "runbook-run"
+                  ? "with the runbook run's approval"
+                  : "on the plan page"}
+              , at {whenDecided}.
             </span>
           </p>
         ) : null}

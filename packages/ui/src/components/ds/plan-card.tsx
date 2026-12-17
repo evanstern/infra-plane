@@ -1235,7 +1235,11 @@ export function PlanCard({
                     <span className="text-fg-muted">
                       at {formatTime(plan.approval.decidedAt, timeFormat)}, plan version{" "}
                       {plan.approval.planVersion}
-                      {plan.approval.via === "chat" ? ", approved in chat" : ""}
+                      {plan.approval.via === "chat"
+                        ? ", approved in chat"
+                        : plan.approval.via === "runbook-run"
+                          ? ", approved with the runbook run"
+                          : ""}
                     </span>
                   </section>
                 ) : null}
