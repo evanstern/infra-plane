@@ -12,7 +12,7 @@ export interface GatewayAuditEvent {
   readonly tool: string;
   readonly target: Readonly<Record<string, unknown>> | null;
   readonly args: unknown;
-  readonly outcome: "allowed" | "succeeded" | "refused" | "failed";
+  readonly outcome: "allowed" | "succeeded" | "refused" | "failed" | "input_required";
   readonly reason: string | null;
   readonly planId?: string;
   /** The policy decision and the ids behind it (ADR-0133 decision 8); only when a policy decided. */

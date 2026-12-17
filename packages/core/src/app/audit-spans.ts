@@ -7,6 +7,7 @@
 // plan lifecycle (planId) is one trace; any other row is a trace of one span, keyed by its seq.
 // Naming follows the OpenTelemetry GenAI semantic conventions at AUDIT_SEMCONV_VERSION.
 import { createHash } from "node:crypto";
+import { parseTraceparent } from "@infra-plane/contracts";
 import { type AuditEntry, canonicalJson } from "../domain/audit.js";
 import {
   AUDIT_SEMCONV_VERSION,
@@ -31,22 +32,33 @@ const sha = (text: string): string => createHash("sha256").update(text).digest("
 export type TraceKey =
   | { readonly kind: "turn"; readonly key: string }
   | { readonly kind: "plan"; readonly key: string }
-  | { readonly kind: "row"; readonly key: string };
+  | { readonly kind: "row"; readonly key: string }
+  /** A caller's own trace (a W3C `traceparent` on the row's target, spec 175 D8): `remote:<trace id>`. */
+  | { readonly kind: "remote"; readonly key: string };
+
+const REMOTE_PREFIX = "remote:";
+
+/** The caller's trace context a row carries in its target, when it is a valid `traceparent`. */
+const remoteContextOf = (e: AuditEntry) => parseTraceparent(asRecord(e.target).traceparent);
 
 export const traceKeyOf = (e: AuditEntry): TraceKey => {
   if (e.conversationId !== undefined && e.turnId !== undefined) {
     return { kind: "turn", key: `turn:${e.conversationId}:${e.turnId}` };
   }
   if (e.planId !== null) return { kind: "plan", key: `plan:${e.planId}` };
+  const remote = remoteContextOf(e);
+  if (remote !== null) return { kind: "remote", key: `${REMOTE_PREFIX}${remote.traceId}` };
   return { kind: "row", key: `row:${e.seq}` };
 };
 
-export const traceIdOf = (key: string): string => sha(key).slice(0, 32);
+export const traceIdOf = (key: string): string =>
+  key.startsWith(REMOTE_PREFIX) ? key.slice(REMOTE_PREFIX.length) : sha(key).slice(0, 32);
 const rootSpanIdOf = (key: string): string => sha(`root:${key}`).slice(0, 16);
 const rowSpanIdOf = (e: AuditEntry): string => e.hash.slice(0, 16);
 
 const statusOf = (outcome: AuditEntry["outcome"]): { code: AuditSpanStatusCode } => {
-  if (outcome === "allowed" || outcome === "succeeded") return { code: "ok" };
+  if (outcome === "allowed" || outcome === "succeeded" || outcome === "input_required")
+    return { code: "ok" };
   if (outcome === "refused" || outcome === "failed") return { code: "error" };
   return { code: "unset" };
 };
@@ -218,6 +230,23 @@ const traceSpans = (
       }),
     );
     return [root, ...children];
+  }
+
+  // A caller's trace: each row is a span of that trace, a child of the caller's own span.
+  if (trace.kind === "remote") {
+    return rows.map((e): AuditSpan => {
+      const remote = remoteContextOf(e);
+      return {
+        traceId,
+        spanId: rowSpanIdOf(e),
+        parentSpanId: remote?.parentId ?? null,
+        name: e.tool,
+        start: atOf(e),
+        end: atOf(e),
+        status: statusOf(e.outcome),
+        attributes: rowAttributes(e, opts),
+      };
+    });
   }
 
   // A single row: one span, the trace's root.

@@ -404,6 +404,17 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The MCP server answered with an error.",
   },
+  // MCP revision 2026-07-28 on the gateway (spec 175): header check, task handles, guard.
+  "gateway.header_mismatch": {
+    status: 400,
+    retryable: false,
+    message: "The MCP request headers do not match the request body.",
+  },
+  "gateway.task_not_yours": {
+    status: 403,
+    retryable: false,
+    message: "That task was not started by this caller.",
+  },
   // Tool gateway as its own role (spec 171, ADR-0127 decision 7): the app could not reach it.
   "gateway.unavailable": {
     status: 503,
