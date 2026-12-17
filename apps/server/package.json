@@ -36,6 +36,7 @@
     "@infra-plane/dns-fake": "workspace:*",
     "@infra-plane/dns-pihole": "workspace:*",
     "@infra-plane/forge-fake": "workspace:*",
+    "@infra-plane/gateway": "workspace:*",
     "@infra-plane/image-updates-fake": "workspace:*",
     "@infra-plane/image-updates-registry": "workspace:*",
     "@infra-plane/image-updates-renovate": "workspace:*",

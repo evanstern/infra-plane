@@ -1,0 +1,33 @@
+{
+  "name": "@infra-plane/gateway",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test/contract": {
+      "@infra-plane/source": "./test/contract/index.ts",
+      "types": "./dist-test/contract/index.d.ts",
+      "default": "./dist-test/contract/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@infra-plane/contracts": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
+  },
+  "devDependencies": {
+    "@infra-plane/config": "workspace:*"
+  }
+}

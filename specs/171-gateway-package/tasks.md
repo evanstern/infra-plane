@@ -7,7 +7,7 @@
 
 ## Phase 2: The package
 
-- [ ] T003 Create `packages/gateway` (package.json, tsconfig, vitest), its ports (`mcp-upstream`, `gateway-caller-auth`, `GatewayAuditPort`, `GatewayStorePort`), `GatewayError`, util copies with the identical-output test (D4)
+- [x] T003 Create `packages/gateway` (package.json, tsconfig, vitest), its ports (`mcp-upstream`, `gateway-caller-auth`, `GatewayAuditPort`, `GatewayStorePort`), `GatewayError`, util copies with the identical-output test (D4)
 - [ ] T004 Move relay, policy, client, tool-cache, ext catalog, upstreams and their tests; point `mcp-upstream-fake` and `-http` at the new port (D1); core `app/gateway/` removed (SC1)
 - [ ] T005 Core `ports/tool-gateway.ts` with `ToolGatewayPort` and `GatewayAdminPort`; `gate-ext.ts`, `operations/ext.ts`, `operations/gateway.ts`, `operations/types.ts` use them (D2); `GatewayError` mapped to `GateError`
 - [ ] T006 `createAgentKeyCallerAuth` into `apps/server/src/gateway-caller-auth.ts`; server wiring imports the gateway package (D5). All existing tests green (SC5)
