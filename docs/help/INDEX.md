@@ -50,5 +50,6 @@ Start at [[overview]].
 - [[citations-and-sources]] — what an answer's citations are and how they are checked.
 - [[effect-classes]] — the marks next to the assistant's tools: what a tool may do.
 - [[schedules-vs-agents]] — how a schedule, an agent run and a runbook differ.
+- [[memory]] — the notes the assistant may remember: why each waits for you, and how to accept, drop, renew and undo.
 - [[weekly-retrospective]] — the weekly look back at the audit log: what it proposes and why you stay in charge.
 - [[command-bar]] — the Ctrl or Cmd+K bar: go to, run or ask.
