@@ -21,7 +21,10 @@ State: **Partial**.
 
 Sources are queried in place. The core copies no knowledge. Citations are validated at three levels.
 A weekly retrospective (spec 177) groups unanswered questions by topic and proposes a research item;
-the operator writes the knowledge ([the retrospective](../../retrospective.md)).
+the operator writes the knowledge ([the retrospective](../../retrospective.md)). Its lessons miner
+(spec 182) proposes a lesson when one operation keeps resolving one alert; accepting only opens the
+lesson capture review, and the operator's confirmation there writes it
+([lessons](../../retrospective/lessons.md)).
 
 The Akashic source carries Akashic's page locator (`akashic:<entry id>#page=<n>`) into citations when Akashic has parsed a stored document into passages (enabled on the Akashic side with `AKASHIC_DOCPARSE`); entry hits and their citations are unchanged.
 

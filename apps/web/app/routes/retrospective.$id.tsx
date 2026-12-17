@@ -17,7 +17,14 @@ import {
   loadSignedIn,
   type SignedOut,
 } from "~/lib/api";
-import { acceptText, decisionText, evidencePath, kindText, runSummary } from "~/lib/retrospective";
+import {
+  acceptText,
+  decisionText,
+  evidencePath,
+  kindText,
+  lessonReviewPath,
+  runSummary,
+} from "~/lib/retrospective";
 import type { Route } from "./+types/retrospective.$id";
 
 export function meta(_: Route.MetaArgs) {
@@ -157,6 +164,16 @@ function ProposalCard({
           ))}
         </ul>
       </details>
+      {lessonReviewPath(p) !== null ? (
+        <p className="text-sm">
+          <Link
+            to={lessonReviewPath(p) as string}
+            className="text-fg-accent underline-offset-2 hover:underline"
+          >
+            Review the lesson
+          </Link>
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

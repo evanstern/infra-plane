@@ -271,6 +271,16 @@ export const ERROR_CODES = {
     retryable: false,
     message: "This proposal needs your review: open it and read the full preview first.",
   },
+  "retro.capture_off": {
+    status: 409,
+    retryable: false,
+    message: "Lesson capture is not configured, so this proposal cannot be opened.",
+  },
+  "retro.capture_failed": {
+    status: 409,
+    retryable: false,
+    message: "The lesson review could not be opened; try again.",
+  },
   // Configured wikis (spec 121).
   "wiki.conflict": {
     status: 409,

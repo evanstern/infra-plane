@@ -1060,6 +1060,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     evalDrafts,
     llm: qaPorts.llm,
     guard: guardChain.enabled ? guardChain : null,
+    lessons: {
+      capture: () => {
+        const c = services.qaCapture;
+        if (!c) throw new Error("knowledge capture is not wired");
+        return c;
+      },
+      available: () => services.knowledgeStore?.capabilities().write === true,
+    },
   });
   if (retro && deps.retroHolder) deps.retroHolder.current = retro.tick;
   // The sandbox reaper (spec 181 D6): start-up runs it once, then its 30 second ticker calls this.

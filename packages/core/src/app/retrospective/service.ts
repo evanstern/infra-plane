@@ -1,5 +1,5 @@
 // The retrospective service (spec 177 D5, D6, D9): what the operator does with a run's proposals.
-// Accepting is the operator's own act and only ever opens a research item or makes an eval draft;
+// Accepting is the operator's own act and only ever opens a research item, makes an eval draft or opens the lesson review;
 // nothing is accepted automatically, and a tainted proposal is accepted only after the operator has
 // opened its full preview. Every run, accept and dismiss is audited with the finding key and the
 // audit rows it cites.
@@ -10,6 +10,7 @@ import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AuditService } from "../audit-service.js";
 import type { EvalDraftService } from "../evals/draft.js";
 import type { InboxService } from "../inbox/service.js";
+import type { RetroLessonCapture } from "./lesson-capture.js";
 import type { RetroProposal, RetroRunRecord } from "./record.js";
 import { listRetroRuns, type RetroRunner, type RetroRunOutcome } from "./runner.js";
 
@@ -54,6 +55,8 @@ export interface RetroServiceOptions {
   readonly audit: Pick<AuditService, "record">;
   readonly inbox: Pick<InboxService, "openResearch">;
   readonly evalDrafts: Pick<EvalDraftService, "create">;
+  /** Opens the lesson review for a `lesson-draft` (spec 182); absent: such a proposal is refused. */
+  readonly lessons?: RetroLessonCapture;
   /**
    * True when the caller (an API route) writes the audit row of a manual run, an accept and a
    * dismiss itself, with one row per call (spec 101); the service then writes only the rows of
@@ -175,6 +178,23 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
           questions: a.questions,
         });
         resultId = detail.item.id;
+      } else if (p.action.kind === "lesson-draft") {
+        // Accepting only opens the lesson review, prefilled; the operator's confirmation there is
+        // what writes the lesson (spec 182 D4, ADR-0051).
+        if (!opts.lessons?.available()) {
+          throw new GateError(
+            "retro.capture_off",
+            "Lesson capture is not configured, so this proposal cannot be opened.",
+          );
+        }
+        try {
+          resultId = (await opts.lessons.open(actor, p.action)).conversationId;
+        } catch (err) {
+          if (err instanceof Error && err.name === "QaError") {
+            throw new GateError("retro.capture_failed", err.message);
+          }
+          throw err;
+        }
       } else {
         resultId = (await opts.evalDrafts.create(actor, p.action.request)).id;
       }

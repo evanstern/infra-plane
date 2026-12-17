@@ -10,13 +10,15 @@ With `IP_RETRO_MINERS` unset nothing runs and nothing is built.
 
 ## Configuration
 
-| Variable                     | Default     | Meaning                                                                     |
-| ---------------------------- | ----------- | --------------------------------------------------------------------------- |
-| `IP_RETRO_MINERS`            | none        | Comma-separated miner ids to enable: `knowledge-gaps`, `eval-cases`.        |
-| `IP_RETRO_SCHEDULE`          | `0 6 * * 1` | When a run starts: `M H * * D`, one minute and hour, a weekday 0-7 or `*`.  |
-| `IP_RETRO_WINDOW_DAYS`       | `7`         | How far back a run reads audit rows (1 to 90).                              |
-| `IP_RETRO_MAX_PROPOSALS`     | `20`        | The most proposals one run files; the best supported come first (1 to 200). |
-| `IP_RETRO_GAP_MIN_QUESTIONS` | `3`         | Questions on one topic before `knowledge-gaps` proposes it (2 to 100).      |
+| Variable                         | Default     | Meaning                                                                                 |
+| -------------------------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `IP_RETRO_MINERS`                | none        | Comma-separated miner ids to enable: `knowledge-gaps`, `eval-cases`, `lessons`.         |
+| `IP_RETRO_SCHEDULE`              | `0 6 * * 1` | When a run starts: `M H * * D`, one minute and hour, a weekday 0-7 or `*`.              |
+| `IP_RETRO_WINDOW_DAYS`           | `7`         | How far back a run reads audit rows (1 to 90).                                          |
+| `IP_RETRO_MAX_PROPOSALS`         | `20`        | The most proposals one run files; the best supported come first (1 to 200).             |
+| `IP_RETRO_GAP_MIN_QUESTIONS`     | `3`         | Questions on one topic before `knowledge-gaps` proposes it (2 to 100).                  |
+| `IP_RETRO_LESSON_FIX_WINDOW_MIN` | `60`        | Minutes after a change within which a resolved alert counts as fixed by it (`lessons`). |
+| `IP_RETRO_LESSON_MIN_REPEATS`    | `3`         | Repeats before `lessons` proposes a lesson (2 to 100).                                  |
 
 The schedule is read in `IP_TIMEZONE`. Only a daily or weekly time of day is accepted (the scheduler
 has no other cadence); anything else stops start-up with a message that names the variable. A slot
@@ -64,7 +66,8 @@ the proposal cites; never the question or the wording.
 
 - [Knowledge gaps](retrospective-knowledge-gaps.md): questions that went unanswered, by topic.
 - [Eval cases](retrospective-eval-cases.md): failed answers and turned-down tool calls.
+- [Lessons](retrospective/lessons.md): the same operation resolving the same alert again and again.
 
-Later miners (lessons, runbook drafts, memory, policy hints) implement the same
+Later miners (runbook drafts, memory, policy hints) implement the same
 `RetrospectiveMiner` interface in `packages/core/src/app/retrospective/types.ts` and add one line to
 `RETRO_MINERS`.

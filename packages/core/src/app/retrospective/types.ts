@@ -30,6 +30,10 @@ export interface MinerContext {
   readonly records: ReadOnlyRecords;
   /** A group of this many questions becomes a knowledge-gap finding (IP_RETRO_GAP_MIN_QUESTIONS). */
   readonly gapMinQuestions: number;
+  /** Minutes after a change within which a resolved alert counts as fixed by it (default 60). */
+  readonly lessonFixWindowMin?: number;
+  /** Repeats of one fix before the lessons miner proposes it (default 3). */
+  readonly lessonMinRepeats?: number;
   /**
    * True when the turn was a tainted one (spec 173). Absent until the guard is wired: nothing is
    * then tainted by its turn.
@@ -51,7 +55,18 @@ export type ProposalAction =
       readonly sourcesSearched: readonly string[];
       readonly abstainReason: string;
     }
-  | { readonly kind: "eval-case-draft"; readonly request: CreateEvalDraftRequest };
+  | { readonly kind: "eval-case-draft"; readonly request: CreateEvalDraftRequest }
+  /**
+   * A lesson drafted from a repeated fix (spec 182 D4). Accepting opens the lesson capture review
+   * prefilled with it; it never writes the lesson. `citations` are the audit seqs it rests on.
+   */
+  | {
+      readonly kind: "lesson-draft";
+      readonly title: string;
+      readonly body: string;
+      readonly tags: readonly string[];
+      readonly citations: readonly number[];
+    };
 
 /** The fixed-template wording of a proposal, and the action accepting it takes. */
 export interface ProposalDraft {

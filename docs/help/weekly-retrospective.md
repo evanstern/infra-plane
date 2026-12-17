@@ -23,7 +23,7 @@ log.
 
 ## What it proposes
 
-Two kinds of proposal ship today.
+Three kinds of proposal ship today.
 
 - **Add knowledge about a topic.** Several questions on one topic were not answered from the
   sources. Accepting opens a research item in the Inbox that holds the questions and the sources
@@ -32,6 +32,9 @@ Two kinds of proposal ship today.
   not support it; or a plan you rejected, or a call that policy or the guard refused. Accepting
   makes a draft eval case, the same as "Make eval case" on a conversation. You review and edit the
   draft before it joins a set.
+- **Write down a lesson.** The same operation resolved the same alert several times in the window.
+  Accepting opens the lesson review in Ask, prefilled and citing the audit rows. The lesson is
+  written only when you confirm it there, and you can undo it.
 
 Each proposal lists the audit rows it rests on by number and short hash. Choose a row to see it on
 the Audit page.

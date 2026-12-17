@@ -116,7 +116,11 @@ export const alertsMachineRoutes = (): Hono<ApiEnv> => {
       await audit.record({
         kind: "change",
         ...base,
-        args: { accepted: accepted.accepted.length },
+        args: {
+          accepted: accepted.accepted.length,
+          // The groups the push touched (spec 182): a resolution is followed through them.
+          groupIds: [...new Set(accepted.accepted.map((a) => a.groupId).filter((g) => g !== ""))],
+        },
         outcome: "succeeded",
       });
       return c.json(accepted, 202);
