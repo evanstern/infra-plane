@@ -8,7 +8,7 @@ and the MCP/chat tool-set builders (list filter), `packages/gateway` (`GatewayPo
 ## Phase 1: Schema
 
 - [x] T001 zod → Cedar type mapper with omitted-path report, unit tests (D3)
-- [ ] T002 Generated schema: one `tool:<id>` action per operation in its coarse group, `ext.read`/`ext.change`, context type; generator script and committed `generated.cedarschema` with a freshness test (D1, D6)
+- [x] T002 Generated schema: one `tool:<id>` action per operation in its coarse group, `ext.read`/`ext.change`, context type; generator script and committed `generated.cedarschema` with a freshness test (D1, D6)
 - [ ] T003 `base.cedar` to `in`; start-up refusal of `==` on a coarse action naming the policy id and doc page; existing authz tests green (D2, SC5)
 
 ## Phase 2: Decisions

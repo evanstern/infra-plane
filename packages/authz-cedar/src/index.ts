@@ -5,13 +5,19 @@
 // granted it. Nothing here touches the network or the disk after start-up.
 import { readFileSync } from "node:fs";
 import cedar from "@cedar-policy/cedar-wasm/nodejs";
-import type {
-  AuthorizationPort,
-  AuthzBinding,
-  AuthzDecision,
-  AuthzRequest,
-  AuthzValidation,
+import {
+  type AuthorizationPort,
+  type AuthzBinding,
+  type AuthzDecision,
+  type AuthzRequest,
+  type AuthzValidation,
+  operationRegistry,
+  type ToolActionSpec,
+  toolActionSpecs,
 } from "@infra-plane/core";
+import { generatedSchemaText } from "./schema.js";
+
+export { generatedSchemaText } from "./schema.js";
 
 const policiesUrl = (name: string): URL => new URL(`../policies/${name}`, import.meta.url);
 
@@ -19,6 +25,11 @@ const policiesUrl = (name: string): URL => new URL(`../policies/${name}`, import
 export const SHIPPED_SCHEMA: string = readFileSync(policiesUrl("schema.cedarschema"), "utf8");
 /** The shipped base policy set (role templates, tier caps, the approval rule), as Cedar text. */
 export const SHIPPED_BASE_POLICIES: string = readFileSync(policiesUrl("base.cedar"), "utf8");
+
+/** The shipped schema plus the actions generated from these tools (the whole registry by default). */
+export const schemaFor = (
+  tools: readonly ToolActionSpec[] = toolActionSpecs(operationRegistry.list),
+): string => `${SHIPPED_SCHEMA}\n${generatedSchemaText(tools)}`;
 
 export interface PolicySource {
   /** A name for messages and `policySources`: a file name, never a path. */
@@ -29,8 +40,10 @@ export interface PolicySource {
 export interface CedarAuthorizationOptions {
   /** Extra policies from the deployment; validated against the schema. */
   readonly extraPolicies?: readonly PolicySource[];
-  /** Replaces the shipped schema; tests only. */
+  /** Replaces the shipped schema, generated part included; tests only. */
   readonly schema?: string;
+  /** The tool actions the schema is generated from; the operation registry when absent. */
+  readonly tools?: readonly ToolActionSpec[];
   /** Replaces the shipped base set; tests only. */
   readonly basePolicies?: string;
 }
@@ -130,7 +143,7 @@ const baseId = (id: string): string => {
 export const createCedarAuthorization = (
   options: CedarAuthorizationOptions = {},
 ): AuthorizationPort => {
-  const schema = options.schema ?? SHIPPED_SCHEMA;
+  const schema = options.schema ?? schemaFor(options.tools);
   const sources: PolicySource[] = [
     { name: "base.cedar", text: options.basePolicies ?? SHIPPED_BASE_POLICIES },
     ...(options.extraPolicies ?? []),
@@ -196,6 +209,19 @@ export const createCedarAuthorization = (
           ? { uid: ENTITY("User", principal.id), attrs: {}, parents: groups }
           : { uid: ENTITY("AgentKey", principal.id), attrs: { tier: principal.tier }, parents: [] },
       );
+      // A tool action is a member of its coarse group, so `action in Action::"read"` matches it.
+      const actions: unknown[] = [];
+      if (request.group !== undefined && request.group !== request.action) {
+        actions.push(
+          {
+            uid: ENTITY("Action", request.action),
+            attrs: {},
+            parents: [ENTITY("Action", request.group)],
+          },
+          { uid: ENTITY("Action", request.group), attrs: {}, parents: [] },
+        );
+      }
+      entities.push(...actions);
       const links = request.bindings.flatMap((b) => linksFor(b, new Set([ESTATE, ...chain])));
       const answer = cedar.isAuthorized({
         principal: ENTITY(principal.kind === "user" ? "User" : "AgentKey", principal.id),
@@ -207,6 +233,11 @@ export const createCedarAuthorization = (
           destructive: context.destructive ?? false,
           proposedBySelf: context.proposedBySelf ?? false,
           otherApprovers: context.otherApprovers ?? 1,
+          taint: context.taint ?? "clean",
+          ...(context.input === undefined ? {} : { input: context.input as never }),
+          ...(request.action === "ext.read" || request.action === "ext.change"
+            ? { server: context.server ?? "", tool: context.tool ?? "" }
+            : {}),
         },
         policies: { ...policySet, templateLinks: links },
         entities: entities as never,

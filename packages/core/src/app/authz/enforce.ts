@@ -2,9 +2,15 @@
 // operation runs, and which operations an agent key's tier may see at all.
 import type { Actor, AuditSurface } from "../../domain/audit.js";
 import type { GateError } from "../../domain/plan.js";
-import { type AuthzAction, type AuthzContext, ESTATE_RESOURCE } from "../../ports/authorization.js";
+import {
+  type AuthzAction,
+  type AuthzContext,
+  type AuthzToolAction,
+  ESTATE_RESOURCE,
+} from "../../ports/authorization.js";
 import type { AnyOperation, OperationServices } from "../operations/types.js";
 import { planResourceKey, resourceKeyOfInput } from "./resources.js";
+import { type CedarType, cedarTypeOfInput } from "./tool-schema.js";
 
 /** Operations that create or apply a plan: their action is a plan action, not `change`. */
 const PLAN_OPERATION_ACTIONS: Readonly<Record<string, AuthzAction>> = {
@@ -20,6 +26,36 @@ const ANY_BINDING_READS: ReadonlySet<string> = new Set(["whoami"]);
 export const actionOfOperation = (op: Pick<AnyOperation, "id" | "effect">): AuthzAction =>
   PLAN_OPERATION_ACTIONS[op.id] ??
   (op.effect === "record" ? "record" : op.effect === "change" ? "change" : "read");
+
+/** The action one call of this operation is decided with (ADR-0133 decisions 1 and 5). */
+export const toolActionOf = (op: Pick<AnyOperation, "id" | "effect" | "ext">): AuthzToolAction =>
+  op.ext === undefined ? `tool:${op.id}` : op.effect === "change" ? "ext.change" : "ext.read";
+
+/** One generated Cedar action: a registry operation inside its coarse group. */
+export interface ToolActionSpec {
+  readonly id: string;
+  /** `tool:<id>`. */
+  readonly action: string;
+  readonly group: AuthzAction;
+  /** The type of `context.input`; null when the input cannot be typed. */
+  readonly input: CedarType | null;
+  readonly omitted: readonly string[];
+}
+
+/** The action specs of the operations that are in the static registry (never pass-through tools). */
+export const toolActionSpecs = (ops: readonly AnyOperation[]): ToolActionSpec[] =>
+  ops
+    .filter((op) => op.ext === undefined)
+    .map((op) => {
+      const t = cedarTypeOfInput(op.input);
+      return {
+        id: op.id,
+        action: `tool:${op.id}`,
+        group: actionOfOperation(op),
+        input: t.type,
+        omitted: t.omitted,
+      };
+    });
 
 export const contextOfOperation = (op: Pick<AnyOperation, "effect" | "hints">): AuthzContext => ({
   effect: op.effect,

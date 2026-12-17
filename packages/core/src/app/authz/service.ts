@@ -16,6 +16,7 @@ import {
   type AuthzContext,
   type AuthzDecision,
   type AuthzPrincipal,
+  type AuthzRequestAction,
   type AuthzRole,
   type AuthzTier,
   type AuthzValidation,
@@ -92,12 +93,16 @@ export interface AuthorizationService {
   readonly engine: string;
   /** True when roles and scopes are enforced; false under `legacy`, where everything passes. */
   readonly enforcing: boolean;
-  /** Decides, never throws, writes nothing. */
+  /**
+   * Decides, never throws, writes nothing. `group` is the coarse action a tool action belongs to
+   * (ADR-0133); absent when `action` is itself coarse.
+   */
   check(
     actor: Actor,
-    action: AuthzAction,
+    action: AuthzRequestAction,
     resource: string,
     context?: AuthzContext,
+    group?: AuthzAction,
   ): Promise<AuthzDecision>;
   /** Decides; a denial is audited with the deciding policy ids and thrown as `authz.denied`. */
   enforce(
@@ -299,15 +304,18 @@ export const createAuthorizationService = (
 
   const decide = async (
     principal: AuthzPrincipal,
-    action: AuthzAction,
+    action: AuthzRequestAction,
     resource: string,
     context: AuthzContext,
     forced?: readonly AuthzBinding[],
+    group?: AuthzAction,
   ): Promise<AuthzDecision> => {
+    const grouped = group === undefined || group === action ? {} : { group };
     if (!enforcing) {
       return port.decide({
         principal,
         action,
+        ...grouped,
         resource: { key: resource, ancestors: [] },
         context,
         bindings: [],
@@ -323,27 +331,35 @@ export const createAuthorizationService = (
     return port.decide({
       principal,
       action,
+      ...grouped,
       resource: { key: resource, ancestors },
       context,
       bindings,
     });
   };
 
-  const check: AuthorizationService["check"] = async (actor, action, resource, context = {}) => {
+  const check: AuthorizationService["check"] = async (
+    actor,
+    action,
+    resource,
+    context = {},
+    group,
+  ) => {
     if (actor.kind === "anonymous") {
       return { decision: "deny", policyIds: [], reason: "no signed-in caller" };
     }
     if (actor.kind === "system") {
       // The scheduler may plan, never approve or manage settings (unchanged).
+      const coarse = group ?? action;
       const never =
-        action === "plan.approve" || action === "plan.reject" || action === "settings.manage";
+        coarse === "plan.approve" || coarse === "plan.reject" || coarse === "settings.manage";
       return never
         ? { decision: "deny", policyIds: ["system"], reason: "the scheduler cannot do that" }
         : { decision: "allow", policyIds: ["system"], reason: "scheduler" };
     }
     const principal = await principalOf(actor);
     if (principal === null) return { decision: "deny", policyIds: [], reason: "unknown caller" };
-    return decide(principal, action, resource, context);
+    return decide(principal, action, resource, context, undefined, group);
   };
 
   const refusal: AuthorizationService["refusal"] = (action, resource, d) => {

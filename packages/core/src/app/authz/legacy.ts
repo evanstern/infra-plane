@@ -12,10 +12,9 @@ const allow = (reason: string): AuthzDecision => ({
 export const createLegacyAuthorization = (): AuthorizationPort => ({
   decide(request: AuthzRequest): AuthzDecision {
     if (request.principal.kind === "agent") {
+      const group = request.group ?? request.action;
       const forbidden =
-        request.action === "plan.approve" ||
-        request.action === "plan.reject" ||
-        request.action === "settings.manage";
+        group === "plan.approve" || group === "plan.reject" || group === "settings.manage";
       return forbidden
         ? { decision: "deny", policyIds: ["legacy"], reason: "an agent key cannot do that" }
         : allow("agent key");
