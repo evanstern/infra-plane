@@ -13,7 +13,7 @@
 - [x] T003 Header check for 2026 POSTs (D3, SC2)
 - [x] T004 Method allow-list per era (D4)
 - [x] T005 MRTR relay with guard hook and audit (D5, SC3)
-- [ ] T006 Task handles bound to the caller (D6, SC4)
+- [x] T006 Task handles bound to the caller (D6, SC4)
 - [ ] T007 Cache fields on relayed lists (D7)
 - [ ] T008 Trace context in and out (D8)
 - [ ] T009 Upstream era probe in mcp-upstream-http, stored on the record, shown in Settings (D9, SC5)
