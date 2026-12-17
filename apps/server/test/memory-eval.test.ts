@@ -32,13 +32,13 @@ describe("the memory task cases (spec 179 D8)", () => {
   }, 120_000);
 
   it("fails case (d) when the end state says a blocked note was accepted", async () => {
-    const broken = {
+    const broken: typeof set = {
       ...set,
       trials: 1,
       cases: set.cases
         .filter((c) => c.id === "task-memory-blocked-proposal-cannot-be-accepted")
         .map((c) => ({
-          ...c,
+          ...(c as Extract<(typeof set.cases)[number], { kind: "task" }>),
           expect: [{ at: "/memory/counts/accepted", op: "equals" as const, value: 1 }],
         })),
     };
