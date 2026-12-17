@@ -1,9 +1,10 @@
 ---
 id: TASK-207
 title: 'Sandbox port: fake and Proxmox LXC adapters, config check before a plan'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T23:29:52Z'
+updated_date: '2026-12-17T14:41:50Z'
 labels:
   - agent-gateway
   - stage-2
@@ -28,3 +29,9 @@ A sandbox port shaped like the drill-target port (ADR-0040): open, exec, putFile
 - [ ] #3 A reaper closes leftover sandboxes
 - [ ] #4 Cedar decides who may open a sandbox and with what limits
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+ADR-0136 + spec 181 (specs/181-sandbox-port). Schedule and first job agreed by Evan 2026-12-16 23:18Z. Built and tested against fakes only; Proxmox LXC against the real host only with Evan's approval in a live session (AP-OC-5). Dispatch sonnet-implementer. Gate, PR, merge on green.
+<!-- SECTION:PLAN:END -->
