@@ -1025,6 +1025,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       services: () => services,
       llm: qaPorts.llm,
       clock: deps.clock,
+      ...(guardChain.enabled ? { guard: guardChain } : {}),
     }),
     qaConfirmations:
       deps.qaConfirmations ??

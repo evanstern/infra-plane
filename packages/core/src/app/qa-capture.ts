@@ -17,9 +17,11 @@ import type { AnswerRecord, ConfirmationRecord, ConversationRecord } from "../do
 import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { newId, parseId } from "../domain/ids.js";
 import { isPortError } from "../ports/errors.js";
+import type { GuardPort } from "../ports/guard.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import { CONFIRMATION_TTL_MS, confirmationExtras, confirmationView } from "./confirmation-view.js";
+import { screenProposal } from "./guard/memory.js";
 import { draftKnowledge, draftRunbook, KnowledgeDraftError } from "./knowledge-draft.js";
 import { invokeOperation } from "./operations/invoke.js";
 import {
@@ -40,6 +42,8 @@ export interface QaCaptureOptions {
   /** Null when no model is configured: drafting is refused, writing it yourself still works. */
   readonly llm: LlmProviderPort | null;
   readonly clock: () => Date;
+  /** The guard (spec 173): screens the proposal as the `memory` stage. Absent: no guard. */
+  readonly guard?: GuardPort;
 }
 
 export interface QaCapture {
@@ -180,6 +184,16 @@ export const createQaCapture = (opts: QaCaptureOptions): QaCapture => {
     }
   };
 
+  /** The text a draft proposes, for the guard's memory stage. */
+  const textOf = (d: CaptureDraft): string =>
+    d.kind === "runbook"
+      ? [d.title, d.body, d.content].join("\n")
+      : [
+          d.title,
+          d.body,
+          ...(d.kind === "decision" ? [d.context, ...d.options, d.choice, ...d.reasons] : []),
+        ].join("\n");
+
   /** The operation and its input for an edited draft. */
   const inputOf = (conversationId: string, d: CaptureDraft): unknown => {
     switch (d.kind) {
@@ -250,7 +264,15 @@ export const createQaCapture = (opts: QaCaptureOptions): QaCapture => {
       if (isPortError(err)) throw new QaError("bad-input", "the target could not be read");
       throw err;
     }
+    // The memory stage (spec 173 D5): a block holds the proposal back; a flag adds a note the
+    // operator reads before confirming. The operator's confirm stays the only way it is written.
+    const screened = await screenProposal(opts.guard, textOf(input.draft), {
+      kind: "memory-proposal",
+      id: `capture:${kind}`,
+    });
+    if (screened.held) throw new QaError("bad-input", screened.note ?? "The guard held this back.");
     const at = clock();
+    const extras = confirmationExtras(preview);
     const confirmation: ConfirmationRecord = {
       id: newId("confirmation"),
       callId: `capture:${kind}`,
@@ -269,7 +291,10 @@ export const createQaCapture = (opts: QaCaptureOptions): QaCapture => {
       expiresAt: new Date(at.getTime() + CONFIRMATION_TTL_MS).toISOString(),
       reason: null,
       settledAt: null,
-      ...confirmationExtras(preview),
+      ...extras,
+      ...(screened.note !== null
+        ? { note: [extras.note, screened.note].filter((n) => n !== undefined).join(" ") }
+        : {}),
     };
     for (let attempt = 0; ; attempt++) {
       const cur = await getAnswerRecord(store, target.id);

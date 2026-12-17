@@ -9,6 +9,7 @@ import {
   type GuardPort,
   type OperationServices,
   runToolPhase,
+  screenProposal,
   type ToolCompletion,
 } from "../src/index.js";
 import { ask, makeQa, operator, readAnswer } from "./support/qa-harness.js";
@@ -245,5 +246,31 @@ describe("input and output stages", () => {
     expect(result.answer.state).toBe("answered");
     expect(events.some((e) => e.type === "guard")).toBe(false);
     expect((await readAnswer(h, claim.answer.id)).guard).toBeUndefined();
+  });
+});
+
+describe("memory stage: screenProposal and capture", () => {
+  it("screenProposal reports pass, flag and block, and a guard that is off passes", async () => {
+    const guard = markerGuard();
+    expect((await screenProposal(null, BLOCK)).decision).toBe("pass");
+    const clean = await screenProposal(guard, "Restore takes ten minutes.");
+    expect(clean).toMatchObject({ decision: "pass", held: false, note: null });
+    const flagged = await screenProposal(guard, `x ${FLAG}`);
+    expect(flagged).toMatchObject({ decision: "flag", held: false });
+    expect(flagged.note).toContain("instruction-in-data");
+    const held = await screenProposal(guard, `x ${BLOCK}`, { kind: "memory-proposal", id: "p1" });
+    expect(held).toMatchObject({ decision: "block", held: true });
+    expect(guard.seen.at(-1)).toMatchObject({ stage: "memory", origin: { id: "p1" } });
+  });
+
+  it("a guard fault on a proposal falls closed: a flag, never a block", async () => {
+    const broken: GuardPort = {
+      check: async () => {
+        throw new Error("down");
+      },
+    };
+    const r = await screenProposal(broken, "text");
+    expect(r).toMatchObject({ decision: "flag", held: false });
+    expect(r.reasons[0]?.code).toBe("guard-unavailable");
   });
 });
