@@ -26,7 +26,17 @@ export const retroProposalSchema = z.object({
     ]),
   ),
   /** What accepting does; the page names it by `kind` only. */
-  action: z.object({ kind: z.enum(["research-item", "eval-case-draft"]) }).passthrough(),
+  action: z
+    .object({
+      kind: z.enum([
+        "research-item",
+        "eval-case-draft",
+        "lesson-draft",
+        "runbook-draft",
+        "policy-hint",
+      ]),
+    })
+    .passthrough(),
   state: z.enum(["open", "accepted", "dismissed"]),
   decidedAt: z.string().nullable(),
   decidedBy: z.string().nullable(),
@@ -47,6 +57,8 @@ export const retroRunSchema = z.object({
   found: z.number().int(),
   deduped: z.number().int(),
   capped: z.number().int(),
+  /** Findings dropped before filing, by reason (spec 182), for example `lessons: capture-off`. */
+  skipped: z.record(z.string(), z.number().int()).optional(),
   proposals: z.array(retroProposalSchema),
 });
 export type RetroRunView = z.infer<typeof retroRunSchema>;

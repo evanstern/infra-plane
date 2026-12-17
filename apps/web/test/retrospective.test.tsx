@@ -97,7 +97,15 @@ function fakeApi(over: { run?: RetroRunView; runNow?: Response } = {}) {
           409,
         );
       }
-      const next = { ...found, state: d[2] === "accept" ? "accepted" : "dismissed" } as const;
+      const next = {
+        ...found,
+        state: d[2] === "accept" ? "accepted" : "dismissed",
+        resultId:
+          d[2] === "accept" &&
+          (found.action.kind === "lesson-draft" || found.action.kind === "runbook-draft")
+            ? "conv-1"
+            : null,
+      } as const;
       run = { ...run, proposals: run.proposals.map((p) => (p.id === found.id ? next : p)) };
       return json({ run, proposal: next });
     }
@@ -192,6 +200,103 @@ describe("the review page", () => {
     expect(await within(c).findByText("Accepted")).toBeTruthy();
     const post = api.calls.find((x) => x.path.endsWith("/p2/accept"));
     expect(post?.body).toEqual({ opened: true });
+  });
+
+  it("accepting a lesson proposal links to the lesson review instead of writing it (spec 182)", async () => {
+    const lesson = proposal({
+      id: "p3",
+      key: "lessons:abc",
+      minerId: "lessons",
+      kind: "lesson",
+      title: "Write down that vm_restart resolves HighLoad on a vm",
+      body: "When HighLoad fires on vm, vm_restart resolved it 3 times (median 5 min).",
+      action: { kind: "lesson-draft" },
+    });
+    const api = fakeApi({ run: { ...RUN, proposals: [lesson] } });
+    mount(api);
+    const c = await card("Write down that vm_restart resolves HighLoad on a vm");
+    expect(within(c).getByText("Lesson")).toBeTruthy();
+    expect(within(c).getByText(/Accepting opens the lesson review, prefilled/)).toBeTruthy();
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    const link = await within(c).findByRole("link", { name: "Review the lesson" });
+    expect(link.getAttribute("href")).toBe("/ask/conv-1");
+    expect(await within(c).findByText("Accepted")).toBeTruthy();
+  });
+
+  it("accepting a runbook proposal links to the runbook change review, opening no pull request (spec 183)", async () => {
+    const draft = proposal({
+      id: "p4",
+      key: "runbook-drafts:abc",
+      minerId: "runbook-drafts",
+      kind: "runbook-draft",
+      title: "Draft a runbook for vm_snapshot, vm_restart, vm_resize",
+      body: "3 sessions ran these by hand.",
+      action: { kind: "runbook-draft" },
+    });
+    const api = fakeApi({ run: { ...RUN, proposals: [draft] } });
+    mount(api);
+    const c = await card("Draft a runbook for vm_snapshot, vm_restart, vm_resize");
+    expect(within(c).getByText("Runbook draft")).toBeTruthy();
+    expect(within(c).getByText(/No pull request opens until you confirm it there/)).toBeTruthy();
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    const link = await within(c).findByRole("link", { name: "Review the runbook change" });
+    expect(link.getAttribute("href")).toBe("/ask/conv-1");
+  });
+
+  it("shows a policy hint with its explanation and a copyable Cedar snippet; accepting says Noted (spec 184)", async () => {
+    const cedar =
+      '@id("hint-permit-1")\npermit (\n  principal == AgentKey::"demo-agent",\n  action == Action::"tool:plan_change",\n  resource == Resource::"vm:900"\n);';
+    const hint = proposal({
+      id: "p5",
+      key: "policy-hints:abc",
+      minerId: "policy-hints",
+      kind: "policy-hint",
+      title: "Missing permit? AgentKey::demo-agent denied tool:plan_change on vm:900",
+      body: "denied 5 times",
+      action: {
+        kind: "policy-hint",
+        hint: "missing-permit",
+        cedar,
+        explanation: "No policy permitted it. Nothing was applied.",
+      },
+    });
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const api = fakeApi({ run: { ...RUN, proposals: [hint] } });
+    mount(api);
+    const c = await card("Missing permit? AgentKey::demo-agent denied tool:plan_change on vm:900");
+    expect(within(c).getByText("Policy hint")).toBeTruthy();
+    expect(await within(c).findByText(/No policy permitted it/)).toBeTruthy();
+    const block = await within(c).findByLabelText("Cedar snippet");
+    expect(block.textContent).toContain("permit (");
+    expect(block.textContent).toContain('Resource::"vm:900"');
+    await userEvent.click(within(c).getByRole("button", { name: "Copy snippet" }));
+    expect(writeText).toHaveBeenCalledWith(cedar);
+    expect(await within(c).findByRole("button", { name: "Copied" })).toBeTruthy();
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    expect(await within(c).findByText("Noted")).toBeTruthy();
+    expect(within(c).queryByRole("link", { name: /Review the/ })).toBeNull();
+  });
+
+  it("a hint with no snippet shows its text only", async () => {
+    const hint = proposal({
+      id: "p6",
+      key: "policy-hints:def",
+      minerId: "policy-hints",
+      kind: "policy-hint",
+      title: "Blocked by forbid demo-forbid",
+      body: "denied 5 times",
+      action: {
+        kind: "policy-hint",
+        hint: "missing-permit",
+        cedar: "",
+        explanation: "A forbid wins.",
+      },
+    });
+    mount(fakeApi({ run: { ...RUN, proposals: [hint] } }));
+    const c = await card("Blocked by forbid demo-forbid");
+    expect(await within(c).findByText("A forbid wins.")).toBeTruthy();
+    expect(within(c).queryByLabelText("Cedar snippet")).toBeNull();
   });
 
   it("says why a stopped run proposed nothing", async () => {

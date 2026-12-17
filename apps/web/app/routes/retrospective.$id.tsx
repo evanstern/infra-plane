@@ -17,7 +17,17 @@ import {
   loadSignedIn,
   type SignedOut,
 } from "~/lib/api";
-import { acceptText, decisionText, evidencePath, kindText, runSummary } from "~/lib/retrospective";
+import {
+  acceptText,
+  captureReviewLabel,
+  captureReviewPath,
+  decisionText,
+  evidencePath,
+  kindText,
+  POLICY_HELP_NOTE,
+  policyHintOf,
+  runSummary,
+} from "~/lib/retrospective";
 import type { Route } from "./+types/retrospective.$id";
 
 export function meta(_: Route.MetaArgs) {
@@ -140,6 +150,9 @@ function ProposalCard({
           ) : null}
         </div>
       ) : null}
+      {showPreview && policyHintOf(p) !== null ? (
+        <PolicyHint hint={policyHintOf(p) as NonNullable<ReturnType<typeof policyHintOf>>} />
+      ) : null}
       <details>
         <summary className="cursor-pointer text-sm text-fg-accent">
           Evidence ({p.evidence.length})
@@ -157,6 +170,16 @@ function ProposalCard({
           ))}
         </ul>
       </details>
+      {captureReviewPath(p) !== null ? (
+        <p className="text-sm">
+          <Link
+            to={captureReviewPath(p) as string}
+            className="text-fg-accent underline-offset-2 hover:underline"
+          >
+            {captureReviewLabel(p)}
+          </Link>
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -188,5 +211,54 @@ function ProposalCard({
         </div>
       ) : null}
     </article>
+  );
+}
+
+/** A hint's explanation and its Cedar snippet in a copyable block. Showing it changes nothing. */
+function PolicyHint({ hint }: { hint: { explanation: string; cedar: string } }) {
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(hint.cedar);
+      setCopied(true);
+      setError(null);
+    } catch {
+      setError("Copy failed; select the text and copy it yourself.");
+    }
+  }
+  return (
+    <div data-slot="retro-policy-hint" className="space-y-2">
+      <p className="text-sm whitespace-pre-wrap">{hint.explanation}</p>
+      {hint.cedar !== "" ? (
+        <div className="space-y-1">
+          <section aria-label="Cedar snippet">
+            <pre
+              data-slot="retro-cedar"
+              className="mono overflow-x-auto rounded-md border bg-muted p-3 text-xs"
+            >
+              <code>{hint.cedar}</code>
+            </pre>
+          </section>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => void copy()}>
+              {copied ? "Copied" : "Copy snippet"}
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              How to write a policy: {POLICY_HELP_NOTE}
+            </span>
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          No snippet is offered for this finding. How to write a policy: {POLICY_HELP_NOTE}
+        </p>
+      )}
+    </div>
   );
 }

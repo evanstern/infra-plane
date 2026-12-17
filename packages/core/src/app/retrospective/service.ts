@@ -1,5 +1,5 @@
 // The retrospective service (spec 177 D5, D6, D9): what the operator does with a run's proposals.
-// Accepting is the operator's own act and only ever opens a research item or makes an eval draft;
+// Accepting is the operator's own act and only ever opens a research item, makes an eval draft or opens the lesson or runbook review or notes a policy hint;
 // nothing is accepted automatically, and a tainted proposal is accepted only after the operator has
 // opened its full preview. Every run, accept and dismiss is audited with the finding key and the
 // audit rows it cites.
@@ -10,7 +10,9 @@ import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AuditService } from "../audit-service.js";
 import type { EvalDraftService } from "../evals/draft.js";
 import type { InboxService } from "../inbox/service.js";
+import type { RetroLessonCapture } from "./lesson-capture.js";
 import type { RetroProposal, RetroRunRecord } from "./record.js";
+import type { RetroRunbookCapture } from "./runbook-capture.js";
 import { listRetroRuns, type RetroRunner, type RetroRunOutcome } from "./runner.js";
 
 /** The audit arguments of a decision: the finding key, the miner and the audit rows it cites. */
@@ -54,6 +56,10 @@ export interface RetroServiceOptions {
   readonly audit: Pick<AuditService, "record">;
   readonly inbox: Pick<InboxService, "openResearch">;
   readonly evalDrafts: Pick<EvalDraftService, "create">;
+  /** Opens the lesson review for a `lesson-draft` (spec 182); absent: such a proposal is refused. */
+  readonly lessons?: RetroLessonCapture;
+  /** Opens the Runbook change review for a `runbook-draft` (spec 183); absent: refused. */
+  readonly runbooks?: RetroRunbookCapture;
   /**
    * True when the caller (an API route) writes the audit row of a manual run, an accept and a
    * dismiss itself, with one row per call (spec 101); the service then writes only the rows of
@@ -164,7 +170,7 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
           "This proposal needs your review: open it and read the full preview first.",
         );
       }
-      let resultId: string;
+      let resultId: string | null;
       if (p.action.kind === "research-item") {
         const a = p.action;
         const detail = await opts.inbox.openResearch(actor, {
@@ -175,6 +181,45 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
           questions: a.questions,
         });
         resultId = detail.item.id;
+      } else if (p.action.kind === "lesson-draft") {
+        // Accepting only opens the lesson review, prefilled; the operator's confirmation there is
+        // what writes the lesson (spec 182 D4, ADR-0051).
+        if (!opts.lessons?.available()) {
+          throw new GateError(
+            "retro.capture_off",
+            "Lesson capture is not configured, so this proposal cannot be opened.",
+          );
+        }
+        try {
+          resultId = (await opts.lessons.open(actor, p.action)).conversationId;
+        } catch (err) {
+          if (err instanceof Error && err.name === "QaError") {
+            throw new GateError("retro.capture_failed", err.message);
+          }
+          throw err;
+        }
+      } else if (p.action.kind === "runbook-draft") {
+        // Accepting only opens the Runbook change review, prefilled; the operator's confirmation
+        // there is what opens the draft pull request (spec 183 D5, ADR-0051).
+        if (!opts.runbooks?.available()) {
+          throw new GateError(
+            "retro.capture_off",
+            "Runbook capture is not configured, so this proposal cannot be opened.",
+          );
+        }
+        try {
+          resultId = (await opts.runbooks.open(actor, p.action)).conversationId;
+        } catch (err) {
+          if (err instanceof Error && err.name === "QaError") {
+            throw new GateError("retro.capture_failed", err.message);
+          }
+          throw err;
+        }
+      } else if (p.action.kind === "policy-hint") {
+        // Noting a hint only records who noted it and when (the decision below). There is no
+        // policy store here and no call that writes a policy: the operator copies the snippet
+        // into their own policy file (spec 184 D4).
+        resultId = null;
       } else {
         resultId = (await opts.evalDrafts.create(actor, p.action.request)).id;
       }

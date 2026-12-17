@@ -54,5 +54,7 @@ export interface RetroRunRecord extends StoredRecord {
   readonly found: number;
   readonly deduped: number;
   readonly capped: number;
+  /** Findings dropped before filing, by reason, for example `lessons: capture-off` (spec 182 D4). */
+  readonly skipped?: Readonly<Record<string, number>>;
   readonly proposals: readonly RetroProposal[];
 }

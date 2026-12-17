@@ -44,6 +44,7 @@ import {
   createVmProposer,
   createVmResourcesService,
   createVmTranscodes,
+  DEFAULT_AGENT_TOOL_SET,
   type DeployRunners,
   type DeployService,
   type DetectorService,
@@ -1060,6 +1061,48 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     evalDrafts,
     llm: qaPorts.llm,
     guard: guardChain.enabled ? guardChain : null,
+    lessons: {
+      capture: () => {
+        const c = services.qaCapture;
+        if (!c) throw new Error("knowledge capture is not wired");
+        return c;
+      },
+      available: () => services.knowledgeStore?.capabilities().write === true,
+    },
+    runbooks: {
+      capture: () => {
+        const c = services.qaCapture;
+        if (!c) throw new Error("knowledge capture is not wired");
+        return c;
+      },
+      repos: () => services.forgeChange?.repos ?? [],
+      current: async (repo, path) => {
+        const change = services.forgeChange;
+        if (!change) return null;
+        return change.port.readFile(
+          { repo, ref: "main", path },
+          new Date(deps.clock().getTime() + 20_000),
+        );
+      },
+      // Operations a runbook cell may name: the default tool set minus applying a plan (ADR-0074).
+      cellTool: (tool) =>
+        tool !== "apply_change" && DEFAULT_AGENT_TOOL_SET.operations.includes(tool),
+      cellTools: async () => {
+        const rb = services.runbooks;
+        if (!rb) return [];
+        const out: string[][] = [];
+        for (const item of (await rb.list()).runbooks) {
+          const view = await rb.get(item.id);
+          if (!view) continue;
+          out.push(
+            view.segments.flatMap((sg) =>
+              sg.kind === "cell" && sg.cell.valid && sg.cell.tool ? [sg.cell.tool] : [],
+            ),
+          );
+        }
+        return out;
+      },
+    },
   });
   if (retro && deps.retroHolder) deps.retroHolder.current = retro.tick;
   // The sandbox reaper (spec 181 D6): start-up runs it once, then its 30 second ticker calls this.

@@ -33,6 +33,21 @@ export interface RetroRunnerDeps {
   /** Words a finding (D4). Defaults to the fixed template. */
   readonly wording?: RetroWording;
   readonly turnTainted?: MinerContext["turnTainted"];
+  /**
+   * Whether lesson capture is configured (spec 182 D4). Absent counts as off: a `lesson-draft`
+   * finding could not be accepted, so it is not filed and the run counts it as skipped.
+   */
+  readonly lessonCaptureOn?: () => boolean;
+  /**
+   * Whether runbook capture is configured (spec 183 D5). Absent counts as off: a `runbook-draft`
+   * finding could not be accepted, so it is not filed and the run counts it as skipped.
+   */
+  readonly runbookCaptureOn?: () => boolean;
+  /** Whether an operation id may be a runbook cell, and the cell tools of existing runbooks. */
+  readonly cellTool?: MinerContext["cellTool"];
+  readonly runbookCellTools?: MinerContext["runbookCellTools"];
+  /** Checks a Cedar snippet against the schema (spec 184 D4); absent: hints carry text only. */
+  readonly validatePolicy?: MinerContext["validatePolicy"];
   /** Called after each run is stored; the service uses it to write the run's audit row. */
   readonly onRun?: (run: RetroRunRecord, actor: Actor) => Promise<void>;
 }
@@ -155,6 +170,16 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
             now,
             records: { get: (type, id) => store.get(type, id) },
             gapMinQuestions: config.gapMinQuestions,
+            lessonFixWindowMin: config.lessonFixWindowMin,
+            lessonMinRepeats: config.lessonMinRepeats,
+            runbookGapMin: config.runbookGapMin,
+            runbookMinLen: config.runbookMinLen,
+            runbookMinCount: config.runbookMinCount,
+            hintDenyMin: config.hintDenyMin,
+            hintApproveMin: config.hintApproveMin,
+            ...(deps.validatePolicy ? { validatePolicy: deps.validatePolicy } : {}),
+            ...(deps.cellTool ? { cellTool: deps.cellTool } : {}),
+            ...(deps.runbookCellTools ? { runbookCellTools: deps.runbookCellTools } : {}),
             ...(deps.turnTainted ? { turnTainted: deps.turnTainted } : {}),
           };
           for (const miner of enabled) {
@@ -165,8 +190,22 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
           }
         }
 
+        const skipped: Record<string, number> = {};
+        const fileable = found.filter((f) => {
+          const kind = f.proposal.action.kind;
+          const reason =
+            kind === "lesson-draft" && deps.lessonCaptureOn?.() !== true
+              ? "lessons: capture-off"
+              : kind === "runbook-draft" && deps.runbookCaptureOn?.() !== true
+                ? "runbook-drafts: capture-off"
+                : null;
+          if (reason === null) return true;
+          skipped[reason] = (skipped[reason] ?? 0) + 1;
+          return false;
+        });
+
         const seen = new Set<string>();
-        const fresh = found.filter((f) => {
+        const fresh = fileable.filter((f) => {
           if (seen.has(f.key)) return false;
           seen.add(f.key);
           return !suppressedBy(f, earlier, now);
@@ -213,7 +252,8 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
           rowsRead: window?.rows.length ?? 0,
           fromSeq: window?.fromSeq ?? null,
           found: found.length,
-          deduped: found.length - fresh.length,
+          deduped: fileable.length - fresh.length,
+          ...(Object.keys(skipped).length > 0 ? { skipped } : {}),
           capped: fresh.length - kept.length,
           proposals,
         };
