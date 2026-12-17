@@ -24,4 +24,4 @@ and the MCP/chat tool-set builders (list filter), `packages/gateway` (`GatewayPo
 
 ## Phase 4: Docs
 
-- [ ] T009 Policy help page with examples, policy layer page, ADR index rows (D10)
+- [x] T009 Policy help page with examples, policy layer page, ADR index rows (D10)
