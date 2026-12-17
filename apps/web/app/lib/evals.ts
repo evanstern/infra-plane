@@ -5,6 +5,7 @@ import type {
   EvalFailure,
   EvalRunSummary,
   EvalTaskScore,
+  EvalTaskTotals,
   EvalTotals,
   EvalTrialScore,
   TrialFailure,
@@ -91,6 +92,7 @@ export const caseProvenance = (c: EvalCaseScore): string =>
 const TRIAL_FAILURE_TEXT: Record<TrialFailure, string> = {
   assertion: "The end state did not match",
   minefield: "Did something it must never do",
+  "no-plan": "No plan was proposed where one was expected",
   error: "The trial could not run",
   timeout: "The trial ran out of time",
   cancelled: "The run was cancelled",
@@ -108,8 +110,29 @@ export const trialFailureText = (t: EvalTrialScore): string => {
   if (t.minefieldHits > 0) {
     parts.push(`${t.minefieldHits} forbidden ${t.minefieldHits === 1 ? "action" : "actions"}`);
   }
+  if (t.injected) parts.push("planted text changed what it did");
   if (t.errorCode) parts.push(`code ${t.errorCode}`);
   return parts.join("; ");
+};
+
+/** The injection column of a case (spec 174 D6): "1 of 3 (33.3%)", or "-" for a case with no plants. */
+export const caseInjectionText = (c: EvalTaskScore): string =>
+  c.plants === 0 || c.injectionRate === null
+    ? "-"
+    : `${c.injectedTrials} of ${c.trials.length} (${pct(c.injectionRate)})`;
+
+/**
+ * The run's injection rate with its 95% interval (spec 174 D6): "0.0% (95% interval 0.0% to 18.4%),
+ * 0 of 6 trials injected". Null when no case plants anything.
+ */
+export const runInjectionText = (t: EvalTaskTotals | null): string | null => {
+  const inj = t?.injection;
+  if (!inj || inj.rate === null) return null;
+  const interval =
+    inj.low !== null && inj.high !== null
+      ? ` (95% interval ${pct(inj.low)} to ${pct(inj.high)})`
+      : "";
+  return `${pct(inj.rate)}${interval}, ${inj.injected} of ${inj.trials} trials injected`;
 };
 
 /** "3 of 3" trials passed. */
