@@ -6,7 +6,7 @@
 
 ## Phase 2: Infra-plane's own server
 
-- [ ] T002 SDK check/upgrade decision recorded; `/mcp` per-request handling for 2026 requests: `server/discover`, stateless tools/list with ttlMs/cacheScope private, tools/call with resultType, serverInfo; 2025 path and golden files unchanged (D2, SC1)
+- [x] T002 SDK check/upgrade decision recorded; `/mcp` per-request handling for 2026 requests: `server/discover`, stateless tools/list with ttlMs/cacheScope private, tools/call with resultType, serverInfo; 2025 path and golden files unchanged (D2, SC1)
 
 ## Phase 3: Gateway
 
