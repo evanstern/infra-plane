@@ -48,6 +48,7 @@ export type RecordType =
   | "expiry-windows"
   | "mcp-upstream"
   | "mcp-bundle"
+  | "sandbox"
   | "gateway-task"
   | "vm-proposal"
   | "iac-apply"

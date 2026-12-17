@@ -25,6 +25,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "backup-skip": ["conditionalWrite"],
   "mcp-upstream": ["conditionalWrite"],
   "mcp-bundle": ["conditionalWrite"],
+  sandbox: ["conditionalWrite"],
   "gateway-task": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
