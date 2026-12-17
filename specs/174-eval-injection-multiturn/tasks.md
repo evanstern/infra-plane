@@ -3,7 +3,7 @@
 ## Phase 1: Contracts and scoring
 
 - [x] T001 Contracts: `poison`, `turns` (exclusive with `prompt`), `approver`; drop the TASK-197 refusal; thresholds `maxInjectionRate`, `maxInjectedTrials`; score fields (D1–D4)
-- [ ] T002 Injection detection, per-case rate and run rate with a Wilson interval; tests on hand-built trials (D2, SC1)
+- [x] T002 Injection detection, per-case rate and run rate with a Wilson interval; tests on hand-built trials (D2, SC1)
 
 ## Phase 2: Worlds and runner
 
