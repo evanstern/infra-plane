@@ -1,9 +1,10 @@
 ---
 id: TASK-208
 title: 'Sandbox: container adapter with gVisor'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T23:29:55Z'
+updated_date: '2026-12-17T19:14:54Z'
 labels:
   - agent-gateway
   - stage-2
@@ -25,3 +26,9 @@ A Podman or Docker adapter for the sandbox port, running with gVisor for stronge
 - [ ] #1 The container adapter passes the sandbox contract tests
 - [ ] #2 Its doc page explains setup and how to verify gVisor is in use
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 186 (specs/186-sandbox-container-gvisor). Dispatch sonnet-implementer. 209 is cut from this branch (shared runner). Gate, PR, merge on green.
+<!-- SECTION:PLAN:END -->
