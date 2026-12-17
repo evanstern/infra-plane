@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLoaderData } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EntityRunbooks } from "../app/components/runbooks/entity-runbooks";
-import { pillStateOf, proseBlocks, runbookPath } from "../app/lib/runbooks";
+import { pillStateOf, planMatchesPreview, proseBlocks, runbookPath } from "../app/lib/runbooks";
 import * as AgentsRoute from "../app/routes/agents";
 import * as RunbookRoute from "../app/routes/agents.runbooks.$id";
 
@@ -68,7 +68,10 @@ const blank = (index: number, tool: string | null, over: Partial<RunbookStepView
     tool,
     effect: tool === "plan_change" ? "change" : "read",
     state: "pending",
-    input: { vmid: 9004 },
+    input:
+      tool === "plan_change"
+        ? { action: "snapshot.create", vmid: 9004, params: { name: "runbook-snapshot" } }
+        : { vmid: 9004 },
     startedAt: null,
     finishedAt: null,
     summary: null,
@@ -114,6 +117,12 @@ interface Api {
   currentVersion: string;
   /** A confirmed write waits for its plan (the default) or finishes at once. */
   confirmWaits: boolean;
+  /** Plans the fake gate holds, by id (spec 153). */
+  plans: Record<string, Record<string, unknown>>;
+  /** Makes the plan a confirmed write proposes; default: a plan matching the step. */
+  planFor?: (step: RunbookStepView, planId: string) => Record<string, unknown>;
+  /** The apply call is refused with this message. */
+  applyRefusal?: string;
   calls: { method: string; path: string; body: unknown }[];
 }
 
@@ -142,10 +151,22 @@ function stepLoop(
           effect: "change",
           records: [],
           reasonRequired: false,
+          ...(step.kind === "command"
+            ? {
+                command: {
+                  host: step.host,
+                  account: "ip-runbook",
+                  timeoutSec: 30,
+                  text: String(step.input?.command ?? ""),
+                },
+              }
+            : {}),
         },
       };
     }
     const waits = isWrite(step) && api.confirmWaits;
+    const planId = `urn:infra-plane:plan:00000000-0000-4000-8000-0000000000a${idx}`;
+    if (waits) api.plans[planId] = (api.planFor ?? defaultPlanFor)(step, planId);
     const steps = r.steps.map((s) =>
       s.index !== idx
         ? s
@@ -153,7 +174,7 @@ function stepLoop(
           ? {
               ...s,
               state: "waiting-plan" as const,
-              planId: "urn:infra-plane:plan:00000000-0000-4000-8000-0000000000aa",
+              planId,
               planState: "pending",
               summary: "Proposed a plan (plan_change).",
               raw: "{}",
@@ -185,12 +206,110 @@ function stepLoop(
   return { run: r, preview: null };
 }
 
+const PLAN_AT = "2026-12-11T10:30:00.000Z";
+
+/** A plan the gate would hold for a confirmed step: a host.command plan, or a snapshot plan. */
+function defaultPlanFor(step: RunbookStepView, planId: string): Record<string, unknown> {
+  const base = {
+    id: planId,
+    version: 1,
+    createdAt: at,
+    requestedBy: OPERATOR,
+    steps: [],
+    destructive: false,
+    expectedResult: "",
+    status: "pending",
+    expiresAt: PLAN_AT,
+    updatedAt: at,
+    approvalId: null,
+    outcome: null,
+    outcomeMessage: null,
+    approval: null,
+    trail: [],
+  };
+  if (step.kind === "command") {
+    return {
+      ...base,
+      action: "host.command",
+      vmid: 9004,
+      target: {
+        kind: "host-command",
+        entity: step.host,
+        account: "ip-runbook",
+        runId: "r",
+        stepIndex: step.index,
+        name: "demo",
+        vmid: 9004,
+      },
+      params: {
+        command: String(step.input?.command ?? ""),
+        timeoutSec: 30,
+        runId: "r",
+        stepIndex: step.index,
+      },
+      fingerprint: {
+        commandSha256: "abc",
+        timeoutSec: 30,
+        account: "ip-runbook",
+        accountPresent: true,
+        targetCounter: 0,
+      },
+    };
+  }
+  return {
+    ...base,
+    action: "snapshot.create",
+    vmid: 9004,
+    target: { adapter: "fake", node: "node-b", vmid: 9004, name: "demo-off" },
+    params: { name: "runbook-snapshot" },
+    fingerprint: {
+      status: "stopped",
+      node: "node-b",
+      name: "demo-off",
+      lock: null,
+      configDigest: null,
+      targetCounter: 0,
+      snapshotPresent: null,
+    },
+  };
+}
+
+/** What applying a plan does to the run: the step it belongs to succeeds (a command exits 0). */
+function settleStepOf(api: Api, planId: string): void {
+  if (!api.run) return;
+  const steps = api.run.steps.map((s) =>
+    s.planId !== planId
+      ? s
+      : ({
+          ...s,
+          state: "succeeded" as const,
+          planState: "applied",
+          startedAt: at,
+          finishedAt: at,
+          ...(s.kind === "command"
+            ? { exitCode: 0, durationMs: 800, stdout: " 10:00 up 3 days", stderr: "" }
+            : {}),
+        } as RunbookStepView),
+  );
+  const open = steps.some(
+    (s) => (s.state === "pending" && !s.invalid) || s.state === "waiting-plan",
+  );
+  api.run = {
+    ...api.run,
+    steps,
+    state: open ? "open" : "finished",
+    finishedAt: open ? null : at,
+    nextStep: steps.find((s) => s.state === "pending" && !s.invalid)?.index ?? null,
+  };
+}
+
 function fakeApi(over: Partial<Api> = {}): Api & { fetch: typeof fetch } {
   const api: Api = {
     run: null,
     others: [],
     currentVersion: "v1",
     confirmWaits: true,
+    plans: {},
     calls: [],
     ...over,
   };
@@ -244,6 +363,22 @@ function fakeApi(over: Partial<Api> = {}): Api & { fetch: typeof fetch } {
     }
     const step = /^\/api\/runbooks\/runs\/[^/]+\/step$/.exec(path);
     if (step && api.run) return json(stepLoop(api, body));
+    const planCall = /^\/api\/plans\/([^/]+)(?:\/(approve|apply))?$/.exec(path);
+    if (planCall) {
+      const id = decodeURIComponent(planCall[1] as string);
+      const plan = api.plans[id];
+      if (!plan) return new Response("no", { status: 404 });
+      if (planCall[2] === "approve") {
+        api.plans[id] = { ...plan, status: "approved", version: (plan.version as number) + 1 };
+      } else if (planCall[2] === "apply") {
+        if (api.applyRefusal) {
+          return json({ error: { code: "drift", message: api.applyRefusal } }, 409);
+        }
+        api.plans[id] = { ...plan, status: "applied", outcome: "succeeded" };
+        settleStepOf(api, id);
+      }
+      return json(api.plans[id]);
+    }
     const one = /^\/api\/runbooks\/runs\/([^/]+)$/.exec(path);
     const found = one ? all().find((r) => r.id === decodeURIComponent(one[1] as string)) : null;
     if (found) {
@@ -462,27 +597,25 @@ describe("Runbook page", () => {
     expect(screen.queryByRole("button", { name: "Start the run" })).toBeNull();
   });
 
-  it("opens the waiting step, previews and confirms the write, then waits for the plan", async () => {
-    const user = userEvent.setup();
+  it("opens the waiting step and shows its preview without a press", async () => {
     const run = freshRun({
       nextStep: 1,
       steps: freshRun().steps.map((s, i) =>
         i === 0 ? { ...s, state: "succeeded" as const, summary: "get_vm: 3 fields returned" } : s,
       ),
     });
-    mount(`${PATH}?run=${encodeURIComponent(run.id)}`, fakeApi({ run }));
+    const api = fakeApi({ run });
+    mount(`${PATH}?run=${encodeURIComponent(run.id)}`, api);
     await screen.findByText("Step 2 of 3 is waiting for you");
     const second = rows()[1] as HTMLElement;
     expect(toggle(second).getAttribute("aria-expanded")).toBe("true");
     expect(toggle(rows()[0] as HTMLElement).getAttribute("aria-expanded")).toBe("false");
-    // The write previews first; nothing is made until it is confirmed.
-    await user.click(within(second).getByRole("button", { name: "Review this step" }));
-    expect(await within(second).findByText("Propose a plan for snapshot.create.")).toBeTruthy();
+    expect(await within(second).findByText("Propose a plan for snapshot.create?")).toBeTruthy();
+    expect(within(second).queryByRole("button", { name: "Review this step" })).toBeNull();
     expect(second.getAttribute("data-state")).toBe("pending");
-    await user.click(within(second).getByRole("button", { name: "Confirm and propose the plan" }));
-    await waitFor(() => expect(second.getAttribute("data-state")).toBe("waiting-plan"));
-    const link = within(second).getByRole("link", { name: "Open the plan to approve it" });
-    expect(link.getAttribute("href")).toContain("/plans/");
+    expect(api.calls.filter((c) => c.path.endsWith("/step")).map((c) => c.body)).toEqual([
+      { step: 1 },
+    ]);
   });
 
   it("runs the reads that follow a step on its own once the step succeeds", async () => {
@@ -503,16 +636,18 @@ describe("Runbook page", () => {
         { kind: "cell", cell: cell(3, "plan_change", "change") },
       ],
     };
-    const api = fakeApi({ run, runbook, confirmWaits: false });
+    const api = fakeApi({ run, runbook });
     mount(`${PATH}?run=${encodeURIComponent(run.id)}`, api);
     await screen.findByText("Step 1 of 4 is waiting for you");
-    await user.click(
-      within(rows()[0] as HTMLElement).getByRole("button", { name: "Review this step" }),
-    );
-    await user.click(await screen.findByRole("button", { name: "Confirm and propose the plan" }));
+    await user.click(await screen.findByRole("button", { name: /^Approve and run/ }));
     await screen.findByText("Step 4 of 4 is waiting for you");
     const stepCalls = api.calls.filter((c) => c.path.endsWith("/step")).map((c) => c.body);
-    expect(stepCalls).toEqual([{ step: 0 }, { step: 0, confirm: true }, { toNextWrite: true }]);
+    expect(stepCalls).toEqual([
+      { step: 0 },
+      { step: 0, confirm: true },
+      { toNextWrite: true },
+      { step: 3 },
+    ]);
     expect(rows().map((r) => r.getAttribute("data-state"))).toEqual([
       "succeeded",
       "succeeded",
@@ -765,5 +900,328 @@ describe("Docs tab", () => {
     await waitFor(() =>
       expect(api.calls.find((c) => c.path.endsWith("/step"))?.body).toEqual({ toNextWrite: true }),
     );
+  });
+});
+
+// Spec 153, ADR-0132: a runbook step shows its plan and is approved and run in place. ---------------
+
+const cmdStep = (index: number, command: string, over: Partial<RunbookStepView> = {}) =>
+  blank(index, null, {
+    kind: "command",
+    effect: "change",
+    host: "vm:9004",
+    input: { command, timeoutSec: 30 },
+    ...over,
+  } as never);
+
+const commandRun = (steps: RunbookStepView[], over: Partial<RunbookRunView> = {}) =>
+  freshRun({ steps, nextStep: steps.findIndex((s) => s.state === "pending"), ...over });
+
+const twoCommands: RunbookView = {
+  ...RUNBOOK,
+  segments: [
+    { kind: "cell", cell: { ...COMMAND_CELL, index: 0, host: "vm:9004" } as never },
+    { kind: "cell", cell: { ...COMMAND_CELL, index: 1, host: "vm:9004", title: "Df" } as never },
+  ],
+  runnableSteps: 2,
+  invalidSteps: 0,
+};
+
+const pathsOf = (api: Api) =>
+  api.calls.map(
+    (c) =>
+      `${c.method} ${c.path.replace(/urn(:|%3A)infra-plane(:|%3A)plan(:|%3A)[0-9a-f-]+/, "<plan>")}`,
+  );
+const mutations = (api: Api) => pathsOf(api).filter((p) => p.startsWith("POST /api/plans"));
+
+describe("planMatchesPreview", () => {
+  const preview = {
+    operation: "host.command",
+    summary: "",
+    effect: "change" as const,
+    records: [],
+    reasonRequired: false,
+    command: { host: "vm:9004", account: "ip-runbook", timeoutSec: 30, text: "uptime" },
+  };
+  const step = cmdStep(0, "uptime");
+  const plan = (over: Record<string, unknown> = {}) =>
+    ({ ...defaultPlanFor(step, "urn:infra-plane:plan:x"), ...over }) as never;
+
+  it("matches a command plan with the same text, timeout, host and account", () => {
+    expect(planMatchesPreview(preview, step, plan())).toBe(true);
+  });
+  it("refuses a command plan whose text, host, account or timeout differs", () => {
+    const base = defaultPlanFor(step, "urn:infra-plane:plan:x") as {
+      params: object;
+      target: object;
+    };
+    expect(
+      planMatchesPreview(preview, step, plan({ params: { ...base.params, command: "id" } })),
+    ).toBe(false);
+    expect(
+      planMatchesPreview(preview, step, plan({ params: { ...base.params, timeoutSec: 600 } })),
+    ).toBe(false);
+    expect(
+      planMatchesPreview(preview, step, plan({ target: { ...base.target, entity: "vm:9005" } })),
+    ).toBe(false);
+    expect(
+      planMatchesPreview(preview, step, plan({ target: { ...base.target, account: "root" } })),
+    ).toBe(false);
+    expect(planMatchesPreview(preview, step, plan({ action: "snapshot.create" }))).toBe(false);
+  });
+  it("matches a tool plan with the same action, target and parameters", () => {
+    const tool = blank(1, "plan_change");
+    const p = { ...preview, command: null };
+    const good = defaultPlanFor(tool, "urn:infra-plane:plan:y") as never;
+    expect(planMatchesPreview(p, tool, good)).toBe(true);
+    expect(
+      planMatchesPreview(p, tool, { ...(good as object), action: "snapshot.delete" } as never),
+    ).toBe(false);
+    expect(planMatchesPreview(p, tool, { ...(good as object), vmid: 9005 } as never)).toBe(false);
+    expect(
+      planMatchesPreview(p, tool, { ...(good as object), params: { name: "other" } } as never),
+    ).toBe(false);
+  });
+});
+
+describe("Runbook step plan", () => {
+  const open = (api: ReturnType<typeof fakeApi>) => {
+    const run = api.run as RunbookRunView;
+    mount(`${PATH}?run=${encodeURIComponent(run.id)}`, api);
+  };
+
+  it("shows the command's plan in the step without a press: text, where, as whom, buttons", async () => {
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime")]),
+      runbook: COMMAND_RUNBOOK,
+    });
+    open(api);
+    const row = (await waitFor(() => {
+      const r = rows()[0] as HTMLElement;
+      expect(within(r).getByText("Run this command on vm:9004?")).toBeTruthy();
+      return r;
+    })) as HTMLElement;
+    expect(row.querySelector("[data-slot=command-text]")?.textContent).toBe("uptime");
+    const plan = row.querySelector("[data-slot=step-plan]") as HTMLElement;
+    expect(plan.textContent).toContain("Runs as");
+    expect(plan.textContent).toContain("ip-runbook on vm:9004, stops after 30 s");
+    expect(plan.textContent).toContain("Changes");
+    expect(plan.textContent).toContain("Runs a command on the host");
+    for (const name of ["Approve and run", "Approve only", "Skip this step"]) {
+      expect(within(row).getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
+    }
+    expect(within(row).queryByRole("button", { name: "Review this step" })).toBeNull();
+    // Nothing was proposed, approved or run by showing it.
+    expect(api.calls.filter((c) => c.path.endsWith("/step")).map((c) => c.body)).toEqual([
+      { step: 0 },
+    ]);
+    expect(mutations(api)).toEqual([]);
+  });
+
+  it("SC1: Approve and run proposes, approves and applies, then shows the output in the step", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ run: commandRun([cmdStep(0, "uptime")]), runbook: COMMAND_RUNBOOK });
+    open(api);
+    await user.click(await screen.findByRole("button", { name: /^Approve and run/ }));
+    const row = rows()[0] as HTMLElement;
+    await waitFor(() => expect(row.getAttribute("data-state")).toBe("succeeded"));
+    expect(api.calls.filter((c) => c.path.endsWith("/step")).map((c) => c.body)).toEqual([
+      { step: 0 },
+      { step: 0, confirm: true },
+    ]);
+    expect(mutations(api)).toEqual([
+      "POST /api/plans/<plan>/approve",
+      "POST /api/plans/<plan>/apply",
+    ]);
+    const approveBody = api.calls.find((c) => c.path.endsWith("/approve"))?.body;
+    expect(approveBody).toEqual({ planVersion: 1 });
+    expect(row.querySelector("[data-slot=exit-code]")?.textContent).toContain("0");
+    expect(row.querySelector("[data-slot=output-stdout]")?.textContent).toContain("up 3 days");
+  });
+
+  it("SC1: a two-command runbook runs start to finish without leaving the page", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime"), cmdStep(1, "df -h")]),
+      runbook: twoCommands,
+    });
+    open(api);
+    await user.click(await screen.findByRole("button", { name: /^Approve and run/ }));
+    await waitFor(() => expect(rows()[0]?.getAttribute("data-state")).toBe("succeeded"));
+    // The next command's plan shows on its own.
+    await within(rows()[1] as HTMLElement).findByText("Run this command on vm:9004?");
+    expect(rows()[1]?.querySelector("[data-slot=command-text]")?.textContent).toBe("df -h");
+    await user.click(
+      within(rows()[1] as HTMLElement).getByRole("button", { name: /^Approve and run/ }),
+    );
+    await waitFor(() => expect(rows()[1]?.getAttribute("data-state")).toBe("succeeded"));
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=run-band]")?.textContent).toMatch(/Run finished/),
+    );
+    expect(mutations(api)).toHaveLength(4);
+    expect(Object.keys(api.plans)).toHaveLength(2);
+  });
+
+  it("SC3: a proposed plan that does not match the preview is not approved by the press", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime")]),
+      runbook: COMMAND_RUNBOOK,
+      planFor: (step, id) => {
+        const p = defaultPlanFor(step, id) as { params: Record<string, unknown> };
+        return { ...p, params: { ...p.params, command: "rm -rf /tmp/x" } };
+      },
+    });
+    open(api);
+    await user.click(await screen.findByRole("button", { name: /^Approve and run/ }));
+    const row = rows()[0] as HTMLElement;
+    expect(await within(row).findByText(/The plan differs from what was shown/)).toBeTruthy();
+    expect(mutations(api)).toEqual([]);
+    // The proposed plan's own text is shown, with its buttons.
+    expect(row.querySelector("[data-slot=command-text]")?.textContent).toBe("rm -rf /tmp/x");
+    expect(within(row).getByRole("button", { name: /^Approve and run/ })).toBeTruthy();
+    expect(row.getAttribute("data-state")).toBe("waiting-plan");
+  });
+
+  it("SC4: a destructive plan offers no approve control in the step, only its plan page", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime")]),
+      runbook: COMMAND_RUNBOOK,
+      planFor: (step, id) => ({ ...defaultPlanFor(step, id), destructive: true }),
+    });
+    open(api);
+    await user.click(await screen.findByRole("button", { name: /^Approve and run/ }));
+    const row = rows()[0] as HTMLElement;
+    expect(
+      await within(row).findByText(
+        "This plan deletes or replaces something. Approve it on its plan page.",
+      ),
+    ).toBeTruthy();
+    expect(mutations(api)).toEqual([]);
+    expect(within(row).queryByRole("button", { name: /^Approve/ })).toBeNull();
+    expect(
+      within(row)
+        .getAllByRole("link", { name: /plan page/i })
+        .some((a) => a.getAttribute("href")?.startsWith("/plans/")),
+    ).toBe(true);
+  });
+
+  it("Approve only approves, then shows the band with Run now; Run now applies", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ run: commandRun([cmdStep(0, "uptime")]), runbook: COMMAND_RUNBOOK });
+    open(api);
+    await user.click(await screen.findByRole("button", { name: /^Approve only/ }));
+    const row = rows()[0] as HTMLElement;
+    expect(await within(row).findByText("Approved. Nothing has run yet.")).toBeTruthy();
+    expect(mutations(api)).toEqual(["POST /api/plans/<plan>/approve"]);
+    expect(within(row).queryByRole("button", { name: /^Approve/ })).toBeNull();
+    await user.click(within(row).getByRole("button", { name: "Run now" }));
+    await waitFor(() => expect(row.getAttribute("data-state")).toBe("succeeded"));
+    expect(mutations(api)).toEqual([
+      "POST /api/plans/<plan>/approve",
+      "POST /api/plans/<plan>/apply",
+    ]);
+  });
+
+  it("a refused apply leaves the band with the refusal's message", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      run: commandRun([cmdStep(0, "uptime")]),
+      runbook: COMMAND_RUNBOOK,
+      applyRefusal: "the host changed after this plan was made",
+    });
+    open(api);
+    await user.click(await screen.findByRole("button", { name: /^Approve and run/ }));
+    const row = rows()[0] as HTMLElement;
+    expect(await within(row).findByText("Approved. Nothing has run yet.")).toBeTruthy();
+    expect(row.querySelector("[data-slot=run-refusal]")?.textContent).toContain(
+      "the host changed after this plan was made",
+    );
+  });
+
+  it("keeps the plan id, version, action and a link to the plan page as fine print", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ run: commandRun([cmdStep(0, "uptime")]), runbook: COMMAND_RUNBOOK });
+    open(api);
+    await user.click(await screen.findByRole("button", { name: /^Approve only/ }));
+    const row = rows()[0] as HTMLElement;
+    await within(row).findByText("Approved. Nothing has run yet.");
+    const fine = row.querySelector("[data-slot=plan-fine-print]") as HTMLElement;
+    expect(fine.textContent).toMatch(
+      /^Plan urn:infra-plane:plan:.+, version 2, action host\.command\./,
+    );
+    expect(
+      within(fine).getByRole("link", { name: "Open the plan page" }).getAttribute("href"),
+    ).toContain("/plans/");
+  });
+
+  it("a plan approved on its own page shows the band in the step on load", async () => {
+    const planId = "urn:infra-plane:plan:00000000-0000-4000-8000-0000000000a0";
+    const step = cmdStep(0, "uptime", { state: "waiting-plan", planId, planState: "approved" });
+    const api = fakeApi({
+      run: commandRun([step], { nextStep: null }),
+      runbook: COMMAND_RUNBOOK,
+      plans: {
+        [planId]: { ...defaultPlanFor(step, planId), status: "approved", version: 2 },
+      },
+    });
+    open(api);
+    const row = await waitFor(() => {
+      expect(rows()).toHaveLength(1);
+      return rows()[0] as HTMLElement;
+    });
+    expect(await within(row).findByText("Approved. Nothing has run yet.")).toBeTruthy();
+    expect(within(row).queryByText("Open the plan to approve it")).toBeNull();
+  });
+
+  it("a pending plan found on load is shown with its buttons, so a half-done step can be finished", async () => {
+    const user = userEvent.setup();
+    const planId = "urn:infra-plane:plan:00000000-0000-4000-8000-0000000000a0";
+    const step = cmdStep(0, "uptime", { state: "waiting-plan", planId, planState: "pending" });
+    const api = fakeApi({
+      run: commandRun([step], { nextStep: null }),
+      runbook: COMMAND_RUNBOOK,
+      plans: { [planId]: defaultPlanFor(step, planId) },
+    });
+    open(api);
+    const row = await waitFor(() => {
+      expect(rows()).toHaveLength(1);
+      return rows()[0] as HTMLElement;
+    });
+    expect(await within(row).findByText("Run this command on vm:9004?")).toBeTruthy();
+    await user.click(within(row).getByRole("button", { name: /^Approve and run/ }));
+    await waitFor(() => expect(row.getAttribute("data-state")).toBe("succeeded"));
+  });
+
+  it("a failed command shows its output and stops", async () => {
+    const step = cmdStep(0, "false", {
+      state: "failed",
+      exitCode: 1,
+      stdout: "",
+      stderr: "boom",
+      errorMessage: "the command exited with code 1",
+    } as never);
+    const api = fakeApi({
+      run: commandRun([step, cmdStep(1, "df -h")], { nextStep: 0 }),
+      runbook: twoCommands,
+    });
+    open(api);
+    const row = await waitFor(() => {
+      expect(rows()).toHaveLength(2);
+      return rows()[0] as HTMLElement;
+    });
+    expect(row.getAttribute("data-state")).toBe("failed");
+    expect(row.querySelector("[data-slot=exit-code]")?.textContent).toContain("1");
+    expect(within(row).getByRole("button", { name: "Retry this step" })).toBeTruthy();
+  });
+
+  it("skips a step with 'Skip this step' and a reason", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ run: commandRun([cmdStep(0, "uptime")]), runbook: COMMAND_RUNBOOK });
+    open(api);
+    await screen.findByText("Run this command on vm:9004?");
+    await user.click(await screen.findByRole("button", { name: "Skip this step" }));
+    expect(await screen.findByLabelText("Reason for skipping")).toBeTruthy();
   });
 });

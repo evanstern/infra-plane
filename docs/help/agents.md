@@ -74,7 +74,9 @@ The "Runbooks" tab lists runbooks and says in words whether each can be run from
 no steps run from here", or how many steps cannot run), with its last run. Open one to see its brief: the title, one line
 saying how many steps read and how many run a command, and one main button, "Start the run". Steps
 that only read run on their own; the run stops at each command and waits for you ("Step 2 of 4 is
-waiting for you"). Open that step, review what it will do and confirm it. The tabs below the brief
+waiting for you"). That step shows its plan: the exact command, where it runs and as whom. Press "Approve and run" to
+approve and run it right there, or "Approve only" to run it later with "Run now"; its output shows in the step. A plan that
+deletes or replaces something is approved on its plan page instead (the step links to it). The tabs below the brief
 are Steps (one line each; open a step to see its command and output), About this runbook, and
 Earlier runs. If a run of the runbook is already open, "Start the run" asks whether to continue it
 first.
