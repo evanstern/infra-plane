@@ -13,6 +13,7 @@ import { ConsoleAction } from "~/components/vm-console";
 import type { Inventory } from "~/lib/api";
 import { availableVmPowerActions } from "~/lib/commands";
 import { vmBrief } from "~/lib/entity-brief";
+import type { TreeFlag } from "~/lib/tree";
 
 /**
  * The VM's head (spec 142): the brief, Console as the one button, and an Actions menu holding the
@@ -24,6 +25,7 @@ export function VmHead({
   stale,
   confirmedAt,
   tabs,
+  flags,
   stackCount,
   canBackUp,
   canConsole,
@@ -36,6 +38,8 @@ export function VmHead({
   stale: boolean;
   confirmedAt: Inventory["confirmedAt"];
   tabs: readonly string[];
+  /** The tabs that need attention, by tab id (spec 160): the Health and Backups dots. */
+  flags?: Readonly<Record<string, TreeFlag>>;
   stackCount: number;
   canBackUp: boolean;
   canConsole: boolean;
@@ -96,6 +100,7 @@ export function VmHead({
       mapKey={`vm:${vm.vmid}`}
       base={`/estate/vms/${vm.vmid}`}
       shown={tabs}
+      flags={flags}
       breadcrumb={[
         { label: "Estate", to: "/estate" },
         { label: vm.node, to: nodePath(vm.node) },

@@ -348,11 +348,14 @@ describe("VM Overview disk forecast", () => {
       return render(<RouterProvider router={router} />);
     };
     withCtx(forecast({ subject: "vm:9001/disk" }));
-    await screen.findByRole("heading", { name: "Disk use" });
+    // Spec 160: the disk is one line that opens to the chart.
+    await screen.findByRole("heading", { name: "Disk" });
+    expect(document.querySelector('details[data-slot="disk-line"]')).not.toBeNull();
     expect(document.querySelector('[data-slot="chart-block"]')).not.toBeNull();
     cleanup();
     withCtx(null);
-    await screen.findByRole("heading", { name: "State" });
-    expect(screen.queryByRole("heading", { name: "Disk use" })).toBeNull();
+    await screen.findByRole("heading", { name: "What runs here" });
+    expect(screen.queryByRole("heading", { name: "Disk" })).toBeNull();
+    expect(document.querySelector('[data-slot="chart-block"]')).toBeNull();
   });
 });
