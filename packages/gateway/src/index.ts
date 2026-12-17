@@ -14,6 +14,7 @@ export * from "./ports/mcp-upstream.js";
 export * from "./ports/policy.js";
 export * from "./ports/store.js";
 export * from "./ports/tool-search.js";
+export * from "./rate-limit.js";
 export * from "./relay.js";
 export * from "./search/embeddings.js";
 export * from "./search/fake.js";

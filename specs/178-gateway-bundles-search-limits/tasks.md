@@ -13,7 +13,7 @@
 ## Phase 3: Hooks and limits
 
 - [x] T005 `GatewayHookPort` + contract tests; `fake`, `header-inject`, `deny-args`, `http` adapters; ordering, first refuse stops, request replace re-checked by Cedar, response replace still guarded; audit with hook id (D3, SC3)
-- [ ] T006 Token-bucket limits per caller and per upstream/bundle (in-memory per process), env defaults, 429 + `Retry-After`, audit reason `rate_limited` with bucket; Settings read-only status (D4, SC4)
+- [x] T006 Token-bucket limits per caller and per upstream/bundle (in-memory per process), env defaults, 429 + `Retry-After`, audit reason `rate_limited` with bucket; Settings read-only status (D4, SC4)
 
 ## Phase 4: Docs and checks
 

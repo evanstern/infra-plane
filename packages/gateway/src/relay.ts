@@ -66,6 +66,13 @@ import {
 } from "./ports/mcp-upstream.js";
 import type { ExtAction, GatewayPolicyPort } from "./ports/policy.js";
 import type { SearchableTool, ToolSearchProvider, ToolSearchResult } from "./ports/tool-search.js";
+import {
+  type BucketRequest,
+  bucketKey,
+  type GatewayLimitDefaults,
+  type RateLimiter,
+  type TakeResult,
+} from "./rate-limit.js";
 import type { TaskBindings } from "./tasks.js";
 import { createToolCache } from "./tool-cache.js";
 import type { GatewayUpstreamService } from "./upstreams.js";
@@ -135,6 +142,13 @@ export interface GatewayOptions {
    * search is off, no endpoint lists the search tool, and the name is an ordinary unknown tool.
    */
   readonly toolSearch?: ToolSearchProvider;
+  /**
+   * Counts `tools/call` and `resources/read` against token buckets (spec 178 D4); absent: no
+   * limit applies, whatever the settings say.
+   */
+  readonly limiter?: RateLimiter;
+  /** Limits for upstreams that set none of their own (`IP_GATEWAY_RATE_PER_*`). */
+  readonly limitDefaults?: GatewayLimitDefaults;
   /** Request and response hooks, run in this order (spec 178 D3); absent: none. */
   readonly hooks?: readonly GatewayHookPort[];
   /** Binds task handles to the caller they were given to (D6); absent: tasks are not relayed. */
@@ -637,6 +651,19 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     }
     const up = upResolved as EffectiveUpstream;
 
+    // 4b. Rate limits (spec 178 D4): only calls and reads count; lists, ping and initialize do not.
+    if (rpc.method === "tools/call" || rpc.method === "resources/read") {
+      const taken = takeFrom(upstreamBuckets(up, actor));
+      if (!taken.ok) {
+        hop.limitBucket = taken.bucket;
+        return finish(
+          "refused",
+          "rate_limited",
+          limitedReply(rpc.id, isNotification, taken.retryAfterSeconds),
+        );
+      }
+    }
+
     // 5. The upstream, its header values, and the tool policy for a call.
     const built = buildTarget(up, readEnv);
     let port: McpUpstreamPort;
@@ -982,6 +1009,71 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     }
   };
 
+  /** The buckets a call to an upstream draws from (D4): the caller's, and the upstream's own. */
+  const upstreamBuckets = (up: EffectiveUpstream, actor: Actor): BucketRequest[] => {
+    const defaults = opts.limitDefaults ?? {};
+    const perCaller = up.limits.perCaller ?? defaults.perCaller;
+    const perUpstream = up.limits.perUpstream ?? defaults.perUpstream;
+    return [
+      ...(perCaller
+        ? [
+            {
+              key: bucketKey.caller(up.name, actorKeyOf(actor)),
+              bucket: "caller" as const,
+              limit: perCaller,
+            },
+          ]
+        : []),
+      ...(perUpstream
+        ? [{ key: bucketKey.upstream(up.name), bucket: "upstream" as const, limit: perUpstream }]
+        : []),
+    ];
+  };
+
+  const bundleBuckets = (bundle: EffectiveBundle, actor: Actor): BucketRequest[] => [
+    ...(bundle.limits.perCaller
+      ? [
+          {
+            key: bucketKey.bundleCaller(bundle.name, actorKeyOf(actor)),
+            bucket: "bundle-caller" as const,
+            limit: bundle.limits.perCaller,
+          },
+        ]
+      : []),
+    ...(bundle.limits.perUpstream
+      ? [
+          {
+            key: bucketKey.bundle(bundle.name),
+            bucket: "bundle" as const,
+            limit: bundle.limits.perUpstream,
+          },
+        ]
+      : []),
+  ];
+
+  /** The reply to a call over its limit: 429, Retry-After, and the JSON-RPC error with its code. */
+  const limitedReply = (
+    id: JsonRpcMessage["id"],
+    isNotification: boolean,
+    seconds: number,
+  ): GatewayReply => {
+    const retry = { "retry-after": String(seconds) };
+    if (isNotification) return envelopeReply("gateway.rate_limited", retry);
+    const env = errorEnvelope("gateway.rate_limited");
+    return {
+      status: statusOf("gateway.rate_limited"),
+      headers: { ...HEADERS, ...retry },
+      body: {
+        jsonrpc: "2.0",
+        id: id ?? null,
+        error: { code: GATEWAY_RPC_CODES.rateLimited, message: env.error.message, data: env },
+      },
+    };
+  };
+
+  const takeFrom = (buckets: BucketRequest[]): TakeResult =>
+    opts.limiter && buckets.length > 0 ? opts.limiter.take(buckets) : { ok: true };
+
   /** What a chain of hooks did to one message. */
   type HookRun =
     | {
@@ -1282,6 +1374,15 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         return finish("succeeded", null, localReply(id, result));
       }
       default: {
+        const taken = takeFrom(bundleBuckets(bundle, req.actor));
+        if (!taken.ok) {
+          hop.limitBucket = taken.bucket;
+          return finish(
+            "refused",
+            "rate_limited",
+            limitedReply(id, isNotification, taken.retryAfterSeconds),
+          );
+        }
         // tools/call: the name is `<upstream>__<tool>`, it must be in the bundle, and the call
         // then goes through the very relay an upstream endpoint uses (policy, guard, audit).
         const name = typeof params.name === "string" ? params.name : "";

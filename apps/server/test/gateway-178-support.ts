@@ -7,12 +7,16 @@ import type {
 } from "@infra-plane/contracts";
 import { type AuditEntry, createAgentKeyService, createAuditService } from "@infra-plane/core";
 import {
+  bundleLimitStatus,
   createGateway,
   createGatewayBundles,
   createGatewayUpstreams,
+  createRateLimiter,
+  type GatewayLimitDefaults,
   type GatewayOptions,
   type GatewayReply,
   type McpUpstreamPort,
+  upstreamLimitStatus,
 } from "@infra-plane/gateway";
 import { createStubMcpUpstream, type StubMcpUpstream } from "@infra-plane/gateway/test/contract";
 import { createMemoryStore } from "@infra-plane/store-memory";
@@ -29,12 +33,16 @@ export interface Setup178Options {
   readonly era?: "2025" | "2026";
   readonly gateway?: Partial<GatewayOptions>;
   readonly env?: Record<string, string>;
+  /** Global default limits (spec 178 D4). */
+  readonly limitDefaults?: GatewayLimitDefaults;
 }
 
 export const setup178 = async (o: Setup178Options = {}) => {
   let now = new Date("2026-12-17T12:00:00.000Z");
   const clock = () => now;
   const store = createMemoryStore();
+  const limiter = createRateLimiter(clock);
+  const limitDefaults = o.limitDefaults ?? {};
   const audit = createAuditService(store, clock);
   const keys = createAgentKeyService(store, clock);
   const demo = createStubMcpUpstream([
@@ -78,12 +86,14 @@ export const setup178 = async (o: Setup178Options = {}) => {
     fileEntries: files,
     adapters: { http: router },
     readEnv: (n) => env[n],
+    limitStatus: (name, own) => upstreamLimitStatus(limiter, name, own, limitDefaults),
   });
   const bundles = createGatewayBundles({
     store,
     clock,
     fileEntries: o.bundles ?? [],
     upstreamExists: async (n) => (await upstreams.resolve(n)) !== null,
+    limitStatus: (name, own) => bundleLimitStatus(limiter, name, own),
   });
   const gateway = createGateway({
     callerAuth: createAgentKeyCallerAuth(keys),
@@ -92,6 +102,8 @@ export const setup178 = async (o: Setup178Options = {}) => {
     adapters: { http: router },
     audit,
     clock,
+    limiter,
+    limitDefaults,
     readEnv: (n) => env[n],
     ...o.gateway,
   });

@@ -9,6 +9,7 @@ import type { McpBundleFileEntry, McpUpstreamFileEntry } from "@infra-plane/cont
 import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
 import { createOpenAiEmbed } from "@infra-plane/embed-openai";
 import {
+  bundleLimitStatus,
   createBuiltInHooks,
   createEmbeddingsSearch,
   createFakeSearch,
@@ -16,14 +17,17 @@ import {
   createGatewayBundles,
   createGatewayUpstreams,
   createLexicalSearch,
+  createRateLimiter,
   createTaskBindings,
   type GatewayAuditPort,
   type GatewayGuardPort,
   type GatewayHookPort,
   type GatewayPolicyPort,
   type GatewayService,
+  limitFromRate,
   type McpUpstreamPort,
   type ToolSearchProvider,
+  upstreamLimitStatus,
 } from "@infra-plane/gateway";
 import { createHttpHook } from "@infra-plane/hook-http";
 import {
@@ -124,7 +128,14 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
       bundleEntries = cfg.bundles;
     }
   }
+  // Rate limits (spec 178 D4): buckets in this process; the registries read their fill for Settings.
+  const limiter = createRateLimiter(options.clock);
+  const limitDefaults = {
+    perCaller: limitFromRate(config.gatewayLimits.perCaller),
+    perUpstream: limitFromRate(config.gatewayLimits.perUpstream),
+  };
   const upstreams = createGatewayUpstreams({
+    limitStatus: (name, own) => upstreamLimitStatus(limiter, name, own, limitDefaults),
     store: options.store,
     clock: options.clock,
     mode,
@@ -136,6 +147,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     store: options.store,
     clock: options.clock,
     fileEntries: bundleEntries,
+    limitStatus: (name, own) => bundleLimitStatus(limiter, name, own),
     searchEnabled: config.gatewaySearch.enabled,
     upstreamExists: async (name) => (await upstreams.resolve(name)) !== null,
   });
@@ -149,6 +161,8 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     audit: options.audit,
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.guard ? { guard: options.guard } : {}),
+    limiter,
+    limitDefaults,
     ...(toolSearch ? { toolSearch } : {}),
     ...(hooks.length > 0 ? { hooks } : {}),
     tasks: createTaskBindings(options.store, options.clock),
