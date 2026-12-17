@@ -185,6 +185,8 @@ describe("accepting a runbook-draft proposal", () => {
     const conv = done.proposal.resultId as string;
     const page = await s.rig.store.query<{
       id: string;
+      version: number;
+      createdAt: Date;
       confirmation?: {
         id: string;
         operation: string;
