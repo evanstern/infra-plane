@@ -1,0 +1,32 @@
+# Knowledge
+
+[Back to the layer map](../agent-platform-layers.md). Source: [ADR-0127](../../adr/0127-agent-gateway-and-layer-map.md).
+
+Knowledge is what the system reads to answer questions. Answers carry citations back to the source.
+
+## Owner
+
+Knowledge engines.
+
+## Ports
+
+context-source (ADR-0015); parsing and indexes live in the engines
+
+- Context-source port ([ADR-0015](../../adr/0015-context-source-port-versions.md)).
+- Citations and provenance ([ADR-0010](../../adr/0010-citation-strategy.md), [ADR-0050](../../adr/0050-sentence-provenance.md)).
+
+## Built today and planned
+
+State: **Partial**.
+
+Sources are queried in place. The core copies no knowledge. Citations are validated at three levels.
+
+Cards that change this layer:
+
+- TASK-214: parsing and index work in a knowledge engine such as Akashic, not in the core.
+
+## Reference pattern
+
+- **What the hosted reference service does:** A managed knowledge base ingests documents and builds its own index.
+- **What infra-plane does:** Infra-plane queries sources where they live. Parsing and indexes belong to the knowledge engines.
+- **Where they differ:** The core keeps no copy of the knowledge.
