@@ -882,9 +882,14 @@ Built by TASK-70, on alerts from TASK-68.
 
 - An open incident is an inbox item under Cannot wait. Its evidence view shows the alert, the
   grouped events and the chart that explains it.
-- The incident page: header with the Incident pill, the evidence, the events as a timeline
-  group, notes, the plans opened from it, the resolution, and the postmortem draft as a link to
-  its artifact.
+- The incident page (spec 165, TASK-158 phase 7) is a brief, the plan that would fix it, and four
+  tabs. The brief: the title, the Incident pill and severity, one sentence on where it stands,
+  three facts (Touches, Since, Now) and the buttons of the state. Under it, a linked plan waiting
+  for approval or approved and not run is the plan block of §8.2 (a destructive plan has no approve
+  or run control there and links to its page). Tabs, opening on What happened: **What happened**
+  (the events in order, the notes as entries, the form to add a note under the list), **Evidence**
+  (the rows, and "Change what belongs to this incident" for the members), **Plans** (each linked
+  plan as a line, the form to link one) and **Postmortem** (the draft and its filing).
 - **Acknowledge** is a record write: on the page it is a button with an optional note; through
   the assistant it asks first.
 - There is no incidents list page. Open incidents are in the Inbox; all incidents are the

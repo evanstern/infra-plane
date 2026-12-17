@@ -74,7 +74,13 @@ test.describe("incidents walk", () => {
     await page.waitForURL(/\/incidents\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
     await expect(badge(page, "open")).toBeVisible();
-    await expect(page.getByRole("list", { name: "Members" })).toBeVisible();
+    // Members are behind a link on the Evidence tab.
+    await page.getByRole("tab", { name: "Evidence" }).click();
+    await page.getByRole("button", { name: "Change what belongs to this incident" }).click();
+    const members = page.getByRole("dialog").getByRole("list", { name: "Members" });
+    await expect(members).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("tab", { name: "What happened" }).click();
 
     // The alert group's own item is gone; the incident's item carries it under Cannot wait.
     await page.goto("/inbox");
@@ -92,16 +98,20 @@ test.describe("incidents walk", () => {
     await expect(badge(page, "acknowledged")).toBeVisible();
     await page.getByRole("textbox", { name: "Add a note" }).fill("Restarted the proxy unit");
     await page.getByRole("button", { name: "Add note" }).click();
-    const notes = page.getByRole("list", { name: "Notes" });
-    await expect(notes).toContainText("Restarted the proxy unit");
-    await expect(notes).toContainText("Looking at the proxy now");
+    // Notes are entries of What happened, in order with the other events.
+    const timeline = page.getByRole("region", { name: "Incident timeline" });
+    await expect(timeline).toContainText("Restarted the proxy unit");
+    await expect(timeline).toContainText("Looking at the proxy now");
 
     // Resolve: the draft is written and appears with its cited sections.
     await page.getByRole("button", { name: "Resolve", exact: true }).click();
     await page.getByRole("textbox", { name: "Resolution" }).fill("The proxy unit was restarted.");
     await page.getByRole("button", { name: "Resolve incident" }).click();
     await expect(badge(page, "resolved")).toBeVisible();
-    await expect(page.getByText("The proxy unit was restarted.").first()).toBeVisible();
+    await expect(page.locator("[data-slot=incident-sentence]")).toContainText(
+      "The proxy unit was restarted.",
+    );
+    await page.getByRole("tab", { name: "Postmortem" }).click();
     const draft = page.getByRole("form", { name: "Postmortem draft" });
     await expect(draft).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole("list", { name: "Sources" })).toBeVisible();
