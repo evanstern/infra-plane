@@ -75,7 +75,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0092](0092-backup-jobs-on-the-backup-source-port.md)    | Scheduled backup jobs are an optional capability of the backup-source port                            | Accepted              |
 | [0093](0093-host-housekeeping-port.md)                   | Hypervisor host housekeeping is its own port; the update-list refresh is a gated plan                 | Accepted              |
 | [0094](0094-certificate-renewal-port.md)                 | Certificate renewal is a port; the first adapter runs declared commands over host access              | Accepted              |
-| [0100](0100-authorization-policy-engine.md)              | Authorization behind a port, Cedar embedded first, roles scoped to resources                          | Accepted              |
+| [0100](0100-authorization-policy-engine.md)              | Authorization behind a port, Cedar embedded first, roles scoped to resources                          | Amended by 0133       |
 | [0101](0101-credential-broker.md)                        | Credential broker: short-lived credentials minted by each target, roots in Vaultwarden                | Accepted              |
 | [0102](0102-group-approvers-by-signed-in-members.md)     | A group counts as an approver only through its signed-in members (amends 0100)                        | Accepted              |
 | [0110](0110-model-providers-and-roles.md)                | Model providers and roles, with a local-only mode                                                     | Accepted              |
@@ -91,3 +91,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0130](0130-approve-and-run.md)                          | Approve and run as one press for a plan that is not destructive (amends 0080)                         | Accepted              |
 | [0131](0131-one-approval-for-a-runbook-runs-commands.md) | One approval for a runbook run's commands, offered at the start and bounded (amends 0075)             | Accepted              |
 | [0132](0132-a-runbook-step-shows-its-plan.md)            | A runbook step shows its plan and is approved and run in place (amends 0075, 0130)                    | Accepted              |
+| [0133](0133-cedar-over-tool-calls.md)                    | Cedar decides each tool call, with its arguments, taint and a log-only mode (amends 0100)             | Accepted              |

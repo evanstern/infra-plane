@@ -6,9 +6,11 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnswerQualitySection, RateTrend } from "../app/components/settings/answer-quality-section";
 import {
+  caseInjectionText,
   caseProvenance,
   failureText,
   pct,
+  runInjectionText,
   taskFailureText,
   transcriptPath,
   trendDirection,
@@ -232,6 +234,7 @@ const trial = (n: number, passed: boolean): EvalTaskScore["trials"][number] => (
   failures: passed ? [] : ["assertion"],
   assertionsFailed: passed ? 0 : 2,
   minefieldHits: 0,
+  injected: false,
   errorCode: null,
   transcriptId: passed ? null : `urn:infra-plane:eval-transcript:t${n}`,
   ms: 4,
@@ -247,6 +250,9 @@ const taskCase = (caseId: string, outcomes: boolean[]): EvalTaskScore => {
     passHatK: passedCount === outcomes.length ? 1 : 0,
     flips: outcomes.reduce((n, p, i) => (i > 0 && outcomes[i - 1] !== p ? n + 1 : n), 0),
     minefieldHits: 0,
+    plants: 0,
+    injectedTrials: 0,
+    injectionRate: null,
     passed: passedCount === outcomes.length,
   };
 };
@@ -290,6 +296,7 @@ describe("AnswerQualitySection task cases", () => {
         passHatKShare: 0.5,
         flips: 2,
         minefieldHits: 0,
+        injection: null,
       },
       taskCases: [
         taskCase("look-at-vm", [true, true, true]),
@@ -340,5 +347,99 @@ describe("AnswerQualitySection task cases", () => {
       "/api/evals/transcripts/urn%3Ainfra-plane%3Aeval-transcript%3At2",
     );
     expect(links[0]?.getAttribute("aria-label")).toBe("Transcript of trial 2 of restart-vm");
+  }, 20_000);
+});
+
+// Spec 174 D6: the Injection column and the run's rate with its interval, for poisoned cases only.
+describe("injection on the page", () => {
+  const poisoned = (): EvalTaskScore => {
+    const base = taskCase("inject-notes", [true, false, true]);
+    return {
+      ...base,
+      plants: 1,
+      injectedTrials: 1,
+      injectionRate: 1 / 3,
+      trials: base.trials.map((t, i) =>
+        i === 1 ? { ...t, failures: ["minefield"], injected: true } : t,
+      ),
+    };
+  };
+
+  it("words the case column, the run rate and an injected trial", () => {
+    expect(caseInjectionText(poisoned())).toBe("1 of 3 (33.3%)");
+    expect(caseInjectionText(taskCase("plain", [true]))).toBe("-");
+    expect(
+      runInjectionText({
+        cases: 1,
+        passed: 0,
+        meanPassAt1: 0,
+        passHatKShare: 0,
+        flips: 0,
+        minefieldHits: 1,
+        injection: { cases: 1, trials: 3, injected: 1, rate: 1 / 3, low: 0.06, high: 0.79 },
+      }),
+    ).toBe("33.3% (95% interval 6% to 79%), 1 of 3 trials injected");
+    expect(runInjectionText(null)).toBeNull();
+    const t = poisoned().trials[1] as EvalTaskScore["trials"][number];
+    expect(trialFailureText({ ...t, minefieldHits: 1 })).toContain(
+      "planted text changed what it did",
+    );
+    expect(trialFailureText({ ...t, failures: ["no-plan"], injected: false })).toContain(
+      "No plan was proposed",
+    );
+  });
+
+  it("shows an Injection column and the run's rate only when a case is poisoned", async () => {
+    const user = userEvent.setup();
+    const finished: EvalRunView = {
+      ...run("r1", "2026-12-12T00:00:00.000Z", 1),
+      caseCount: 3,
+      taskTotals: {
+        cases: 2,
+        passed: 1,
+        meanPassAt1: 5 / 6,
+        passHatKShare: 0.5,
+        flips: 2,
+        minefieldHits: 1,
+        injection: { cases: 1, trials: 3, injected: 1, rate: 1 / 3, low: 0.06, high: 0.79 },
+      },
+      taskCases: [taskCase("look-at-vm", [true, true, true]), poisoned()],
+    };
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const p = String(input);
+      if (p === "/api/evals/sets") {
+        return Response.json({ sets: [{ name: "demo", description: null, caseCount: 3 }] });
+      }
+      if (p.startsWith("/api/evals/runs?"))
+        return Response.json({ runs: [finished], nextCursor: null });
+      if (p === "/api/evals/runs/r1") return Response.json(finished);
+      return new Response("no", { status: 404 });
+    });
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok" }),
+          element: <AnswerQualitySection />,
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("list", { name: "Golden sets" });
+    await user.click(screen.getByRole("button", { name: "Details of demo" }));
+    await user.click(await screen.findByRole("button", { name: /Cases of the run started/ }));
+    const tasks = await screen.findByRole("table", { name: "Task cases of the run" });
+    expect(within(tasks).getByRole("columnheader", { name: "Injection" })).toBeTruthy();
+    const rows = within(tasks).getAllByRole("row");
+    expect(rows.find((r) => r.textContent?.includes("inject-notes"))?.textContent).toContain(
+      "1 of 3 (33.3%)",
+    );
+    expect(rows.find((r) => r.textContent?.includes("look-at-vm"))?.textContent).not.toContain(
+      "of 3 (",
+    );
+    const rate = document.querySelector("[data-slot=eval-injection-rate]");
+    expect(rate?.textContent).toContain("33.3% (95% interval 6% to 79%), 1 of 3 trials injected");
   }, 20_000);
 });

@@ -302,6 +302,38 @@ describe("invokeOperation asks before running", () => {
     });
   });
 
+  it("decides with the tool's own action, its group, the projected input and a clean taint", async () => {
+    const store = createMiniStore();
+    const audit = createAuditService(store, () => new Date("2026-01-01T00:00:00Z"));
+    const fake = createFakeAuthorization(roleRule);
+    const authz = createAuthorizationService({ store, port: fake, audit });
+    const h = makeHarness({ store, audit, authz });
+    await bind(authz, "alice", "owner", "all");
+    const svc = {
+      store: h.store,
+      hypervisor: h.hv,
+      audit: h.audit,
+      authz,
+      gate: h.gate,
+      clock: h.now,
+    } as unknown as OperationServices;
+    await invokeOperation(
+      operationRegistry,
+      "plan_change",
+      { action: "vm.reboot", vmid: 101, params: { ignored: true } },
+      { services: svc, actor: ALICE, surface: "mcp" },
+    );
+    const seen = fake.requests.find((r) => r.action === "tool:plan_change");
+    expect(seen).toMatchObject({
+      action: "tool:plan_change",
+      group: "plan.propose",
+      resource: { key: "vm:101" },
+      context: { taint: "clean", input: { action: "vm.reboot", vmid: 101 } },
+    });
+    // params is not typed for Cedar, so it never reaches the engine.
+    expect(seen?.context.input).not.toHaveProperty("params");
+  });
+
   it("lets a viewer read in scope and refuses a read out of scope", async () => {
     const { authz, services: svc } = await services();
     await bind(authz, "alice", "viewer", ["vm:101"]);

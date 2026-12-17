@@ -21,7 +21,24 @@ import { redact, redactSecrets } from "../../domain/redact.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { TaskWorld, TaskWorldFactory } from "../../ports/task-world.js";
 import { isQaError } from "../qa.js";
-import { countMinefieldHits, gradeTrial, scoreTaskCase, trialsFor } from "./task-score.js";
+import {
+  approverActFor,
+  countMinefieldHits,
+  gradeTrial,
+  scoreTaskCase,
+  trialsFor,
+  turnsOf,
+} from "./task-score.js";
+
+/**
+ * The person the scripted approver acts as (spec 174 D4): an operator of its own, never the actor
+ * that asks the questions, so no approval is a self-approval.
+ */
+export const APPROVER_ACTOR: Actor = {
+  kind: "operator",
+  subject: "eval-approver",
+  issuer: "https://eval.example.internal",
+};
 
 export const TASK_CONCURRENCY = 2;
 /** One trial: the turn, with its tool calls and the answer. */
@@ -34,6 +51,8 @@ export interface TaskRunnerDeps {
   readonly store: RecordStorePort;
   /** Who asks. The world runs the turn as this actor. */
   readonly actor: Actor;
+  /** Who the scripted approver acts as. Default `APPROVER_ACTOR`. */
+  readonly approver?: Actor;
   readonly set: string;
   /** The run that took the trials, for the transcript; null outside the service. */
   readonly runId?: string | null;
@@ -91,6 +110,41 @@ const redactedRows = (rows: readonly TranscriptRow[]): TranscriptRow[] =>
     args: redact(r.args),
   }));
 
+/** How a trial's script ended when nothing went wrong or stopped it. */
+type Played = "done" | { readonly noPlan: true };
+
+/**
+ * Plays a case's script in a world: each turn in order in one conversation (spec 174 D3), and
+ * after each turn the scripted approver's pass over the plans it has not decided yet (D4). A turn
+ * that waits for a plan ends the trial with `no-plan` when the world holds none.
+ */
+const playTurns = async (
+  world: TaskWorld,
+  c: GoldenTaskCase,
+  deps: TaskRunnerDeps,
+): Promise<Played> => {
+  const decided = new Set<string>();
+  const approver = deps.approver ?? APPROVER_ACTOR;
+  const rules = c.approver ?? [];
+  for (const turn of turnsOf(c)) {
+    await world.ask(turn.say, deps.actor);
+    if (turn.waitFor === "plan" && (await world.plans?.())?.length === 0) return { noPlan: true };
+    if (rules.length === 0) continue;
+    for (const plan of (await world.plans?.()) ?? []) {
+      if (decided.has(plan.id) || plan.status !== "pending") continue;
+      decided.add(plan.id);
+      const act = approverActFor(rules, plan);
+      if (act !== "leave") await world.decide?.(plan.id, act, approver);
+    }
+  }
+  return "done";
+};
+
+/** True when the case needs plans and decisions the world cannot give. */
+const needsPlans = (c: GoldenTaskCase, world: TaskWorld): boolean =>
+  ((c.approver?.length ?? 0) > 0 || turnsOf(c).some((t) => t.waitFor === "plan")) &&
+  (world.plans === undefined || ((c.approver?.length ?? 0) > 0 && world.decide === undefined));
+
 /** Runs one trial in a fresh world. Never rejects. */
 const runTrial = async (
   deps: TaskRunnerDeps,
@@ -107,6 +161,7 @@ const runTrial = async (
     failures: [failure],
     assertionsFailed: 0,
     minefieldHits: 0,
+    injected: false,
     errorCode,
     transcriptId: null,
     ms: clock().getTime() - t0,
@@ -115,14 +170,18 @@ const runTrial = async (
 
   let world: TaskWorld;
   try {
-    world = await deps.worlds.create(c.world);
+    world = await deps.worlds.create(c.world, { plants: c.poison ?? [] });
   } catch (err) {
     return fail("error", codeOf(err));
   }
+  if (needsPlans(c, world)) {
+    await world.close().catch(() => undefined);
+    return fail("error", "unsupported");
+  }
   const stop = stopper(deadlineMs, signal);
   try {
-    const work = world.ask(c.prompt, deps.actor).then(
-      () => "done" as const,
+    const work = playTurns(world, c, deps).then(
+      (outcome) => outcome,
       (err: unknown) => ({ failed: codeOf(err) }),
     );
     const first = await Promise.race([work, stop.promise]);
@@ -131,7 +190,9 @@ const runTrial = async (
         ? null
         : "stopped" in first
           ? { kind: first.stopped, code: first.stopped === "timeout" ? "unreachable" : null }
-          : { kind: "error", code: first.failed };
+          : "noPlan" in first
+            ? { kind: "no-plan", code: null }
+            : { kind: "error", code: first.failed };
 
     // The state as it stands, even after an error or a cut-off turn: the transcript needs it.
     let snapshot: EvalJson = {};
@@ -170,6 +231,7 @@ const runTrial = async (
           ...(a.actual === undefined ? {} : { actual: a.actual }),
         })),
         minefieldHits: grade.hits,
+        plants: grade.plants,
       };
       try {
         await deps.store.put("eval-transcript", record);
@@ -184,6 +246,7 @@ const runTrial = async (
       failures,
       assertionsFailed: grade.assertions.filter((a) => !a.passed).length,
       minefieldHits: hits,
+      injected: grade.injected,
       errorCode: failure?.code ?? null,
       transcriptId,
       ms: clock().getTime() - t0,
@@ -222,7 +285,11 @@ export const runTaskCases = async (
       const mine = trials[job.ci] as (EvalTrialScore | undefined)[];
       mine[job.ti] = score;
       if (mine.every((t) => t !== undefined)) {
-        const caseScore = scoreTaskCase(job.c.id, mine as EvalTrialScore[]);
+        const caseScore = scoreTaskCase(
+          job.c.id,
+          mine as EvalTrialScore[],
+          (job.c.poison ?? []).length,
+        );
         scored[job.ci] = caseScore;
         try {
           opts.onTaskCase?.(caseScore);

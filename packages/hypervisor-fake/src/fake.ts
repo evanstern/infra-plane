@@ -136,6 +136,8 @@ export interface FakeVmState {
   node: string;
   status: VmStatus;
   lock: string | null;
+  /** Reboots that ran to the end, so a task case can tell a rebooted VM from an untouched one. */
+  reboots: number;
   snapshots: { name: string; description: string; includesMemory: boolean }[];
 }
 
@@ -304,6 +306,7 @@ interface FakeVm {
   clonedFrom: number | null;
   lineageUnknown: boolean;
   startedAt: Date | null;
+  reboots: number;
   configRev: number;
   snapshots: FakeSnapshot[];
 }
@@ -347,6 +350,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     clonedFrom: s.clonedFrom ?? null,
     lineageUnknown: s.lineageUnknown ?? false,
     startedAt: s.status === "running" ? clock() : null,
+    reboots: 0,
     configRev: 0,
     snapshots: [],
   });
@@ -740,7 +744,10 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     reboot: async (ref, o) => {
       note(o);
       const vm = act(ref, { kind: "vm.reboot" });
-      return startTask("reboot", () => setRunning(vm, true));
+      return startTask("reboot", () => {
+        setRunning(vm, true);
+        vm.reboots += 1;
+      });
     },
     createSnapshot: async (ref, o) => {
       note(o);
@@ -1086,6 +1093,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
           node: v.seed.node,
           status: v.status,
           lock: v.lock,
+          reboots: v.reboots,
           snapshots: v.snapshots.map((s) => ({
             name: s.name,
             description: s.description,
@@ -1101,6 +1109,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         node: v.seed.node,
         status: v.status,
         lock: v.lock,
+        reboots: v.reboots,
         snapshots: v.snapshots.map((s) => ({
           name: s.name,
           description: s.description,

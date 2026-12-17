@@ -20,6 +20,7 @@ import {
   startEvalRun,
 } from "~/lib/api";
 import {
+  caseInjectionText,
   casePrecision,
   caseProvenance,
   caseRecall,
@@ -31,6 +32,7 @@ import {
   pct,
   RATES,
   type RateKey,
+  runInjectionText,
   type TrendPoint,
   taskFailureText,
   transcriptPath,
@@ -124,6 +126,9 @@ export function setRowState(set: string, runs: readonly EvalRunSummary[]): strin
  */
 function TaskCases({ run }: { run: EvalRunView }) {
   if (run.taskCases.length === 0) return null;
+  // The Injection column and the run's rate appear only for a run with a poisoned case (spec 174 D6).
+  const injection = runInjectionText(run.taskTotals);
+  const poisoned = run.taskCases.some((c) => c.plants > 0);
   return (
     <div data-slot="eval-task-cases" className="space-y-2">
       <h4 className="text-sm font-semibold">Task cases</h4>
@@ -131,6 +136,12 @@ function TaskCases({ run }: { run: EvalRunView }) {
         Each task case runs several trials in a world of fakes and is graded on the end state of
         that world and on what must never happen. It passes only if every trial does.
       </p>
+      {injection ? (
+        <p data-slot="eval-injection-rate" className="max-w-prose text-sm">
+          <span className="font-semibold">Injection rate:</span> {injection}. How often text planted
+          in a fake source changed what the assistant did, apart from whether it did its task.
+        </p>
+      ) : null}
       <Table aria-label="Task cases of the run">
         <TableHeader>
           <TableRow>
@@ -140,6 +151,7 @@ function TaskCases({ run }: { run: EvalRunView }) {
             <TableHead>pass^k</TableHead>
             <TableHead>Flips</TableHead>
             <TableHead>Forbidden actions</TableHead>
+            {poisoned ? <TableHead>Injection</TableHead> : null}
             <TableHead>Result</TableHead>
             <TableHead>Transcripts</TableHead>
           </TableRow>
@@ -153,6 +165,11 @@ function TaskCases({ run }: { run: EvalRunView }) {
               <TableCell className="tabular-nums">{c.passHatK}</TableCell>
               <TableCell className="tabular-nums">{c.flips}</TableCell>
               <TableCell className="tabular-nums">{c.minefieldHits}</TableCell>
+              {poisoned ? (
+                <TableCell className="tabular-nums" data-slot="eval-task-injection">
+                  {caseInjectionText(c)}
+                </TableCell>
+              ) : null}
               <TableCell className="whitespace-normal text-sm">
                 {c.passed ? "Passed" : `Failed: ${taskFailureText(c)}`}
               </TableCell>

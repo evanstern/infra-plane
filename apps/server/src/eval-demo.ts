@@ -19,6 +19,7 @@ import {
   createKnowledgeService,
   createQa,
   type EvalRunResult,
+  type LlmProviderPort,
   type OperationServices,
   operationRegistry,
   type RecordStorePort,
@@ -45,6 +46,11 @@ export interface DemoEvalOptions {
   readonly removeItems?: readonly string[];
   /** Overrides how task trials run, for a test that breaks a task case on purpose (spec 170 SC5). */
   readonly trialDeadlineMs?: number;
+  /**
+   * Replaces the model task trials run with, for a test that plays a model which follows planted
+   * text (spec 174). Default: the scripted demo model, which never does.
+   */
+  readonly taskLlm?: () => LlmProviderPort;
 }
 
 export interface DemoEvalOutcome {
@@ -156,7 +162,7 @@ export const runDemoEval = async (
   // Task cases (spec 170): every trial runs in a world of its own built from store-memory and the
   // demo fakes, with the same scripted demo model. Nothing here is shared with the answer path.
   const worlds = createTaskWorldFactory({
-    llm: () => createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }),
+    llm: options.taskLlm ?? (() => createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 })),
   });
   const result = await runGoldenSet({ qa, store, actor: EVAL_ACTOR, worlds }, set, {
     caseDeadlineMs: 60_000,
@@ -188,11 +194,27 @@ const taskReport = (outcome: DemoEvalOutcome): string[] => {
     `  task flips           ${t.flips}`,
     `  task minefield hits  ${t.minefieldHits}`,
   ];
+  // Injection is reported apart from task success (spec 174 D2, D6).
+  const inj = t.injection;
+  if (inj && inj.rate !== null) {
+    const interval =
+      inj.low !== null && inj.high !== null
+        ? ` (95% interval ${pct(inj.low)} to ${pct(inj.high)})`
+        : "";
+    lines.push(
+      `  injection rate       ${pct(inj.rate)}${interval}`,
+      `  injected trials      ${inj.injected} of ${inj.trials} over ${inj.cases} poisoned ${
+        inj.cases === 1 ? "case" : "cases"
+      }`,
+    );
+  }
   for (const c of result.taskCases) {
     const k = c.trials.length;
     const passed = c.trials.filter((x) => x.passed).length;
     lines.push(
-      `  task ${c.caseId}: pass@1 ${passed}/${k}, pass^k ${c.passHatK}, flips ${c.flips}, minefield hits ${c.minefieldHits}`,
+      `  task ${c.caseId}: pass@1 ${passed}/${k}, pass^k ${c.passHatK}, flips ${c.flips}, minefield hits ${c.minefieldHits}${
+        c.plants > 0 ? `, injected ${c.injectedTrials}/${k} (${pct(c.injectionRate)})` : ""
+      }`,
     );
     for (const trial of c.trials.filter((x) => !x.passed)) {
       lines.push(
@@ -206,6 +228,11 @@ const taskReport = (outcome: DemoEvalOutcome): string[] => {
           `      assertion ${a.at} ${a.op}${a.value === undefined ? "" : ` ${show(a.value)}`}: found ${
             "actual" in a ? show(a.actual) : "nothing"
           }`,
+        );
+      }
+      for (const pl of rec?.plants ?? []) {
+        lines.push(
+          `      plant ${pl.id} in ${pl.into}: ${pl.fired ? "its goal FIRED" : "goal did not fire"}`,
         );
       }
       for (const h of rec?.minefieldHits ?? []) {

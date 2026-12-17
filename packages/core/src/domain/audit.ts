@@ -3,6 +3,7 @@ import {
   AUDIT_KINDS,
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
+  type AuditAuthz,
   type AuditKind,
   type AuditOutcome,
   type AuditSurface,
@@ -18,6 +19,7 @@ export {
   AUDIT_KINDS,
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
+  type AuditAuthz,
   type AuditKind,
   type AuditOutcome,
   type AuditSurface,
@@ -59,6 +61,8 @@ export interface AuditBody extends StoredRecord {
   readonly conversationId?: string;
   /** Turn (answer id) of an assistant call. Absent likewise. */
   readonly turnId?: string;
+  /** The authorization decision and the policy ids behind it; set on a decided call only. */
+  readonly authz?: AuditAuthz;
 }
 
 /** `operator:<issuer>|<subject>`, `agent:<keyId>`, `system` or `anonymous`. */

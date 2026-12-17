@@ -15,6 +15,7 @@ const trial = (n: number, passed: boolean, hits = 0): EvalTrialScore => ({
   failures: passed ? [] : hits > 0 ? ["minefield"] : ["assertion"],
   assertionsFailed: passed || hits > 0 ? 0 : 1,
   minefieldHits: hits,
+  injected: false,
   errorCode: null,
   transcriptId: passed ? null : `urn:infra-plane:eval-transcript:${n}`,
   ms: 5,
@@ -90,6 +91,7 @@ describe("scoreTaskTotals", () => {
       passHatKShare: null,
       flips: 0,
       minefieldHits: 0,
+      injection: null,
     });
   });
 });
