@@ -4,7 +4,7 @@ title: 'Sandbox: Firecracker microVM adapter'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T23:29:59Z'
-updated_date: '2026-12-17T19:46:10Z'
+updated_date: '2026-12-17T20:08:17Z'
 labels:
   - agent-gateway
   - stage-2
@@ -23,8 +23,8 @@ A Firecracker adapter for the sandbox port on a bare-metal host, the closest mat
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Firecracker adapter passes the sandbox contract tests
-- [ ] #2 Its doc page explains host requirements and setup
+- [x] #1 The Firecracker adapter passes the sandbox contract tests
+- [x] #2 Its doc page explains host requirements and setup
 <!-- AC:END -->
 
 ## Implementation Plan
