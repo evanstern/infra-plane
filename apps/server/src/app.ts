@@ -1095,7 +1095,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     }),
     evals:
       deps.evals ??
-      buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),
+      buildEvals({
+        config: deps.config,
+        store: deps.store,
+        clock: deps.clock,
+        qa: qaService,
+        llm: qaPorts.llm,
+      }),
   };
   // The scripted agent's tool calls run on these services (spec 053).
   agent.operations?.bind(() => services);

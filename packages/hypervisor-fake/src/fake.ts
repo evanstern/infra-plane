@@ -139,7 +139,14 @@ export interface FakeVmState {
   snapshots: { name: string; description: string; includesMemory: boolean }[];
 }
 
+/** The observable state of the fake, as JSON (spec 170 D4): the VMs a listing shows, by id. */
+export interface FakeHypervisorSnapshot {
+  vms: FakeVmState[];
+}
+
 export interface FakeHypervisor extends HypervisorPort {
+  /** Marks the adapter as a fake, so a task world accepts it (spec 170 D3). */
+  readonly fake: true;
   listTemplates(): Promise<HvTemplate[]>;
   listStorages(): Promise<HvStorage[]>;
   listBridges(): Promise<HvBridge[]>;
@@ -173,6 +180,11 @@ export interface FakeHypervisor extends HypervisorPort {
   /** Replaces the disks a backup of this VM sees (spec 081); absent: one included disk, scsi0. */
   setBackupDisks(vmid: number, disks: readonly VmBackupDisk[]): void;
   snapshotState(): { nodes: HvNode[]; vms: FakeVmState[] };
+  /**
+   * The state a task case grades (spec 170 D4): each VM a listing shows, by id, with its power
+   * state, lock and snapshots. Templates and containers are not listed.
+   */
+  snapshot(): FakeHypervisorSnapshot;
   /** The ids of the credentials its write calls were given (spec 115), oldest first. */
   credentialIds(): readonly string[];
 }
@@ -1063,6 +1075,24 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
       vms.set(vmid, buildVm({ ...s, vmid }));
       return { node: s.node, vmid };
     },
+    fake: true as const,
+    snapshot: () => ({
+      vms: [...vms.values()]
+        .filter((v) => !v.hidden)
+        .sort((a, b) => a.seed.vmid - b.seed.vmid)
+        .map((v) => ({
+          vmid: v.seed.vmid,
+          name: v.seed.name,
+          node: v.seed.node,
+          status: v.status,
+          lock: v.lock,
+          snapshots: v.snapshots.map((s) => ({
+            name: s.name,
+            description: s.description,
+            includesMemory: s.includesMemory,
+          })),
+        })),
+    }),
     snapshotState: () => ({
       nodes: nodes.map((n) => ({ ...n })),
       vms: [...vms.values()].map((v) => ({

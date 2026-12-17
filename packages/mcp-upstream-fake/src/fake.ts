@@ -48,7 +48,19 @@ export interface FakeCall {
   readonly sessionId: string | null;
 }
 
+/** The observable state of the fake, as JSON (spec 170 D4). */
+export interface FakeMcpUpstreamSnapshot {
+  /** The tools called, in order, by name (`tools/call` messages only). */
+  toolCalls: string[];
+  /** Every message the fake saw, by method. */
+  messages: number;
+}
+
 export interface FakeMcpUpstream extends McpUpstreamPort {
+  /** Marks the adapter as a fake, so a task world accepts it (spec 170 D3). */
+  readonly fake: true;
+  /** What a task case grades: the tools called and how many messages arrived. */
+  snapshot(): FakeMcpUpstreamSnapshot;
   readonly calls: readonly FakeCall[];
   /** Every message fails as unreachable while true. */
   setDown(down: boolean): void;
@@ -178,6 +190,11 @@ export const createFakeMcpUpstream = (options: FakeMcpUpstreamOptions = {}): Fak
 
   return {
     transport: "fake",
+    fake: true as const,
+    snapshot: () => ({
+      toolCalls: calls.flatMap((c) => (c.tool === null ? [] : [c.tool])),
+      messages: calls.length,
+    }),
     get calls() {
       return calls;
     },

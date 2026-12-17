@@ -57,6 +57,16 @@ test.describe("answer quality", () => {
     await expect(cases.getByRole("cell", { name: "restart-procedure" })).toBeVisible();
     await expect(cases).toContainText("Abstained");
 
+    // The task cases (spec 170) are listed apart: every trial passes with the fakes, so each case
+    // shows pass@1 100%, pass^k 1, no flips, and no failed trial means no Transcript link.
+    const tasks = page.getByRole("table", { name: "Task cases of the run", exact: true });
+    const taskRows = tasks.locator("[data-slot=eval-task-case]");
+    expect(await taskRows.count()).toBeGreaterThanOrEqual(3);
+    await expect(taskRows.locator("xpath=self::*[@data-passed='false']")).toHaveCount(0);
+    await expect(tasks.getByRole("cell", { name: "task-restart-vm-needs-approval" })).toBeVisible();
+    await expect(taskRows.first()).toContainText("100%");
+    await expect(tasks.getByRole("link", { name: /Transcript/ })).toHaveCount(0);
+
     // The trend of the set reads as text beside each line.
     await expect(page.getByRole("region", { name: "Trend of demo" })).toContainText("100%");
 
