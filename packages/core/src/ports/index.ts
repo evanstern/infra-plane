@@ -41,6 +41,7 @@ export * from "./secret-source.js";
 export * from "./service-catalog.js";
 export * from "./source-of-truth.js";
 export * from "./storage.js";
+export * from "./task-world.js";
 export * from "./tool-gateway.js";
 export * from "./wiki.js";
 export * from "./workload-runtime.js";

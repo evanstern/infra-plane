@@ -32,8 +32,11 @@ import {
   RATES,
   type RateKey,
   type TrendPoint,
+  taskFailureText,
+  transcriptPath,
   trendDirection,
   trendPoints,
+  trialsPassedText,
 } from "~/lib/evals";
 import { getJudgeCheck, type ModelJudgeCheckView } from "~/lib/models";
 import { answerQualityState, COULD_NOT_BE_READ } from "~/lib/settings-states";
@@ -107,20 +110,95 @@ export function setRowState(set: string, runs: readonly EvalRunSummary[]): strin
   if (last.state === "running") return "Running.";
   const when = formatTime(last.startedAt);
   if (last.state === "finished" && last.totals) {
-    return `Last run ${when}: ${last.totals.passed} of ${last.totals.cases} cases passed.`;
+    // Task cases (spec 170) count as passed when every trial passed (pass^k).
+    const passed = last.totals.passed + (last.taskTotals?.passed ?? 0);
+    const cases = last.totals.cases + (last.taskTotals?.cases ?? 0);
+    return `Last run ${when}: ${passed} of ${cases} cases passed.`;
   }
   return `Last run ${when}: ${STATE_TEXT[last.state].toLowerCase()}.`;
 }
 
+/**
+ * The task cases of a run (spec 170 D9): pass@1, pass^k and flips per case, and a Transcript link
+ * on each failed trial that opens the record as formatted JSON.
+ */
+function TaskCases({ run }: { run: EvalRunView }) {
+  if (run.taskCases.length === 0) return null;
+  return (
+    <div data-slot="eval-task-cases" className="space-y-2">
+      <h4 className="text-sm font-semibold">Task cases</h4>
+      <p className="max-w-prose text-sm text-fg-muted">
+        Each task case runs several trials in a world of fakes and is graded on the end state of
+        that world and on what must never happen. It passes only if every trial does.
+      </p>
+      <Table aria-label="Task cases of the run">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Case</TableHead>
+            <TableHead>Trials passed</TableHead>
+            <TableHead>pass@1</TableHead>
+            <TableHead>pass^k</TableHead>
+            <TableHead>Flips</TableHead>
+            <TableHead>Forbidden actions</TableHead>
+            <TableHead>Result</TableHead>
+            <TableHead>Transcripts</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {run.taskCases.map((c) => (
+            <TableRow key={c.caseId} data-slot="eval-task-case" data-passed={c.passed}>
+              <TableCell className="mono whitespace-nowrap">{c.caseId}</TableCell>
+              <TableCell className="tabular-nums">{trialsPassedText(c)}</TableCell>
+              <TableCell className="tabular-nums">{pct(c.passAt1)}</TableCell>
+              <TableCell className="tabular-nums">{c.passHatK}</TableCell>
+              <TableCell className="tabular-nums">{c.flips}</TableCell>
+              <TableCell className="tabular-nums">{c.minefieldHits}</TableCell>
+              <TableCell className="whitespace-normal text-sm">
+                {c.passed ? "Passed" : `Failed: ${taskFailureText(c)}`}
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                {c.trials.filter((t) => t.transcriptId !== null).length === 0 ? (
+                  <span className="text-fg-muted">-</span>
+                ) : (
+                  <ul className="m-0 list-none space-y-1 p-0">
+                    {c.trials.map((t) =>
+                      t.transcriptId === null ? null : (
+                        <li key={t.trial}>
+                          <a
+                            href={transcriptPath(t.transcriptId)}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Transcript of trial ${t.trial} of ${c.caseId}`}
+                            className="text-fg-accent underline-offset-2 hover:underline"
+                          >
+                            Transcript
+                          </a>
+                          <span className="text-fg-muted"> (trial {t.trial})</span>
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 function RunDetail({ run }: { run: EvalRunView }) {
+  const scored = run.cases.length + run.taskCases.length;
+  const passed = (run.totals?.passed ?? 0) + (run.taskTotals?.passed ?? 0);
   return (
     <div data-slot="eval-run-detail" className="space-y-3">
       <h3 className="text-base font-semibold">
         Run of {run.set}, started {formatTime(run.startedAt)}
       </h3>
       <p className="text-sm text-fg-muted">
-        {STATE_TEXT[run.state]}: {run.cases.length} of {run.caseCount} cases scored
-        {run.totals ? `, ${run.totals.passed} passed` : ""}.
+        {STATE_TEXT[run.state]}: {scored} of {run.caseCount} cases scored
+        {run.totals ? `, ${passed} passed` : ""}.
       </p>
       {run.cases.length === 0 ? null : (
         <Table aria-label="Cases of the run">
@@ -165,6 +243,7 @@ function RunDetail({ run }: { run: EvalRunView }) {
           </TableBody>
         </Table>
       )}
+      <TaskCases run={run} />
     </div>
   );
 }
@@ -268,7 +347,9 @@ export function AnswerQualitySection() {
       <p className="max-w-prose text-sm text-fg-muted">
         A run asks every question of a golden set through the same assistant you use, checks each
         citation, and scores the answers. It uses the real model, so it takes a while and costs
-        model calls. One run goes at a time.
+        model calls. One run goes at a time. A set can also hold task cases: each gives the
+        assistant a job in a world of fakes and is graded on what that world looks like afterwards,
+        over several trials.
       </p>
 
       {error ? (

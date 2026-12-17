@@ -8,16 +8,19 @@
 // GET  /api/evals/runs ?set&limit&cursor → { runs, nextCursor }        (eval.run.list)
 // GET  /api/evals/runs/:id             → EvalRunView                   (eval.run.get)
 // POST /api/evals/runs/:id/cancel      → EvalRunView                   (eval.run.cancel)
+// GET  /api/evals/transcripts/:id      → EvalTranscriptView, indented  (eval.transcript.get)
 import {
   EVAL_RUNS_LIMIT_DEFAULT,
   type EvalRunList,
   type EvalRunView,
   type EvalSetList,
+  type EvalTranscriptView,
   evalRunIdParamSchema,
   evalRunListQuerySchema,
+  evalTranscriptIdParamSchema,
   startEvalRunRequestSchema,
 } from "@infra-plane/contracts";
-import { evalRunListView, evalRunView } from "@infra-plane/core";
+import { evalRunListView, evalRunView, evalTranscriptView } from "@infra-plane/core";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
@@ -71,6 +74,26 @@ export const evalRoutes = (): Hono<ApiEnv> => {
       parseInput(evalRunIdParamSchema, c.req.param());
       const run = await c.get("services").evals.cancel(actor, id);
       return c.json(evalRunView(run) satisfies EvalRunView);
+    });
+  });
+
+  // The transcript of a failed task trial (spec 170 D8, D9): the audit rows of the trial, the
+  // assertions with the value found at each pointer, and the minefield hits. It is read in a
+  // browser tab from a link, so it is served as JSON with two-space indents.
+  r.get("/transcripts/:id", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "eval.transcript.get", { target: { evalTranscriptId: id } }, async () => {
+      parseInput(evalTranscriptIdParamSchema, c.req.param());
+      const view: EvalTranscriptView = evalTranscriptView(
+        await c.get("services").evals.transcript(id),
+      );
+      return new Response(`${JSON.stringify(view, null, 2)}\n`, {
+        status: 200,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
     });
   });
 

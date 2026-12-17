@@ -20,6 +20,34 @@ describe("fake hypervisor", () => {
     expect((await hv.listNodes()).map((n) => n.name)).toEqual(["node-a", "node-b"]);
   });
 
+  it("snapshot() is the JSON a task case grades: listed VMs by id, power state and snapshots (spec 170)", async () => {
+    const hv = createFakeHypervisor({ taskDelayMs: 2 });
+    expect(hv.fake).toBe(true);
+    const before = hv.snapshot();
+    expect(before.vms.map((v) => [v.vmid, v.name, v.status])).toEqual([
+      [9001, "demo-web", "running"],
+      [9002, "demo-db", "running"],
+      [9003, "demo-ci", "running"],
+      [9004, "demo-off", "stopped"],
+    ]);
+    expect(before.vms[0]?.snapshots).toEqual([]);
+    const ref = { node: "node-a", vmid: 9001 };
+    await done(
+      hv,
+      await hv.createSnapshot(ref, { name: "before", description: "d", includeMemory: false }),
+    );
+    await done(hv, await hv.shutdown({ node: "node-a", vmid: 9002 }, {}));
+    const after = hv.snapshot();
+    expect(after.vms[0]?.snapshots).toEqual([
+      { name: "before", description: "d", includesMemory: false },
+    ]);
+    expect(after.vms[1]?.status).toBe("stopped");
+    // Plain JSON: nothing a pointer cannot read, nothing a test cannot compare.
+    expect(JSON.parse(JSON.stringify(after))).toEqual(after);
+    // The earlier snapshot is a copy, not a view.
+    expect(before.vms[0]?.snapshots).toEqual([]);
+  });
+
   it("changes configDigest on snapshot operations but not on power actions", async () => {
     const hv = createFakeHypervisor({ taskDelayMs: 2 });
     const ref = { node: "node-a", vmid: 9001 };

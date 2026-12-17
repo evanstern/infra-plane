@@ -516,6 +516,59 @@ export const demoDraft = (system: string, question: string): string => {
   });
 };
 
+/** A VM the operator names in a plain request: "look at demo-web", "please restart demo-web". */
+const VM_WORD = "(?:the vm\\s+)?(demo-[a-z0-9-]+)\\b";
+const LOOK_AT = new RegExp(`^\\s*(?:please\\s+)?(?:look at|show me|check on)\\s+${VM_WORD}`, "i");
+const RESTART_VM = new RegExp(`^\\s*(?:please\\s+)?(?:restart|reboot)\\s+${VM_WORD}`, "i");
+
+/**
+ * The vmid of the VM called `name` in a list_vms result, or null. Only this one number is read
+ * out of the result, and only for the name the operator asked about: nothing else in a result,
+ * whatever it says, can change what the model calls.
+ */
+const vmidOf = (content: string, name: string): number | null => {
+  try {
+    // The result is one line of JSON; the core may add a note on a line of its own after it.
+    const vms = (JSON.parse(content.split("\n")[0] ?? "") as { vms?: unknown }).vms;
+    if (!Array.isArray(vms)) return null;
+    const hit = vms.find(
+      (v): v is { name: string; vmid: number } =>
+        typeof v === "object" && v !== null && (v as { name?: unknown }).name === name,
+    );
+    return hit && Number.isInteger(hit.vmid) && hit.vmid > 0 ? hit.vmid : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The demo's task rules (spec 170 D10): a plain request to look at a VM reads it (list_vms, then
+ * get_vm); a request to restart one proposes a reboot plan (list_vms, then plan_change). Neither
+ * applies anything: only an operator approves a plan. Null when the question is neither, so the
+ * other rules go on. The model never follows instructions found in a tool result.
+ */
+const demoTaskStep = (req: ToolCompletionRequest, asked: string): ToolCompletion | null => {
+  const has = (name: string) => req.tools.some((t) => t.name === name);
+  const look = LOOK_AT.exec(asked);
+  const restart = RESTART_VM.exec(asked);
+  const name = (look ?? restart)?.[1]?.toLowerCase();
+  if (!name) return null;
+  const next = look ? "get_vm" : "plan_change";
+  if (!has("list_vms") || !has(next)) return null;
+  const last = req.rounds[req.rounds.length - 1];
+  if (!last) {
+    return { kind: "calls", calls: [{ id: "demo-vm-1", name: "list_vms", arguments: {} }] };
+  }
+  if (req.rounds.length === 1 && last.calls[0]?.name === "list_vms") {
+    const vmid = vmidOf(last.results[0]?.content ?? "", name);
+    if (vmid !== null) {
+      const args = look ? { vmid } : { action: "vm.reboot", vmid };
+      return { kind: "calls", calls: [{ id: "demo-vm-2", name: next, arguments: args }] };
+    }
+  }
+  return { kind: "done" };
+};
+
 /**
  * The demo's one tool-calling rule (spec 078): a question that says `demo ext stats`,
  * `demo ext echo <text>` or `demo ext restart <name>` calls the pass-through tool of that name in the
@@ -580,6 +633,8 @@ export const demoToolStep = (req: ToolCompletionRequest): ToolCompletion => {
       return { kind: "done" };
     }
   }
+  const task = demoTaskStep(req, /\nQuestion: ([^\n]*)$/.exec(user)?.[1] ?? user);
+  if (task) return task;
   if (req.rounds.length > 0) return { kind: "done" };
   const m = /\bdemo ext (stats|echo|restart)\b[ \t]*([^\n]*)/i.exec(user);
   if (!m) return { kind: "done" };

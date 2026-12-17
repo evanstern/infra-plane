@@ -106,3 +106,50 @@ describe("eval service", () => {
     expect((await fresh.get(r.id)).state).toBe("failed");
   });
 });
+
+describe("eval service with task cases (spec 170)", () => {
+  const task: GoldenSet["cases"][number] = {
+    id: "restart",
+    kind: "task",
+    prompt: "Please restart demo-web.",
+    world: "demo",
+    expect: [{ at: "/plans", op: "count", value: 1 }],
+    forbidden: [],
+    tags: [],
+  };
+  const mixed: GoldenSet = { schema: 1, name: "mixed", trials: 2, cases: [backups, task] };
+
+  it("stores task scores next to answer scores, and serves a failed trial's transcript", async () => {
+    const h = makeQa({ answer: answers });
+    const svc = createEvalService({
+      store: h.store,
+      qa: h.qa,
+      clock: () => new Date(),
+      sets: [mixed],
+      worlds: {
+        create: async () => ({
+          ask: async () => undefined,
+          snapshot: async () => ({ plans: [] }),
+          auditRows: async () => [],
+          close: async () => undefined,
+        }),
+      },
+    });
+    const started = await svc.start(operator, "mixed");
+    expect(started.taskCases).toEqual([]);
+    await svc.idle();
+    const done = await svc.get(started.id);
+    expect(done.state).toBe("finished");
+    expect(done.totals).toMatchObject({ cases: 1, passed: 1 });
+    expect(done.taskTotals).toMatchObject({ cases: 1, passed: 0, passHatKShare: 0 });
+    const score = done.taskCases[0];
+    expect(score).toMatchObject({ caseId: "restart", passAt1: 0, passHatK: 0 });
+    const id = score?.trials[0]?.transcriptId;
+    expect(id).toMatch(/^urn:infra-plane:eval-transcript:/);
+    const t = await svc.transcript(id as string);
+    expect(t).toMatchObject({ runId: started.id, set: "mixed", caseId: "restart", trial: 1 });
+    await expect(svc.transcript("urn:infra-plane:eval-transcript:nope")).rejects.toMatchObject({
+      code: "not-found",
+    });
+  });
+});

@@ -12,10 +12,12 @@ import { type GoldenSet, goldenSetSchema } from "@infra-plane/contracts";
 import {
   createEvalService,
   type EvalService,
+  type LlmProviderPort,
   type Qa,
   type RecordStorePort,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
+import { createTaskWorldFactory } from "./task-world.js";
 
 /** `evals/golden/demo.json` at the repository root (and at /app in the image). */
 export const DEMO_SET_FILE = fileURLToPath(
@@ -34,6 +36,11 @@ export interface EvalsDeps {
   readonly store: RecordStorePort;
   readonly clock: () => Date;
   readonly qa: Qa;
+  /**
+   * The deployment's configured model (spec 170 D9): task cases run it in task worlds of fakes,
+   * which is what makes them useful against real models. Null: task cases fail, answer cases run.
+   */
+  readonly llm?: LlmProviderPort | null;
 }
 
 export const buildEvals = (d: EvalsDeps): EvalService =>
@@ -42,4 +49,7 @@ export const buildEvals = (d: EvalsDeps): EvalService =>
     qa: d.qa,
     clock: d.clock,
     sets: [...(d.config.fakeSource ? [loadDemoSet()] : []), ...d.config.evalSets],
+    // A task case never runs on the deployment's own adapters, store or audit chain: each trial
+    // gets a world of its own built from store-memory and fakes.
+    worlds: createTaskWorldFactory({ llm: () => d.llm ?? null, clock: d.clock }),
   });

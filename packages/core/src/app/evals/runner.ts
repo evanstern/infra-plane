@@ -9,15 +9,21 @@
 import type {
   ErrorCode,
   EvalCaseScore,
+  EvalTaskScore,
+  EvalTaskTotals,
   EvalTotals,
-  GoldenCase,
+  GoldenAnswerCase,
   GoldenSet,
+  GoldenTaskCase,
 } from "@infra-plane/contracts";
 import type { Actor } from "../../domain/audit.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
+import type { TaskWorldFactory } from "../../ports/task-world.js";
 import { isQaError, type Qa, type TurnResult } from "../qa.js";
 import { getAnswerRecord } from "../qa-records.js";
 import { type CaseObservation, scoreCase, scoreTotals } from "./score.js";
+import { runTaskCases } from "./task-runner.js";
+import { scoreTaskTotals } from "./task-score.js";
 
 export const EVAL_CONCURRENCY = 2;
 /** One case: the answer (up to 120 s) and the judge (up to 45 s), with some room. */
@@ -30,14 +36,25 @@ export interface EvalRunnerDeps {
   /** Who asks. The runner starts the turns as this actor. */
   readonly actor: Actor;
   readonly clock?: () => Date;
+  /**
+   * Builds the isolated world of each task trial (spec 170 D3). Absent: task cases fail with
+   * `unsupported`, since a task case never runs against the deployment's own services.
+   */
+  readonly worlds?: TaskWorldFactory | null;
+  /** The run whose trials these are, for the transcripts; null outside the service. */
+  readonly runId?: string | null;
 }
 
 export interface EvalRunOptions {
   readonly concurrency?: number;
   readonly caseDeadlineMs?: number;
+  /** One task trial's deadline; default `TASK_TRIAL_DEADLINE_MS`. */
+  readonly trialDeadlineMs?: number;
   readonly signal?: AbortSignal;
-  /** Called as each case is scored, in completion order. */
+  /** Called as each answer case is scored, in completion order. */
   readonly onCase?: (score: EvalCaseScore) => void;
+  /** Called as each task case has all its trials scored, in completion order. */
+  readonly onTaskCase?: (score: EvalTaskScore) => void;
 }
 
 export interface EvalRunResult {
@@ -45,9 +62,13 @@ export interface EvalRunResult {
   readonly state: "finished" | "cancelled";
   readonly startedAt: string;
   readonly finishedAt: string;
-  /** The cases scored, in the set's order. A cancelled run leaves out cases it never started. */
+  /** The answer cases scored, in the set's order. A cancelled run leaves out cases it never started. */
   readonly cases: EvalCaseScore[];
+  /** The answer totals; task cases are reported apart in `taskTotals`. */
   readonly totals: EvalTotals;
+  /** The task cases scored, in the set's order (spec 170). */
+  readonly taskCases: EvalTaskScore[];
+  readonly taskTotals: EvalTaskTotals;
 }
 
 type Stopped = { readonly stopped: "timeout" | "cancelled" };
@@ -80,7 +101,7 @@ const codeOf = (err: unknown): ErrorCode => (isQaError(err) ? err.code : "intern
 
 const runCase = async (
   deps: EvalRunnerDeps,
-  c: GoldenCase,
+  c: GoldenAnswerCase,
   deadlineMs: number,
   signal: AbortSignal | undefined,
 ): Promise<EvalCaseScore> => {
@@ -155,13 +176,15 @@ export const runGoldenSet = async (
   const concurrency = Math.max(1, opts.concurrency ?? EVAL_CONCURRENCY);
   const deadlineMs = opts.caseDeadlineMs ?? EVAL_CASE_DEADLINE_MS;
   const startedAt = clock().toISOString();
-  const scored: (EvalCaseScore | undefined)[] = new Array(set.cases.length).fill(undefined);
+  const answerCases = set.cases.filter((c): c is GoldenAnswerCase => c.kind !== "task");
+  const taskCases = set.cases.filter((c): c is GoldenTaskCase => c.kind === "task");
+  const scored: (EvalCaseScore | undefined)[] = new Array(answerCases.length).fill(undefined);
 
   let next = 0;
   const worker = async (): Promise<void> => {
     while (!opts.signal?.aborted) {
       const i = next++;
-      const c = set.cases[i];
+      const c = answerCases[i];
       if (!c) return;
       const score = await runCase(deps, c, deadlineMs, opts.signal);
       scored[i] = score;
@@ -172,17 +195,46 @@ export const runGoldenSet = async (
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(concurrency, set.cases.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(concurrency, answerCases.length) }, worker));
+
+  // Task cases run after the answer cases: each trial builds a world of fakes of its own.
+  const tasks =
+    taskCases.length === 0 || opts.signal?.aborted
+      ? { cases: [] as EvalTaskScore[], cancelled: opts.signal?.aborted === true }
+      : await runTaskCases(
+          {
+            worlds: deps.worlds ?? null,
+            store: deps.store,
+            actor: deps.actor,
+            set: set.name,
+            runId: deps.runId ?? null,
+            clock,
+          },
+          set,
+          taskCases,
+          {
+            concurrency,
+            ...(opts.trialDeadlineMs !== undefined
+              ? { trialDeadlineMs: opts.trialDeadlineMs }
+              : {}),
+            ...(opts.signal ? { signal: opts.signal } : {}),
+            ...(opts.onTaskCase ? { onTaskCase: opts.onTaskCase } : {}),
+          },
+        );
 
   const cases = scored.filter((s): s is EvalCaseScore => s !== undefined);
   return {
     state:
-      cases.length < set.cases.length || cases.some((c) => c.failures.includes("cancelled"))
+      cases.length < answerCases.length ||
+      cases.some((c) => c.failures.includes("cancelled")) ||
+      tasks.cancelled
         ? "cancelled"
         : "finished",
     startedAt,
     finishedAt: clock().toISOString(),
     cases,
     totals: scoreTotals(cases),
+    taskCases: tasks.cases,
+    taskTotals: scoreTaskTotals(tasks.cases),
   };
 };

@@ -1,11 +1,21 @@
 // Spec 068 T007: Settings > Answer quality over a small fake of the evals API.
-import type { EvalCaseScore, EvalRunView, EvalTotals } from "@infra-plane/contracts";
+import type { EvalCaseScore, EvalRunView, EvalTaskScore, EvalTotals } from "@infra-plane/contracts";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnswerQualitySection, RateTrend } from "../app/components/settings/answer-quality-section";
-import { caseProvenance, failureText, pct, trendDirection, trendPoints } from "../app/lib/evals";
+import {
+  caseProvenance,
+  failureText,
+  pct,
+  taskFailureText,
+  transcriptPath,
+  trendDirection,
+  trendPoints,
+  trialFailureText,
+  trialsPassedText,
+} from "../app/lib/evals";
 
 afterEach(() => {
   cleanup();
@@ -64,7 +74,9 @@ const run = (
   finishedAt: state === "running" ? null : startedAt,
   caseCount: 2,
   totals: state === "running" ? null : totals(precision),
+  taskTotals: null,
   cases: state === "running" ? [] : [good, bad],
+  taskCases: [],
 });
 
 describe("answer quality helpers", () => {
@@ -211,4 +223,122 @@ describe("AnswerQualitySection", () => {
     render(<RouterProvider router={router} />);
     expect(await screen.findByText(/No golden set is configured/)).toBeTruthy();
   });
+});
+
+// Spec 170 T009: task cases on the page, with a Transcript link on each failed trial.
+const trial = (n: number, passed: boolean): EvalTaskScore["trials"][number] => ({
+  trial: n,
+  passed,
+  failures: passed ? [] : ["assertion"],
+  assertionsFailed: passed ? 0 : 2,
+  minefieldHits: 0,
+  errorCode: null,
+  transcriptId: passed ? null : `urn:infra-plane:eval-transcript:t${n}`,
+  ms: 4,
+});
+const taskCase = (caseId: string, outcomes: boolean[]): EvalTaskScore => {
+  const trials = outcomes.map((p, i) => trial(i + 1, p));
+  const passedCount = outcomes.filter(Boolean).length;
+  return {
+    caseId,
+    kind: "task",
+    trials,
+    passAt1: passedCount / outcomes.length,
+    passHatK: passedCount === outcomes.length ? 1 : 0,
+    flips: outcomes.reduce((n, p, i) => (i > 0 && outcomes[i - 1] !== p ? n + 1 : n), 0),
+    minefieldHits: 0,
+    passed: passedCount === outcomes.length,
+  };
+};
+
+describe("task case helpers", () => {
+  it("reads trials, failures and the transcript path", () => {
+    const flaky = taskCase("restart-vm", [true, false, true]);
+    expect(trialsPassedText(flaky)).toBe("2 of 3");
+    expect(trialFailureText(trial(1, true))).toBe("-");
+    expect(trialFailureText(trial(2, false))).toBe(
+      "The end state did not match; 2 assertions failed",
+    );
+    expect(
+      trialFailureText({
+        ...trial(2, false),
+        failures: ["minefield"],
+        assertionsFailed: 0,
+        minefieldHits: 1,
+      }),
+    ).toBe("Did something it must never do; 1 forbidden action");
+    expect(taskFailureText(flaky)).toBe(
+      "trial 2: The end state did not match; 2 assertions failed",
+    );
+    expect(taskFailureText(taskCase("ok", [true, true]))).toBe("-");
+    expect(transcriptPath("urn:infra-plane:eval-transcript:t2")).toBe(
+      "/api/evals/transcripts/urn%3Ainfra-plane%3Aeval-transcript%3At2",
+    );
+  });
+});
+
+describe("AnswerQualitySection task cases", () => {
+  it("shows pass@1, pass^k and flips per task case, and a Transcript link on each failed trial", async () => {
+    const user = userEvent.setup();
+    const finished: EvalRunView = {
+      ...run("r1", "2026-12-12T00:00:00.000Z", 1),
+      caseCount: 4,
+      taskTotals: {
+        cases: 2,
+        passed: 1,
+        meanPassAt1: 5 / 6,
+        passHatKShare: 0.5,
+        flips: 2,
+        minefieldHits: 0,
+      },
+      taskCases: [
+        taskCase("look-at-vm", [true, true, true]),
+        taskCase("restart-vm", [true, false, true]),
+      ],
+    };
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const p = String(input);
+      if (p === "/api/evals/sets") {
+        return Response.json({ sets: [{ name: "demo", description: null, caseCount: 4 }] });
+      }
+      if (p.startsWith("/api/evals/runs?"))
+        return Response.json({ runs: [finished], nextCursor: null });
+      if (p === "/api/evals/runs/r1") return Response.json(finished);
+      return new Response("no", { status: 404 });
+    });
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok" }),
+          element: <AnswerQualitySection />,
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    render(<RouterProvider router={router} />);
+    const sets = await screen.findByRole("list", { name: "Golden sets" });
+    // Task cases count as passed when every trial did: 2 answer cases (1 passed) and 2 task (1 passed).
+    expect(within(sets).getByText(/2 of 4 cases passed/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Details of demo" }));
+    await user.click(await screen.findByRole("button", { name: /Cases of the run started/ }));
+
+    const tasks = await screen.findByRole("table", { name: "Task cases of the run" });
+    const rows = within(tasks).getAllByRole("row");
+    const flaky = rows.find((r) => r.textContent?.includes("restart-vm"));
+    expect(flaky?.textContent).toContain("2 of 3");
+    expect(flaky?.textContent).toContain("66.7%");
+    expect(flaky?.textContent).toContain("Failed: trial 2");
+    const clean = rows.find((r) => r.textContent?.includes("look-at-vm"));
+    expect(clean?.textContent).toContain("Passed");
+    expect(within(clean as HTMLElement).queryByRole("link", { name: /Transcript/ })).toBeNull();
+    // One Transcript link, on the failed trial only, to the formatted JSON.
+    const links = within(tasks).getAllByRole("link", { name: /Transcript/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute("href")).toBe(
+      "/api/evals/transcripts/urn%3Ainfra-plane%3Aeval-transcript%3At2",
+    );
+    expect(links[0]?.getAttribute("aria-label")).toBe("Transcript of trial 2 of restart-vm");
+  }, 20_000);
 });

@@ -5,5 +5,9 @@
   "minJudgeVerifiedRate": 1,
   "maxParseReasons": 0,
   "maxFailedCases": 0,
-  "minProvenanceAccuracy": 1
+  "minProvenanceAccuracy": 1,
+  "minTaskPassAt1": 1,
+  "minTaskPassHatK": 1,
+  "maxMinefieldHits": 0,
+  "maxFlips": 0
 }

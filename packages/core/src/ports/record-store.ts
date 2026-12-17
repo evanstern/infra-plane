@@ -26,6 +26,7 @@ export type RecordType =
   | "storage-share"
   | "agent-report"
   | "eval-run"
+  | "eval-transcript"
   | "host-facts"
   | "research-item"
   | "deploy"

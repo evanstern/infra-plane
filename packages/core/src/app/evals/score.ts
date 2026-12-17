@@ -7,7 +7,7 @@ import type {
   EvalFailure,
   EvalThresholds,
   EvalTotals,
-  GoldenCase,
+  GoldenAnswerCase,
   Level3Reason,
   ThresholdFailure,
 } from "@infra-plane/contracts";
@@ -91,7 +91,10 @@ const answerText = (a: AnswerRecord): string =>
  * declared value. A phrase no sentence contains, or an answer that does not stand, scores wrong.
  * Null when the case declares none.
  */
-const scoreProvenance = (c: GoldenCase, a: AnswerRecord | null): EvalCaseScore["provenance"] => {
+const scoreProvenance = (
+  c: GoldenAnswerCase,
+  a: AnswerRecord | null,
+): EvalCaseScore["provenance"] => {
   const declared = Object.entries(c.expectProvenance ?? {});
   if (declared.length === 0) return null;
   const sentences = a && standing(a) ? a.sentences.filter((s) => !s.heading) : [];
@@ -107,7 +110,7 @@ const scoreProvenance = (c: GoldenCase, a: AnswerRecord | null): EvalCaseScore["
 
 /** Scores one case from its answer record (null when the turn never produced one). */
 export const scoreCase = (
-  c: GoldenCase,
+  c: GoldenAnswerCase,
   answer: AnswerRecord | null,
   obs: CaseObservation = {},
 ): EvalCaseScore => {

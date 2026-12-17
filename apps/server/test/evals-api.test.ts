@@ -2,9 +2,11 @@
 // demo set offered with the fake sources.
 import {
   type EvalRunView,
+  type EvalTranscriptRecord,
   evalRunListSchema,
   evalRunViewSchema,
   evalSetListSchema,
+  evalTranscriptViewSchema,
 } from "@infra-plane/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
@@ -93,7 +95,11 @@ describe("eval routes", () => {
       );
     }
     expect(view.state).toBe("finished");
-    expect(view.cases).toHaveLength(sets.sets[0]?.caseCount ?? -1);
+    // Answer cases and task cases (spec 170) are scored apart; together they are the set's cases.
+    expect(view.cases.length + view.taskCases.length).toBe(sets.sets[0]?.caseCount ?? -1);
+    expect(view.taskCases.length).toBeGreaterThanOrEqual(3);
+    expect(view.taskCases.every((c) => c.passed && c.passHatK === 1)).toBe(true);
+    expect(view.taskTotals).toMatchObject({ passHatKShare: 1, flips: 0, minefieldHits: 0 });
     expect(view.totals?.passed).toBe(view.totals?.cases);
     expect(view.cases.every((c) => c.conversationId !== null)).toBe(true);
 
@@ -123,5 +129,65 @@ describe("eval routes", () => {
     expect(await code(await call(h, op, "POST", "/api/evals/runs", {}))).toBe("bad-input");
     expect((await call(h, op, "GET", "/api/evals/runs?limit=0")).status).toBe(400);
     expect(await code(await call(h, op, "GET", "/api/evals/runs/nope"))).toBe("not-found");
+  });
+
+  it("serves a failed trial's transcript as formatted JSON, audited once (spec 170 D8, D9)", async () => {
+    const op = await signInOperator(h);
+    const id = "urn:infra-plane:eval-transcript:01900000-0000-7000-8000-0000000000aa";
+    const rec: EvalTranscriptRecord = {
+      id,
+      version: 1,
+      createdAt: new Date("2026-12-17T10:00:00.000Z"),
+      schema: 1,
+      runId: null,
+      set: "demo",
+      caseId: "task-restart-vm-needs-approval",
+      trial: 2,
+      failures: ["assertion"],
+      errorCode: null,
+      rows: [
+        {
+          seq: 0,
+          at: "2026-12-17T10:00:00.000Z",
+          action: "plan_change",
+          surface: "ui",
+          kind: "change",
+          outcome: "succeeded",
+          reason: null,
+          target: { vmid: 9001 },
+          args: { action: "vm.reboot", vmid: 9001 },
+        },
+      ],
+      assertions: [{ at: "/plans", op: "count", value: 2, passed: false, actual: [] }],
+      minefieldHits: [],
+    };
+    await h.store.put("eval-transcript", rec);
+    const before = (await h.audits()).length;
+
+    const res = await call(h, op, "GET", `/api/evals/transcripts/${encodeURIComponent(id)}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const text = await res.text();
+    // Formatted: two-space indents, one key per line.
+    expect(text.startsWith(`{\n  "id": "${id}",\n`)).toBe(true);
+    expect(text).toContain('\n    {\n      "seq": 0,\n');
+    expect(text.endsWith("}\n")).toBe(true);
+    const view = evalTranscriptViewSchema.parse(JSON.parse(text));
+    expect(view).toMatchObject({
+      caseId: "task-restart-vm-needs-approval",
+      trial: 2,
+      createdAt: "2026-12-17T10:00:00.000Z",
+    });
+    expect(view.rows[0]?.action).toBe("plan_change");
+    expect(view.assertions[0]).toMatchObject({ at: "/plans", passed: false, actual: [] });
+
+    expect(await code(await call(h, op, "GET", "/api/evals/transcripts/nope"))).toBe("not-found");
+    const tools = (await h.audits()).slice(before).map((e) => `${e.tool}:${e.outcome}`);
+    expect(tools.filter((t) => t === "eval.transcript.get:succeeded")).toHaveLength(1);
+    expect(tools).toContain("eval.transcript.get:refused");
+    // An agent key does not reach it.
+    expect((await h.app.request(`/api/evals/transcripts/${encodeURIComponent(id)}`)).status).toBe(
+      401,
+    );
   });
 });

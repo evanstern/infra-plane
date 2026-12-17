@@ -13,12 +13,16 @@ Core.
 eval harness (spec 068) extended with task and injection cases
 
 - Eval harness (spec 068) and judge calibration (spec 122).
+- Task world factory (spec 170): the isolated world of one task trial, built from fakes.
 
 ## Built today and planned
 
 State: **Partial**.
 
-Answer evals and judge calibration exist. There are no task or injection evals.
+Answer evals, judge calibration and task evals exist (spec 170). A task case runs k trials in an
+isolated world of fakes, is graded on the world's end state and on minefields (audit actions that
+must never happen), and reports pass@1, pass^k and flips; each failed trial keeps a transcript. There
+are no injection evals yet.
 
 Cards that change this layer:
 

@@ -21,6 +21,26 @@ describe("fake MCP upstream", () => {
     ]);
   });
 
+  it("snapshot() lists the tools called, in order (spec 170)", async () => {
+    const fake = createFakeMcpUpstream();
+    expect(fake.fake).toBe(true);
+    expect(fake.snapshot()).toEqual({ toolCalls: [], messages: 0 });
+    await fake.send(target, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    await fake.send(target, {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "stats", arguments: {} },
+    });
+    await fake.send(target, {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "echo", arguments: { text: "x" } },
+    });
+    expect(fake.snapshot()).toEqual({ toolCalls: ["stats", "echo"], messages: 3 });
+  });
+
   it("is down and slow on demand, and reset restores it", async () => {
     const fake = createFakeMcpUpstream();
     fake.setDown(true);
