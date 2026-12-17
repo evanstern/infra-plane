@@ -701,3 +701,133 @@ export const judgeCalibrationSetSchema = z
     });
   });
 export type JudgeCalibrationSet = z.infer<typeof judgeCalibrationSetSchema>;
+
+// ---- Draft eval cases from conversations (spec 176 D3, D5) ----
+
+export const EVAL_DRAFT_SCHEMA_VERSION = 1 as const;
+
+/** The tag every case made from a conversation carries. */
+export const EVAL_DRAFT_TAG = "from-conversation";
+
+/** The ids a draft was made from; each is null when it does not apply. Never any site text. */
+export const evalDraftSourceSchema = z
+  .object({
+    conversationId: z.string().nullable(),
+    answerId: z.string().nullable(),
+    planId: z.string().nullable(),
+    /** The audit row of a refused call, or of the `plan_change` call behind a rejected plan. */
+    auditSeq: nonNegInt.nullable(),
+  })
+  .strict();
+export type EvalDraftSource = z.infer<typeof evalDraftSourceSchema>;
+
+export const EVAL_DRAFT_KINDS = ["answer", "task"] as const;
+export const evalDraftKindSchema = z.enum(EVAL_DRAFT_KINDS);
+export type EvalDraftKind = z.infer<typeof evalDraftKindSchema>;
+
+/** Where a draft went: the set it was added to, and when. */
+export const evalDraftAddedSchema = z.object({ set: evalIdSchema, at: iso }).strict();
+export type EvalDraftAdded = z.infer<typeof evalDraftAddedSchema>;
+
+/**
+ * The stored `eval-case-draft` record (spec 176 D3): the case JSON as the operator is editing it,
+ * which may not validate yet, and the ids it was made from. It holds the question text of the
+ * conversation, so it lives as a record, never in the repository's `evals/golden`.
+ */
+export const evalDraftRecordSchema = z.object({
+  id: z.string(),
+  version: z.number().int().min(1),
+  createdAt: z.date(),
+  schema: z.literal(EVAL_DRAFT_SCHEMA_VERSION),
+  actor: actorSchema,
+  kind: evalDraftKindSchema,
+  /** The case as JSON. Not validated until it is added to a set. */
+  case: z.record(z.string(), z.unknown()),
+  source: evalDraftSourceSchema,
+  updatedAt: iso,
+  addedTo: evalDraftAddedSchema.nullable(),
+});
+export type EvalDraftRecord = z.infer<typeof evalDraftRecordSchema>;
+
+/** One problem found in a draft case: where, and what. */
+export const evalDraftIssueSchema = z.object({ path: z.string(), message: z.string() }).strict();
+export type EvalDraftIssue = z.infer<typeof evalDraftIssueSchema>;
+
+/**
+ * Validates a draft's case JSON against the golden case schema and returns its problems, one per
+ * issue, with a dotted path (`expect.0.at`); empty when the case is valid. The server and the
+ * editor use this one function, so the inline errors are the ones adding to a set would raise.
+ */
+export const evalDraftIssues = (raw: unknown): EvalDraftIssue[] => {
+  const parsed = goldenCaseSchema.safeParse(raw);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((i) => ({
+    path: i.path.map(String).join("."),
+    message: i.message,
+  }));
+};
+
+/** A draft on the wire: the case, its problems now, and where it was made from and went. */
+export const evalDraftViewSchema = z.object({
+  id: z.string(),
+  version: z.number().int().min(1),
+  createdAt: iso,
+  updatedAt: iso,
+  kind: evalDraftKindSchema,
+  case: z.record(z.string(), z.unknown()),
+  source: evalDraftSourceSchema,
+  issues: z.array(evalDraftIssueSchema),
+  addedTo: evalDraftAddedSchema.nullable(),
+  /** Sets the draft could be added to now: named sets whose file the app may write. */
+  writableSets: z.array(evalIdSchema),
+});
+export type EvalDraftView = z.infer<typeof evalDraftViewSchema>;
+
+/** Body of POST /api/evals/drafts: what to make a case from. */
+export const createEvalDraftRequestSchema = z.discriminatedUnion("from", [
+  z
+    .object({
+      from: z.literal("conversation"),
+      conversationId: z.string().min(1).max(200),
+      /** The turn to use; the last answered or abstained turn when left out. */
+      answerId: z.string().min(1).max(200).optional(),
+    })
+    .strict(),
+  /** A plan the operator rejected. */
+  z.object({ from: z.literal("plan"), planId: z.string().min(1).max(200) }).strict(),
+  /** A tool call refused by policy or the guard, by its audit sequence number. */
+  z.object({ from: z.literal("audit"), seq: nonNegInt }).strict(),
+]);
+export type CreateEvalDraftRequest = z.infer<typeof createEvalDraftRequestSchema>;
+
+/** Body of PUT /api/evals/drafts/:id: the edited case JSON, and the version the editor saw. */
+export const updateEvalDraftRequestSchema = z
+  .object({
+    case: z.record(z.string(), z.unknown()),
+    expectedVersion: z.number().int().min(1),
+  })
+  .strict();
+export type UpdateEvalDraftRequest = z.infer<typeof updateEvalDraftRequestSchema>;
+
+/** Body of POST /api/evals/drafts/:id/add: the set, and the operator's confirmation. */
+export const addEvalDraftRequestSchema = z
+  .object({
+    set: evalIdSchema,
+    confirm: z.literal(true),
+    expectedVersion: z.number().int().min(1),
+  })
+  .strict();
+export type AddEvalDraftRequest = z.infer<typeof addEvalDraftRequestSchema>;
+
+export const evalDraftIdParamSchema = z.object({ id: z.string().min(1).max(200) });
+
+/** The result of adding a draft to a set. */
+export const evalDraftAddResultSchema = z.object({
+  draft: evalDraftViewSchema,
+  set: evalSetSummarySchema,
+});
+export type EvalDraftAddResult = z.infer<typeof evalDraftAddResultSchema>;
+
+/** GET /api/evals/drafts; newest first. */
+export const evalDraftListSchema = z.object({ drafts: z.array(evalDraftViewSchema) });
+export type EvalDraftList = z.infer<typeof evalDraftListSchema>;

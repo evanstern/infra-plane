@@ -27,6 +27,7 @@ export type RecordType =
   | "agent-report"
   | "eval-run"
   | "eval-transcript"
+  | "eval-case-draft"
   | "host-facts"
   | "research-item"
   | "deploy"

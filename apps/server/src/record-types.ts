@@ -37,6 +37,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "image-update",
   "eval-run",
   "eval-transcript",
+  "eval-case-draft",
   "research-item",
   "drift-check",
   "reconcile-setting",

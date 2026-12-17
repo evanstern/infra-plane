@@ -52,6 +52,11 @@ export interface EvalService {
    * precheck-failed for a run that already ended.
    */
   cancel(actor: Actor, id: string): Promise<EvalRunRecord>;
+  /**
+   * Swaps in a set of the same name (spec 176 D3): a case added to a set file is part of the next
+   * run. A set not offered before is added. Not an API; the draft service calls it.
+   */
+  replaceSet(set: GoldenSet): void;
   /** Resolves when no run is going; for shutdown and tests. */
   idle(): Promise<void>;
 }
@@ -227,6 +232,9 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
   return {
     sets: () => [...byName.values()].map(evalSetSummary),
     goldenSets: () => [...byName.values()],
+    replaceSet(set) {
+      byName.set(set.name, set);
+    },
 
     async start(actor, setName) {
       requireOperator(actor, "start an eval run");

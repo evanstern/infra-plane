@@ -198,6 +198,37 @@ export const ERROR_CODES = {
     retryable: false,
     message: "No model is configured for that role.",
   },
+  // Eval cases from conversations, and the model matrix (spec 176).
+  "evals.draft_not_found": {
+    status: 404,
+    retryable: false,
+    message: "That draft eval case does not exist.",
+  },
+  "evals.draft_conflict": {
+    status: 409,
+    retryable: false,
+    message: "The draft changed; reload and try again.",
+  },
+  "evals.draft_invalid": {
+    status: 400,
+    retryable: false,
+    message: "The draft eval case is not valid.",
+  },
+  "evals.source_invalid": {
+    status: 422,
+    retryable: false,
+    message: "An eval case cannot be made from that.",
+  },
+  "evals.set_not_writable": {
+    status: 409,
+    retryable: false,
+    message: "That set's file cannot be written; download the draft instead.",
+  },
+  "evals.matrix_invalid": {
+    status: 400,
+    retryable: false,
+    message: "That model comparison is not valid.",
+  },
   // Configured wikis (spec 121).
   "wiki.conflict": {
     status: 409,

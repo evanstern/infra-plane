@@ -7,7 +7,7 @@
 
 ## Phase 2: Make eval case
 
-- [ ] T003 `eval-case-draft` record and contracts; builders from an answered conversation and from a rejected plan or refused call (D3, D5)
+- [x] T003 `eval-case-draft` record and contracts; builders from an answered conversation and from a rejected plan or refused call (D3, D5)
 - [ ] T004 API and UI: "Make eval case" on Ask history and rejected tool turns; JSON editor with inline validation; add to a writable set with confirm, else download (D3, SC2)
 
 ## Phase 3: Model matrix

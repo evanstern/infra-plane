@@ -39,6 +39,7 @@ export { normalizeImageRef } from "./app/drift-image.js";
 export { isDrifted } from "./app/drift-join.js";
 export * from "./app/drills/index.js";
 export * from "./app/engines/index.js";
+export * from "./app/evals/draft.js";
 export * from "./app/evals/pointer.js";
 export * from "./app/evals/runner.js";
 export * from "./app/evals/score.js";
