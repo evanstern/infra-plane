@@ -30,7 +30,9 @@ and the operator's confirmation there opens the draft pull request
 ([runbook drafts](../../retrospective/runbook-drafts.md)). Its policy-hints miner (spec 184) suggests
 a Cedar permit for a request denied again and again, or notes a plan approved unchanged every time;
 accepting only marks the hint noted and never writes a policy
-([policy hints](../../retrospective/policy-hints.md)).
+([policy hints](../../retrospective/policy-hints.md)). Its memory miner (spec 185) files stable facts
+from the audit log as pending memory notes; the operator accepts or drops each one, and nothing is
+accepted automatically ([memory miner](../../retrospective/memory.md)).
 
 The Akashic source carries Akashic's page locator (`akashic:<entry id>#page=<n>`) into citations when Akashic has parsed a stored document into passages (enabled on the Akashic side with `AKASHIC_DOCPARSE`); entry hits and their citations are unchanged.
 

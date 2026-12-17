@@ -12,7 +12,8 @@ const SECRET_KEYS = new Set([
   "private",
 ]);
 
-const isSecretKey = (key: string): boolean => SECRET_KEYS.has(key.toLowerCase());
+/** The rule `redact` applies to a field name: true when its value must never be shown or reused. */
+export const isSecretKey = (key: string): boolean => SECRET_KEYS.has(key.toLowerCase());
 
 const isPlainObject = (v: object): boolean => {
   const proto = Object.getPrototypeOf(v);

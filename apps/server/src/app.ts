@@ -1061,6 +1061,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     evalDrafts,
     llm: qaPorts.llm,
     guard: guardChain.enabled ? guardChain : null,
+    ...(memory && memoryPort ? { memory: { service: memory.service, port: memoryPort } } : {}),
     lessons: {
       capture: () => {
         const c = services.qaCapture;

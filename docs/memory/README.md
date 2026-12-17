@@ -6,7 +6,7 @@ by a person. The decision is [ADR-0134](../adr/0134-memory-wiki.md).
 
 ## How it works
 
-1. The assistant, an agent or you propose a note: a title, a few lines, optional tags. The note is
+1. The assistant, an agent, the weekly retrospective ([memory miner](../retrospective/memory.md)) or you propose a note: a title, a few lines, optional tags. The note is
    filed as **pending**. Nothing is remembered yet.
 2. The note shows up in the Inbox ("Memory note") and on the Memory page. You read the exact note and
    **accept** or **drop** it. Accept asks once, showing the note, and offers Undo for 15 minutes.
