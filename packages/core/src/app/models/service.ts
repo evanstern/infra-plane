@@ -7,6 +7,7 @@
 // built by an injected factory, and `keyAvailable` comes from an injected reader that answers
 // yes or no. No view, error or audit entry built here holds a key. The store has no delete, so a
 // removal writes a tombstone.
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   type JudgeBarName,
   type JudgeRate,
@@ -36,10 +37,9 @@ import {
   NotLocalAddressError,
 } from "../../ports/llm-provider.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
-import { wilsonInterval } from "../evals/task-score.js";
-import { buildJudgeMessages, parseJudgeVerdict } from "../qa-prompts.js";
 import { classifyUrl, type HostResolver } from "./address.js";
 import type { JudgeCalibrationCase } from "./judge-calibration.js";
+import { measureJudge, rateOfTally } from "./judge-check.js";
 import { createLlmRouter, type LlmRouter, type ModelDirectory } from "./router.js";
 
 /** The configuration under the app's records: the file, or the old variables as `default`. */
@@ -140,6 +140,26 @@ export interface ModelService {
   judgeCheck(): Promise<ModelJudgeCheckView | null>;
   /** Re-runs the tool-calling probes of every `auto` provider and model in use. */
   refreshProbes(): Promise<void>;
+  /**
+   * Runs `fn` with one role answered by another model (spec 176 D4): every model call made inside
+   * `fn`, and inside the work `fn` starts, resolves that role to `setting`. The role's own
+   * setting, and every other role, are untouched, and other callers never see the override. The
+   * local-only rule still applies. Throws `models.not_found` for a provider that is not set up.
+   */
+  withRoleOverride<T>(
+    role: ModelRoleName,
+    setting: ModelRoleSetting,
+    fn: () => Promise<T>,
+  ): Promise<T>;
+  /** The provider and model each role uses now, for a comparison to start from. Never a key. */
+  configuredModels(): Promise<{
+    readonly roles: ReadonlyArray<{
+      readonly role: ModelRoleName;
+      readonly provider: string;
+      readonly model: string;
+    }>;
+    readonly providers: readonly string[];
+  }>;
   /** Whether the tools role can take part in a tool phase right now. */
   toolsAvailable(): boolean;
   /** Start-up problems: local-only with a provider that is not on a private address. */
@@ -293,7 +313,12 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     snap = { providers, roles, localOnly, check };
   };
 
+  /** Role overrides of the running async call chain (spec 176 D4); empty everywhere else. */
+  const overrides = new AsyncLocalStorage<ReadonlyMap<ModelRoleName, ModelRoleSetting>>();
+
   const settingOf = (role: ModelRoleName) => {
+    const over = overrides.getStore()?.get(role);
+    if (over) return { setting: over, source: "app" as const, version: null, fallback: false };
     const own = snap.roles.get(role);
     if (own) return { ...own, fallback: false };
     const answer = role === "answer" ? undefined : snap.roles.get("answer");
@@ -460,17 +485,7 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     };
   };
 
-  const rateView = (r: StoredRate): JudgeRate => {
-    const ci = wilsonInterval(r.hits, r.total);
-    return {
-      hits: r.hits,
-      total: r.total,
-      parse: r.parse,
-      rate: r.total === 0 ? null : r.hits / r.total,
-      low: ci?.low ?? null,
-      high: ci?.high ?? null,
-    };
-  };
+  const rateView = (r: StoredRate): JudgeRate => rateOfTally(r);
 
   const checkView = (): ModelJudgeCheckView | null => {
     const rec = snap.check;
@@ -537,6 +552,29 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     }
     for (const i of opts.integrations?.() ?? []) await check(i.name, "integration", i.url, i.sends);
     return items;
+  };
+
+  /** One tool-calling probe of a provider and model; the result is kept for `toolState`. */
+  const probeOne = async (p: EffectiveProvider, model: string): Promise<void> => {
+    const key = probeKey(p.name, model);
+    const at = clock().toISOString();
+    const adapter = adapterOf(p);
+    if (!adapter?.probeTools) {
+      probes.set(key, { state: "unchecked", at, detail: "This adapter cannot be probed." });
+      return;
+    }
+    try {
+      await directory.allow(p.name);
+      const ok = await adapter.probeTools({
+        model,
+        deadline: new Date(clock().getTime() + probeTimeout),
+      });
+      probes.set(key, { state: ok ? "ok" : "no-tools", at, detail: null });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? redactSecrets(err.message).slice(0, 200) : "the probe failed";
+      probes.set(key, { state: "error", at, detail: msg });
+    }
   };
 
   // ---- The service ----
@@ -719,34 +757,7 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
         throw new GateError("models.unavailable", "No judge calibration cases are loaded.");
       }
       const deadline = new Date(clock().getTime() + (opts.judgeCheckTimeoutMs ?? 120_000));
-      const tally = {
-        supported: { hits: 0, total: 0, parse: 0 },
-        unsupported: { hits: 0, total: 0, parse: 0 },
-      };
-      let next = 0;
-      const worker = async (): Promise<void> => {
-        for (;;) {
-          const c = cases[next++];
-          if (!c) return;
-          const t = tally[c.verdict];
-          t.total += 1;
-          try {
-            const reply = await llm.complete({
-              purpose: "judge",
-              messages: buildJudgeMessages(c.claim, c.excerpt, { citations: 1 }),
-              maxTokens: 256,
-              deadline,
-            });
-            const v = parseJudgeVerdict(reply);
-            if (v === "not-verified") t.parse += 1;
-            else if (v === c.verdict) t.hits += 1;
-          } catch (err) {
-            if (err instanceof NotLocalAddressError) throw err;
-            t.parse += 1;
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: 4 }, worker));
+      const tally = await measureJudge({ cases, llm, deadline });
       const total = cases.length;
       const correct = tally.supported.hits + tally.unsupported.hits;
       const stored: StoredCheck = {
@@ -782,25 +793,37 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
         const key = probeKey(p.name, s.setting.model);
         if (seen.has(key)) continue;
         seen.add(key);
-        const at = clock().toISOString();
-        const adapter = adapterOf(p);
-        if (!adapter?.probeTools) {
-          probes.set(key, { state: "unchecked", at, detail: "This adapter cannot be probed." });
-          continue;
-        }
-        try {
-          await directory.allow(p.name);
-          const ok = await adapter.probeTools({
-            model: s.setting.model,
-            deadline: new Date(clock().getTime() + probeTimeout),
-          });
-          probes.set(key, { state: ok ? "ok" : "no-tools", at, detail: null });
-        } catch (err) {
-          const msg =
-            err instanceof Error ? redactSecrets(err.message).slice(0, 200) : "the probe failed";
-          probes.set(key, { state: "error", at, detail: msg });
-        }
+        await probeOne(p, s.setting.model);
       }
+    },
+
+    async withRoleOverride(role, setting, fn) {
+      await rebuild();
+      const p = snap.providers.get(setting.provider);
+      if (!p) {
+        throw new GateError(
+          "models.not_found",
+          `There is no provider named "${setting.provider}".`,
+        );
+      }
+      // A model the roles never named has no probe yet; the tool phase needs to know.
+      if (role === "tools" && p.fields.toolCalling === "auto") {
+        await probeOne(p, setting.model).catch(() => undefined);
+      }
+      const next = new Map(overrides.getStore() ?? []);
+      next.set(role, setting);
+      return overrides.run(next, fn);
+    },
+
+    async configuredModels() {
+      await rebuild();
+      return {
+        roles: MODEL_ROLES.flatMap((role) => {
+          const own = snap.roles.get(role)?.setting;
+          return own ? [{ role, provider: own.provider, model: own.model }] : [];
+        }),
+        providers: [...snap.providers.keys()].sort(),
+      };
     },
 
     toolsAvailable: () => directory.resolve("tools")?.toolCalling === true,

@@ -11,15 +11,19 @@ import { fileURLToPath } from "node:url";
 import { type GoldenSet, goldenSetSchema } from "@infra-plane/contracts";
 import {
   createEvalDraftService,
+  createEvalMatrixService,
   createEvalService,
   type EvalDraftService,
+  type EvalMatrixService,
   type EvalService,
   type EvalSetFiles,
   type LlmProviderPort,
+  type ModelService,
   type Qa,
   type RecordStorePort,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
+import { loadJudgeCalibration } from "./models-wiring.js";
 import { createTaskWorldFactory } from "./task-world.js";
 
 /** `evals/golden/demo.json` at the repository root (and at /app in the image). */
@@ -44,6 +48,11 @@ export interface EvalsDeps {
    * which is what makes them useful against real models. Null: task cases fail, answer cases run.
    */
   readonly llm?: LlmProviderPort | null;
+  /**
+   * The model service (spec 122): a comparison answers one role with another model per run through
+   * it (spec 176 D4). Absent: no comparison, and a judge run measures no rates.
+   */
+  readonly models?: ModelService | undefined;
 }
 
 export const buildEvals = (d: EvalsDeps): EvalService =>
@@ -55,7 +64,30 @@ export const buildEvals = (d: EvalsDeps): EvalService =>
     // A task case never runs on the deployment's own adapters, store or audit chain: each trial
     // gets a world of its own built from store-memory and fakes.
     worlds: createTaskWorldFactory({ llm: () => d.llm ?? null, clock: d.clock }),
+    ...(d.models
+      ? {
+          overrides: d.models,
+          // A judge comparison also measures the judge over the calibration cases (spec 176 D2).
+          judge: { cases: loadJudgeCalibration(), llm: d.models.llm },
+        }
+      : {}),
   });
+
+/** The model comparison (spec 176 D4); null without a model service. */
+export const buildEvalMatrix = (d: {
+  readonly store: RecordStorePort;
+  readonly clock: () => Date;
+  readonly evals: EvalService;
+  readonly models: ModelService | undefined;
+}): EvalMatrixService | null =>
+  d.models
+    ? createEvalMatrixService({
+        store: d.store,
+        clock: d.clock,
+        evals: d.evals,
+        models: d.models,
+      })
+    : null;
 
 /**
  * The files of the sets named in IP_EVAL_SETS, for "Add to set" (spec 176 D3). A set is writable

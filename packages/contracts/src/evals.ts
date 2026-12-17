@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { errorCodeSchema } from "./errors.js";
+import { judgeRateSchema, modelRoleSettingSchema } from "./models.js";
 import { level3ReasonSchema, provenanceSchema } from "./qa.js";
 
 export const GOLDEN_SET_SCHEMA_VERSION = 1 as const;
@@ -582,6 +583,36 @@ export const EVAL_RUN_STATES = ["running", "finished", "cancelled", "failed"] as
 export const evalRunStateSchema = z.enum(EVAL_RUN_STATES);
 export type EvalRunState = z.infer<typeof evalRunStateSchema>;
 
+// ---- Model matrix (spec 176 D4, D5) ----
+
+/** The roles a comparison can vary: the three that decide an answer's quality. */
+export const MATRIX_ROLES = ["answer", "tools", "judge"] as const;
+export const evalMatrixRoleSchema = z.enum(MATRIX_ROLES);
+export type EvalMatrixRole = z.infer<typeof evalMatrixRoleSchema>;
+
+export const EVAL_MATRIX_MODELS_MIN = 2;
+export const EVAL_MATRIX_MODELS_MAX = 8;
+
+/** The model one run used in place of the role's configured one. */
+export const evalRunOverrideSchema = z
+  .object({ role: evalMatrixRoleSchema, provider: z.string(), model: z.string() })
+  .strict();
+export type EvalRunOverride = z.infer<typeof evalRunOverrideSchema>;
+
+/**
+ * The judge's rates over the calibration cases (spec 176 D2), measured inside a judge-role matrix
+ * run. The same shape the judge check shows; nothing is stored on the model settings.
+ */
+export const evalJudgeResultSchema = z
+  .object({
+    tpr: judgeRateSchema,
+    tnr: judgeRateSchema,
+    /** Cases of either label the judge gave no usable verdict for. */
+    unparsed: nonNegInt,
+  })
+  .strict();
+export type EvalJudgeResult = z.infer<typeof evalJudgeResultSchema>;
+
 /** The stored eval-run record. Holds scores and answer ids, never question or answer text. */
 export const evalRunRecordSchema = z.object({
   id: z.string(),
@@ -599,6 +630,12 @@ export const evalRunRecordSchema = z.object({
   /** Task cases (spec 170); absent in older records. */
   taskCases: z.array(evalTaskScoreSchema).default([]),
   taskTotals: evalTaskTotalsSchema.nullable().default(null),
+  /** Spec 176 D4: the model comparison this run belongs to; null for an ordinary run and older records. */
+  matrixId: z.string().nullable().default(null),
+  /** The one role's model this run used in place of the configured one; null for an ordinary run. */
+  override: evalRunOverrideSchema.nullable().default(null),
+  /** The judge check over the calibration cases, when the overridden role is the judge. */
+  judgeCheck: evalJudgeResultSchema.nullable().default(null),
 });
 export type EvalRunRecord = z.infer<typeof evalRunRecordSchema>;
 
@@ -612,6 +649,10 @@ export const evalRunSummarySchema = z.object({
   caseCount: nonNegInt,
   totals: evalTotalsSchema.nullable(),
   taskTotals: evalTaskTotalsSchema.nullable().default(null),
+  /** Spec 176 D4. Null for an ordinary run. */
+  matrixId: z.string().nullable().default(null),
+  override: evalRunOverrideSchema.nullable().default(null),
+  judgeCheck: evalJudgeResultSchema.nullable().default(null),
 });
 export type EvalRunSummary = z.infer<typeof evalRunSummarySchema>;
 
@@ -841,3 +882,86 @@ export type EvalDraftAddResult = z.infer<typeof evalDraftAddResultSchema>;
 /** GET /api/evals/drafts; newest first. */
 export const evalDraftListSchema = z.object({ drafts: z.array(evalDraftViewSchema) });
 export type EvalDraftList = z.infer<typeof evalDraftListSchema>;
+
+export const EVAL_MATRIX_SCHEMA_VERSION = 1 as const;
+export const EVAL_MATRIX_STATES = ["running", "finished", "cancelled", "failed"] as const;
+export const evalMatrixStateSchema = z.enum(EVAL_MATRIX_STATES);
+export type EvalMatrixState = z.infer<typeof evalMatrixStateSchema>;
+
+/** Body of POST /api/evals/matrices: one set, one role, and the models to compare for it. */
+export const startEvalMatrixRequestSchema = z
+  .object({
+    set: evalIdSchema,
+    role: evalMatrixRoleSchema,
+    models: z.array(modelRoleSettingSchema).min(EVAL_MATRIX_MODELS_MIN).max(EVAL_MATRIX_MODELS_MAX),
+  })
+  .strict()
+  .superRefine((m, ctx) => {
+    const seen = new Set<string>();
+    m.models.forEach((x, i) => {
+      const key = `${x.provider}\n${x.model}`;
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${x.provider}/${x.model} is listed twice`,
+          path: ["models", i],
+        });
+      }
+      seen.add(key);
+    });
+  });
+export type StartEvalMatrixRequest = z.infer<typeof startEvalMatrixRequestSchema>;
+
+/** One model of a comparison, with the run it got once that run has started. */
+export const evalMatrixEntrySchema = z
+  .object({ provider: z.string(), model: z.string(), runId: z.string().nullable() })
+  .strict();
+export type EvalMatrixEntry = z.infer<typeof evalMatrixEntrySchema>;
+
+/**
+ * The stored `eval-matrix` record: the plan of a comparison and where it stands. The runs are
+ * ordinary `eval-run` records that carry its id as `matrixId`.
+ */
+export const evalMatrixRecordSchema = z.object({
+  id: z.string(),
+  version: z.number().int().min(1),
+  createdAt: z.date(),
+  schema: z.literal(EVAL_MATRIX_SCHEMA_VERSION),
+  actor: actorSchema,
+  set: evalIdSchema,
+  role: evalMatrixRoleSchema,
+  /** The role's configured model when the comparison started; it is never changed. */
+  configured: z.object({ provider: z.string(), model: z.string() }).strict().nullable(),
+  entries: z.array(evalMatrixEntrySchema),
+  state: evalMatrixStateSchema,
+  startedAt: iso,
+  finishedAt: iso.nullable(),
+});
+export type EvalMatrixRecord = z.infer<typeof evalMatrixRecordSchema>;
+
+/** A comparison as the page shows it: each entry with its run's summary, side by side. */
+export const evalMatrixViewSchema = z.object({
+  matrixId: z.string(),
+  set: evalIdSchema,
+  role: evalMatrixRoleSchema,
+  configured: z.object({ provider: z.string(), model: z.string() }).strict().nullable(),
+  state: evalMatrixStateSchema,
+  startedAt: iso,
+  finishedAt: iso.nullable(),
+  entries: z.array(
+    z
+      .object({
+        provider: z.string(),
+        model: z.string(),
+        /** Null until the entry's turn comes. */
+        run: evalRunSummarySchema.nullable(),
+      })
+      .strict(),
+  ),
+});
+export type EvalMatrixView = z.infer<typeof evalMatrixViewSchema>;
+
+export const evalMatrixListSchema = z.object({ matrices: z.array(evalMatrixViewSchema) });
+export type EvalMatrixList = z.infer<typeof evalMatrixListSchema>;
+
+export const evalMatrixIdParamSchema = z.object({ id: z.string().min(1).max(200) });

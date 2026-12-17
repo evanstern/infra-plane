@@ -17,6 +17,12 @@
 // GET  /api/evals/drafts/:id           → EvalDraftView                 (eval.draft.get)
 // PUT  /api/evals/drafts/:id           → EvalDraftView                 (eval.draft.update)
 // POST /api/evals/drafts/:id/add       → { draft, set }                (eval.draft.add)
+//
+// Model comparison (spec 176 D4): one set run once per chosen model for one role.
+// POST /api/evals/matrices {set, role, models} → 202 EvalMatrixView      (eval.matrix.start)
+// GET  /api/evals/matrices             → { matrices }                  (eval.matrix.list)
+// GET  /api/evals/matrices/:id         → EvalMatrixView                (eval.matrix.get)
+// POST /api/evals/matrices/:id/cancel  → EvalMatrixView                (eval.matrix.cancel)
 import {
   addEvalDraftRequestSchema,
   createEvalDraftRequestSchema,
@@ -24,18 +30,23 @@ import {
   type EvalDraftAddResult,
   type EvalDraftList,
   type EvalDraftView,
+  type EvalMatrixList,
+  type EvalMatrixView,
   type EvalRunList,
   type EvalRunView,
   type EvalSetList,
   type EvalTranscriptView,
   evalDraftIdParamSchema,
+  evalMatrixIdParamSchema,
   evalRunIdParamSchema,
   evalRunListQuerySchema,
   evalTranscriptIdParamSchema,
+  startEvalMatrixRequestSchema,
   startEvalRunRequestSchema,
   updateEvalDraftRequestSchema,
 } from "@infra-plane/contracts";
-import { evalRunListView, evalRunView, evalTranscriptView } from "@infra-plane/core";
+import { evalRunListView, evalRunView, evalTranscriptView, GateError } from "@infra-plane/core";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
@@ -176,6 +187,50 @@ export const evalRoutes = (): Hono<ApiEnv> => {
         } satisfies EvalDraftAddResult);
       },
     );
+  });
+
+  /** The comparison service, or the refusal a deployment without a model service gets. */
+  const matrixOf = (c: Context<ApiEnv>) => {
+    const m = c.get("services").evalMatrix;
+    if (!m) throw new GateError("unsupported", "model comparison needs the model settings");
+    return m;
+  };
+
+  r.post("/matrices", async (c) => {
+    const raw = await readBody(c);
+    return audited(c, "eval.matrix.start", { args: asRecord(raw) }, async (actor, produced) => {
+      const input = parseInput(startEvalMatrixRequestSchema, raw);
+      const matrix = matrixOf(c);
+      const rec = await matrix.start(actor, input);
+      produced.target = { evalMatrixId: rec.id, evalSet: rec.set };
+      return c.json((await matrix.view(rec)) satisfies EvalMatrixView, 202);
+    });
+  });
+
+  r.get("/matrices", (c) =>
+    audited(c, "eval.matrix.list", {}, async () => {
+      const matrix = matrixOf(c);
+      const matrices = await Promise.all((await matrix.list()).map((m) => matrix.view(m)));
+      return c.json({ matrices } satisfies EvalMatrixList);
+    }),
+  );
+
+  r.get("/matrices/:id", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "eval.matrix.get", { target: { evalMatrixId: id } }, async () => {
+      parseInput(evalMatrixIdParamSchema, c.req.param());
+      const matrix = matrixOf(c);
+      return c.json((await matrix.view(await matrix.get(id))) satisfies EvalMatrixView);
+    });
+  });
+
+  r.post("/matrices/:id/cancel", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "eval.matrix.cancel", { target: { evalMatrixId: id } }, async (actor) => {
+      parseInput(evalMatrixIdParamSchema, c.req.param());
+      const matrix = matrixOf(c);
+      return c.json((await matrix.view(await matrix.cancel(actor, id))) satisfies EvalMatrixView);
+    });
   });
 
   return r;

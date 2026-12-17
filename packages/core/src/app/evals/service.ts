@@ -9,7 +9,9 @@
 // Like the report service it does not audit: the API route audits its own calls.
 import {
   EVAL_RUN_SCHEMA_VERSION,
+  type EvalJudgeResult,
   type EvalRunList,
+  type EvalRunOverride,
   type EvalRunRecord,
   type EvalRunSummary,
   type EvalRunView,
@@ -21,14 +23,34 @@ import {
 import type { Actor } from "../../domain/audit.js";
 import { newId } from "../../domain/ids.js";
 import { GateError } from "../../domain/plan.js";
+import type { LlmProviderPort } from "../../ports/llm-provider.js";
 import type { Page, PageResult, RecordStorePort } from "../../ports/record-store.js";
 import type { TaskWorldFactory } from "../../ports/task-world.js";
+import type { JudgeCalibrationCase } from "../models/judge-calibration.js";
+import { measureJudge, rateOfTally } from "../models/judge-check.js";
 import type { Qa } from "../qa.js";
 import { type EvalRunOptions, runGoldenSet } from "./runner.js";
 import { scoreTotals } from "./score.js";
 import { scoreTaskTotals } from "./task-score.js";
 
 export type { EvalRunRecord };
+
+/** What starting a run may name beyond the set (spec 176 D4). */
+export interface EvalStartOptions {
+  /** One role answered by another model for this run only; the role's setting is never written. */
+  readonly override?: EvalRunOverride;
+  /** The comparison this run belongs to. Only the matrix service holding the lock passes it. */
+  readonly matrixId?: string;
+}
+
+/** The model service's part in a comparison: answering one role with another model for a run. */
+export interface EvalRoleOverrider {
+  withRoleOverride<T>(
+    role: EvalRunOverride["role"],
+    setting: { readonly provider: string; readonly model: string },
+    fn: () => Promise<T>,
+  ): Promise<T>;
+}
 
 export interface EvalService {
   /** The sets on offer, by name. */
@@ -40,7 +62,15 @@ export interface EvalService {
    * Operator only (not-operator); GateError not-found for an unknown set, precheck-failed while
    * another run is going.
    */
-  start(actor: Actor, setName: string): Promise<EvalRunRecord>;
+  start(actor: Actor, setName: string, opts?: EvalStartOptions): Promise<EvalRunRecord>;
+  /**
+   * Holds the service for one model comparison (spec 176 D4): no other run starts until `unlock`,
+   * so the comparison's runs follow one another. Operator only; precheck-failed while a run goes.
+   */
+  lock(actor: Actor, matrixId: string): void;
+  unlock(matrixId: string): void;
+  /** Resolves when the run has ended; at once for a run that is not going. */
+  wait(runId: string): Promise<void>;
   /** Newest first; `set` narrows to one set's runs. Throws GateError bad-input for a bad cursor. */
   list(page?: Page, filter?: { readonly set?: string }): Promise<PageResult<EvalRunRecord>>;
   /** Throws GateError not-found. */
@@ -73,6 +103,17 @@ export interface EvalServiceOptions {
    * `unsupported`; answer cases are unaffected.
    */
   readonly worlds?: TaskWorldFactory;
+  /** Answers a role with another model for one run (the model service). Absent: no comparison. */
+  readonly overrides?: EvalRoleOverrider;
+  /**
+   * What a judge-role run measures besides the set (spec 176 D4): the judge over the calibration
+   * cases, through `llm` (the router), under the run's override.
+   */
+  readonly judge?: {
+    readonly cases: readonly JudgeCalibrationCase[];
+    readonly llm: LlmProviderPort;
+    readonly timeoutMs?: number;
+  };
 }
 
 const PAGE = 100;
@@ -94,6 +135,10 @@ export const evalRunSummaryView = (r: EvalRunRecord): EvalRunSummary => ({
   caseCount: r.caseCount,
   totals: r.totals,
   taskTotals: r.taskTotals ?? null,
+  // Records written before spec 176 have no comparison fields.
+  matrixId: r.matrixId ?? null,
+  override: r.override ?? null,
+  judgeCheck: r.judgeCheck ?? null,
 });
 
 export const evalRunView = (r: EvalRunRecord): EvalRunView => ({
@@ -123,6 +168,8 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
   const { store, clock, qa } = opts;
   const byName = new Map(opts.sets.map((s) => [s.name, s]));
   const active = new Map<string, Active>();
+  /** The comparison holding the service, if any (spec 176 D4). */
+  let locked: string | null = null;
 
   const requireOperator = (actor: Actor, what: string): void => {
     if (actor.kind !== "operator") {
@@ -186,28 +233,56 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
     let current = first;
     // Case scores arrive from concurrent workers; the record is written one at a time.
     let chain: Promise<void> = Promise.resolve();
+    const override = first.override ?? null;
+    /** Runs `fn` with the run's role override, when it has one: scoped to this run's calls. */
+    const underOverride = <T>(fn: () => Promise<T>): Promise<T> => {
+      if (!override) return fn();
+      if (!opts.overrides) throw new GateError("unsupported", "model comparison is not available");
+      return opts.overrides.withRoleOverride(override.role, override, fn);
+    };
     try {
-      const result = await runGoldenSet(
-        { qa, store, actor, clock, worlds: opts.worlds ?? null, runId: first.id },
-        set,
-        {
-          ...opts.runOptions,
-          signal: controller.signal,
-          onCase: (score) => {
-            chain = chain.then(async () => {
-              current = await write(current, { cases: [...current.cases, score] });
-            });
-            chain.catch(() => undefined);
+      const result = await underOverride(() =>
+        runGoldenSet(
+          { qa, store, actor, clock, worlds: opts.worlds ?? null, runId: first.id },
+          set,
+          {
+            ...opts.runOptions,
+            signal: controller.signal,
+            onCase: (score) => {
+              chain = chain.then(async () => {
+                current = await write(current, { cases: [...current.cases, score] });
+              });
+              chain.catch(() => undefined);
+            },
+            onTaskCase: (score) => {
+              chain = chain.then(async () => {
+                current = await write(current, {
+                  taskCases: [...(current.taskCases ?? []), score],
+                });
+              });
+              chain.catch(() => undefined);
+            },
           },
-          onTaskCase: (score) => {
-            chain = chain.then(async () => {
-              current = await write(current, { taskCases: [...(current.taskCases ?? []), score] });
-            });
-            chain.catch(() => undefined);
-          },
-        },
+        ),
       );
       await chain.catch(() => undefined);
+      // A judge-role comparison also measures the judge over the calibration cases (spec 176 D2).
+      const judgeCheck: EvalJudgeResult | null =
+        override?.role === "judge" && result.state === "finished" && opts.judge
+          ? await underOverride(async () => {
+              const j = opts.judge as NonNullable<typeof opts.judge>;
+              const tally = await measureJudge({
+                cases: j.cases,
+                llm: j.llm,
+                deadline: new Date(clock().getTime() + (j.timeoutMs ?? 120_000)),
+              });
+              return {
+                tpr: rateOfTally(tally.unsupported),
+                tnr: rateOfTally(tally.supported),
+                unparsed: tally.unsupported.parse + tally.supported.parse,
+              };
+            }).catch(() => null)
+          : null;
       await write(current, {
         state: result.state,
         finishedAt: result.finishedAt,
@@ -215,6 +290,7 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
         totals: result.totals,
         taskCases: result.taskCases,
         taskTotals: result.taskCases.length > 0 ? result.taskTotals : null,
+        ...(judgeCheck ? { judgeCheck } : {}),
       });
     } catch {
       await chain.catch(() => undefined);
@@ -236,12 +312,21 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
       byName.set(set.name, set);
     },
 
-    async start(actor, setName) {
+    async start(actor, setName, startOpts = {}) {
       requireOperator(actor, "start an eval run");
       const set = byName.get(setName);
       if (!set) throw new GateError("not-found", `no such eval set: ${setName}`);
+      if (locked !== null && startOpts.matrixId !== locked) {
+        throw new GateError(
+          "precheck-failed",
+          "a model comparison is going; wait for it or cancel it",
+        );
+      }
       if (active.size > 0) {
         throw new GateError("precheck-failed", "an eval run is already going; wait or cancel it");
+      }
+      if (startOpts.override && !opts.overrides) {
+        throw new GateError("unsupported", "model comparison is not available");
       }
       const now = clock();
       const record: EvalRunRecord = {
@@ -259,6 +344,9 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
         totals: null,
         taskCases: [],
         taskTotals: null,
+        matrixId: startOpts.matrixId ?? null,
+        override: startOpts.override ?? null,
+        judgeCheck: null,
       };
       // Registered before the first await, so a second start sees this one.
       const controller = new AbortController();
@@ -315,6 +403,25 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
       live.controller.abort();
       await live.done;
       return load(id);
+    },
+
+    lock(actor, matrixId) {
+      requireOperator(actor, "start a model comparison");
+      if (locked !== null || active.size > 0) {
+        throw new GateError(
+          "precheck-failed",
+          "an eval run or a comparison is already going; wait or cancel it",
+        );
+      }
+      locked = matrixId;
+    },
+
+    unlock(matrixId) {
+      if (locked === matrixId) locked = null;
+    },
+
+    async wait(runId) {
+      await active.get(runId)?.done;
     },
 
     async idle() {

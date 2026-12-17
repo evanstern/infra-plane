@@ -75,6 +75,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "eval-transcript": [],
   // A draft eval case is edited in place until it is added to a set (spec 176 D3).
   "eval-case-draft": ["conditionalWrite"],
+  // A model comparison is updated in place as its runs start and end (spec 176 D4).
+  "eval-matrix": ["conditionalWrite"],
   // An open research item the operator asked for on an abstained answer (spec 072 D5).
   "research-item": ["conditionalWrite"],
   // A check is written into a ring slot over the oldest (spec 073), so compare-and-set is needed.
