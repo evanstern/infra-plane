@@ -16,6 +16,7 @@ import {
   errorEnvelope,
   MCP_META,
   MCP_PROTOCOL_2026,
+  traceContextOf,
 } from "@infra-plane/contracts";
 import {
   type AnyOperation,
@@ -168,7 +169,25 @@ export const registerOperation = (
     },
     async (args, ctx): Promise<CallToolResult> => {
       const caller = callerOf(ctx.http?.authInfo);
+      // The caller's trace (spec 175 D8): `_meta` first, the header as the fallback. It rides on
+      // the call's audit target, so the exported spans continue the caller's trace (ADR-0111).
+      const header = ctx.http?.req?.headers;
+      const trace = traceContextOf(
+        { params: { _meta: ctx.mcpReq._meta } },
+        {
+          traceparent: header?.get("traceparent") ?? undefined,
+          tracestate: header?.get("tracestate") ?? undefined,
+        },
+      );
       const result = await invokeOperation(registry, op.id, args, {
+        ...(trace
+          ? {
+              targetExtra: {
+                traceparent: trace.traceparent,
+                ...(trace.tracestate ? { tracestate: trace.tracestate.slice(0, 512) } : {}),
+              },
+            }
+          : {}),
         services,
         actor: caller ? { kind: "agent", keyId: caller.keyId } : { kind: "anonymous" },
         surface: "mcp",

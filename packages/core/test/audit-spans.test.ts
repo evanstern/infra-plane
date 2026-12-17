@@ -185,3 +185,36 @@ describe("audit spans: OTLP JSON", () => {
     expect(JSON.parse(JSON.stringify(body))).toEqual(body);
   });
 });
+
+describe("audit spans: a caller's trace context (spec 175 D8)", () => {
+  const TP = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+
+  it("a row whose target carries a valid traceparent continues that trace under that span", async () => {
+    const { audit } = setup();
+    const a = await tool(audit, "gateway.tools/call", { target: { traceparent: TP } });
+    const b = await tool(audit, "gateway.tools/list", { target: { traceparent: TP } });
+    const traces = projectTraces([a, b]);
+    expect(traces).toHaveLength(1);
+    const spans = traces[0]?.spans ?? [];
+    expect(spans.map((s) => s.traceId)).toEqual([
+      "0af7651916cd43dd8448eb211c80319c",
+      "0af7651916cd43dd8448eb211c80319c",
+    ]);
+    expect(spans.map((s) => s.parentSpanId)).toEqual(["b7ad6b7169203331", "b7ad6b7169203331"]);
+    expect(spans[0]?.spanId).toBe(a.hash.slice(0, 16));
+  });
+
+  it("a malformed traceparent leaves the row a trace of its own", async () => {
+    const { audit } = setup();
+    const row = await tool(audit, "gateway.tools/call", { target: { traceparent: "junk" } });
+    const [t] = projectTraces([row]);
+    expect(t?.trace.kind).toBe("row");
+    expect(t?.spans[0]?.parentSpanId).toBeNull();
+  });
+
+  it("an assistant turn still wins over a traceparent", async () => {
+    const { audit } = setup();
+    const row = await tool(audit, "list_vms", { ...turn, target: { traceparent: TP } });
+    expect(projectTraces([row])[0]?.trace.kind).toBe("turn");
+  });
+});

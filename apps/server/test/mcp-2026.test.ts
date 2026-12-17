@@ -177,3 +177,42 @@ describe("a 2026-07-28 client flow", () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe("trace context on /mcp (spec 175 D8)", () => {
+  const TP = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+
+  it("a tool call's audit row records the caller's traceparent from _meta or the header", async () => {
+    const before = (await h.audits()).length;
+    await post(
+      "tools/call",
+      {
+        name: "whoami",
+        arguments: {},
+        _meta: { ...META, traceparent: TP, tracestate: "vendor=a" },
+      },
+      {
+        "mcp-protocol-version": MCP_PROTOCOL_2026,
+        "mcp-method": "tools/call",
+        "mcp-name": "whoami",
+      },
+    );
+    await post(
+      "tools/call",
+      { name: "whoami", arguments: {} },
+      { traceparent: TP, tracestate: "h=1" },
+    );
+    const rows = (await h.audits()).slice(before).filter((e) => e.tool === "whoami");
+    // Each call writes an `allowed` row and an outcome row; both carry the trace.
+    const targets = rows.map((r) => (r.target ?? {}) as Record<string, unknown>);
+    expect(targets).toHaveLength(4);
+    expect(targets.map((t) => t.traceparent)).toEqual([TP, TP, TP, TP]);
+    expect(targets.map((t) => t.tracestate)).toEqual(["vendor=a", "vendor=a", "h=1", "h=1"]);
+  });
+
+  it("a malformed traceparent is ignored", async () => {
+    const before = (await h.audits()).length;
+    await post("tools/call", { name: "whoami", arguments: {} }, { traceparent: "bad" });
+    const row = (await h.audits()).slice(before).find((e) => e.tool === "whoami");
+    expect(row?.target ?? {}).not.toHaveProperty("traceparent");
+  });
+});

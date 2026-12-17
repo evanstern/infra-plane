@@ -72,3 +72,12 @@ changelog, `basic/transports/streamable-http`, `basic/versioning`, `basic/patter
     `packages/gateway/src/ports/guard.ts` with the shape TASK-202 declares; `stage` and `origin`
     are plain strings here (`origin` is `upstream:<name>`). `guard.blocked` is a new registry code
     (403) added here; TASK-202 may add the same key.
+15. **Trace context continues the caller's trace through the audit row, and is forwarded as it came
+    (D8).** ADR-0111 spans are a projection of audit rows with ids derived from the row hash, which
+    exists only after the call. So the gateway and `/mcp` record the caller's `traceparent` and
+    `tracestate` on the row's target (`_meta` first, the HTTP header as the fallback; a malformed
+    `traceparent` is ignored), and the projection puts the row's span in the caller's trace, as a
+    child of the caller's span (`remote:<trace id>` groups the rows of one trace). The upstream
+    receives the caller's context unchanged in `_meta` (only a 2026 upstream; a 2025 message is
+    never edited). The gateway does not mint a new span id for the hop: it cannot know the row's
+    span id before the upstream call returns.
