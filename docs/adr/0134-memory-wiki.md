@@ -1,4 +1,5 @@
 ---
+
 number: 0134
 title: Memory is a wiki in its own git repository, with pending and accepted notes, always confirmed
 date: 2026-12-17

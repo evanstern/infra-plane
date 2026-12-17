@@ -32,15 +32,15 @@ trust it. So nothing is remembered on the assistant's say-so:
 Nothing is on by assumption. With `IP_MEMORY` unset the assistant is not offered the proposal tool,
 the Memory page says memory is off and no source is searched.
 
-| Key                       | Meaning                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `IP_MEMORY`               | `git` or `fake`. Unset: memory is off.                                           |
-| `IP_MEMORY_TTL_DAYS`      | Days an accepted note lives (1 to 3650). Default 180.                            |
-| `IP_MEMORY_GIT_DIR`       | Git adapter: the directory of the notes repository.                              |
-| `IP_MEMORY_GIT_BIN`       | Git adapter: the `git` program. Default `git`.                                   |
-| `IP_MEMORY_GIT_REMOTE`    | Git adapter: a remote to push to, without credentials.                           |
-| `IP_MEMORY_GIT_PUSH`      | Git adapter: `on` to push after each change. Default `off`.                      |
-| `IP_MEMORY_GIT_TOKEN_ENV` | Git adapter: the NAME of the environment variable that holds the push token.     |
+| Key                       | Meaning                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| `IP_MEMORY`               | `git` or `fake`. Unset: memory is off.                                       |
+| `IP_MEMORY_TTL_DAYS`      | Days an accepted note lives (1 to 3650). Default 180.                        |
+| `IP_MEMORY_GIT_DIR`       | Git adapter: the directory of the notes repository.                          |
+| `IP_MEMORY_GIT_BIN`       | Git adapter: the `git` program. Default `git`.                               |
+| `IP_MEMORY_GIT_REMOTE`    | Git adapter: a remote to push to, without credentials.                       |
+| `IP_MEMORY_GIT_PUSH`      | Git adapter: `on` to push after each change. Default `off`.                  |
+| `IP_MEMORY_GIT_TOKEN_ENV` | Git adapter: the NAME of the environment variable that holds the push token. |
 
 A wrong value stops the start with a message that names the key and the adapter's page:
 [git](git.md) or [fake](fake.md).
