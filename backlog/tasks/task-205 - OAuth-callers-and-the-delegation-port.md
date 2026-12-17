@@ -4,7 +4,7 @@ title: OAuth callers and the delegation port
 status: Done
 assignee: []
 created_date: '2026-12-16T23:29:44Z'
-updated_date: '2026-12-17T15:50:17Z'
+updated_date: '2026-12-17T16:11:41Z'
 labels:
   - agent-gateway
   - stage-2
@@ -42,6 +42,8 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 served= from implementer reports. Second dispatch moved token minting after every refusal check (bundle, rate limit, hooks, Cedar). Third merged main (204 squash recorded with -s ours, then 206).
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
