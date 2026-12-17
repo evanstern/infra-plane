@@ -140,6 +140,8 @@ describe("alert routes with alerts configured", () => {
     const a = await lastAudit("alerts.intake");
     expect(a?.outcome).toBe("succeeded");
     expect(a?.target).toEqual({ sender: "uptime" });
+    // Spec 182: the row names the groups it touched, so a retrospective can follow a resolution.
+    expect(a?.args).toEqual({ accepted: 1, groupIds: [body.accepted[0]?.groupId] });
     expect(JSON.stringify(a)).not.toContain(TOKEN);
   });
 

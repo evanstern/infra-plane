@@ -12,16 +12,19 @@ import type { RecordStorePort } from "@infra-plane/core";
 import {
   type AuditEntry,
   type AuditService,
+  createLessonCapture,
   createRetroRunner,
   createRetroService,
   createRetrospectiveJob,
   createRetroTick,
+  createRunbookCapture,
   createWording,
   type EvalDraftService,
   type GuardPort,
   type InboxService,
   type JobKind,
   type LlmProviderPort,
+  type QaCapture,
   RETRO_MINERS,
   type RetroService,
   screenProposal,
@@ -43,11 +46,49 @@ export const buildRetrospective = (d: {
   readonly inbox: Pick<InboxService, "openResearch">;
   readonly evalDrafts: Pick<EvalDraftService, "create">;
   readonly llm: LlmProviderPort | null;
+  /**
+   * Lesson capture (spec 182): `capture` is read lazily, because the capture service is built
+   * after the retrospective; `available` is whether a writable knowledge store is configured.
+   */
+  readonly lessons?: {
+    readonly capture: () => Pick<QaCapture, "submit">;
+    readonly available: () => boolean;
+  };
+  /**
+   * Runbook drafts (spec 183): `capture` is read lazily as for lessons; `repos` are the forge
+   * repositories a runbook change may target (none: capture is off); `current` reads a file on
+   * `main`; `cellTool` is the runbook rule for which operations a cell may name; `cellTools` lists
+   * the cell tools of every existing runbook, so a covered sequence is not proposed again.
+   */
+  readonly runbooks?: {
+    readonly capture: () => Pick<QaCapture, "submit">;
+    readonly repos: () => readonly string[];
+    readonly current?: (repo: string, path: string) => Promise<string | null>;
+    readonly cellTool?: (tool: string) => boolean;
+    readonly cellTools?: () => Promise<readonly (readonly string[])[]>;
+  };
   /** The guard chain when one is enabled; absent leaves wording unscreened and turns untainted. */
   readonly guard?: GuardPort | null;
 }): BuiltRetrospective | null => {
   if (d.config.retro.miners.length === 0) return null;
   let service: RetroService | undefined;
+  const lessons = d.lessons
+    ? createLessonCapture({
+        store: d.store,
+        clock: d.clock,
+        capture: d.lessons.capture,
+        available: d.lessons.available,
+      })
+    : undefined;
+  const runbooks = d.runbooks
+    ? createRunbookCapture({
+        store: d.store,
+        clock: d.clock,
+        capture: d.runbooks.capture,
+        repos: d.runbooks.repos,
+        ...(d.runbooks.current ? { current: d.runbooks.current } : {}),
+      })
+    : undefined;
   const guard = d.guard ?? null;
   const screen = guard
     ? async (text: string, origin: string) => {
@@ -70,6 +111,10 @@ export const buildRetrospective = (d: {
     clock: d.clock,
     miners: RETRO_MINERS,
     config: d.config.retro,
+    lessonCaptureOn: () => lessons?.available() === true,
+    runbookCaptureOn: () => runbooks?.available() === true,
+    ...(d.runbooks?.cellTool ? { cellTool: d.runbooks.cellTool } : {}),
+    ...(d.runbooks?.cellTools ? { runbookCellTools: d.runbooks.cellTools } : {}),
     ...(turnTainted ? { turnTainted } : {}),
     wording: createWording({
       ...(d.llm ? { llm: d.llm } : {}),
@@ -85,6 +130,8 @@ export const buildRetrospective = (d: {
     audit: d.audit,
     inbox: d.inbox,
     evalDrafts: d.evalDrafts,
+    ...(lessons ? { lessons } : {}),
+    ...(runbooks ? { runbooks } : {}),
     // The API routes write one audit row per call, as every other route does.
     auditedByCaller: true,
   });

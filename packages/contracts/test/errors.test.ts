@@ -90,6 +90,8 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "retro.conflict": [409, false],
   "retro.not_open": [409, false],
   "retro.needs_review": [409, false],
+  "retro.capture_off": [409, false],
+  "retro.capture_failed": [409, false],
   "wiki.conflict": [409, false],
   "wiki.not_found": [404, false],
   "wiki.invalid": [400, false],

@@ -30,6 +30,23 @@ export interface MinerContext {
   readonly records: ReadOnlyRecords;
   /** A group of this many questions becomes a knowledge-gap finding (IP_RETRO_GAP_MIN_QUESTIONS). */
   readonly gapMinQuestions: number;
+  /** Minutes after a change within which a resolved alert counts as fixed by it (default 60). */
+  readonly lessonFixWindowMin?: number;
+  /** Repeats of one fix before the lessons miner proposes it (default 3). */
+  readonly lessonMinRepeats?: number;
+  /** Minutes of quiet that end an operator's session (IP_RETRO_RUNBOOK_GAP_MIN, default 30). */
+  readonly runbookGapMin?: number;
+  /** Shortest repeated sequence worth a draft runbook (IP_RETRO_RUNBOOK_MIN_LEN, default 3). */
+  readonly runbookMinLen?: number;
+  /** Sessions a sequence must repeat in (IP_RETRO_RUNBOOK_MIN_COUNT, default 3). */
+  readonly runbookMinCount?: number;
+  /**
+   * Whether an operation id may be a runbook cell (the registry's own rule). Absent: any audit
+   * tool name that is a plain operation id (no dot) may.
+   */
+  readonly cellTool?: (tool: string) => boolean;
+  /** The cell tool ids of every existing runbook, in order, one list each. Absent: none exist. */
+  readonly runbookCellTools?: () => Promise<readonly (readonly string[])[]>;
   /**
    * True when the turn was a tainted one (spec 173). Absent until the guard is wired: nothing is
    * then tainted by its turn.
@@ -51,7 +68,32 @@ export type ProposalAction =
       readonly sourcesSearched: readonly string[];
       readonly abstainReason: string;
     }
-  | { readonly kind: "eval-case-draft"; readonly request: CreateEvalDraftRequest };
+  | { readonly kind: "eval-case-draft"; readonly request: CreateEvalDraftRequest }
+  /**
+   * A lesson drafted from a repeated fix (spec 182 D4). Accepting opens the lesson capture review
+   * prefilled with it; it never writes the lesson. `citations` are the audit seqs it rests on.
+   */
+  | {
+      readonly kind: "lesson-draft";
+      readonly title: string;
+      readonly body: string;
+      readonly tags: readonly string[];
+      readonly citations: readonly number[];
+    }
+  /**
+   * A draft runbook from a sequence an operator keeps repeating (spec 183 D5). Accepting opens the
+   * Runbook change capture review prefilled with it; only the operator's confirmation there opens
+   * the draft pull request. `citations` are the audit seqs it rests on.
+   */
+  | {
+      readonly kind: "runbook-draft";
+      /** Suggested `runbooks/<slug>.md`. */
+      readonly path: string;
+      readonly title: string;
+      /** The whole new file, built by code in the ADR-0074 cell syntax. */
+      readonly markdown: string;
+      readonly citations: readonly number[];
+    };
 
 /** The fixed-template wording of a proposal, and the action accepting it takes. */
 export interface ProposalDraft {

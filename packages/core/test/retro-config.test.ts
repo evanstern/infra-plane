@@ -13,6 +13,53 @@ describe("parseRetroConfig", () => {
     expect(config.windowDays).toBe(7);
     expect(config.maxProposals).toBe(20);
     expect(config.gapMinQuestions).toBe(3);
+    expect(config.lessonFixWindowMin).toBe(60);
+    expect(config.lessonMinRepeats).toBe(3);
+    expect(config.runbookGapMin).toBe(30);
+    expect(config.runbookMinLen).toBe(3);
+    expect(config.runbookMinCount).toBe(3);
+  });
+
+  it("reads the runbook-drafts miner's three keys and names them when out of range", () => {
+    const ok = parseRetroConfig(
+      {
+        IP_RETRO_RUNBOOK_GAP_MIN: "10",
+        IP_RETRO_RUNBOOK_MIN_LEN: "4",
+        IP_RETRO_RUNBOOK_MIN_COUNT: "5",
+      },
+      KNOWN,
+    );
+    expect(ok.problems).toEqual([]);
+    expect(ok.config.runbookGapMin).toBe(10);
+    expect(ok.config.runbookMinLen).toBe(4);
+    expect(ok.config.runbookMinCount).toBe(5);
+    const bad = parseRetroConfig(
+      {
+        IP_RETRO_RUNBOOK_GAP_MIN: "0",
+        IP_RETRO_RUNBOOK_MIN_LEN: "9",
+        IP_RETRO_RUNBOOK_MIN_COUNT: "1",
+      },
+      KNOWN,
+    );
+    for (const k of ["GAP_MIN", "MIN_LEN", "MIN_COUNT"]) {
+      expect(bad.problems.some((m) => m.includes(`IP_RETRO_RUNBOOK_${k}`))).toBe(true);
+    }
+  });
+
+  it("reads the lessons miner's two keys and names them when they are out of range", () => {
+    const ok = parseRetroConfig(
+      { IP_RETRO_LESSON_FIX_WINDOW_MIN: "30", IP_RETRO_LESSON_MIN_REPEATS: "5" },
+      KNOWN,
+    );
+    expect(ok.problems).toEqual([]);
+    expect(ok.config.lessonFixWindowMin).toBe(30);
+    expect(ok.config.lessonMinRepeats).toBe(5);
+    const bad = parseRetroConfig(
+      { IP_RETRO_LESSON_FIX_WINDOW_MIN: "0", IP_RETRO_LESSON_MIN_REPEATS: "1" },
+      KNOWN,
+    );
+    expect(bad.problems.some((m) => m.includes("IP_RETRO_LESSON_FIX_WINDOW_MIN"))).toBe(true);
+    expect(bad.problems.some((m) => m.includes("IP_RETRO_LESSON_MIN_REPEATS"))).toBe(true);
   });
 
   it("reads the enabled miners, trimming and de-duplicating", () => {

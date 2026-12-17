@@ -1,5 +1,7 @@
 // Retrospective configuration (spec 177 D2): IP_RETRO_MINERS, IP_RETRO_SCHEDULE,
-// IP_RETRO_WINDOW_DAYS, IP_RETRO_MAX_PROPOSALS and IP_RETRO_GAP_MIN_QUESTIONS, each zod-checked.
+// IP_RETRO_WINDOW_DAYS, IP_RETRO_MAX_PROPOSALS, IP_RETRO_GAP_MIN_QUESTIONS and the lessons miner's
+// IP_RETRO_LESSON_FIX_WINDOW_MIN and IP_RETRO_LESSON_MIN_REPEATS (spec 182), and the runbook-drafts miner's IP_RETRO_RUNBOOK_GAP_MIN,
+// IP_RETRO_RUNBOOK_MIN_LEN and IP_RETRO_RUNBOOK_MIN_COUNT (spec 183), each zod-checked.
 // Every problem names the variable and the docs page. With no miner enabled nothing runs.
 import { z } from "zod";
 import type { Cadence } from "../scheduler/cadence.js";
@@ -16,6 +18,16 @@ export interface RetroConfig {
   readonly windowDays: number;
   readonly maxProposals: number;
   readonly gapMinQuestions: number;
+  /** Minutes after a change within which a resolved alert counts as fixed by it (spec 182 D2). */
+  readonly lessonFixWindowMin: number;
+  /** Times one fix must repeat before `lessons` proposes it (spec 182 D3). */
+  readonly lessonMinRepeats: number;
+  /** Minutes of quiet that end an operator's session (spec 183 D2). */
+  readonly runbookGapMin: number;
+  /** Shortest repeated sequence proposed (spec 183 D3). */
+  readonly runbookMinLen: number;
+  /** Sessions a sequence must repeat in (spec 183 D3). */
+  readonly runbookMinCount: number;
 }
 
 export const DEFAULT_RETRO_SCHEDULE = "0 6 * * 1";
@@ -53,6 +65,11 @@ const envSchema = z.object({
   IP_RETRO_WINDOW_DAYS: int("IP_RETRO_WINDOW_DAYS", 1, 90, 7),
   IP_RETRO_MAX_PROPOSALS: int("IP_RETRO_MAX_PROPOSALS", 1, 200, 20),
   IP_RETRO_GAP_MIN_QUESTIONS: int("IP_RETRO_GAP_MIN_QUESTIONS", 2, 100, 3),
+  IP_RETRO_LESSON_FIX_WINDOW_MIN: int("IP_RETRO_LESSON_FIX_WINDOW_MIN", 1, 1440, 60),
+  IP_RETRO_LESSON_MIN_REPEATS: int("IP_RETRO_LESSON_MIN_REPEATS", 2, 100, 3),
+  IP_RETRO_RUNBOOK_GAP_MIN: int("IP_RETRO_RUNBOOK_GAP_MIN", 1, 1440, 30),
+  IP_RETRO_RUNBOOK_MIN_LEN: int("IP_RETRO_RUNBOOK_MIN_LEN", 2, 8, 3),
+  IP_RETRO_RUNBOOK_MIN_COUNT: int("IP_RETRO_RUNBOOK_MIN_COUNT", 2, 100, 3),
 });
 
 const blank = (v: string | undefined): string | undefined =>
@@ -74,6 +91,11 @@ export const parseRetroConfig = (
     IP_RETRO_WINDOW_DAYS: pick("IP_RETRO_WINDOW_DAYS"),
     IP_RETRO_MAX_PROPOSALS: pick("IP_RETRO_MAX_PROPOSALS"),
     IP_RETRO_GAP_MIN_QUESTIONS: pick("IP_RETRO_GAP_MIN_QUESTIONS"),
+    IP_RETRO_LESSON_FIX_WINDOW_MIN: pick("IP_RETRO_LESSON_FIX_WINDOW_MIN"),
+    IP_RETRO_LESSON_MIN_REPEATS: pick("IP_RETRO_LESSON_MIN_REPEATS"),
+    IP_RETRO_RUNBOOK_GAP_MIN: pick("IP_RETRO_RUNBOOK_GAP_MIN"),
+    IP_RETRO_RUNBOOK_MIN_LEN: pick("IP_RETRO_RUNBOOK_MIN_LEN"),
+    IP_RETRO_RUNBOOK_MIN_COUNT: pick("IP_RETRO_RUNBOOK_MIN_COUNT"),
   });
   if (!parsed.success) {
     for (const i of parsed.error.issues) problems.push(i.message);
@@ -104,6 +126,11 @@ export const parseRetroConfig = (
     windowDays: e?.IP_RETRO_WINDOW_DAYS ?? 7,
     maxProposals: e?.IP_RETRO_MAX_PROPOSALS ?? 20,
     gapMinQuestions: e?.IP_RETRO_GAP_MIN_QUESTIONS ?? 3,
+    lessonFixWindowMin: e?.IP_RETRO_LESSON_FIX_WINDOW_MIN ?? 60,
+    lessonMinRepeats: e?.IP_RETRO_LESSON_MIN_REPEATS ?? 3,
+    runbookGapMin: e?.IP_RETRO_RUNBOOK_GAP_MIN ?? 30,
+    runbookMinLen: e?.IP_RETRO_RUNBOOK_MIN_LEN ?? 3,
+    runbookMinCount: e?.IP_RETRO_RUNBOOK_MIN_COUNT ?? 3,
   };
   return { config, problems };
 };

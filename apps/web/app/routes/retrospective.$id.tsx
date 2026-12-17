@@ -17,7 +17,15 @@ import {
   loadSignedIn,
   type SignedOut,
 } from "~/lib/api";
-import { acceptText, decisionText, evidencePath, kindText, runSummary } from "~/lib/retrospective";
+import {
+  acceptText,
+  captureReviewLabel,
+  captureReviewPath,
+  decisionText,
+  evidencePath,
+  kindText,
+  runSummary,
+} from "~/lib/retrospective";
 import type { Route } from "./+types/retrospective.$id";
 
 export function meta(_: Route.MetaArgs) {
@@ -157,6 +165,16 @@ function ProposalCard({
           ))}
         </ul>
       </details>
+      {captureReviewPath(p) !== null ? (
+        <p className="text-sm">
+          <Link
+            to={captureReviewPath(p) as string}
+            className="text-fg-accent underline-offset-2 hover:underline"
+          >
+            {captureReviewLabel(p)}
+          </Link>
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

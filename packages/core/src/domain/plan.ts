@@ -225,6 +225,8 @@ export type GateErrorCode = Extract<
   | "retro.conflict"
   | "retro.not_open"
   | "retro.needs_review"
+  | "retro.capture_off"
+  | "retro.capture_failed"
   | "memory.conflict"
   | "memory.not_pending"
   | "memory.needs_review"
