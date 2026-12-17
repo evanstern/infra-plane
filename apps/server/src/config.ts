@@ -609,6 +609,12 @@ export interface Config {
     readonly path: string | null;
     /** IP_JUDGE_MIN_AGREEMENT, else the file's `judgeMinAgreement`, else 0.9. */
     readonly judgeMinAgreement: number;
+    /** IP_JUDGE_MIN_TPR, else `judgeMinAgreement` (spec 176 D2). */
+    readonly judgeMinTpr: number;
+    /** IP_JUDGE_MIN_TNR, else `judgeMinAgreement` (spec 176 D2). */
+    readonly judgeMinTnr: number;
+    /** Start-up notes for the log, for example that IP_JUDGE_MIN_AGREEMENT is superseded. */
+    readonly notes: readonly string[];
   };
   /** The Akashic context source. Null when IP_AKASHIC_URL is unset (the source is disabled). */
   readonly akashic: {
@@ -996,6 +1002,16 @@ const schema = z.object({
   // Model providers and roles (spec 122): YAML or JSON; the old IP_LLM_* variables cannot be mixed in.
   IP_LLM_FILE: optional,
   IP_JUDGE_MIN_AGREEMENT: z.coerce
+    .number({ error: "must be a number from 0 to 1" })
+    .min(0, { error: "must be a number from 0 to 1" })
+    .max(1, { error: "must be a number from 0 to 1" })
+    .optional(),
+  IP_JUDGE_MIN_TPR: z.coerce
+    .number({ error: "must be a number from 0 to 1" })
+    .min(0, { error: "must be a number from 0 to 1" })
+    .max(1, { error: "must be a number from 0 to 1" })
+    .optional(),
+  IP_JUDGE_MIN_TNR: z.coerce
     .number({ error: "must be a number from 0 to 1" })
     .min(0, { error: "must be a number from 0 to 1" })
     .max(1, { error: "must be a number from 0 to 1" })
@@ -2127,11 +2143,31 @@ const readModels = (
 ): Config["models"] => {
   const e = env as Readonly<Record<string, string | undefined>> & {
     IP_JUDGE_MIN_AGREEMENT?: number | undefined;
+    IP_JUDGE_MIN_TPR?: number | undefined;
+    IP_JUDGE_MIN_TNR?: number | undefined;
+  };
+  // Spec 176 D2: the two rate bars; the old single bar stays accepted as the fallback for both.
+  const bars = (
+    agreement: number | undefined,
+    fromFile: boolean,
+  ): Pick<Config["models"], "judgeMinAgreement" | "judgeMinTpr" | "judgeMinTnr" | "notes"> => {
+    const judgeMinAgreement = agreement ?? DEFAULT_JUDGE_MIN_AGREEMENT;
+    return {
+      judgeMinAgreement,
+      judgeMinTpr: e.IP_JUDGE_MIN_TPR ?? judgeMinAgreement,
+      judgeMinTnr: e.IP_JUDGE_MIN_TNR ?? judgeMinAgreement,
+      notes:
+        agreement === undefined
+          ? []
+          : [
+              `${fromFile && e.IP_JUDGE_MIN_AGREEMENT === undefined ? "judgeMinAgreement in the models file" : "IP_JUDGE_MIN_AGREEMENT"} is superseded by IP_JUDGE_MIN_TPR and IP_JUDGE_MIN_TNR; it still sets both bars where those are not set (see ${MODELS_DOC})`,
+            ],
+    };
   };
   const none = (judge: number | undefined): Config["models"] => ({
     file: null,
     path: null,
-    judgeMinAgreement: judge ?? DEFAULT_JUDGE_MIN_AGREEMENT,
+    ...bars(judge, false),
   });
   const file = e.IP_LLM_FILE;
   if (file === undefined) return none(e.IP_JUDGE_MIN_AGREEMENT);
@@ -2189,8 +2225,7 @@ const readModels = (
   return {
     file: f,
     path: file,
-    judgeMinAgreement:
-      e.IP_JUDGE_MIN_AGREEMENT ?? f.judgeMinAgreement ?? DEFAULT_JUDGE_MIN_AGREEMENT,
+    ...bars(e.IP_JUDGE_MIN_AGREEMENT ?? f.judgeMinAgreement, true),
   };
 };
 

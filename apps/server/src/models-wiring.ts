@@ -145,6 +145,8 @@ export const buildModels = (
     clock: options.clock,
     baseline,
     judgeMinAgreement: config.models.judgeMinAgreement,
+    judgeMinTpr: config.models.judgeMinTpr,
+    judgeMinTnr: config.models.judgeMinTnr,
     judgeCases: loadJudgeCalibration(),
     resolveHost: options.resolveHost ?? systemResolver,
     createAdapter,

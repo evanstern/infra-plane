@@ -101,6 +101,8 @@ export const putModelLocalOnly = (localOnly: boolean, csrf: string | null): Prom
 export const getJudgeCheck = (): Promise<{
   check: ModelJudgeCheckView | null;
   minAgreement: number;
+  minTpr: number;
+  minTnr: number;
 }> => request("/api/models/judge-check", null, modelJudgeCheckResponseSchema);
 
 /** POST /api/models/judge-check: runs the judge role over the calibration cases. */
@@ -114,17 +116,46 @@ export const messageOfError = (e: unknown): string =>
       ? e.message
       : "Unexpected error";
 
+const pct = (n: number | null): string => (n === null ? "n/a" : `${Math.round(n * 100)}%`);
+
 /** The warning the role table and Answer quality show below the bar; null when there is none. */
 export function judgeWarning(check: ModelJudgeCheckView | null): string | null {
   if (!check || !check.belowBar) return null;
-  return `Judge below the quality bar (${Math.round(check.agreement * 100)}%)`;
+  if (check.legacy) return `Judge below the quality bar (${pct(check.agreement)} agreement)`;
+  const parts: string[] = [];
+  if (check.below.includes("tpr")) {
+    parts.push(`catches too few unsupported claims (TPR ${pct(check.tpr?.rate ?? null)})`);
+  }
+  if (check.below.includes("tnr")) {
+    parts.push(`rejects too many supported claims (TNR ${pct(check.tnr?.rate ?? null)})`);
+  }
+  return `Judge below the quality bar: ${parts.join("; ")}`;
 }
 
-/** The sentence under the result: how many of the cases the judge read as expected. */
+/** One rate in words: how many of its cases, the share, and the 95% interval. */
+export function judgeRateText(r: NonNullable<ModelJudgeCheckView["tpr"]>): string {
+  const ci =
+    r.low === null || r.high === null ? "" : `, 95% interval ${pct(r.low)} to ${pct(r.high)}`;
+  return `${r.hits} of ${r.total} (${pct(r.rate)}${ci})`;
+}
+
+/** The sentence under the result: the two rates, or the agreement of an old result. */
 export function judgeSummary(check: ModelJudgeCheckView): string {
-  const pct = Math.round(check.agreement * 100);
   const unparsed = check.unparsed > 0 ? `, ${check.unparsed} without a usable verdict` : "";
-  return `${pct}% agreement (${check.correct} of ${check.total} cases${unparsed}) with ${check.model} on ${check.provider}`;
+  const by = `with ${check.model} on ${check.provider}`;
+  if (check.legacy || !check.tpr || !check.tnr) {
+    return `${pct(check.agreement)} agreement (${check.correct} of ${check.total} cases${unparsed}) ${by}`;
+  }
+  return `True positive rate ${judgeRateText(check.tpr)}; true negative rate ${judgeRateText(check.tnr)}${unparsed} ${by}`;
+}
+
+/** The role table's short line for the judge: both rates, or the old agreement. */
+export function judgeShort(check: ModelJudgeCheckView): string {
+  const body =
+    check.legacy || !check.tpr || !check.tnr
+      ? `${pct(check.agreement)} agreement`
+      : `TPR ${pct(check.tpr.rate)}, TNR ${pct(check.tnr.rate)}`;
+  return `${body}${check.stale ? " (stale)" : ""}`;
 }
 
 /** The tool-calling cell of a role: what the model can do, in words. */

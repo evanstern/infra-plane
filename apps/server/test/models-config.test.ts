@@ -79,6 +79,38 @@ describe("IP_LLM_FILE", () => {
     expect(c.models.judgeMinAgreement).toBe(0.5);
   });
 
+  it("IP_JUDGE_MIN_TPR and IP_JUDGE_MIN_TNR set the two bars; the old bar is the fallback", () => {
+    const c = load({
+      IP_LLM_FILE: "/etc/ip/llm.yaml",
+      BIG_KEY: "k",
+      IP_JUDGE_MIN_TPR: "0.95",
+    });
+    expect(c.models.judgeMinTpr).toBe(0.95);
+    expect(c.models.judgeMinTnr).toBe(0.8);
+    expect(c.models.notes.join(" ")).toContain("superseded");
+    const d = load({ IP_LLM_FILE: "/etc/ip/llm.yaml", BIG_KEY: "k", IP_JUDGE_MIN_TNR: "0.7" });
+    expect(d.models.judgeMinTpr).toBe(0.8);
+    expect(d.models.judgeMinTnr).toBe(0.7);
+  });
+
+  it("with no setting at all both bars are 0.9 and there is no note", () => {
+    const c = load({}, {});
+    expect(c.models.judgeMinTpr).toBe(0.9);
+    expect(c.models.judgeMinTnr).toBe(0.9);
+    expect(c.models.notes).toEqual([]);
+  });
+
+  it("the old variable alone sets both bars and says it is superseded", () => {
+    const c = load({ IP_JUDGE_MIN_AGREEMENT: "0.6" }, {});
+    expect(c.models.judgeMinTpr).toBe(0.6);
+    expect(c.models.judgeMinTnr).toBe(0.6);
+    expect(c.models.notes).toHaveLength(1);
+  });
+
+  it("a rate bar outside 0 to 1 is a start-up error", () => {
+    expect(failure({ IP_JUDGE_MIN_TPR: "1.5" }, {}).message).toContain("IP_JUDGE_MIN_TPR");
+  });
+
   it("is an error together with an old variable", () => {
     const err = failure({ IP_LLM_FILE: "/etc/ip/llm.yaml", IP_LLM_KIND: "fake" });
     expect(err.message).toContain("IP_LLM_FILE");

@@ -130,17 +130,39 @@ describe("/api/models", () => {
     expect(body.error.message).toContain("203.0.113.7");
   });
 
-  it("runs the judge check, stores it, and shows it as not below the bar", async () => {
+  it("runs the judge check, stores both rates, and holds each to its own bar", async () => {
     const before = await call("GET", "/api/models/judge-check");
-    expect(await before.json()).toEqual({ check: null, minAgreement: 0.9 });
+    expect(await before.json()).toEqual({
+      check: null,
+      minAgreement: 0.9,
+      minTpr: 0.9,
+      minTnr: 0.9,
+    });
     const run = await call("POST", "/api/models/judge-check", {});
     expect(run.status).toBe(200);
-    const check = (await run.json()) as { agreement: number; total: number; stale: boolean };
-    expect(check.total).toBe(20);
-    expect(check.agreement).toBeGreaterThanOrEqual(0.9);
+    const check = (await run.json()) as {
+      agreement: number;
+      total: number;
+      stale: boolean;
+      legacy: boolean;
+      below: string[];
+      tpr: { hits: number; total: number; low: number; high: number };
+      tnr: { hits: number; total: number };
+    };
+    expect(check.total).toBeGreaterThanOrEqual(80);
+    expect(check.tpr.total).toBeGreaterThanOrEqual(40);
+    expect(check.tnr.total).toBeGreaterThanOrEqual(40);
+    // The demo judge is a word-overlap fake: it accepts the good claims and is fooled by the
+    // near-misses, so only the TPR bar is missed.
+    expect(check.tnr.hits / check.tnr.total).toBeGreaterThanOrEqual(0.9);
+    expect(check.below).toEqual(["tpr"]);
+    expect(check.tpr.low).toBeLessThan(check.tpr.hits / check.tpr.total);
+    expect(check.tpr.high).toBeGreaterThan(check.tpr.hits / check.tpr.total);
+    expect(check.legacy).toBe(false);
     expect(check.stale).toBe(false);
     expect((await list()).judge.check?.agreement).toBe(check.agreement);
-  });
+    // The demo judge pauses 250 ms per verdict: 90 cases, four at a time.
+  }, 30_000);
 
   it("no response holds a key value", async () => {
     const text = JSON.stringify(await list());

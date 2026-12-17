@@ -8,6 +8,8 @@
 // yes or no. No view, error or audit entry built here holds a key. The store has no delete, so a
 // removal writes a tombstone.
 import {
+  type JudgeBarName,
+  type JudgeRate,
   MODEL_PROVIDER_NAME_PATTERN,
   MODEL_ROLES,
   type ModelJudgeCheckView,
@@ -34,6 +36,7 @@ import {
   NotLocalAddressError,
 } from "../../ports/llm-provider.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
+import { wilsonInterval } from "../evals/task-score.js";
 import { buildJudgeMessages, parseJudgeVerdict } from "../qa-prompts.js";
 import { classifyUrl, type HostResolver } from "./address.js";
 import type { JudgeCalibrationCase } from "./judge-calibration.js";
@@ -67,8 +70,15 @@ export interface ModelServiceOptions {
   readonly store: RecordStorePort;
   readonly clock: () => Date;
   readonly baseline: ModelsBaseline;
-  /** The least agreement the judge check may show before Settings warns. */
+  /**
+   * The old single bar (IP_JUDGE_MIN_AGREEMENT, else the file's `judgeMinAgreement`): the fallback
+   * for both rate bars, and the bar a stored result from before spec 176 is held to.
+   */
   readonly judgeMinAgreement: number;
+  /** The least TPR (catching unsupported claims) before Settings warns; default `judgeMinAgreement`. */
+  readonly judgeMinTpr?: number;
+  /** The least TNR (accepting supported claims) before Settings warns; default `judgeMinAgreement`. */
+  readonly judgeMinTnr?: number;
   /**
    * The calibration cases the judge check runs over (spec 176 D1), read by the server from
    * `evals/judge/calibration.json` and validated with `parseJudgeCalibration`. Absent: the judge
@@ -94,6 +104,8 @@ export interface ModelService {
   readonly llm: LlmRouter;
   readonly fromFile: boolean;
   readonly judgeMinAgreement: number;
+  readonly judgeMinTpr: number;
+  readonly judgeMinTnr: number;
   /** Reads the records and rebuilds the effective set. Call once at start. */
   load(): Promise<void>;
   list(): Promise<ModelList>;
@@ -148,11 +160,20 @@ interface ConfigRecord extends StoredRecord {
   readonly updatedBy: string;
 }
 
+interface StoredRate {
+  readonly hits: number;
+  readonly total: number;
+  readonly parse: number;
+}
+
 interface StoredCheck {
   readonly agreement: number;
   readonly correct: number;
   readonly total: number;
   readonly unparsed: number;
+  /** Spec 176: absent in a result stored before it. */
+  readonly tpr?: StoredRate;
+  readonly tnr?: StoredRate;
   readonly at: string;
   readonly provider: string;
   readonly model: string;
@@ -187,6 +208,8 @@ const conflict = (): GateError =>
 export const createModelService = (opts: ModelServiceOptions): ModelService => {
   const { store, clock, baseline } = opts;
   const probeTimeout = opts.probeTimeoutMs ?? 15_000;
+  const minTpr = opts.judgeMinTpr ?? opts.judgeMinAgreement;
+  const minTnr = opts.judgeMinTnr ?? opts.judgeMinAgreement;
   const keyOk = opts.keyAvailable ?? (() => true);
   let snap: Snapshot = emptySnapshot(baseline);
   const adapters = new Map<string, { fp: string; adapter: LlmProviderPort | null }>();
@@ -437,21 +460,50 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     };
   };
 
+  const rateView = (r: StoredRate): JudgeRate => {
+    const ci = wilsonInterval(r.hits, r.total);
+    return {
+      hits: r.hits,
+      total: r.total,
+      parse: r.parse,
+      rate: r.total === 0 ? null : r.hits / r.total,
+      low: ci?.low ?? null,
+      high: ci?.high ?? null,
+    };
+  };
+
   const checkView = (): ModelJudgeCheckView | null => {
     const rec = snap.check;
     if (!rec || rec.removed) return null;
     const c = rec.value as StoredCheck;
     const cur = judgeFingerprint();
+    const legacy = c.tpr === undefined || c.tnr === undefined;
+    const tpr = c.tpr ? rateView(c.tpr) : null;
+    const tnr = c.tnr ? rateView(c.tnr) : null;
+    // A rate with no case at all cannot meet a bar.
+    const below: JudgeBarName[] = legacy
+      ? c.agreement < Math.min(minTpr, minTnr)
+        ? ["agreement"]
+        : []
+      : [
+          ...((tpr?.rate ?? 0) < minTpr ? (["tpr"] as const) : []),
+          ...((tnr?.rate ?? 0) < minTnr ? (["tnr"] as const) : []),
+        ];
     return {
       agreement: c.agreement,
       correct: c.correct,
       total: c.total,
       unparsed: c.unparsed,
+      tpr,
+      tnr,
+      legacy,
       at: c.at,
       provider: c.provider,
       model: c.model,
-      stale: cur === null || cur.fp !== c.fingerprint,
-      belowBar: c.agreement < opts.judgeMinAgreement,
+      // An old result shows agreement only and is always stale: it never measured the two rates.
+      stale: legacy || cur === null || cur.fp !== c.fingerprint,
+      belowBar: below.length > 0,
+      below,
     };
   };
 
@@ -493,6 +545,8 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     llm,
     fromFile: baseline.fromFile,
     judgeMinAgreement: opts.judgeMinAgreement,
+    judgeMinTpr: minTpr,
+    judgeMinTnr: minTnr,
 
     load: rebuild,
 
@@ -507,7 +561,12 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
         localOnly: { ...snap.localOnly },
         providers,
         roles: MODEL_ROLES.map(roleView),
-        judge: { minAgreement: opts.judgeMinAgreement, check: checkView() },
+        judge: {
+          minAgreement: opts.judgeMinAgreement,
+          minTpr,
+          minTnr,
+          check: checkView(),
+        },
         offLan: await offLan(),
       };
     },
@@ -660,13 +719,17 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
         throw new GateError("models.unavailable", "No judge calibration cases are loaded.");
       }
       const deadline = new Date(clock().getTime() + (opts.judgeCheckTimeoutMs ?? 120_000));
-      let correct = 0;
-      let unparsed = 0;
+      const tally = {
+        supported: { hits: 0, total: 0, parse: 0 },
+        unsupported: { hits: 0, total: 0, parse: 0 },
+      };
       let next = 0;
       const worker = async (): Promise<void> => {
         for (;;) {
           const c = cases[next++];
           if (!c) return;
+          const t = tally[c.verdict];
+          t.total += 1;
           try {
             const reply = await llm.complete({
               purpose: "judge",
@@ -675,21 +738,25 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
               deadline,
             });
             const v = parseJudgeVerdict(reply);
-            if (v === "not-verified") unparsed += 1;
-            else if (v === c.verdict) correct += 1;
+            if (v === "not-verified") t.parse += 1;
+            else if (v === c.verdict) t.hits += 1;
           } catch (err) {
             if (err instanceof NotLocalAddressError) throw err;
-            unparsed += 1;
+            t.parse += 1;
           }
         }
       };
       await Promise.all(Array.from({ length: 4 }, worker));
       const total = cases.length;
+      const correct = tally.supported.hits + tally.unsupported.hits;
       const stored: StoredCheck = {
         agreement: total === 0 ? 0 : correct / total,
         correct,
         total,
-        unparsed,
+        unparsed: tally.supported.parse + tally.unsupported.parse,
+        // The positive class is "unsupported": catching a bad citation is the job.
+        tpr: tally.unsupported,
+        tnr: tally.supported,
         at: clock().toISOString(),
         provider: cur.provider,
         model: cur.model,

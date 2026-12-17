@@ -23,9 +23,10 @@ you check them and adjust them.
    and where it sits (on or off your network) are in "Edit", with "Remove".
 4. Under "Roles", choose "Edit" on a job (answer, judge, tools or draft), pick a provider and a
    model, and choose "Save role".
-5. Under Answer quality, choose "Run judge check". It runs the judge over 20 known claim and
-   excerpt pairs. If you see "Judge below the quality bar", pick a stronger judge model: a weak
-   judge marks answers wrongly, and the app uses it anyway.
+5. Under Answer quality, choose "Run judge check". It runs the judge over known claim and excerpt
+   pairs and shows how often it catches an unsupported claim and how often it accepts a supported
+   one. If you see "Judge below the quality bar", pick a stronger judge model: a weak judge marks
+   answers wrongly, and the app uses it anyway.
 6. To keep model calls on your network, turn on "Local only". Each provider must then be on a
    private address, and a provider that is not is refused by name.
 

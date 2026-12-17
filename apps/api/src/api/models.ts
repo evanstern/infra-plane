@@ -132,6 +132,8 @@ export const modelRoutes = (): Hono<ApiEnv> => {
       c.json({
         check: await serviceOf(c).judgeCheck(),
         minAgreement: serviceOf(c).judgeMinAgreement,
+        minTpr: serviceOf(c).judgeMinTpr,
+        minTnr: serviceOf(c).judgeMinTnr,
       }),
     ),
   );

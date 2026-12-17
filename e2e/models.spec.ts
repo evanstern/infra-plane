@@ -55,13 +55,17 @@ test.describe("models", () => {
     const answerQuality = page.locator("#answer-quality");
     await answerQuality.getByRole("button", { name: "Answer quality", exact: true }).click();
 
-    // The scripted judge agrees with every built-in case.
+    // The scripted judge compares words: it accepts the supported cases (TNR over the bar) and is
+    // fooled by near-misses (TPR under it), so both rates show and the warning names the TPR.
     await answerQuality.getByRole("button", { name: "Run judge check" }).first().click();
     await expect(answerQuality.locator("[data-slot=judge-check-result]").first()).toContainText(
-      "100%",
+      "True positive rate",
       { timeout: 60_000 },
     );
-    await expect(answerQuality.locator("[data-slot=judge-warning]")).toHaveCount(0);
+    await expect(answerQuality.locator("[data-slot=judge-check-result]").first()).toContainText(
+      "true negative rate",
+    );
+    await expect(answerQuality.locator("[data-slot=judge-warning]").first()).toContainText("TPR");
 
     // Local only is refused while the draft role points at the provider that is not local.
     await models.getByRole("checkbox", { name: "Local only" }).click();

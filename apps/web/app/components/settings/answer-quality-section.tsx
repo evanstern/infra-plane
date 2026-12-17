@@ -283,6 +283,8 @@ export function AnswerQualitySection() {
   const [judge, setJudge] = useState<{
     check: ModelJudgeCheckView | null;
     minAgreement: number;
+    minTpr: number;
+    minTnr: number;
   } | null>(null);
   useEffect(() => {
     getJudgeCheck().then(setJudge, () => setJudge(null));
@@ -381,7 +383,8 @@ export function AnswerQualitySection() {
       {judge ? (
         <JudgeCheckPanel
           check={judge.check}
-          minAgreement={judge.minAgreement}
+          minTpr={judge.minTpr}
+          minTnr={judge.minTnr}
           csrf={csrf}
           onRan={(check) => setJudge({ ...judge, check })}
         />

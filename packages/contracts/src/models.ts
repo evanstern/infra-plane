@@ -197,19 +197,52 @@ export const modelProviderViewSchema = z
   .strict();
 export type ModelProviderView = z.infer<typeof modelProviderViewSchema>;
 
+/**
+ * One rate of the judge check (spec 176 D2) with its 95% Wilson interval. `total` counts every case
+ * of the label, `hits` the ones the judge got right, and `parse` the ones it gave no usable verdict
+ * for (counted apart, and also missing from `hits`). `rate` and the bounds are null with no case.
+ */
+export const judgeRateSchema = z
+  .object({
+    hits: z.number().int().min(0),
+    total: z.number().int().min(0),
+    parse: z.number().int().min(0),
+    rate: z.number().min(0).max(1).nullable(),
+    low: z.number().min(0).max(1).nullable(),
+    high: z.number().min(0).max(1).nullable(),
+  })
+  .strict();
+export type JudgeRate = z.infer<typeof judgeRateSchema>;
+
+/** Which bar a judge check missed: a rate, or `agreement` for a result from before spec 176. */
+export const judgeBarNameSchema = z.enum(["tpr", "tnr", "agreement"]);
+export type JudgeBarName = z.infer<typeof judgeBarNameSchema>;
+
 export const modelJudgeCheckViewSchema = z
   .object({
+    /** The blended share right; the whole story for a result from before spec 176 (`legacy`). */
     agreement: z.number().min(0).max(1),
     correct: z.number().int().min(0),
     total: z.number().int().min(0),
-    /** Cases the judge gave no usable verdict for. */
+    /** Cases the judge gave no usable verdict for (the `parse` failures, both labels). */
     unparsed: z.number().int().min(0),
+    /**
+     * Spec 176 D2. TPR: unsupported cases judged unsupported over unsupported cases (catching bad
+     * citations is the positive class). TNR: supported judged supported over supported cases.
+     * Null for a legacy result.
+     */
+    tpr: judgeRateSchema.nullable(),
+    tnr: judgeRateSchema.nullable(),
+    /** True for a result stored before spec 176: agreement only, always stale. */
+    legacy: z.boolean(),
     at: z.string(),
     provider: z.string(),
     model: z.string(),
-    /** True when a role change came after this result. */
+    /** True when a role change came after this result, or the result is legacy. */
     stale: z.boolean(),
     belowBar: z.boolean(),
+    /** The bars missed, in the order tpr, tnr; `agreement` for a legacy result. */
+    below: z.array(judgeBarNameSchema),
   })
   .strict();
 export type ModelJudgeCheckView = z.infer<typeof modelJudgeCheckViewSchema>;
@@ -267,7 +300,10 @@ export const modelListSchema = z
     roles: z.array(modelRoleViewSchema),
     judge: z
       .object({
+        /** The fallback for both bars (IP_JUDGE_MIN_AGREEMENT); see `minTpr` and `minTnr`. */
         minAgreement: agreementSchema,
+        minTpr: agreementSchema,
+        minTnr: agreementSchema,
         check: modelJudgeCheckViewSchema.nullable(),
       })
       .strict(),
@@ -300,6 +336,8 @@ export type ModelTestResult = z.infer<typeof modelTestResultSchema>;
 export const modelJudgeCheckResponseSchema = z.object({
   check: modelJudgeCheckViewSchema.nullable(),
   minAgreement: z.number(),
+  minTpr: z.number(),
+  minTnr: z.number(),
 });
 export type ModelJudgeCheckResponse = z.infer<typeof modelJudgeCheckResponseSchema>;
 

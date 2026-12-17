@@ -12,17 +12,47 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const check = (agreement: number, belowBar: boolean) => ({
-  agreement,
-  correct: Math.round(agreement * 20),
-  total: 20,
+const rate = (hits: number, total: number, parse = 0) => ({
+  hits,
+  total,
+  parse,
+  rate: hits / total,
+  low: Math.max(0, hits / total - 0.08),
+  high: Math.min(1, hits / total + 0.08),
+});
+
+/** A judge check with the given TPR and TNR over 45 cases per label. */
+const check = (tpr: number, tnr: number, below: Array<"tpr" | "tnr"> = []) => ({
+  agreement: (tpr + tnr) / 2,
+  correct: Math.round(tpr * 45) + Math.round(tnr * 45),
+  total: 90,
   unparsed: 0,
+  tpr: rate(Math.round(tpr * 45), 45),
+  tnr: rate(Math.round(tnr * 45), 45),
+  legacy: false,
   at: "2026-01-01T00:00:00.000Z",
   provider: "lan",
   model: "m1",
   stale: false,
-  belowBar,
+  belowBar: below.length > 0,
+  below,
 });
+
+const legacyCheck = {
+  agreement: 0.7,
+  correct: 14,
+  total: 20,
+  unparsed: 0,
+  tpr: null,
+  tnr: null,
+  legacy: true,
+  at: "2026-01-01T00:00:00.000Z",
+  provider: "lan",
+  model: "m1",
+  stale: true,
+  belowBar: true,
+  below: ["agreement" as const],
+};
 
 const provider = (name: string, url: string, local: boolean) => ({
   name,
@@ -68,7 +98,7 @@ const list: ModelList = {
     role("tools", "lan"),
     role("draft", "lan"),
   ],
-  judge: { minAgreement: 0.9, check: check(0.7, true) },
+  judge: { minAgreement: 0.9, minTpr: 0.9, minTnr: 0.9, check: check(0.7, 0.95, ["tpr"]) },
   offLan: [
     {
       name: "cloud",
@@ -129,14 +159,49 @@ describe("Settings > Models", () => {
 });
 
 describe("judge check panel", () => {
+  const bars = { minTpr: 0.9, minTnr: 0.8 };
+
   it("shows the warning below the bar and none above it", () => {
-    expect(judgeWarning(check(0.7, true))).toContain("Judge below the quality bar");
-    expect(judgeWarning(check(0.95, false))).toBeNull();
+    expect(judgeWarning(check(0.7, 0.95, ["tpr"]))).toContain("Judge below the quality bar");
+    expect(judgeWarning(check(0.95, 0.95))).toBeNull();
     render(
-      <JudgeCheckPanel check={check(0.7, true)} minAgreement={0.9} csrf="t" onRan={() => {}} />,
+      <JudgeCheckPanel check={check(0.7, 0.95, ["tpr"])} {...bars} csrf="t" onRan={() => {}} />,
     );
     expect(screen.getByText(/Judge below the quality bar/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Run judge check" })).toBeTruthy();
+  });
+
+  it("names the failing rate in the warning", () => {
+    expect(judgeWarning(check(0.8, 0.95, ["tpr"]))).toMatch(/unsupported claims.*TPR 80%/);
+    expect(judgeWarning(check(0.95, 0.6, ["tnr"]))).toMatch(/supported claims.*TNR 60%/);
+    const both = judgeWarning(check(0.5, 0.5, ["tpr", "tnr"])) ?? "";
+    expect(both).toMatch(/TPR/);
+    expect(both).toMatch(/TNR/);
+  });
+
+  it("shows both rates with their intervals and the bars", () => {
+    render(<JudgeCheckPanel check={check(0.9, 0.8)} {...bars} csrf="t" onRan={() => {}} />);
+    const text = document.querySelector("[data-slot=judge-check-result]")?.textContent ?? "";
+    expect(text).toContain("41 of 45");
+    expect(text).toContain("95% interval");
+    expect(screen.getByText(/at least 90%/)).toBeTruthy();
+    expect(screen.getByText(/at least 80%/)).toBeTruthy();
+  });
+
+  it("counts parse failures apart from the rates", () => {
+    const c = { ...check(0.9, 0.9), unparsed: 3, tpr: rate(40, 45, 2), tnr: rate(40, 45, 1) };
+    render(<JudgeCheckPanel check={c} {...bars} csrf="t" onRan={() => {}} />);
+    expect(screen.getByText(/3 without a usable verdict/)).toBeTruthy();
+  });
+
+  it("shows an old result as agreement only, stale, and asks for a new run", () => {
+    render(<JudgeCheckPanel check={legacyCheck} {...bars} csrf="t" onRan={() => {}} />);
+    expect(screen.getAllByText(/70% agreement/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Stale/)).toBeTruthy();
+    expect(document.querySelector("[data-slot=judge-check-result]")?.textContent).not.toMatch(
+      /positive rate/i,
+    );
+    expect(screen.getByText(/run the check again/i)).toBeTruthy();
   });
 });
 
