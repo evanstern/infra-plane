@@ -514,7 +514,28 @@ export interface HousekeepingConfig {
   readonly securityGraceDays: number;
 }
 
+/** What one process serves (spec 171 D6, ADR-0127 decision 4). */
+export const ROLES = ["all", "app", "gateway"] as const;
+export type Role = (typeof ROLES)[number];
+const ROLES_DOC = "docs/deploy.md#roles";
+
+/** How the app reaches the tool gateway and how the gateway checks a caller (spec 171 D6 to D8). */
+export interface GatewayRoleConfig {
+  /** Where the gateway answers, for role `app`; null otherwise. */
+  readonly url: string | null;
+  /** The environment variable the service token is read from (never the token itself). */
+  readonly tokenEnv: string;
+  /** The service token's value, read once; absent when the variable is unset. Never logged. */
+  readonly token: string | undefined;
+  /** How long the app waits for the gateway before it counts as unavailable. */
+  readonly timeoutMs: number;
+}
+
 export interface Config {
+  /** Which half of the system this process serves: `all` (default), `app` or `gateway`. */
+  readonly role: Role;
+  /** The tool gateway's address, token and timeout (spec 171). */
+  readonly gateway: GatewayRoleConfig;
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
   readonly publicUrl: string;
@@ -845,6 +866,7 @@ export type ReadSecretFile = (path: string) => string;
 
 const SECRET_VARS = [
   "IP_DATABASE_URL",
+  "IP_GATEWAY_TOKEN",
   "IP_SESSION_SECRET",
   "IP_OIDC_CLIENT_SECRET",
   "IP_PVE_TOKEN_SECRET",
@@ -1136,6 +1158,24 @@ const schema = z.object({
   IP_LOGS_FILE: optional,
   IP_MCP_UPSTREAMS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_MCP_UPSTREAMS_FILE: optional,
+  // One image, three roles (spec 171 D6): `all` runs both halves in this process.
+  IP_ROLE: z
+    .enum(ROLES, { error: `must be "all", "app" or "gateway" (see ${ROLES_DOC})` })
+    .default("all"),
+  IP_GATEWAY_URL: optional,
+  IP_GATEWAY_TOKEN_ENV: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, {
+      error: `must be the name of an environment variable (see ${ROLES_DOC})`,
+    })
+    .default("IP_GATEWAY_TOKEN"),
+  IP_GATEWAY_TIMEOUT_MS: z.coerce
+    .number({ error: "must be a whole number of milliseconds from 100 to 120000" })
+    .int({ error: "must be a whole number of milliseconds from 100 to 120000" })
+    .min(100, { error: "must be a whole number of milliseconds from 100 to 120000" })
+    .max(120_000, { error: "must be a whole number of milliseconds from 100 to 120000" })
+    .default(10_000),
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
   IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
@@ -4106,6 +4146,21 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
   for (const [k, v] of Object.entries(values)) if (v === "") values[k] = undefined;
+  // Role `gateway` serves no UI, no sign-in and no hypervisor work (spec 171 D6): the settings only
+  // those halves read are filled with inert values, so a gateway container needs the database, the
+  // agent keys and the MCP upstream settings, and nothing else.
+  if (values.IP_ROLE === "gateway") {
+    const inert: Record<string, string> = {
+      IP_PUBLIC_URL: "http://localhost",
+      IP_SESSION_SECRET: "gateway-role-does-not-use-sessions-0000",
+      IP_OIDC_ISSUER: "http://localhost",
+      IP_OIDC_CLIENT_ID: "gateway-role",
+      IP_OIDC_CLIENT_SECRET: "gateway-role",
+      IP_OIDC_OPERATOR_SUBJECTS: "gateway-role",
+      IP_HYPERVISOR: "fake",
+    };
+    for (const [k, v] of Object.entries(inert)) if (values[k] === undefined) values[k] = v;
+  }
   const parsed = schema.safeParse(values);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -4460,6 +4515,21 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
   } else if (logsFile !== undefined) {
     const cfg = readLogsFile(logsFile, read, values, problems, plugins);
     if (cfg) logs = { source: "file", file: logsFile, config: cfg };
+  }
+  // The roles (spec 171 D6): `app` reaches the gateway over HTTP, so it needs the address and the
+  // service token; `gateway` needs the token to answer the internal routes.
+  const gatewayToken = values[e.IP_GATEWAY_TOKEN_ENV];
+  if (e.IP_ROLE === "app") {
+    if (e.IP_GATEWAY_URL === undefined) {
+      problems.push(`IP_GATEWAY_URL: is required when IP_ROLE=app (see ${ROLES_DOC})`);
+    } else if (!isHttpUrl(e.IP_GATEWAY_URL)) {
+      problems.push(`IP_GATEWAY_URL: must be an http(s) URL (see ${ROLES_DOC})`);
+    }
+  }
+  if (e.IP_ROLE !== "all" && (gatewayToken === undefined || gatewayToken === "")) {
+    problems.push(
+      `${e.IP_GATEWAY_TOKEN_ENV}: is required when IP_ROLE=${e.IP_ROLE} (see ${ROLES_DOC})`,
+    );
   }
   let mcpUpstreams: McpUpstreamsConfig | null = null;
   const mcpUpstreamsFile = e.IP_MCP_UPSTREAMS_FILE;
@@ -4982,6 +5052,13 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
+    role: e.IP_ROLE,
+    gateway: {
+      url: e.IP_GATEWAY_URL === undefined ? null : e.IP_GATEWAY_URL.replace(/\/+$/, ""),
+      tokenEnv: e.IP_GATEWAY_TOKEN_ENV,
+      token: gatewayToken === "" ? undefined : gatewayToken,
+      timeoutMs: e.IP_GATEWAY_TIMEOUT_MS,
+    },
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
     databaseUrl: e.IP_DATABASE_URL,
