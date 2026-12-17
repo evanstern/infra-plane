@@ -1106,7 +1106,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   });
   if (retro && deps.retroHolder) deps.retroHolder.current = retro.tick;
   // The sandbox reaper (spec 181 D6): start-up runs it once, then its 30 second ticker calls this.
-  if (sandbox && deps.sandboxHolder) deps.sandboxHolder.current = sandbox.reaper;
+  if (sandbox && deps.sandboxHolder) {
+    deps.sandboxHolder.current = sandbox.reaper;
+    const check = sandbox.port.startupCheck?.bind(sandbox.port);
+    if (check) deps.sandboxHolder.startup = check;
+  }
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,

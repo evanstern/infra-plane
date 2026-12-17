@@ -736,7 +736,10 @@ const main = async (): Promise<void> => {
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const retroHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
-  const sandboxHolder: { current: SandboxReaper | undefined } = { current: undefined };
+  const sandboxHolder: {
+    current: SandboxReaper | undefined;
+    startup?: (() => Promise<void>) | undefined;
+  } = { current: undefined };
   const memoryHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
   const app = createApp({
     retroHolder,
@@ -847,6 +850,9 @@ const main = async (): Promise<void> => {
   });
   // The sandbox reaper (spec 181 D6): once now, then every 5 minutes; nothing is built, and this
   // does nothing, while IP_SANDBOX is unset.
+  // The adapter's start-up check (spec 186 D6): a missing runtime or a failed gVisor verify
+  // refuses to start; the error names the doc page.
+  await sandboxHolder.startup?.();
   await sandboxHolder.current?.runNow().catch(() => console.error("sandbox reap failed"));
   const stopSandbox = startTicker({
     service: {

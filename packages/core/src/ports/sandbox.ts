@@ -99,4 +99,34 @@ export interface SandboxPort {
   close(sb: SandboxRef): Promise<void>;
   /** Everything this app opened that still exists, found by label or tag. */
   listLeftovers(): Promise<SandboxRef[]>;
+  /**
+   * Optional start-up check (spec 186 D6). Throws PortError with a message naming the adapter's
+   * doc page when the adapter cannot give the isolation it promises; the app then refuses to start.
+   */
+  startupCheck?(): Promise<void>;
+  /** Optional one-line status for Settings (for example the runtime and the last verify result). */
+  detail?(): string | null;
+}
+
+/** What one command on the sandbox host returned. A command that fails is a result, not an error. */
+export interface HostRunResult {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  /** The runner's own deadline passed. */
+  readonly timedOut: boolean;
+  /** Either stream was cut at the runner's cap. */
+  readonly truncated: boolean;
+}
+
+/**
+ * Runs one program on the sandbox host, as a list, through host access. The runner quotes the elements for
+ * the remote shell; the adapter never builds a command string. `stdin` is text (the adapter sends
+ * base64 for files). Throws PortError (`Unreachable`) when the node cannot be reached.
+ */
+export interface SandboxHostRunner {
+  run(
+    argv: readonly string[],
+    opts: { readonly stdin?: string; readonly timeoutSec: number; readonly maxOutputBytes: number },
+  ): Promise<HostRunResult>;
 }

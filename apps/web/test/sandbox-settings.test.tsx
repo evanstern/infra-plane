@@ -61,6 +61,16 @@ describe("Settings > Sandbox", () => {
     );
   });
 
+  it("shows the adapter's runtime line when it gives one (spec 186)", async () => {
+    getSandboxes.mockResolvedValue(
+      status({ adapter: "container", detail: "docker, runsc, verified gVisor at 2026-01-01" }),
+    );
+    await renderSection("sandbox", <SandboxSection csrf="c" />);
+    expect((await screen.findByTestId("sandbox-detail")).textContent).toBe(
+      "docker, runsc, verified gVisor at 2026-01-01",
+    );
+  });
+
   it("closes an open sandbox and reloads", async () => {
     getSandboxes.mockResolvedValueOnce(status());
     getSandboxes.mockResolvedValue(

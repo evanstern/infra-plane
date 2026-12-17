@@ -63,6 +63,8 @@ export const sandboxesResponseSchema = z.object({
   lastReapAt: z.string().nullable(),
   /** Whether a recipes file is set (IP_SANDBOX_CHECKS_FILE) and how many recipes it holds. */
   recipes: z.number().int(),
+  /** One line from the adapter, for example its runtime and the last verify result (spec 186). */
+  detail: z.string().nullable().optional(),
   sandboxes: z.array(sandboxViewSchema),
 });
 export type SandboxesResponse = z.infer<typeof sandboxesResponseSchema>;

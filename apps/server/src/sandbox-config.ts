@@ -23,12 +23,26 @@ export interface SandboxProxmoxConfig {
   readonly storage: string | null;
 }
 
+export interface SandboxContainerConfig {
+  /** `podman`, `docker` or a path to either. */
+  readonly cli: string;
+  readonly runtime: string;
+  readonly allowUnsandboxed: boolean;
+  readonly images: readonly string[];
+  readonly pull: "never" | "missing";
+  readonly keepalive: readonly string[];
+  readonly verify: boolean;
+  /** The host-access entity the CLI runs on; null: the app's own host. */
+  readonly host: string | null;
+}
+
 export interface SandboxConfig {
-  readonly adapter: "fake" | "proxmox-lxc";
+  readonly adapter: "fake" | "proxmox-lxc" | "container";
   readonly maxOpen: number;
   readonly defaults: SandboxLimits;
   readonly execTimeoutSec: number;
   readonly proxmox: SandboxProxmoxConfig | null;
+  readonly container: SandboxContainerConfig | null;
   readonly checksFile: string | null;
   readonly recipes: readonly SandboxRecipe[];
 }
@@ -51,7 +65,9 @@ const int = (name: string, min: number, max: number, dflt: number) =>
     .describe(name);
 
 const schema = z.object({
-  IP_SANDBOX: z.enum(["fake", "proxmox-lxc"], { error: 'must be "fake" or "proxmox-lxc"' }),
+  IP_SANDBOX: z.enum(["fake", "proxmox-lxc", "container"], {
+    error: 'must be "fake", "proxmox-lxc" or "container"',
+  }),
   IP_SANDBOX_MAX_OPEN: int("max open", 1, 50, 2),
   IP_SANDBOX_CPU: int("cpu", 1, 64, 1),
   IP_SANDBOX_MEMORY_MB: int("memory", 16, 1_048_576, 512),
@@ -68,6 +84,18 @@ const PROXMOX_KEYS = [
   "IP_SANDBOX_PROXMOX_HOST",
   "IP_SANDBOX_PROXMOX_STORAGE",
 ] as const;
+const CONTAINER_KEYS = [
+  "IP_SANDBOX_CONTAINER_CLI",
+  "IP_SANDBOX_CONTAINER_RUNTIME",
+  "IP_SANDBOX_CONTAINER_ALLOW_UNSANDBOXED",
+  "IP_SANDBOX_CONTAINER_IMAGES",
+  "IP_SANDBOX_CONTAINER_PULL",
+  "IP_SANDBOX_CONTAINER_KEEPALIVE",
+  "IP_SANDBOX_CONTAINER_VERIFY",
+  "IP_SANDBOX_CONTAINER_HOST",
+] as const;
+const IMAGE_REF = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$/;
+const RUNTIME_NAME = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export type ReadFile = (path: string) => string;
@@ -90,7 +118,10 @@ export const parseSandboxConfig = (
   const parsed = schema.safeParse(values);
   if (!parsed.success) {
     const adapter = set("IP_SANDBOX");
-    const doc = adapter === "fake" || adapter === "proxmox-lxc" ? docOf(adapter) : README;
+    const doc =
+      adapter === "fake" || adapter === "proxmox-lxc" || adapter === "container"
+        ? docOf(adapter)
+        : README;
     for (const i of parsed.error.issues) {
       problems.push(`${String(i.path[0])}: ${i.message}; see ${doc}`);
     }
@@ -163,6 +194,75 @@ export const parseSandboxConfig = (
         problems.push(`${k}: is only used with IP_SANDBOX=proxmox-lxc; see ${doc}`);
     }
   }
+  let container: SandboxContainerConfig | null = null;
+  if (e.IP_SANDBOX === "container") {
+    const bad = (k: string, m: string) => problems.push(`${k}: ${m}; see ${doc}`);
+    const onOff = (k: string, dflt: boolean): boolean => {
+      const v = set(k);
+      if (v === undefined) return dflt;
+      if (v === "on" || v === "off") return v === "on";
+      bad(k, 'must be "on" or "off"');
+      return dflt;
+    };
+    const cli = set("IP_SANDBOX_CONTAINER_CLI");
+    if (cli === undefined) {
+      bad("IP_SANDBOX_CONTAINER_CLI", "is required with IP_SANDBOX=container (podman or docker)");
+    } else if (!/^[A-Za-z0-9._/-]{1,200}$/.test(cli) || !/(podman|docker)[^/]*$/.test(cli)) {
+      bad("IP_SANDBOX_CONTAINER_CLI", "must be podman or docker, or a path to one of them");
+    }
+    const runtime = set("IP_SANDBOX_CONTAINER_RUNTIME") ?? "runsc";
+    if (!RUNTIME_NAME.test(runtime)) {
+      bad("IP_SANDBOX_CONTAINER_RUNTIME", "must be a runtime name such as runsc");
+    }
+    const allowUnsandboxed = onOff("IP_SANDBOX_CONTAINER_ALLOW_UNSANDBOXED", false);
+    if (runtime !== "runsc" && !allowUnsandboxed) {
+      bad(
+        "IP_SANDBOX_CONTAINER_RUNTIME",
+        `${runtime} is not gVisor; set IP_SANDBOX_CONTAINER_ALLOW_UNSANDBOXED=on to allow it`,
+      );
+    }
+    const imagesRaw = set("IP_SANDBOX_CONTAINER_IMAGES");
+    const images = (imagesRaw ?? "")
+      .split(",")
+      .map((i) => i.trim())
+      .filter((i) => i !== "");
+    if (imagesRaw === undefined || images.length === 0) {
+      bad("IP_SANDBOX_CONTAINER_IMAGES", "is required: a comma list of allowed image references");
+    } else if (images.some((i) => !IMAGE_REF.test(i))) {
+      bad("IP_SANDBOX_CONTAINER_IMAGES", "has an entry that is not an image reference");
+    }
+    const pullRaw = set("IP_SANDBOX_CONTAINER_PULL") ?? "never";
+    if (pullRaw !== "never" && pullRaw !== "missing") {
+      bad("IP_SANDBOX_CONTAINER_PULL", 'must be "never" or "missing"');
+    }
+    const keepaliveRaw = set("IP_SANDBOX_CONTAINER_KEEPALIVE");
+    const keepalive = (keepaliveRaw ?? "sleep infinity").split(/\s+/).filter((a) => a !== "");
+    if (keepalive.length === 0) {
+      bad("IP_SANDBOX_CONTAINER_KEEPALIVE", "must be a command such as `sleep infinity`");
+    }
+    const verify = onOff("IP_SANDBOX_CONTAINER_VERIFY", true);
+    const host = set("IP_SANDBOX_CONTAINER_HOST");
+    if (host !== undefined && !NAME.test(host)) {
+      bad("IP_SANDBOX_CONTAINER_HOST", "must be a plain name (letters, digits, . _ -)");
+    }
+    if (problems.length === start && cli !== undefined) {
+      container = {
+        cli,
+        runtime,
+        allowUnsandboxed,
+        images,
+        pull: pullRaw as "never" | "missing",
+        keepalive,
+        verify,
+        host: host ?? null,
+      };
+    }
+  } else {
+    for (const k of CONTAINER_KEYS) {
+      if (set(k) !== undefined)
+        problems.push(`${k}: is only used with IP_SANDBOX=container; see ${doc}`);
+    }
+  }
   let recipes: SandboxRecipe[] = [];
   const checksFile = set("IP_SANDBOX_CHECKS_FILE") ?? null;
   if (checksFile !== null) {
@@ -207,6 +307,7 @@ export const parseSandboxConfig = (
     },
     execTimeoutSec: e.IP_SANDBOX_EXEC_TIMEOUT_SEC,
     proxmox,
+    container,
     checksFile,
     recipes,
   };

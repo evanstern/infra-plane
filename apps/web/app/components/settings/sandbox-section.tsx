@@ -79,6 +79,12 @@ export function SandboxSection({ csrf }: { csrf: string | null }) {
       >
         <dt className="text-muted-foreground">Adapter</dt>
         <dd>{data.adapter}</dd>
+        {data.detail ? (
+          <>
+            <dt className="text-muted-foreground">Runtime</dt>
+            <dd data-testid="sandbox-detail">{data.detail}</dd>
+          </>
+        ) : null}
         <dt className="text-muted-foreground">Defaults</dt>
         <dd>
           {data.defaults

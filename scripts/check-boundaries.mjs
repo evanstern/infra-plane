@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|wiki-folder|health-fake|health-gatus|metrics-beszel|metrics-hypervisor|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|embed-openai|hook-http|caller-auth-oauth|delegation-self-issued|delegation-keycloak|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|agent-runtime-paperclip|agent-runtime-openclaw|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|discovery-fake|discovery-pihole|discovery-nmap|sot-netbox|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry|drill-archive-ssh|drill-archive-fake|broker-proxmox|broker-github-app|audit-export-otlp|audit-export-fake|memory-fake|memory-git|sandbox-fake|sandbox-proxmox-lxc|source-memory)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|wiki-folder|health-fake|health-gatus|metrics-beszel|metrics-hypervisor|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|embed-openai|hook-http|caller-auth-oauth|delegation-self-issued|delegation-keycloak|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|agent-runtime-paperclip|agent-runtime-openclaw|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|discovery-fake|discovery-pihole|discovery-nmap|sot-netbox|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry|drill-archive-ssh|drill-archive-fake|broker-proxmox|broker-github-app|audit-export-otlp|audit-export-fake|memory-fake|memory-git|sandbox-fake|sandbox-proxmox-lxc|sandbox-container|source-memory)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -255,6 +255,8 @@ PURE_ADAPTERS.push(
   // Spec 181 (ADR-0136): the sandbox adapters import the core port; the Proxmox LXC adapter reuses
   // the hypervisor adapter's HTTP client, the one named extra, as drill-proxmox does.
   { dir: "packages/sandbox-fake", testOnly: new Set(["vitest"]) },
+  // Spec 186: the container adapter imports only the core port (the runner is core's too).
+  { dir: "packages/sandbox-container", testOnly: new Set(["vitest"]) },
   {
     dir: "packages/sandbox-proxmox-lxc",
     testOnly: new Set(["vitest"]),

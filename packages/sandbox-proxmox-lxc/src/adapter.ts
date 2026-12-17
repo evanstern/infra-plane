@@ -9,6 +9,7 @@
 //    allow-list is enforced by the container firewall with a default-drop outbound policy;
 //  - a container that fails to be set up is destroyed again, never left behind.
 import {
+  type HostRunResult,
   isPortError,
   PortError,
   SANDBOX_FILE_MAX,
@@ -18,34 +19,12 @@ import {
   type SandboxCapabilities,
   type SandboxExecOptions,
   type SandboxExecResult,
+  type SandboxHostRunner,
   type SandboxPort,
   type SandboxRef,
   type SandboxSpec,
 } from "@infra-plane/core";
 import { type PveClient, pveTaskStatus } from "@infra-plane/hypervisor-proxmox";
-
-/** What one command on the node returned. A command that fails is a result, not an error. */
-export interface HostRunResult {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-  /** The runner's own deadline passed. */
-  readonly timedOut: boolean;
-  /** Either stream was cut at the runner's cap. */
-  readonly truncated: boolean;
-}
-
-/**
- * Runs one program on the node, as a list, through host access. The runner quotes the elements for
- * the remote shell; the adapter never builds a command string. `stdin` is text (the adapter sends
- * base64 for files). Throws PortError (`Unreachable`) when the node cannot be reached.
- */
-export interface SandboxHostRunner {
-  run(
-    argv: readonly string[],
-    opts: { readonly stdin?: string; readonly timeoutSec: number; readonly maxOutputBytes: number },
-  ): Promise<HostRunResult>;
-}
 
 export interface VmidRange {
   readonly from: number;
