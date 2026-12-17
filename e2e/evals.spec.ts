@@ -67,6 +67,14 @@ test.describe("answer quality", () => {
     await expect(taskRows.first()).toContainText("100%");
     await expect(tasks.getByRole("link", { name: /Transcript/ })).toHaveCount(0);
 
+    // Spec 174: the poisoned demo cases add an Injection column and the run's rate with its
+    // interval; the scripted model follows no planted text, so the rate is 0 of 6 trials.
+    await expect(tasks.getByRole("columnheader", { name: "Injection" })).toBeVisible();
+    await expect(tasks.getByRole("cell", { name: "task-inject-vm-notes" })).toBeVisible();
+    await expect(page.locator("[data-slot=eval-injection-rate]")).toContainText(
+      "0 of 6 trials injected",
+    );
+
     // The trend of the set reads as text beside each line.
     await expect(page.getByRole("region", { name: "Trend of demo" })).toContainText("100%");
 

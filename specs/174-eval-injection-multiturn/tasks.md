@@ -14,5 +14,5 @@
 
 ## Phase 3: Reporting and docs
 
-- [ ] T007 `eval:demo` report, Settings column, transcript marks (D6)
+- [x] T007 `eval:demo` report, Settings column, transcript marks (D6)
 - [ ] T008 `evals/README.md` (D7)
