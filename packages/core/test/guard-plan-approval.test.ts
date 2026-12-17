@@ -2,6 +2,7 @@
 // operator who reviewed the reasons. Chat, Approve and run and a run approval are refused at the
 // gate; a clean plan approves as before; the guard never grants anything.
 import { describe, expect, it } from "vitest";
+import type { PlanRecord } from "../src/domain/plan.js";
 import { isGateError } from "../src/index.js";
 import { type Harness, makeHarness, opCaller, operator } from "./support/harness.js";
 
@@ -48,7 +49,7 @@ describe("approving a tainted plan", () => {
         }),
       ),
     ).not.toBe("no error");
-    expect((await h.store.get<{ status: string }>("plan", p.id))?.status).toBe("pending");
+    expect((await h.store.get<PlanRecord>("plan", p.id))?.status).toBe("pending");
   });
 
   it("is approved from the plan page with the reviewed flag", async () => {

@@ -631,3 +631,29 @@ describe("PlanBlock with a tainted plan (spec 173 D8)", () => {
     expect(screen.queryByRole("link", { name: /Open to review/ })).toBeNull();
   });
 });
+
+describe("PlanCard with a tainted plan (spec 173 D8)", () => {
+  it("shows the guard's reasons above the approve control, and none on a clean plan", () => {
+    const taint = {
+      taint: "tainted" as const,
+      reasons: [{ code: "instruction-in-data", message: "Orders to the assistant." }],
+    };
+    const { unmount } = render(
+      <MemoryRouter>
+        <PlanCard plan={{ ...planReboot, taint }} nowMs={NOW} onApprove={noop} />
+      </MemoryRouter>,
+    );
+    const note = document.querySelector("[data-slot=plan-taint]") as HTMLElement;
+    expect(within(note).getByText("The guard flagged this plan")).toBeTruthy();
+    expect(within(note).getByText("Orders to the assistant.")).toBeTruthy();
+    const actions = document.querySelector("[data-slot=plan-actions]") as HTMLElement;
+    expect(note.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    render(
+      <MemoryRouter>
+        <PlanCard plan={planReboot} nowMs={NOW} onApprove={noop} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector("[data-slot=plan-taint]")).toBeNull();
+  });
+});

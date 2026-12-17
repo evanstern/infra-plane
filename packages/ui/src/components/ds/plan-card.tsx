@@ -1353,6 +1353,25 @@ export function PlanCard({
 
         {plan.status === "pending" && onApprove ? (
           <>
+            {plan.taint ? (
+              <section
+                data-slot="plan-taint"
+                aria-label="Guard"
+                className="flex flex-col gap-1 rounded-md border border-border bg-bg-warn-soft px-3 py-2 text-sm text-fg-warn"
+              >
+                <h3 className="m-0 text-sm font-semibold">The guard flagged this plan</h3>
+                <p className="m-0">
+                  It was proposed in a turn where the guard found something it did not trust. Read
+                  the reasons, check the change, then approve it here. It cannot be approved from
+                  chat or as part of a run.
+                </p>
+                <ul className="m-0 list-disc pl-[18px]">
+                  {plan.taint.reasons.map((r) => (
+                    <li key={r.code}>{r.message}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {unchecked.length > 0 ? (
               <p data-slot="warnings-note" className="m-0 text-sm">
                 {unchecked.length === 1
