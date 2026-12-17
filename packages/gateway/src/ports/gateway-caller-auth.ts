@@ -11,6 +11,19 @@ export interface GatewayCaller {
   readonly name: string;
   /** Upstream names the caller may reach, or `*`. Empty means none (closed by default). */
   readonly upstreams: readonly string[];
+  /** How the caller proved itself; absent: an agent key (spec 180). */
+  readonly via?: "agent-key" | "oauth";
+  /**
+   * The operator the caller acts for (spec 180 D3): an agent key's owning operator, an OAuth
+   * caller's `sub`. Delegation uses it as the subject; absent: the call has no operator to act for.
+   */
+  readonly subject?: string;
+}
+
+/** What the relay tells an adapter about the endpoint the credential is presented to. */
+export interface GatewayAuthContext {
+  /** The endpoint's canonical resource URL, which an OAuth token's audience may name (RFC 9728). */
+  readonly resource?: string;
 }
 
 export type GatewayAuthResult =
@@ -21,7 +34,10 @@ export type GatewayAuthResult =
 export interface GatewayCallerAuthPort {
   /** Short adapter name, for logs: `agent-keys`. */
   readonly kind: string;
-  authenticate(authorization: string | undefined): Promise<GatewayAuthResult>;
+  authenticate(
+    authorization: string | undefined,
+    context?: GatewayAuthContext,
+  ): Promise<GatewayAuthResult>;
 }
 
 /** True when the caller's list reaches `upstream` (a name, or `*`). */

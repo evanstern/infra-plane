@@ -118,12 +118,15 @@ export const createGitMemory = (opts: GitMemoryOptions): GitMemory => {
     new Promise((resolve, reject) => {
       execFile(
         gitBin,
-        [...args],
+        // safe.directory: a mounted directory may belong to another uid than the container's user;
+        // git refuses it otherwise. Scoped to this one directory, never "*". (TASK-217)
+        ["-c", `safe.directory=${opts.dir}`, ...args],
         {
           cwd: opts.dir,
           env: {
             ...process.env,
             GIT_TERMINAL_PROMPT: "0",
+            // The author and committer are set here, so no git config (and no writable HOME) is needed.
             GIT_AUTHOR_NAME: "infra-plane",
             GIT_AUTHOR_EMAIL: "memory@example.invalid",
             GIT_COMMITTER_NAME: "infra-plane",

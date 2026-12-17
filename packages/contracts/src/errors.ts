@@ -483,6 +483,17 @@ export const ERROR_CODES = {
     retryable: true,
     message: "Too many calls; slow down and try again shortly.",
   },
+  // Delegated credentials (spec 180 D9): the exchange failed, or the identity provider said no.
+  "delegation.unavailable": {
+    status: 502,
+    retryable: true,
+    message: "A delegated credential for the upstream could not be obtained.",
+  },
+  "delegation.refused": {
+    status: 403,
+    retryable: false,
+    message: "The identity provider refused a delegated credential for this call.",
+  },
   "mcp_bundle.conflict": {
     status: 409,
     retryable: false,
@@ -493,6 +504,28 @@ export const ERROR_CODES = {
     status: 422,
     retryable: false,
     message: "Those bundle settings are not valid.",
+  },
+  // The sandbox (spec 181, ADR-0136).
+  "sandbox.not_configured": {
+    status: 404,
+    retryable: false,
+    message: "Sandboxes are not set up.",
+  },
+  "sandbox.not_found": { status: 404, retryable: false, message: "That sandbox is not known." },
+  "sandbox.limit": {
+    status: 429,
+    retryable: true,
+    message: "Too many sandboxes are open; try again shortly.",
+  },
+  "sandbox.invalid": {
+    status: 422,
+    retryable: false,
+    message: "That sandbox request is not valid.",
+  },
+  "sandbox.unavailable": {
+    status: 502,
+    retryable: true,
+    message: "The sandbox could not be reached.",
   },
   // Tool gateway as its own role (spec 171, ADR-0127 decision 7): the app could not reach it.
   "gateway.unavailable": {

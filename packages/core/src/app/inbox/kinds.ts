@@ -7,6 +7,7 @@ import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
+import { delegationSignInNeeded } from "./kinds/delegation-sign-in-needed.js";
 import { deployFailed } from "./kinds/deploy-failed.js";
 import { deviceUnknown } from "./kinds/device-unknown.js";
 import { driftDetected } from "./kinds/drift-detected.js";
@@ -24,6 +25,7 @@ import { planPending } from "./kinds/plan-pending.js";
 import { researchOpen } from "./kinds/research-open.js";
 import { retrospectiveStopped, retrospectiveWeekly } from "./kinds/retrospective.js";
 import { runWaiting } from "./kinds/run-waiting.js";
+import { sandboxLeftover } from "./kinds/sandbox-leftover.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
 import { secretRotationOverdue } from "./kinds/secret-rotation-overdue.js";
 import { storageWillFill } from "./kinds/storage-will-fill.js";
@@ -58,6 +60,7 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   researchOpen,
   retrospectiveWeekly,
   retrospectiveStopped,
+  sandboxLeftover,
   memoryProposed,
   memoryExpiring,
   secretRotationOverdue,
@@ -67,4 +70,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   tunnelDown,
   vmProposal,
   deviceUnknown,
+  delegationSignInNeeded,
 ];

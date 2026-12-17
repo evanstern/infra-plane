@@ -2,6 +2,7 @@
 // the stored record of each applied deploy, and `GET /api/deploys`. No field here ever holds a
 // secret value: text is redacted before it is streamed or stored (FR-006).
 import { z } from "zod";
+import { sandboxCheckEvidenceSchema } from "./sandbox.js";
 
 /** What a plan shows before approval. `compose-diff` is made by the core from the desired state. */
 export const DEPLOY_PREVIEW_KINDS = [
@@ -21,6 +22,8 @@ export const DEPLOY_PREVIEW_KINDS = [
   "cert-renewal",
   // The network.scan plan (spec 129): the subnet, the probes and the traffic they send.
   "network-scan",
+  // The sandbox check (spec 181): a configuration checked in a throwaway sandbox before approval.
+  "sandbox-check",
 ] as const;
 export const deployPreviewKindSchema = z.enum(DEPLOY_PREVIEW_KINDS);
 export type DeployPreviewKind = z.infer<typeof deployPreviewKindSchema>;
@@ -36,6 +39,8 @@ export const deployPreviewSchema = z.object({
   /** Why the preview failed; null when it did not. */
   error: z.string().nullable(),
   truncated: z.boolean(),
+  /** For `sandbox-check` (spec 181 D8): the structured evidence; the text is its excerpt. */
+  sandbox: sandboxCheckEvidenceSchema.optional(),
 });
 export type DeployPreview = z.infer<typeof deployPreviewSchema>;
 

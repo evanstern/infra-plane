@@ -17,7 +17,7 @@ import { BlastRadiusList } from "./blast-radius-list";
 import { JsonBlock } from "./json-block";
 import type { LogLine } from "./log-stream";
 import { ApprovedBand, PlanActions } from "./plan-actions";
-import { PlanPreviews } from "./plan-previews";
+import { PlanPreviews, SandboxCheckSummary } from "./plan-previews";
 import { PlanProgress } from "./plan-progress";
 import { SectionTabs } from "./section-tabs";
 import { StatusBadge } from "./status-badge";
@@ -1168,6 +1168,7 @@ export function PlanCard({
               ))}
             </section>
           ) : null}
+          <SandboxCheckSummary previews={plan.previews} />
           <DriftCheck plan={plan} />
         </>
       ),

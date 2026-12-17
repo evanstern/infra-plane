@@ -11,6 +11,7 @@ export type SettingsSectionId =
   | "credentials"
   | "agent-keys"
   | "agent-runtimes"
+  | "sandbox"
   | "source-of-truth"
   | "skipped-disks"
   | "wikis"
@@ -51,6 +52,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
       { id: "credentials", label: "Credentials" },
       { id: "agent-keys", label: "Agent keys" },
       { id: "agent-runtimes", label: "Agent runtimes" },
+      { id: "sandbox", label: "Sandbox" },
     ],
   },
   {

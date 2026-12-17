@@ -14,10 +14,25 @@ const CONTEXT_FIELDS = [
   "taint: String",
 ];
 
+/** `delegated`: the call carries a delegated credential for its upstream (spec 180 D9). */
+const EXT_FIELDS = ["server: String", "tool: String", "delegated: Bool"];
+
 const APPLIES = "principal: [User, AgentKey], resource: [Resource]";
 
 const action = (name: string, group: string, extra: readonly string[]): string =>
   `action ${JSON.stringify(name)} in [${JSON.stringify(group)}] appliesTo {\n  ${APPLIES},\n  context: { ${[...CONTEXT_FIELDS, ...extra].join(", ")} },\n};`;
+
+const SANDBOX_FIELDS = [
+  "image: String",
+  "cpu: Long",
+  "memoryMb: Long",
+  "diskMb: Long",
+  "network: String",
+  "purpose: String",
+];
+
+const actionUngrouped = (name: string, extra: readonly string[]): string =>
+  `action ${JSON.stringify(name)} appliesTo {\n  ${APPLIES},\n  context: { ${[...CONTEXT_FIELDS, ...extra].join(", ")} },\n};`;
 
 const inputField = (type: CedarType | null): readonly string[] =>
   type === null ? [] : [`input?: ${cedarTypeText(type)}`];
@@ -30,8 +45,13 @@ export const generatedSchemaText = (tools: readonly ToolActionSpec[]): string =>
     "// Cedar: a policy cannot read them from `context.input`.",
     "",
     "// Pass-through tools of MCP servers behind the gateway share two actions, by their offer.",
-    action("ext.read", "read", ["server: String", "tool: String"]),
-    action("ext.change", "change", ["server: String", "tool: String"]),
+    action("ext.read", "read", EXT_FIELDS),
+    action("ext.change", "change", EXT_FIELDS),
+    "",
+    "// The sandbox (ADR-0136): `sandbox.open` is in `change`; `sandbox.open.elevated` is in no group,",
+    "// so no role grants it: agents and limits over the defaults need a policy a deployment writes.",
+    action("sandbox.open", "change", SANDBOX_FIELDS),
+    actionUngrouped("sandbox.open.elevated", SANDBOX_FIELDS),
   ];
   for (const t of tools) {
     out.push("");

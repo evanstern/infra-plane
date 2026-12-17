@@ -1,5 +1,8 @@
 export * from "./bundles.js";
+export * from "./caller-auth-chain.js";
 export * from "./client.js";
+export * from "./delegation.js";
+export * from "./delegation-fake.js";
 export * from "./era.js";
 export * from "./errors.js";
 export * from "./ext.js";
@@ -7,6 +10,7 @@ export * from "./hooks.js";
 export * from "./mrtr.js";
 export * from "./policy.js";
 export * from "./ports/audit.js";
+export * from "./ports/delegation.js";
 export * from "./ports/gateway-caller-auth.js";
 export * from "./ports/guard.js";
 export * from "./ports/hook.js";

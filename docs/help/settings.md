@@ -5,7 +5,7 @@ title: Settings
 description: The Settings page in five tabs, General, Access, Sources, Assistant and Alerts and audit, where each section is one line that opens: theme and assistant panel, host access, agent keys, models, wikis, skipped disks, answer quality, expiry windows, notifications and MCP servers.
 kind: page
 page: /settings
-related: [set-up-host-access, use-local-models, add-a-wiki, export-audit-spans, write-a-policy, tool-bundles, assistant, estate]
+related: [delegation, set-up-host-access, use-local-models, add-a-wiki, export-audit-spans, write-a-policy, tool-bundles, assistant, estate]
 ---
 
 # Settings
@@ -133,7 +133,8 @@ what a notifier can do, what a route matches and what a detector declares.
 
 On the Sources tab open "MCP servers" and choose "Add server". Agents reach it only through
 infra-plane. Each server is one line with its status and how many of its tools are offered. Use
-"Check" to test it; its address, tool policy, tools, "Disable" and "Reset" are in "Edit".
+"Check" to test it; its address, tool policy, tools, "Disable" and "Reset" are in "Edit". An upstream can send a short-lived token for the caller instead of a shared header; see
+[[delegation]].
 
 ## Context engines
 

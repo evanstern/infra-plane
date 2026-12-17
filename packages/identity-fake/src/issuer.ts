@@ -72,11 +72,18 @@ export interface FakeIssuerOptions {
    * `expired`, `wrong_audience` or `wrong_nonce`. Off by default.
    */
   readonly testHooks?: boolean;
+  /**
+   * Issues a rotating refresh token with each authorization-code answer and accepts
+   * `grant_type=refresh_token` (spec 180 D7). Off by default: the token answer is unchanged.
+   */
+  readonly refreshTokens?: boolean;
 }
 
 export interface FakeIssuer {
   readonly issuer: string;
   readonly port: number;
+  /** Ends every refresh token, as a provider that revoked the session would (tests). */
+  revokeRefreshTokens(): void;
   close(): Promise<void>;
 }
 
@@ -127,6 +134,8 @@ export const startFakeIssuer = async (options: FakeIssuerOptions): Promise<FakeI
   const host = options.host ?? "127.0.0.1";
   const clients = new Map(options.clients.map((client) => [client.clientId, client]));
   const codes = new Map<string, PendingCode>();
+  /** Live refresh tokens: each is used once and replaced (rotation). */
+  const refreshes = new Map<string, { clientId: string; pending: PendingCode }>();
   const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
   const kid = randomBytes(8).toString("hex");
   const jwk: JWK = { ...(await exportJWK(publicKey)), kid, use: "sig", alg: "RS256" };
@@ -164,7 +173,9 @@ export const startFakeIssuer = async (options: FakeIssuerOptions): Promise<FakeI
     end_session_endpoint: `${issuer}/end_session`,
     response_types_supported: ["code"],
     response_modes_supported: ["query"],
-    grant_types_supported: ["authorization_code"],
+    grant_types_supported: options.refreshTokens
+      ? ["authorization_code", "refresh_token"]
+      : ["authorization_code"],
     subject_types_supported: ["public"],
     id_token_signing_alg_values_supported: ["RS256"],
     token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post"],
@@ -242,6 +253,23 @@ export const startFakeIssuer = async (options: FakeIssuerOptions): Promise<FakeI
     const form = new URLSearchParams(await readBody(req));
     const client = authenticateClient(req, form);
     if (!client) return sendError(res, 401, "invalid_client", "client authentication failed");
+    if (options.refreshTokens && form.get("grant_type") === "refresh_token") {
+      const presented = form.get("refresh_token") ?? "";
+      const held = refreshes.get(presented);
+      refreshes.delete(presented); // rotation: single use
+      if (!held || held.clientId !== client.clientId) {
+        return sendError(res, 400, "invalid_grant", "refresh token is invalid or already used");
+      }
+      const next = randomBytes(24).toString("base64url");
+      refreshes.set(next, held);
+      return sendJson(res, 200, {
+        access_token: randomBytes(24).toString("base64url"),
+        token_type: "Bearer",
+        expires_in: ID_TOKEN_TTL_SECONDS,
+        id_token: await mintIdToken(held.pending, client.clientId, undefined),
+        refresh_token: next,
+      });
+    }
     if (form.get("grant_type") !== "authorization_code") {
       return sendError(res, 400, "unsupported_grant_type", "only authorization_code is supported");
     }
@@ -261,11 +289,17 @@ export const startFakeIssuer = async (options: FakeIssuerOptions): Promise<FakeI
       return sendError(res, 400, "invalid_grant", "PKCE verification failed");
     }
     const nonce = pending.mode === "wrong_nonce" ? "unexpected-nonce" : pending.nonce;
+    let refreshToken: string | undefined;
+    if (options.refreshTokens) {
+      refreshToken = randomBytes(24).toString("base64url");
+      refreshes.set(refreshToken, { clientId: client.clientId, pending });
+    }
     sendJson(res, 200, {
       access_token: randomBytes(24).toString("base64url"),
       token_type: "Bearer",
       expires_in: ID_TOKEN_TTL_SECONDS,
       id_token: await mintIdToken(pending, client.clientId, nonce),
+      ...(refreshToken ? { refresh_token: refreshToken } : {}),
     });
   };
 
@@ -316,6 +350,7 @@ export const startFakeIssuer = async (options: FakeIssuerOptions): Promise<FakeI
   return {
     issuer,
     port,
+    revokeRefreshTokens: () => refreshes.clear(),
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));

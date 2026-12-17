@@ -273,7 +273,15 @@ export const createCedarAuthorization = (
         taint: context.taint ?? "clean",
         ...(context.input === undefined ? {} : { input: context.input as never }),
         ...(request.action === "ext.read" || request.action === "ext.change"
-          ? { server: context.server ?? "", tool: context.tool ?? "" }
+          ? {
+              server: context.server ?? "",
+              tool: context.tool ?? "",
+              delegated: context.delegated ?? false,
+            }
+          : {}),
+        ...((request.action === "sandbox.open" || request.action === "sandbox.open.elevated") &&
+        context.sandbox !== undefined
+          ? context.sandbox
           : {}),
       };
       const evaluate = (set: typeof policySet, templateLinks: typeof links) =>
