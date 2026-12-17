@@ -73,6 +73,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { type GuardConfig, guardEnvShape, readGuardConfig } from "./guard-config.js";
 import { applyRealm } from "./realm-layer.js";
+import { parseSandboxConfig, type SandboxConfig } from "./sandbox-config.js";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
 export interface RuntimeHostEntry {
@@ -727,6 +728,8 @@ export interface Config {
    * much they read and propose. `miners` empty (the default) means nothing runs.
    */
   readonly retro: RetroConfig;
+  /** The sandbox (spec 181, docs/sandbox/README.md). Null when IP_SANDBOX is unset: nothing runs. */
+  readonly sandbox: SandboxConfig | null;
   /**
    * Incidents (spec 066): how long a critical alert group stays open before it offers "Declare
    * incident" (D3), and which knowledge store postmortems are filed in (D10). `store` null: the one
@@ -4539,6 +4542,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     RETRO_MINERS.map((m) => m.id),
   );
   problems.push(...retroParsed.problems);
+  const sandbox = parseSandboxConfig(values, read, problems, e.NODE_ENV === "production");
   let subjectsConfig: SubjectsConfig = {
     defaults: { intervalHours: 24, graceRatio: 0.5 },
     services: [],
@@ -5394,6 +5398,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     evalSets,
     evalSetFiles,
     retro: retroParsed.config,
+    sandbox,
     runtime,
     agentRuntime,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,

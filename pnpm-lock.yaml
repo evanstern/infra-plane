@@ -520,6 +520,9 @@ importers:
       '@infra-plane/runtime-fake':
         specifier: workspace:*
         version: link:../../packages/runtime-fake
+      '@infra-plane/sandbox-fake':
+        specifier: workspace:*
+        version: link:../../packages/sandbox-fake
       '@infra-plane/secrets-fake':
         specifier: workspace:*
         version: link:../../packages/secrets-fake
@@ -1581,6 +1584,16 @@ importers:
         version: link:../config
 
   packages/runtime-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/sandbox-fake:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
