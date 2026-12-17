@@ -81,3 +81,8 @@ changelog, `basic/transports/streamable-http`, `basic/versioning`, `basic/patter
     receives the caller's context unchanged in `_meta` (only a 2026 upstream; a 2025 message is
     never edited). The gateway does not mint a new span id for the hop: it cannot know the row's
     span id before the upstream call returns.
+16. **`query_audit`'s description does not name `input_required` (D5).** The tool list is pinned by
+    golden files that must not change, and the description was built from `AUDIT_OUTCOMES`. It now
+    lists the five outcomes it listed before; `input_required` is accepted as a filter (and offered
+    in the Audit page's outcome filter) without being named in the MCP description. Naming it is a
+    deliberate golden change for a later task.

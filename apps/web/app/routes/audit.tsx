@@ -55,7 +55,14 @@ interface Filters {
   /** "change" shows changes and decisions; "" shows everything (spec 101 D3). */
   kind: string;
 }
-const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
+const AUDIT_OUTCOMES = [
+  "allowed",
+  "refused",
+  "succeeded",
+  "failed",
+  "unknown",
+  "input_required",
+] as const;
 const AUDIT_SURFACES = ["ui", "mcp", "gateway", "system"] as const;
 const EMPTY: Filters = {
   from: "",
