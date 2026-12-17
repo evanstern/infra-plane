@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T23:30:17Z'
-updated_date: '2026-12-17T06:59:18Z'
+updated_date: '2026-12-17T09:33:35Z'
 labels:
   - agent-gateway
   - stage-2
@@ -44,6 +44,8 @@ Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (1: akashic build; 2: akashic lint fix; 3: source-akashic locator. served= from reports.)
 Akashic PR evanstern/akashic#4 squash-merged 2026-12-17 (CI green incl. Postgres tests). AC3 note: infra-plane change stayed in the existing adapter plus three optional fields on core's SourceHit (locator, page, heading), additive.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
