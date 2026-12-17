@@ -1,9 +1,10 @@
 ---
 id: TASK-210
 title: 'Retrospective: lessons miner'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T23:30:02Z'
+updated_date: '2026-12-17T16:11:50Z'
 labels:
   - agent-gateway
   - stage-2
@@ -25,3 +26,9 @@ Find fixes that worked again and again (the same action resolving the same alert
 - [ ] #1 Lesson proposals cite the audit rows they came from
 - [ ] #2 Accepting one files a lesson through the existing capture flow
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 182 (specs/182-retro-lessons-miner). Dispatch sonnet-implementer. 211 and 213 are cut from this branch (same retrospective files). Gate, PR, merge on green.
+<!-- SECTION:PLAN:END -->
