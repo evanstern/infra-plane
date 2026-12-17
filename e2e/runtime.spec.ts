@@ -21,23 +21,33 @@ async function emit(workloadId: string, text: string): Promise<void> {
 }
 
 test.describe("workload runtime walk", () => {
-  test("quickstart 2: a VM lists its stacks; a stack shows workloads, volumes and networks", async ({
+  test("quickstart 2: a VM lists its stacks; a stack shows containers, volumes and networks", async ({
     page,
   }) => {
     test.setTimeout(90_000);
     await signIn(page, "/estate/vms/9001");
-    const stacks = page.getByRole("link", { name: "shop", exact: true }).first();
+    // Spec 160: "What runs here" lists each stack as one line that links to its page.
+    await expect(page.getByRole("heading", { name: "What runs here" })).toBeVisible();
+    const rows = page.locator('[data-slot="stack-row"]');
+    const stacks = rows.filter({ hasText: "shop" }).first();
     await expect(stacks).toBeVisible();
-    await expect(page.getByRole("link", { name: "proxy", exact: true }).first()).toBeVisible();
+    await expect(stacks).toContainText(/\d+ of \d+ containers? running/);
+    await expect(rows.filter({ hasText: "proxy" }).first()).toBeVisible();
 
     await stacks.click();
     await expect(page).toHaveURL(
       (url) => decodeURIComponent(url.pathname) === decodeURIComponent(stackPath("shop")),
     );
-    const workloads = page.getByRole("table", { name: "Workloads" });
-    await expect(workloads.getByRole("row", { name: /shop-web-1/ })).toBeVisible();
-    await expect(workloads.getByRole("row", { name: /shop-worker-1/ })).toBeVisible();
-    await expect(workloads.getByRole("row", { name: /shop-cache-1/ })).toBeVisible();
+    // Each container is one line (spec 161); volumes and networks are one line that opens.
+    const containers = page.getByRole("list", { name: "Containers" });
+    await expect(containers.getByRole("listitem").filter({ hasText: "shop-web-1" })).toBeVisible();
+    await expect(
+      containers.getByRole("listitem").filter({ hasText: "shop-worker-1" }),
+    ).toBeVisible();
+    await expect(
+      containers.getByRole("listitem").filter({ hasText: "shop-cache-1" }),
+    ).toBeVisible();
+    await page.locator('[data-slot="storage-line"] summary').click();
     await expect(page.getByRole("table", { name: "Volumes" }).getByText("shop_db")).toBeVisible();
     await expect(
       page.getByRole("table", { name: "Networks" }).getByText("shop_default"),

@@ -3,7 +3,7 @@
 number: 0132
 title: A runbook step shows its plan and is approved and run in place
 date: 2026-12-16
-status: Proposed
+status: Accepted
 tags: [gate, runbooks, hosts, approval, ui]
 ---
 

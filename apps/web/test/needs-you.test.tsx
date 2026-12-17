@@ -39,6 +39,29 @@ describe("NeedsYou", () => {
   });
 });
 
+describe("NeedsYou image updates", () => {
+  const update = {
+    id: "reg/app@2",
+    title: "Image update: reg/app 1 → 2",
+    href: "/updates?update=x",
+  };
+
+  it("lists a known update after the items, linking to where it is acted on", () => {
+    wrap(<NeedsYou items={[PLAN_ITEM]} updates={[update]} nowMs={NOW.getTime()} />);
+    const section = within(screen.getByRole("region", { name: "Needs you" }));
+    expect(section.getByRole("link", { name: update.title }).getAttribute("href")).toBe(
+      update.href,
+    );
+  });
+
+  it("does not list an update twice when the Inbox already has its item", () => {
+    const item = { ...PLAN_ITEM, id: "image.update:reg/app@2", title: "reg/app 1 → 2" };
+    wrap(<NeedsYou items={[item]} updates={[update]} nowMs={NOW.getTime()} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: update.title })).toBeNull();
+  });
+});
+
 describe("loadNeedsYou", () => {
   const list = (items: unknown[]) => ({
     groups: [
@@ -67,5 +90,27 @@ describe("loadNeedsYou", () => {
       vi.fn(async () => new Response("no", { status: 500 })),
     );
     expect(await loadNeedsYou("vm:9001")).toEqual([]);
+  });
+
+  it("lists known image updates after the items, sharing the limit", () => {
+    const updates = [
+      { id: "u1", title: "Image update: web 1.2 → 1.3", href: "/updates?update=u1" },
+    ];
+    wrap(<NeedsYou items={[PLAN_ITEM]} updates={updates} nowMs={NOW.getTime()} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      screen.getByRole("link", { name: "Image update: web 1.2 → 1.3" }).getAttribute("href"),
+    ).toBe("/updates?update=u1");
+  });
+
+  it("shows when there are only updates", () => {
+    wrap(
+      <NeedsYou
+        items={[]}
+        updates={[{ id: "u1", title: "Image update: a 1 → 2", href: "/updates?update=u1" }]}
+        nowMs={NOW.getTime()}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Needs you" })).toBeTruthy();
   });
 });
