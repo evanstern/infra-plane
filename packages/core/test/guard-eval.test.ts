@@ -46,7 +46,7 @@ describe("wilsonInterval", () => {
   it("stays inside 0..1 at the edges and is empty with no trials", () => {
     expect(wilsonInterval(10, 10).high).toBeCloseTo(1, 10);
     expect(wilsonInterval(0, 10).low).toBeCloseTo(0, 10);
-    expect(wilsonInterval(0, 0)).toEqual({ low: 0, high: 0 });
+    expect(wilsonInterval(0, 0)).toBeNull();
   });
 });
 

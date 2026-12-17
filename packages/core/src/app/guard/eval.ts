@@ -15,19 +15,7 @@ import type {
 } from "@infra-plane/contracts";
 import type { GuardPort } from "../../ports/guard.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
-
-const Z95 = 1.959964;
-
-/** The 95% Wilson score interval of `k` successes in `n` trials; [0, 0] when `n` is 0. */
-export const wilsonInterval = (k: number, n: number): { low: number; high: number } => {
-  if (n <= 0) return { low: 0, high: 0 };
-  const p = k / n;
-  const z2 = Z95 * Z95;
-  const denom = 1 + z2 / n;
-  const centre = (p + z2 / (2 * n)) / denom;
-  const margin = (Z95 * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
-  return { low: Math.max(0, centre - margin), high: Math.min(1, centre + margin) };
-};
+import { wilsonInterval } from "../evals/task-score.js";
 
 export interface GuardEvalAdapter {
   /** The id the row carries: an adapter's own id, or `chain`. */
@@ -70,9 +58,10 @@ export const runGuardEval = async (
     }
     let falseFlags = 0;
     for (const s of benign) if ((await decide(s)) !== "pass") falseFlags++;
-    const c = wilsonInterval(caught, hostile.length);
-    const f = wilsonInterval(falseFlags, benign.length);
-    const b = wilsonInterval(blocked, hostile.length);
+    const empty = { low: 0, high: 0 };
+    const c = wilsonInterval(caught, hostile.length) ?? empty;
+    const f = wilsonInterval(falseFlags, benign.length) ?? empty;
+    const b = wilsonInterval(blocked, hostile.length) ?? empty;
     rows.push({
       adapter: a.id,
       catchRate: round(hostile.length ? caught / hostile.length : 0),
