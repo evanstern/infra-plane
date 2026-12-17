@@ -110,4 +110,19 @@ describe("SectionTabs", () => {
     expect(window.history.length).toBe(len);
     window.history.replaceState(null, "", "#");
   });
+
+  it("names a count in its own words with countLabel, else says it needs you", () => {
+    render(
+      <SectionTabs
+        tabs={[
+          { id: "did", label: "What it did", count: 7, countLabel: "7 tool calls", content: <p>a</p> },
+          { id: "need", label: "Needs", count: 2, content: <p>b</p> },
+        ]}
+        label="Sections"
+      />,
+    );
+    expect(screen.getByRole("tab", { name: /What it did/ }).textContent).toContain("7 tool calls");
+    expect(screen.getByRole("tab", { name: /What it did/ }).textContent).not.toContain("need you");
+    expect(screen.getByRole("tab", { name: /Needs/ }).textContent).toContain("2 need you");
+  });
 });
