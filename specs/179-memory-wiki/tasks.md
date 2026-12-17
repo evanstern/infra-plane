@@ -2,7 +2,7 @@
 
 ## Phase 1: Port and adapters
 
-- [ ] T001 Contracts (note, provenance, states, API shapes, error codes `memory.*`, Inbox kinds `memory.proposed`, `memory.expiring`), core `MemoryPort`, contract test suite (D1)
+- [x] T001 Contracts (note, provenance, states, API shapes, error codes `memory.*`, Inbox kinds `memory.proposed`, `memory.expiring`), core `MemoryPort`, contract test suite (D1)
 - [ ] T002 `packages/memory-fake` and `packages/memory-git` (own repo, pending/accepted/expired, one commit per change, optional push with token by env-var name, start-up checks), config `IP_MEMORY*` zod-checked with doc-page errors (D2, SC5)
 
 ## Phase 2: Service, retrieval, proposing
