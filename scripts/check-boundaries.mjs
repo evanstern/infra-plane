@@ -162,8 +162,17 @@ const PURE_ADAPTERS = [
   { dir: "packages/deploy-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/deploy-exec", testOnly: new Set(["vitest"]) },
   // Spec 077 (ADR-0070): the MCP upstream adapters import the core port and nothing else.
-  { dir: "packages/mcp-upstream-fake", testOnly: new Set(["vitest"]) },
-  { dir: "packages/mcp-upstream-http", testOnly: new Set(["vitest"]) },
+  // Spec 171 (ADR-0127): they import the port from the gateway package, the one named extra.
+  {
+    dir: "packages/mcp-upstream-fake",
+    testOnly: new Set(["vitest"]),
+    extra: new Set(["@infra-plane/gateway"]),
+  },
+  {
+    dir: "packages/mcp-upstream-http",
+    testOnly: new Set(["vitest"]),
+    extra: new Set(["@infra-plane/gateway"]),
+  },
   // Spec 073 (ADR-0061): the IaC-runner adapters import the core port and nothing else, except that
   // the terraform adapter reuses the spec 058 exec core (spec 073 D1), the one named extra below.
   { dir: "packages/iac-fake", testOnly: new Set(["vitest"]) },

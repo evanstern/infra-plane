@@ -8,14 +8,16 @@ import {
   type AuditInput,
   canonicalJson,
   computeHash,
+  GENESIS_HASH,
+} from "@infra-plane/core";
+import {
   createGateway,
   createGatewayUpstreams,
   type GatewayCallerAuthPort,
-  GENESIS_HASH,
   type JsonRpcMessage,
   type McpSendResult,
   type McpUpstreamPort,
-} from "@infra-plane/core";
+} from "@infra-plane/gateway";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
 

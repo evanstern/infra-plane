@@ -1,21 +1,19 @@
-// MCP auth gateway wiring (spec 077, ADR-0070): builds the upstream registry, the caller-auth adapter
-// and the relay. The core sees only the two ports. The baseline is the config file's entries (or the
+// MCP auth gateway wiring (spec 077, ADR-0070; spec 171): builds the upstream registry, the
+// caller-auth adapter and the relay from the gateway package. The core sees only its two ports. The baseline is the config file's entries (or the
 // demo's single upstream); app records layer over it (ADR-0043). With `IP_MCP_UPSTREAMS=fake` every
 // transport is served by the in-process fake, so nothing leaves the process; otherwise the
 // Streamable HTTP adapter serves `http`. Header values are read from the environment by the core at
 // the moment of a call and never pass through this file.
 
 import type { McpUpstreamFileEntry } from "@infra-plane/contracts";
+import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
 import {
-  type AgentKeyService,
-  type AuditService,
-  createAgentKeyCallerAuth,
   createGateway,
   createGatewayUpstreams,
+  type GatewayAuditPort,
   type GatewayService,
   type McpUpstreamPort,
-  type RecordStorePort,
-} from "@infra-plane/core";
+} from "@infra-plane/gateway";
 import {
   createFakeMcpUpstream,
   DEMO_URL,
@@ -23,11 +21,12 @@ import {
 } from "@infra-plane/mcp-upstream-fake";
 import { createHttpMcpUpstream } from "@infra-plane/mcp-upstream-http";
 import type { Config, Env } from "./config.js";
+import { createAgentKeyCallerAuth } from "./gateway-caller-auth.js";
 
 export interface GatewayWiringOptions {
   readonly clock: () => Date;
   readonly store: RecordStorePort;
-  readonly audit: Pick<AuditService, "record">;
+  readonly audit: GatewayAuditPort;
   readonly agentKeys: AgentKeyService;
   /** A demo upstream built by start-up (so its control port and the app share one); else built here. */
   readonly fake?: FakeMcpUpstream;

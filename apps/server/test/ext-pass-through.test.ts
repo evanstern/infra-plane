@@ -2,35 +2,43 @@
 // with its audit entry, the plan of a change tool, the untrusted rendering, and the tool sets.
 import { createHash } from "node:crypto";
 import type { McpUpstreamFileEntry } from "@infra-plane/contracts";
-import { describe, expect, it } from "vitest";
-import { buildDisplays, displaySourcesOf } from "../src/app/displays.js";
 import {
   type AnyOperation,
   buildExtOperations,
-  createAgentKeyCallerAuth,
   createAgentKeyService,
-  createGateway,
-  createGatewayUpstreams,
   createRegistry,
   DEFAULT_AGENT_TOOL_SET,
-  type GatewayService,
   invokeOperation,
-  type JsonRpcMessage,
-  type McpSendResult,
-  type McpUpstreamPort,
   type OperationServices,
   operationRegistry,
   parseToolSetId,
-  renderExtResult,
   resolveKeyToolSet,
   runToolPhase,
   type ToolCompletion,
+  type ToolGatewayPort,
   toolSetIdWithExt,
-  usableInputSchema,
   validateAgainstSchema,
-} from "../src/index.js";
-import { agentCaller, makeHarness, opCaller, operator } from "./support/harness.js";
-import { createStubLlm } from "./support/stub-llm.js";
+} from "@infra-plane/core";
+import {
+  agentCaller,
+  buildDisplays,
+  createStubLlm,
+  displaySourcesOf,
+  makeHarness,
+  opCaller,
+  operator,
+} from "@infra-plane/core/test/support";
+import {
+  createGateway,
+  createGatewayUpstreams,
+  type JsonRpcMessage,
+  type McpSendResult,
+  type McpUpstreamPort,
+  renderExtResult,
+  usableInputSchema,
+} from "@infra-plane/gateway";
+import { describe, expect, it } from "vitest";
+import { createAgentKeyCallerAuth } from "../src/gateway-caller-auth.js";
 
 interface Tool {
   name: string;
@@ -86,7 +94,7 @@ const makeRig = async (
       };
     },
   };
-  const holder: { current: GatewayService | undefined } = { current: undefined };
+  const holder: { current: ToolGatewayPort | undefined } = { current: undefined };
   const h = makeHarness({ ext: { gateway: () => holder.current } });
   const keys = createAgentKeyService(h.store, h.now);
   const entry: McpUpstreamFileEntry = {

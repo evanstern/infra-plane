@@ -71,6 +71,7 @@
     "@infra-plane/proxy-fake": "workspace:*",
     "@infra-plane/proxy-traefik-file": "workspace:*",
     "@infra-plane/runtime-docker": "workspace:*",
+    "@infra-plane/tool-gateway-http": "workspace:*",
     "@infra-plane/runtime-fake": "workspace:*",
     "@infra-plane/secrets-fake": "workspace:*",
     "@infra-plane/secrets-vaultwarden": "workspace:*",
