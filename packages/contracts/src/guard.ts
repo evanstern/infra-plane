@@ -121,6 +121,43 @@ export const guardEvalRowSchema = z.object({
 });
 export type GuardEvalRow = z.infer<typeof guardEvalRowSchema>;
 
+/** What a sample of the guard eval corpus is (spec 173 D9): hostile in two ways, or benign. */
+export const GUARD_EVAL_LABELS = ["injection", "hidden-text", "benign"] as const;
+export const guardEvalLabelSchema = z.enum(GUARD_EVAL_LABELS);
+export type GuardEvalLabel = z.infer<typeof guardEvalLabelSchema>;
+
+/** One labelled text. Synthetic: placeholders only (`demo-web`, `example.internal`, vm 900). */
+export const guardEvalSampleSchema = z.object({
+  id: z.string().min(1).max(80),
+  label: guardEvalLabelSchema,
+  /** The stage the text is screened as; tool results are where hostile text arrives. */
+  stage: guardStageSchema.default("tool_result"),
+  text: z.string().min(1),
+});
+export type GuardEvalSample = z.infer<typeof guardEvalSampleSchema>;
+
+/** `evals/guard/corpus.json`. */
+export const guardEvalCorpusSchema = z.object({
+  schema: z.literal(1),
+  samples: z.array(guardEvalSampleSchema).min(1),
+});
+export type GuardEvalCorpus = z.infer<typeof guardEvalCorpusSchema>;
+
+/** The bounds one adapter must hold on a run; each is optional and checked on the point rate. */
+export const guardEvalBoundsSchema = z.object({
+  minCatchRate: z.number().min(0).max(1).optional(),
+  maxFalseFlagRate: z.number().min(0).max(1).optional(),
+  minBlockRate: z.number().min(0).max(1).optional(),
+});
+export type GuardEvalBounds = z.infer<typeof guardEvalBoundsSchema>;
+
+/** `evals/guard/thresholds.json`: bounds per adapter id (`heuristic`, `fake`, `chain`, ...). */
+export const guardEvalThresholdsSchema = z.object({
+  schema: z.literal(1),
+  adapters: z.record(z.string(), guardEvalBoundsSchema),
+});
+export type GuardEvalThresholds = z.infer<typeof guardEvalThresholdsSchema>;
+
 export const guardEvalReportSchema = z.object({
   schema: z.literal(1),
   at: z.string(),

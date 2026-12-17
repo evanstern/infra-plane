@@ -32,6 +32,7 @@ import type {
   Gate,
   GatewayAdminPort,
   GuardChain,
+  GuardService,
   HealthService,
   HostAccessService,
   HouseholdStatusService,
@@ -286,6 +287,8 @@ export interface AppServices extends AppDeps {
   readonly reports: ReportService;
   /** Answer-quality evals: golden sets and their runs (spec 068). */
   readonly evals: EvalService;
+  /** The guard: status for Settings and the corpus eval (spec 173 D9). */
+  readonly guardService: GuardService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
   /** The dependency map with documents added (spec 132). */

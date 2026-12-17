@@ -28,6 +28,8 @@ import {
   createConsoleSessions,
   createDocumentService,
   createGate,
+  createGuardEvalStore,
+  createGuardService,
   createHouseholdStatusService,
   createImageBumpProposer,
   createInboxService,
@@ -87,6 +89,7 @@ import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
 import type { AppDeps, AppEnv, AppServices, GatewayHolder } from "./env.js";
+import { configuredEvalAdapters, loadGuardCorpus } from "./eval-guard.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
@@ -1116,6 +1119,16 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         qa: qaService,
         llm: qaPorts.llm,
       }),
+    guardService: createGuardService({
+      chain: guardChain,
+      evals: createGuardEvalStore(deps.store, deps.clock),
+      corpus: loadGuardCorpus,
+      adapters: () =>
+        configuredEvalAdapters(deps.config.guard, guardChain, {
+          llm: () => guardLlm.current,
+        }),
+      clock: deps.clock,
+    }),
   };
   // The scripted agent's tool calls run on these services (spec 053).
   agent.operations?.bind(() => services);

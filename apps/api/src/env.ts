@@ -29,6 +29,7 @@ import type {
   ExpiryService,
   Gate,
   GatewayAdminPort,
+  GuardService,
   HealthService,
   HostAccessService,
   HouseholdStatusService,
@@ -202,6 +203,8 @@ export interface ApiServices {
   readonly reports: ReportService;
   /** Answer-quality evals: golden sets and their runs (spec 068). */
   readonly evals: EvalService;
+  /** The guard: status for Settings and the corpus eval (spec 173 D9). */
+  readonly guardService: GuardService;
 }
 
 export interface ApiEnv {

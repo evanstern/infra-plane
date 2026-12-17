@@ -25,7 +25,7 @@ const newPlan = async (taint: boolean) => {
   expect(res.status).toBe(201);
   const p = (await res.json()) as { id: string; version: number };
   if (!taint) return p;
-  const rec = await h.store.get<{ id: string; version: number }>("plan", p.id);
+  const rec = await h.store.get<{ id: string; version: number; createdAt: Date }>("plan", p.id);
   if (!rec) throw new Error("no plan");
   await h.store.transact(async (tx) => {
     await tx.compareAndSet("plan", p.id, rec.version, {
