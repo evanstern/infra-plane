@@ -1,0 +1,66 @@
+// Spec 177 T001: the miner interface's config, zod-checked with doc-page errors.
+import { describe, expect, it } from "vitest";
+import { parseRetroConfig, parseRetroCron } from "../src/app/retrospective/config.js";
+
+const KNOWN = ["knowledge-gaps", "eval-cases"];
+
+describe("parseRetroConfig", () => {
+  it("defaults to no miners, Monday 06:00, 7 days, 20 proposals", () => {
+    const { config, problems } = parseRetroConfig({}, KNOWN);
+    expect(problems).toEqual([]);
+    expect(config.miners).toEqual([]);
+    expect(config.schedule).toEqual({ kind: "weekly", day: "mon", at: "06:00" });
+    expect(config.windowDays).toBe(7);
+    expect(config.maxProposals).toBe(20);
+    expect(config.gapMinQuestions).toBe(3);
+  });
+
+  it("reads the enabled miners, trimming and de-duplicating", () => {
+    const { config, problems } = parseRetroConfig(
+      { IP_RETRO_MINERS: " knowledge-gaps, eval-cases ,knowledge-gaps" },
+      KNOWN,
+    );
+    expect(problems).toEqual([]);
+    expect(config.miners).toEqual(["knowledge-gaps", "eval-cases"]);
+  });
+
+  it("names the variable and the docs page for each problem", () => {
+    const { problems } = parseRetroConfig(
+      {
+        IP_RETRO_MINERS: "nope",
+        IP_RETRO_SCHEDULE: "*/5 * * * *",
+        IP_RETRO_WINDOW_DAYS: "0",
+        IP_RETRO_MAX_PROPOSALS: "many",
+      },
+      KNOWN,
+    );
+    expect(problems).toHaveLength(4);
+    for (const p of problems) {
+      expect(p).toContain("IP_RETRO_");
+      expect(p).toContain("docs/retrospective.md");
+    }
+  });
+
+  it("treats empty values as unset", () => {
+    const { config, problems } = parseRetroConfig(
+      { IP_RETRO_MINERS: "", IP_RETRO_WINDOW_DAYS: "" },
+      KNOWN,
+    );
+    expect(problems).toEqual([]);
+    expect(config.miners).toEqual([]);
+    expect(config.windowDays).toBe(7);
+  });
+});
+
+describe("parseRetroCron", () => {
+  it("reads a weekday and a daily time", () => {
+    expect(parseRetroCron("30 7 * * 0")).toEqual({ kind: "weekly", day: "sun", at: "07:30" });
+    expect(parseRetroCron("0 6 * * 7")).toEqual({ kind: "weekly", day: "sun", at: "06:00" });
+    expect(parseRetroCron("5 4 * * *")).toEqual({ kind: "daily", at: "04:05" });
+  });
+  it("refuses what the scheduler cannot run", () => {
+    expect(typeof parseRetroCron("0 6 1 * *")).toBe("string");
+    expect(typeof parseRetroCron("0 6 * *")).toBe("string");
+    expect(typeof parseRetroCron("0 25 * * 1")).toBe("string");
+  });
+});
