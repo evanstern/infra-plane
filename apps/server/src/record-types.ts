@@ -23,6 +23,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "host-access",
   "backup-skip",
   "mcp-upstream",
+  "mcp-bundle",
   "gateway-task",
   "agent-runtime",
   "agent-run",

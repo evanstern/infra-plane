@@ -5,10 +5,11 @@
 // Streamable HTTP adapter serves `http`. Header values are read from the environment by the core at
 // the moment of a call and never pass through this file.
 
-import type { McpUpstreamFileEntry } from "@infra-plane/contracts";
+import type { McpBundleFileEntry, McpUpstreamFileEntry } from "@infra-plane/contracts";
 import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
 import {
   createGateway,
+  createGatewayBundles,
   createGatewayUpstreams,
   createTaskBindings,
   type GatewayAuditPort,
@@ -66,6 +67,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
   const readEnv = (name: string): string | undefined => env[name];
   let adapters: Record<string, McpUpstreamPort>;
   let fileEntries: readonly McpUpstreamFileEntry[] = [];
+  let bundleEntries: readonly McpBundleFileEntry[] = [];
   let mode: "http" | "fake" = "http";
   if (cfg?.source === "fake") {
     const fake = options.fake ?? createFakeMcpUpstream();
@@ -74,7 +76,10 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     mode = "fake";
   } else {
     adapters = { http: createHttpMcpUpstream() };
-    if (cfg?.source === "file") fileEntries = cfg.entries;
+    if (cfg?.source === "file") {
+      fileEntries = cfg.entries;
+      bundleEntries = cfg.bundles;
+    }
   }
   const upstreams = createGatewayUpstreams({
     store: options.store,
@@ -84,9 +89,16 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     adapters,
     readEnv,
   });
+  const bundles = createGatewayBundles({
+    store: options.store,
+    clock: options.clock,
+    fileEntries: bundleEntries,
+    upstreamExists: async (name) => (await upstreams.resolve(name)) !== null,
+  });
   return createGateway({
     callerAuth: createAgentKeyCallerAuth(options.agentKeys),
     upstreams,
+    bundles,
     adapters,
     audit: options.audit,
     ...(options.policy ? { policy: options.policy } : {}),

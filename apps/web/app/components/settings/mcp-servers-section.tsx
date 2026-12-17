@@ -34,6 +34,7 @@ import {
 } from "~/lib/api";
 import { parseUpstreamStatus, upstreamOverrideNames } from "~/lib/mcp-upstreams";
 import { COULD_NOT_BE_READ, mcpServersState } from "~/lib/settings-states";
+import { LimitsStatus, McpBundlesSection } from "./mcp-bundles-card";
 import { MCP_DOCS, McpServersForm } from "./mcp-servers-form";
 import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
 import { useReportSettingsSection } from "./settings-shell";
@@ -336,6 +337,7 @@ function UpstreamEdit({
               ) : null}
             </span>,
           ],
+          ["Limits", <LimitsStatus key="lim" limits={u.limits} />],
           [
             "Last check",
             u.lastCheck
@@ -657,5 +659,10 @@ export function McpServersSection({ csrf }: { csrf: string | null }) {
       </div>
     ) : null;
   }
-  return <McpServersCard list={list} csrf={csrf} onChanged={load} />;
+  return (
+    <div className="space-y-8">
+      <McpServersCard list={list} csrf={csrf} onChanged={load} />
+      <McpBundlesSection csrf={csrf} />
+    </div>
+  );
 }

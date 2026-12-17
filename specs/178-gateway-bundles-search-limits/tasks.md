@@ -3,7 +3,7 @@
 ## Phase 1: Contracts and bundles
 
 - [x] T001 Contracts: bundle file entry and record schemas, `hooks:` and `limits:` schemas, error codes `gateway.not_in_bundle` (400), `gateway.hook_refused` (403), `gateway.rate_limited` (429), audit argument shapes (D1, D3, D4, D5)
-- [ ] T002 Bundle registry in `packages/gateway` (file layered with `mcp-bundle` records, tombstones, compare-and-set), qualified `<upstream>__<tool>` names, glob matching; bundle endpoint `/mcp/gateway/bundle/<name>` in both eras; Cedar-filtered lists; refusal outside the bundle; API + Settings editing beside MCP upstreams (D1, SC1)
+- [x] T002 Bundle registry in `packages/gateway` (file layered with `mcp-bundle` records, tombstones, compare-and-set), qualified `<upstream>__<tool>` names, glob matching; bundle endpoint `/mcp/gateway/bundle/<name>` in both eras; Cedar-filtered lists; refusal outside the bundle; API + Settings editing beside MCP upstreams (D1, SC1)
 
 ## Phase 2: Tool search
 

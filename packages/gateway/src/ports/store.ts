@@ -4,7 +4,7 @@
 // (`Exists`, `VersionConflict`), recognised by `isStoreError`.
 
 /** The record types the gateway keeps: its upstreams, and the task handles bound to callers. */
-export type GatewayRecordType = "mcp-upstream" | "gateway-task";
+export type GatewayRecordType = "mcp-upstream" | "mcp-bundle" | "gateway-task";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface GatewayStoredRecord {

@@ -10,6 +10,8 @@ import {
   DEFAULT_TOOL_POLICY,
   DEFAULT_UPSTREAM_TIMEOUT_MS,
   DEFAULT_UPSTREAM_TRANSPORT,
+  type GatewayLimits,
+  type LimitStatus,
   MCP_UPSTREAM_NAME_PATTERN,
   type McpUpstreamCheckResult,
   type McpUpstreamFields,
@@ -103,6 +105,7 @@ const EMPTY_SOURCES: McpUpstreamSources = {
   policy: null,
   allowTools: null,
   offered: null,
+  limits: null,
 };
 
 const present = (f: McpUpstreamFields): boolean => Object.keys(f).length > 0;
@@ -123,6 +126,10 @@ export const mergeUpstream = (
   record: McpUpstreamRecord | undefined,
   readEnv: UpstreamEnvReader,
   memory: Memory = { toolCount: null, lastCheck: null },
+  limitStatus: (name: string, own: GatewayLimits | undefined) => LimitStatus = () => ({
+    perCaller: null,
+    perUpstream: null,
+  }),
 ): Merged | null => {
   const live = record && !record.removed ? record : undefined;
   if (!file && !live) return null;
@@ -142,6 +149,7 @@ export const mergeUpstream = (
   const policy = pick(app.policy, file?.policy, DEFAULT_TOOL_POLICY);
   const allowTools = pick(app.allowTools, file?.allowTools, []);
   const offered = pick(app.offered, file?.offered, []);
+  const limits = pick<GatewayLimits | undefined>(app.limits, file?.limits, undefined);
 
   const headerViews = headers.v.map((h) => {
     const value = h.valueRef.kind === "env" ? readEnv(h.valueRef.name) : undefined;
@@ -182,6 +190,7 @@ export const mergeUpstream = (
       policy: policy.s,
       allowTools: allowTools.s,
       offered: offered.s,
+      limits: limits.s,
     },
     status,
     toolCount: memory.toolCount,
@@ -194,6 +203,7 @@ export const mergeUpstream = (
             tasks: memory.era.info.tasks,
           }
         : null,
+    limits: limitStatus(name, limits.v),
     overrides: app,
   };
   const effective: EffectiveUpstream | null =
@@ -210,6 +220,7 @@ export const mergeUpstream = (
           policy: policy.v,
           allowTools: allowTools.v,
           offered: offered.v,
+          limits: limits.v ?? {},
         };
   return { view, effective };
 };
@@ -225,6 +236,8 @@ export interface GatewayUpstreamServiceOptions {
   readonly adapters: Readonly<Record<string, McpUpstreamPort>>;
   /** Reads a header's variable by name. Default: process.env. */
   readonly readEnv?: UpstreamEnvReader;
+  /** Limits in force for an upstream with the bucket's fill (spec 178 D4); default: none. */
+  readonly limitStatus?: (name: string, own: GatewayLimits | undefined) => LimitStatus;
   /** Called when an upstream's settings change, so the relay drops what it cached for it. */
   readonly onChanged?: (name: string) => void;
 }
@@ -262,7 +275,7 @@ export const createGatewayUpstreams = (
   };
 
   const mergeOne = (name: string, record: McpUpstreamRecord | undefined): Merged | null =>
-    mergeUpstream(name, files.get(name), record, readEnv, mem(name));
+    mergeUpstream(name, files.get(name), record, readEnv, mem(name), opts.limitStatus);
 
   const one = async (
     name: string,

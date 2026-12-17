@@ -27,13 +27,17 @@ import {
   goldenSetSchema,
   type HealthSourceConfig,
   HOST_ENTITY_PATTERN,
+  type HookFileEntry,
   healthSourceConfigSchema,
+  hookFileEntrySchema,
   type ImageSourceConfig,
   imageUpdatesFileSchema,
   type LogsConfig,
   logsConfigSchema,
+  type McpBundleFileEntry,
   type McpUpstreamFileEntry,
   type ModelsFile,
+  mcpBundleFileEntrySchema,
   mcpUpstreamFileEntrySchema,
   modelsFileSchema,
   type NetworkFile,
@@ -148,6 +152,10 @@ export type McpUpstreamsConfig =
       readonly source: "file";
       readonly file: string;
       readonly entries: readonly McpUpstreamFileEntry[];
+      /** The file's `bundles:` list (spec 178 D1). */
+      readonly bundles: readonly McpBundleFileEntry[];
+      /** The file's `hooks:` list (spec 178 D3). */
+      readonly hooks: readonly HookFileEntry[];
     };
 /** Storage health (spec 060): none, the demo's fake instances and mounts, or a deployment file. */
 export type StorageConfig =
@@ -3043,11 +3051,25 @@ const readLogsFile = (
  * `{ upstreams: [...] }`. Problems name the file, the entry and the rule, never a value. A header's
  * variable need not be set at start-up: Settings shows it as missing and Check says so.
  */
+const GATEWAY_DOC = "docs/mcp-gateway.md";
+const HOOK_DOCS: Record<string, string> = {
+  fake: "docs/gateway/hook-fake.md",
+  "header-inject": "docs/gateway/hook-header-inject.md",
+  "deny-args": "docs/gateway/hook-deny-args.md",
+  http: "docs/gateway/hook-http.md",
+};
+
+interface McpUpstreamsFile {
+  readonly entries: McpUpstreamFileEntry[];
+  readonly bundles: McpBundleFileEntry[];
+  readonly hooks: HookFileEntry[];
+}
+
 const readMcpUpstreamsFile = (
   file: string,
   read: ReadSecretFile,
   problems: string[],
-): McpUpstreamFileEntry[] | null => {
+): McpUpstreamsFile | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
     problems.push(`IP_MCP_UPSTREAMS_FILE: ${file}: ${where}${msg}`);
@@ -3064,13 +3086,26 @@ const readMcpUpstreamsFile = (
   const isObj = (v: unknown): v is Record<string, unknown> =>
     v !== null && typeof v === "object" && !Array.isArray(v);
   let items: unknown = raw;
+  let rawBundles: unknown = [];
+  let rawHooks: unknown = [];
   if (isObj(raw)) {
-    const extra = Object.keys(raw).filter((k) => k !== "upstreams");
+    const extra = Object.keys(raw).filter((k) => !["upstreams", "bundles", "hooks"].includes(k));
     if (extra.length > 0) add("", `unknown key ${extra.join(", ")}`);
-    items = raw.upstreams;
+    items =
+      raw.upstreams ?? (raw.bundles !== undefined || raw.hooks !== undefined ? [] : undefined);
+    rawBundles = raw.bundles ?? [];
+    rawHooks = raw.hooks ?? [];
   }
   if (!Array.isArray(items)) {
     add("", "must be a list of servers, or an object with an `upstreams` list");
+    return null;
+  }
+  if (!Array.isArray(rawBundles)) {
+    add("", `bundles: must be a list; see ${GATEWAY_DOC}#bundles`);
+    return null;
+  }
+  if (!Array.isArray(rawHooks)) {
+    add("", `hooks: must be a list; see ${GATEWAY_DOC}#hooks`);
     return null;
   }
   const parsed = mcpUpstreamFileEntrySchema.array().safeParse(items);
@@ -3114,7 +3149,73 @@ const readMcpUpstreamsFile = (
       add(`[${i}] "${e.name}": `, 'transport must be "http"');
     }
   });
-  return problems.length > start ? null : entries;
+  // Bundles (spec 178 D1): each tool id must name a server defined in this file.
+  const bundleParsed = mcpBundleFileEntrySchema.array().safeParse(rawBundles);
+  const bundles: McpBundleFileEntry[] = [];
+  if (!bundleParsed.success) {
+    for (const issue of bundleParsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" ? rawBundles[i] : undefined;
+      const nm = isObj(entry) && typeof entry.name === "string" ? ` "${entry.name}"` : "";
+      add(
+        `bundles[${typeof i === "number" ? i : "?"}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`,
+        `${issue.message}; see ${GATEWAY_DOC}#bundles`,
+      );
+    }
+  } else {
+    const names = new Set(entries.map((e) => e.name));
+    const seenBundles = new Set<string>();
+    bundleParsed.data.forEach((b, i) => {
+      if (seenBundles.has(b.name)) add(`bundles[${i}] "${b.name}": `, "duplicate name");
+      seenBundles.add(b.name);
+      for (const t of b.tools) {
+        const up = /^ext\.([^.]+)\./.exec(t)?.[1];
+        if (up !== undefined && !names.has(up)) {
+          add(
+            `bundles[${i}] "${b.name}": `,
+            `tool ${t} names the server "${up}", which is not in this file; see ${GATEWAY_DOC}#bundles`,
+          );
+        }
+      }
+      bundles.push(b);
+    });
+  }
+  // Hooks (spec 178 D3): zod-checked per adapter; problems name the adapter's docs page.
+  const hookParsed = hookFileEntrySchema.array().safeParse(rawHooks);
+  const hooks: HookFileEntry[] = [];
+  if (!hookParsed.success) {
+    for (const issue of hookParsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" ? rawHooks[i] : undefined;
+      const id = isObj(entry) && typeof entry.id === "string" ? ` "${entry.id}"` : "";
+      const adapter = isObj(entry) && typeof entry.adapter === "string" ? entry.adapter : "";
+      add(
+        `hooks[${typeof i === "number" ? i : "?"}]${id}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`,
+        `${issue.message}; see ${HOOK_DOCS[adapter] ?? `${GATEWAY_DOC}#hooks`}`,
+      );
+    }
+  } else {
+    const names = new Set(entries.map((e) => e.name));
+    const ids = new Set<string>();
+    hookParsed.data.forEach((h, i) => {
+      const doc = HOOK_DOCS[h.adapter] ?? `${GATEWAY_DOC}#hooks`;
+      if (ids.has(h.id)) add(`hooks[${i}] "${h.id}": `, `duplicate id; see ${doc}`);
+      ids.add(h.id);
+      if ((h.adapter === "header-inject" || h.adapter === "deny-args") && h.stage !== "request") {
+        add(
+          `hooks[${i}] "${h.id}": `,
+          `adapter ${h.adapter} runs at stage request only; see ${doc}`,
+        );
+      }
+      for (const u of h.upstreams ?? []) {
+        if (!names.has(u)) {
+          add(`hooks[${i}] "${h.id}": `, `upstreams: "${u}" is not in this file; see ${doc}`);
+        }
+      }
+      hooks.push(h);
+    });
+  }
+  return problems.length > start ? null : { entries, bundles, hooks };
 };
 
 /**
@@ -4590,8 +4691,8 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     }
     mcpUpstreams = { source: "fake" };
   } else if (mcpUpstreamsFile !== undefined) {
-    const entries = readMcpUpstreamsFile(mcpUpstreamsFile, read, problems);
-    if (entries) mcpUpstreams = { source: "file", file: mcpUpstreamsFile, entries };
+    const parsedFile = readMcpUpstreamsFile(mcpUpstreamsFile, read, problems);
+    if (parsedFile) mcpUpstreams = { source: "file", file: mcpUpstreamsFile, ...parsedFile };
   }
   let storage: StorageConfig | null = null;
   const storageFile = e.IP_STORAGE_FILE;

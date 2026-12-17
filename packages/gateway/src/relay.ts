@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import {
   type Actor,
   type AuditGuard,
+  bundleMatches,
   type ErrorCode,
   type ExtCallOutcome,
   type ExtCallRequest,
@@ -25,10 +26,13 @@ import {
   MCP_RPC_CODES,
   MCP_UPSTREAM_NAME_PATTERN,
   mcpEraOf,
+  qualifiedToolName,
+  splitQualifiedToolName,
   statusOf,
   TOOL_CACHE_TTL_MS,
   traceContextOf,
 } from "@infra-plane/contracts";
+import type { EffectiveBundle, GatewayBundleService } from "./bundles.js";
 import {
   adapterFor,
   buildTarget,
@@ -71,6 +75,8 @@ export interface GatewayRequest {
   readonly hasSessionCookie: boolean;
   /** The `:upstream` path segment, as sent. */
   readonly upstream: string;
+  /** The `:bundle` path segment of `/mcp/gateway/bundle/:bundle` (spec 178); `upstream` is then unused. */
+  readonly bundle?: string;
   /** The parsed JSON body; `undefined` when absent. */
   readonly body: unknown;
   /** True when the body was present but not JSON. */
@@ -96,6 +102,8 @@ export interface GatewayReply {
 export interface GatewayService {
   readonly mode: "http" | "fake";
   readonly upstreams: GatewayUpstreamService;
+  /** The bundle registry (spec 178); absent when bundles are not wired. */
+  readonly bundles?: GatewayBundleService;
   handle(request: GatewayRequest): Promise<GatewayReply>;
   /** Every configured offer with its state now (spec 078 D2, D7); one `tools/list` per server, cached 60 s. */
   extCatalog(): Promise<ExtCatalog>;
@@ -106,6 +114,8 @@ export interface GatewayService {
 export interface GatewayOptions {
   readonly callerAuth: GatewayCallerAuthPort;
   readonly upstreams: GatewayUpstreamService;
+  /** Bundles served at `/mcp/gateway/bundle/:name` (spec 178 D1); absent: no bundle exists. */
+  readonly bundles?: GatewayBundleService;
   readonly adapters: Readonly<Record<string, McpUpstreamPort>>;
   readonly audit: GatewayAuditPort;
   /** Decides each `tools/call` and filters `tools/list` for HTTP callers (ADR-0133); absent: allow. */
@@ -153,6 +163,16 @@ const rpcRefusal = (
     },
   };
 };
+
+/** What a bundle endpoint answers itself; the rest is relayed to the tool's upstream. */
+const BUNDLE_METHODS: readonly string[] = [
+  "initialize",
+  "notifications/initialized",
+  "ping",
+  "tools/list",
+  "tools/call",
+];
+const BUNDLE_MODERN_METHODS: readonly string[] = ["server/discover", "tools/list", "tools/call"];
 
 const ACCEPTED: GatewayReply = { status: 202, headers: HEADERS, body: null };
 
@@ -326,6 +346,10 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     /** True when the caller may reach this upstream name (a key's `upstreams`; the app: always). */
     readonly reaches: (upstream: string) => boolean;
     readonly upstream: string;
+    /** Set on a bundle endpoint: the bundle's name (spec 178). */
+    readonly bundle?: string;
+    /** The caller's headers were already checked against the body (an inner call of a bundle). */
+    readonly headersChecked?: boolean;
     readonly body: unknown;
     readonly bodyInvalid?: boolean;
     readonly sessionId?: string;
@@ -389,7 +413,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         actor,
         toolName,
         {
-          upstream: req.upstream,
+          upstream: req.bundle !== undefined ? `bundle/${req.bundle}` : req.upstream,
           ...subject,
           ...hop,
           ...(req.auditExtra ?? {}),
@@ -406,26 +430,50 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     };
 
     // 2. May this key reach the upstream? Checked before the upstream is looked up, so a key
-    //    that does not list a name learns nothing about whether the name exists.
-    if (!req.reaches(req.upstream)) {
-      return finish("refused", "gateway.not_allowed", envelopeReply("gateway.not_allowed"));
-    }
-    const up = MCP_UPSTREAM_NAME_PATTERN.test(req.upstream)
-      ? await opts.upstreams.resolve(req.upstream)
-      : null;
-    if (!up) {
-      return finish(
-        "refused",
-        "gateway.unknown_upstream",
-        envelopeReply("gateway.unknown_upstream"),
-      );
-    }
-    if (!up.enabled) {
-      return finish(
-        "refused",
-        "gateway.upstream_disabled",
-        envelopeReply("gateway.upstream_disabled"),
-      );
+    //    that does not list a name learns nothing about whether the name exists. A bundle spans
+    //    upstreams: the key's reach is applied to each tool's upstream instead (spec 178 D1).
+    let bundleDef: EffectiveBundle | null = null;
+    let upResolved: EffectiveUpstream | null = null;
+    if (req.bundle !== undefined) {
+      bundleDef =
+        opts.bundles && MCP_UPSTREAM_NAME_PATTERN.test(req.bundle)
+          ? await opts.bundles.resolve(req.bundle)
+          : null;
+      if (!bundleDef) {
+        return finish(
+          "refused",
+          "gateway.unknown_upstream",
+          envelopeReply("gateway.unknown_upstream"),
+        );
+      }
+      if (!bundleDef.enabled) {
+        return finish(
+          "refused",
+          "gateway.upstream_disabled",
+          envelopeReply("gateway.upstream_disabled"),
+        );
+      }
+    } else {
+      if (!req.reaches(req.upstream)) {
+        return finish("refused", "gateway.not_allowed", envelopeReply("gateway.not_allowed"));
+      }
+      upResolved = MCP_UPSTREAM_NAME_PATTERN.test(req.upstream)
+        ? await opts.upstreams.resolve(req.upstream)
+        : null;
+      if (!upResolved) {
+        return finish(
+          "refused",
+          "gateway.unknown_upstream",
+          envelopeReply("gateway.unknown_upstream"),
+        );
+      }
+      if (!upResolved.enabled) {
+        return finish(
+          "refused",
+          "gateway.upstream_disabled",
+          envelopeReply("gateway.upstream_disabled"),
+        );
+      }
     }
 
     // 3. One JSON-RPC request or notification; no batches, no client responses.
@@ -491,7 +539,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     // 3c. The headers the revision mirrors from the body must say what the body says (D3): the
     //     protocol version, `Mcp-Method`, and `Mcp-Name` for calls and reads. A different or
     //     missing one is -32020, whichever source a load balancer in front of us believed.
-    if (req.headers !== undefined && !isNotification) {
+    if (req.headers !== undefined && !isNotification && req.headersChecked !== true) {
       const h = req.headers;
       const bodyMismatch = modern
         ? req.protocolVersion !== era.version ||
@@ -516,12 +564,33 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     }
 
     // 4. Method allow-list (D6, D4): one list per era.
-    if (modern ? !isGatewayModernMethod(rpc.method) : !isGatewayMethod(rpc.method)) {
+    const methodOk = bundleDef
+      ? (modern ? BUNDLE_MODERN_METHODS : BUNDLE_METHODS).includes(rpc.method)
+      : modern
+        ? isGatewayModernMethod(rpc.method)
+        : isGatewayMethod(rpc.method);
+    if (!methodOk) {
       if (modern) {
         return refuseModern(404, MCP_RPC_CODES.methodNotFound, "gateway.method_not_allowed");
       }
       return refuseRpc(GATEWAY_RPC_CODES.methodNotFound, "gateway.method_not_allowed");
     }
+
+    if (bundleDef) {
+      return bundleFlow({
+        bundle: bundleDef,
+        req,
+        rpc,
+        params,
+        modern,
+        isNotification,
+        finish,
+        refuseRpc,
+        refuseModern,
+        trace,
+      });
+    }
+    const up = upResolved as EffectiveUpstream;
 
     // 5. The upstream, its header values, and the tool policy for a call.
     const built = buildTarget(up, readEnv);
@@ -786,6 +855,222 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     }
   };
 
+  /** A legacy-era session with an upstream the gateway opens itself (a bundle has none of its own). */
+  const openSession = async (
+    port: McpUpstreamPort,
+    target: Parameters<typeof listAllTools>[1],
+  ): Promise<McpSendOptions> => {
+    const init: JsonRpcMessage = {
+      jsonrpc: "2.0",
+      id: "gateway-bundle-init",
+      method: "initialize",
+      params: {
+        protocolVersion: MCP_LEGACY_VERSIONS[0],
+        capabilities: {},
+        clientInfo: { name: "infra-plane-gateway", version: "0.0.0" },
+      },
+    };
+    const res = await port.send(target, init);
+    if (res.kind !== "response" || res.message.error) {
+      throw new McpUpstreamError("error", "the server refused initialize");
+    }
+    const session: McpSendOptions = res.sessionId ? { sessionId: res.sessionId } : {};
+    await port.send(target, { jsonrpc: "2.0", method: "notifications/initialized" }, session);
+    return session;
+  };
+
+  /** The tools of an upstream for a bundle's list: cached 60 s, fetched in the upstream's own era. */
+  const listForBundle = async (up: EffectiveUpstream): Promise<readonly UpstreamTool[]> => {
+    const hit = cache.get(up.name, cacheKey(up));
+    if (hit) return hit;
+    const built = buildTarget(up, readEnv);
+    if (!built.ok) throw new McpUpstreamError("error", "header variable not set");
+    const port = adapterFor(opts.adapters, up.transport);
+    const era = await opts.upstreams.protocolEra(up, port, built.target);
+    const tools =
+      era.era === "2026"
+        ? await listAllTools(port, built.target, {}, true)
+        : await listAllTools(port, built.target, await openSession(port, built.target));
+    cache.set(up.name, cacheKey(up), tools);
+    opts.upstreams.noteToolCount(up.name, tools.length);
+    return tools;
+  };
+
+  interface BundleFlowInput {
+    readonly bundle: EffectiveBundle;
+    readonly req: DispatchInput;
+    readonly rpc: JsonRpcMessage & { method: string };
+    readonly params: Record<string, unknown>;
+    readonly modern: boolean;
+    readonly isNotification: boolean;
+    readonly finish: (
+      outcome: Outcome,
+      reason: string | null,
+      reply: GatewayReply,
+    ) => Promise<GatewayReply>;
+    readonly refuseRpc: (
+      rpcCode: number,
+      code: ErrorCode,
+      message?: string,
+    ) => Promise<GatewayReply>;
+    readonly refuseModern: (
+      status: number,
+      rpcCode: number,
+      code: ErrorCode,
+      message?: string,
+    ) => Promise<GatewayReply>;
+    readonly trace: ReturnType<typeof traceContextOf>;
+  }
+
+  /** A bundle endpoint's own answer to one JSON-RPC request. */
+  const localReply = (id: JsonRpcMessage["id"], result: unknown): GatewayReply => ({
+    status: 200,
+    headers: HEADERS,
+    body: { jsonrpc: "2.0", id: id ?? null, result },
+  });
+
+  /** The tools of a bundle this caller may call, qualified, in the order of the file. */
+  const bundleTools = async (
+    bundle: EffectiveBundle,
+    req: DispatchInput,
+  ): Promise<{ name: string; upstream: string; tool: string; raw: Record<string, unknown> }[]> => {
+    const out: { name: string; upstream: string; tool: string; raw: Record<string, unknown> }[] =
+      [];
+    const names = [
+      ...new Set(
+        bundle.tools.map((t) => /^ext\.([^.]+)\./.exec(t)?.[1]).filter((n) => n !== undefined),
+      ),
+    ] as string[];
+    for (const n of names) {
+      if (!req.reaches(n)) continue;
+      const up = await opts.upstreams.resolve(n);
+      if (!up || !up.enabled) continue;
+      let listed: readonly UpstreamTool[];
+      try {
+        listed = await listForBundle(up);
+      } catch {
+        continue; // an upstream that cannot be reached contributes no tools
+      }
+      for (const t of listed) {
+        if (!bundleMatches(bundle.tools, n, t.name)) continue;
+        if (!toolDecision(up.policy, up.allowTools, t.name, t).allowed) continue;
+        if (opts.policy && req.decide === true) {
+          const d = await opts.policy.decide(req.actor, actionOf(up, t.name), {
+            server: up.name,
+            tool: t.name,
+          });
+          if (!d.allowed) continue;
+        }
+        const raw = isObject(t.raw) ? t.raw : { name: t.name };
+        const name = qualifiedToolName(n, t.name);
+        out.push({ name, upstream: n, tool: t.name, raw: { ...raw, name } });
+      }
+    }
+    return out;
+  };
+
+  const bundleFlow = async (f: BundleFlowInput): Promise<GatewayReply> => {
+    const { bundle, req, rpc, params, modern, isNotification, finish, refuseRpc, refuseModern } = f;
+    const id = rpc.id;
+    switch (rpc.method) {
+      case "notifications/initialized":
+        return finish("succeeded", null, ACCEPTED);
+      case "initialize": {
+        const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+        const version = MCP_LEGACY_VERSIONS.includes(asked) ? asked : MCP_LEGACY_VERSIONS[0];
+        return finish(
+          "succeeded",
+          null,
+          localReply(id, {
+            protocolVersion: version,
+            capabilities: { tools: {} },
+            serverInfo: { name: `infra-plane-bundle-${bundle.name}`, version: "0.0.0" },
+            ...(bundle.description === "" ? {} : { instructions: bundle.description }),
+          }),
+        );
+      }
+      case "ping":
+        return finish("succeeded", null, localReply(id, {}));
+      case "server/discover":
+        return finish(
+          "succeeded",
+          null,
+          localReply(id, {
+            resultType: "complete",
+            supportedVersions: [...MCP_MODERN_VERSIONS],
+            capabilities: { tools: {} },
+            serverInfo: { name: `infra-plane-bundle-${bundle.name}`, version: "0.0.0" },
+            ttlMs: 0,
+            cacheScope: "private",
+          }),
+        );
+      case "tools/list": {
+        const tools = (await bundleTools(bundle, req)).map((t) => t.raw);
+        const result: Record<string, unknown> = { tools };
+        if (modern)
+          Object.assign(result, { resultType: "complete", ttlMs: 0, cacheScope: "private" });
+        return finish("succeeded", null, localReply(id, result));
+      }
+      default: {
+        // tools/call: the name is `<upstream>__<tool>`, it must be in the bundle, and the call
+        // then goes through the very relay an upstream endpoint uses (policy, guard, audit).
+        const name = typeof params.name === "string" ? params.name : "";
+        const split = splitQualifiedToolName(name);
+        if (!split || !bundleMatches(bundle.tools, split.upstream, split.tool)) {
+          return modern && !isNotification
+            ? refuseModern(400, GATEWAY_RPC_CODES.invalidParams, "gateway.not_in_bundle")
+            : refuseRpc(GATEWAY_RPC_CODES.invalidParams, "gateway.not_in_bundle");
+        }
+        if (!req.reaches(split.upstream)) {
+          return finish("refused", "gateway.not_allowed", envelopeReply("gateway.not_allowed"));
+        }
+        const target = await opts.upstreams.resolve(split.upstream);
+        let session: McpSendOptions = {};
+        if (!modern && target?.enabled) {
+          try {
+            const built = buildTarget(target, readEnv);
+            if (built.ok)
+              session = await openSession(
+                adapterFor(opts.adapters, target.transport),
+                built.target,
+              );
+          } catch {
+            return finish(
+              "failed",
+              "gateway.upstream_error",
+              isNotification
+                ? envelopeReply("gateway.upstream_error")
+                : rpcRefusal(id, GATEWAY_RPC_CODES.upstream, "gateway.upstream_error"),
+            );
+          }
+        }
+        const inner = await dispatch({
+          actor: req.actor,
+          reaches: req.reaches,
+          upstream: split.upstream,
+          body: { ...rpc, params: { ...params, name: split.tool } },
+          ...(session.sessionId ? { sessionId: session.sessionId } : {}),
+          ...(req.protocolVersion ? { protocolVersion: req.protocolVersion } : {}),
+          auditExtra: { ...(req.auditExtra ?? {}), bundle: bundle.name, bundleTool: name },
+          planId: req.planId ?? null,
+          ...(req.decide === true ? { decide: true } : {}),
+          headersChecked: true,
+          ...(req.headers
+            ? {
+                headers: {
+                  ...(req.headers.traceparent ? { traceparent: req.headers.traceparent } : {}),
+                  ...(req.headers.tracestate ? { tracestate: req.headers.tracestate } : {}),
+                },
+              }
+            : {}),
+        });
+        // The upstream's own session is not the caller's: it is never handed on.
+        const { "mcp-session-id": _drop, ...headers } = inner.headers;
+        return { ...inner, headers };
+      }
+    }
+  };
+
   /** A `tools/list` reply cut to the tools the policy lets this caller call (ADR-0133 decision 6). */
   const filterByPolicy = async (
     message: JsonRpcMessage,
@@ -911,6 +1196,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
   return {
     mode: opts.mode ?? "http",
     upstreams: opts.upstreams,
+    ...(opts.bundles ? { bundles: opts.bundles } : {}),
 
     async handle(req) {
       const anonymous: Actor = { kind: "anonymous" };
@@ -961,7 +1247,10 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       return dispatch({
         actor: { kind: "agent", keyId: caller.id },
         reaches: (name) => callerReaches(caller, name),
-        upstream: req.upstream,
+        upstream: req.bundle !== undefined ? "" : req.upstream,
+        ...(req.bundle !== undefined
+          ? { bundle: req.bundle, auditExtra: { bundle: req.bundle } }
+          : {}),
         body: req.body,
         decide: true,
         headers: {

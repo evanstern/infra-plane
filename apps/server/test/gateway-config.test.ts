@@ -90,3 +90,80 @@ upstreams:
     expect(() => loadConfig({ ...base, IP_MCP_UPSTREAMS: "http" })).toThrow(/must be "fake"/);
   });
 });
+
+describe("MCP upstreams file: bundles and hooks (spec 178)", () => {
+  const upstreams = `
+upstreams:
+  - name: wiki
+    url: http://wiki.example.internal/mcp
+`;
+
+  it("reads bundles and hooks next to the upstreams", () => {
+    const cfg = load(`${upstreams}
+bundles:
+  - name: triage
+    tools: [ext.wiki.search_*, ext.wiki.get_page]
+    searchOnly: true
+    limits: { perCaller: { rate: 30, burst: 5 } }
+hooks:
+  - id: no-etc
+    adapter: deny-args
+    stage: request
+    rules: [{ pointer: /path, pattern: "^/etc" }]
+  - id: audit-hook
+    adapter: http
+    stage: response
+    url: https://hooks.example.internal/check
+`);
+    expect(cfg.mcpUpstreams).toMatchObject({
+      source: "file",
+      bundles: [{ name: "triage", searchOnly: true }],
+      hooks: [
+        { id: "no-etc", adapter: "deny-args" },
+        { id: "audit-hook", adapter: "http", failMode: "refuse", timeoutMs: 3000 },
+      ],
+    });
+  });
+
+  it("a bundle naming a server that is not in the file is a start-up problem naming the page", () => {
+    const p = problems(`${upstreams}
+bundles:
+  - name: triage
+    tools: [ext.nowhere.*]
+`);
+    expect(p).toContain('bundles[0] "triage"');
+    expect(p).toContain('"nowhere"');
+    expect(p).toContain("docs/mcp-gateway.md#bundles");
+  });
+
+  it("hook problems name the adapter's docs page", () => {
+    const p = problems(`${upstreams}
+hooks:
+  - id: bad
+    adapter: deny-args
+    stage: request
+    rules: [{ pointer: /path, pattern: "(" }]
+`);
+    expect(p).toContain("docs/gateway/hook-deny-args.md");
+    const late = problems(`${upstreams}
+hooks:
+  - id: late
+    adapter: header-inject
+    stage: response
+    headers: [{ name: X-Team, valueRef: { kind: env, name: IP_TEAM } }]
+`);
+    expect(late).toContain("docs/gateway/hook-header-inject.md");
+    expect(late).toContain("stage request only");
+  });
+
+  it("refuses unknown top-level keys and duplicate bundle names", () => {
+    expect(problems(`${upstreams}\nextras: []\n`)).toContain("unknown key extras");
+    expect(
+      problems(`${upstreams}
+bundles:
+  - { name: a, tools: [ext.wiki.*] }
+  - { name: a, tools: [ext.wiki.*] }
+`),
+    ).toContain("duplicate name");
+  });
+});
