@@ -3,7 +3,7 @@
 ## Phase 1: Pin and share
 
 - [x] T001 Test pinning the audit row hash and reply of a fixed gateway call and an `ext.call` (SC5), on the current code
-- [ ] T002 Contracts: ext catalog / call request / outcome schemas, `Actor` as the shared source, `gateway.unavailable` error code (D3, D8)
+- [x] T002 Contracts: ext catalog / call request / outcome schemas, `Actor` as the shared source, `gateway.unavailable` error code (D3, D8)
 
 ## Phase 2: The package
 
