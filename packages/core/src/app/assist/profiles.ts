@@ -52,6 +52,8 @@ export const ASSIST_BASE_TOOLS: readonly string[] = [
   // The knowledge sources, searched with the assistant's own query (spec 120).
   "knowledge_search",
   "knowledge_fetch",
+  // Files a pending note for the operator to accept; dropped unless memory is configured (spec 179).
+  "memory_propose",
 ];
 
 const none = { records: [], planKinds: [] } as const;

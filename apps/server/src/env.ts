@@ -53,6 +53,8 @@ import type {
   KnowledgeService,
   KnowledgeStorePort,
   LogService,
+  MemoryPort,
+  MemoryService,
   NetworkService,
   ProvisioningService,
   Qa,
@@ -229,6 +231,13 @@ export interface AppDeps {
    * in tests. Left undefined while no miner is enabled.
    */
   readonly retroHolder?: { current: (() => Promise<void>) | undefined };
+  /**
+   * The memory adapter (spec 179), started by the caller (the git adapter is initialised at
+   * start-up); createApp builds one from `config.memory` when omitted.
+   */
+  readonly memoryPort?: MemoryPort | null;
+  /** Where createApp puts the memory expiry tick for start-up's ticker to call; absent in tests. */
+  readonly memoryHolder?: { current: (() => Promise<void>) | undefined };
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
@@ -299,6 +308,8 @@ export interface AppServices extends AppDeps {
   readonly evalDrafts: EvalDraftService;
   /** The weekly retrospective (spec 177); absent while no miner is enabled (IP_RETRO_MINERS). */
   readonly retro?: RetroService;
+  /** The memory wiki (spec 179); absent while IP_MEMORY is unset. */
+  readonly memory?: MemoryService;
   /** Model comparisons over a set (spec 176 D4); absent without a model service. */
   readonly evalMatrix?: EvalMatrixService;
   /** The guard: status for Settings and the corpus eval (spec 173 D9). */

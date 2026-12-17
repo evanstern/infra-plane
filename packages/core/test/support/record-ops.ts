@@ -87,6 +87,19 @@ export const makeRecordOps = () => {
       return { runId: "run_test", href: "/agents/runs/run_test" };
     },
   });
+  /** A direct record operation (spec 179): a proposal the operator decides later; no confirmation. */
+  const testDirect = defineOperation({
+    id: "test_direct",
+    description: "Files a proposal.",
+    input: z.object({ text: z.string() }),
+    effect: "record",
+    direct: true,
+    audit: { args: (a) => ({ chars: a.text.length }) },
+    run: async (_ctx, a) => {
+      stored.add(`direct:${a.text}`);
+      return { filed: true };
+    },
+  });
   const registry = createRegistry([
     ...operationRegistry.list,
     testSnooze,
@@ -94,10 +107,18 @@ export const makeRecordOps = () => {
     testLabel,
     testNoPreview,
     testRun,
+    testDirect,
   ]);
   const toolSet: ToolSet = {
     id: "chat.test-records",
-    operations: ["list_vms", "test_snooze", "test_label", "test_no_preview", "test_run"],
+    operations: [
+      "list_vms",
+      "test_snooze",
+      "test_label",
+      "test_no_preview",
+      "test_run",
+      "test_direct",
+    ],
   };
   return { stored, registry, toolSet };
 };

@@ -325,7 +325,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     canPlan: operations.some(
       (o) =>
         o.id === PLAN_CHANGE_OPERATION_ID ||
-        o.effect === "record" ||
+        (o.effect === "record" && o.direct !== true) ||
         (o.ext !== undefined && o.effect === "change"),
     ),
     ...(input.scope?.preamble ? { preamble: input.scope.preamble } : {}),
@@ -499,7 +499,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
 
     // A `record` call does not run (spec 040): its preview becomes a pending confirmation and the
     // phase ends. Nothing is written before the operator confirms.
-    if (known?.effect === "record") {
+    if (known?.effect === "record" && known.direct !== true) {
       const parsed = known.input.safeParse(call.arguments);
       if (!parsed.success) {
         const reason = oneLine(

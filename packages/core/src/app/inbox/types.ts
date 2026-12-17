@@ -11,6 +11,7 @@ import type {
   HealthReportView,
   HygieneReportView,
   ImageUpdateView,
+  MemoryNote,
   SecretInventory,
   StorageSubject,
   VmProposalView,
@@ -85,6 +86,14 @@ export interface CollectContext {
   readonly engines?: readonly (EngineUnreachable & { readonly name: string })[];
   /** Discovered devices (spec 129); absent when discovery is not configured. */
   readonly devices?: readonly DeviceView[];
+  /**
+   * The memory wiki's pending notes and the accepted notes about to expire (spec 179); absent
+   * while IP_MEMORY is unset, so no memory item exists.
+   */
+  readonly memory?: {
+    readonly pending: readonly MemoryNote[];
+    readonly expiring: readonly MemoryNote[];
+  };
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

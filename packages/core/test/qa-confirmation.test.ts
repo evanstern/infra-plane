@@ -81,6 +81,16 @@ describe("the request", () => {
     expect(step?.summary).toContain("awaiting confirmation");
   });
 
+  it("runs a direct record operation at once: no confirmation, audited without the input (spec 179)", async () => {
+    const t = await setup({ name: "test_direct", arguments: { text: "PLAIN-SECRET" } });
+    expect(confirmationsOf(t.out.events)).toEqual([]);
+    expect(t.ops.stored.has("direct:PLAIN-SECRET")).toBe(true);
+    const rows = await auditOf(t, "test_direct");
+    expect(rows.map((e) => e.outcome)).toEqual(["allowed", "succeeded"]);
+    expect(JSON.stringify(rows)).not.toContain("PLAIN-SECRET");
+    expect(rows[0]?.args).toEqual({ chars: 12 });
+  });
+
   it("stops the tool phase: calls after the request in the round do not run", async () => {
     const t = await setup(snooze, [{ name: "list_vms", arguments: {} }]);
     expect(t.h.llm.toolRequests).toHaveLength(1);
@@ -187,7 +197,8 @@ describe("the request", () => {
     const agentWrites = operationRegistry.list
       .filter((o) => o.effect === "record" && !OPERATOR_ONLY_OPERATIONS.includes(o.id))
       .map((o) => o.id);
-    expect(agentWrites).toEqual(["report_hypothesis", "forge_open_fix_pr"]);
+    // memory_propose (spec 179) files a pending note for an operator to accept: a direct record.
+    expect(agentWrites).toEqual(["report_hypothesis", "forge_open_fix_pr", "memory_propose"]);
     expect(toolSets.get("agent.default")?.operations).not.toContain("report_hypothesis");
     expect(CHAT_BASE_TOOL_SET.operations).not.toContain("report_hypothesis");
   });
