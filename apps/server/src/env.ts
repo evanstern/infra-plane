@@ -236,7 +236,11 @@ export interface AppDeps {
    * Where createApp puts the sandbox reaper (spec 181 D6) for start-up to run once and then tick;
    * left undefined while IP_SANDBOX is unset.
    */
-  readonly sandboxHolder?: { current: import("@infra-plane/core").SandboxReaper | undefined };
+  readonly sandboxHolder?: {
+    current: import("@infra-plane/core").SandboxReaper | undefined;
+    /** The adapter's start-up check (spec 186 D6); a throw refuses to start. */
+    startup?: (() => Promise<void>) | undefined;
+  };
   /** The built sandbox (spec 181); createApp builds it from the configuration when omitted. */
   readonly sandboxBuilt?: import("./sandbox-wiring.js").BuiltSandbox | null;
   /**

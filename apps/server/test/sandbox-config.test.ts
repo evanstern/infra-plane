@@ -118,3 +118,86 @@ describe("sandbox configuration", () => {
     expect(dup).toContain('recipe "compose" is listed twice');
   });
 });
+
+describe("container sandbox configuration (spec 186)", () => {
+  const container: Env = {
+    ...base,
+    IP_SANDBOX: "container",
+    IP_SANDBOX_CONTAINER_CLI: "podman",
+    IP_SANDBOX_CONTAINER_IMAGES: "registry.example.internal/check-tools@sha256:demo, demo:1",
+  };
+
+  it("reads the keys with their defaults", () => {
+    expect(loadConfig(container, () => "").sandbox).toMatchObject({
+      adapter: "container",
+      container: {
+        cli: "podman",
+        runtime: "runsc",
+        allowUnsandboxed: false,
+        images: ["registry.example.internal/check-tools@sha256:demo", "demo:1"],
+        pull: "never",
+        keepalive: ["sleep", "infinity"],
+        verify: true,
+        host: null,
+      },
+    });
+  });
+
+  it("reads every key", () => {
+    const c = loadConfig(
+      {
+        ...container,
+        IP_SANDBOX_CONTAINER_CLI: "/usr/bin/docker",
+        IP_SANDBOX_CONTAINER_RUNTIME: "runc",
+        IP_SANDBOX_CONTAINER_ALLOW_UNSANDBOXED: "on",
+        IP_SANDBOX_CONTAINER_PULL: "missing",
+        IP_SANDBOX_CONTAINER_KEEPALIVE: "tail -f /dev/null",
+        IP_SANDBOX_CONTAINER_VERIFY: "off",
+        IP_SANDBOX_CONTAINER_HOST: "demo-web",
+      },
+      () => "",
+    ).sandbox;
+    expect(c?.container).toMatchObject({
+      cli: "/usr/bin/docker",
+      runtime: "runc",
+      allowUnsandboxed: true,
+      pull: "missing",
+      keepalive: ["tail", "-f", "/dev/null"],
+      verify: false,
+      host: "demo-web",
+    });
+  });
+
+  it("requires the CLI and the images, naming the page", () => {
+    const p = problemsOf({ ...base, IP_SANDBOX: "container" });
+    expect(p).toContain("IP_SANDBOX_CONTAINER_CLI: is required");
+    expect(p).toContain("IP_SANDBOX_CONTAINER_IMAGES: is required");
+    expect(p).toContain("docs/sandbox/container.md");
+  });
+
+  it("refuses a runtime other than runsc unless unsandboxed is allowed", () => {
+    expect(problemsOf({ ...container, IP_SANDBOX_CONTAINER_RUNTIME: "runc" })).toContain(
+      "runc is not gVisor",
+    );
+  });
+
+  it("refuses bad values and keys of another adapter", () => {
+    const p = problemsOf({
+      ...container,
+      IP_SANDBOX_CONTAINER_CLI: "rkt",
+      IP_SANDBOX_CONTAINER_PULL: "always",
+      IP_SANDBOX_CONTAINER_VERIFY: "maybe",
+      IP_SANDBOX_CONTAINER_IMAGES: "bad image",
+    });
+    expect(p).toContain("IP_SANDBOX_CONTAINER_CLI: must be podman or docker");
+    expect(p).toContain('IP_SANDBOX_CONTAINER_PULL: must be "never" or "missing"');
+    expect(p).toContain('IP_SANDBOX_CONTAINER_VERIFY: must be "on" or "off"');
+    expect(p).toContain("IP_SANDBOX_CONTAINER_IMAGES: has an entry");
+    expect(problemsOf({ ...lxc, IP_SANDBOX_CONTAINER_CLI: "podman" })).toContain(
+      "IP_SANDBOX_CONTAINER_CLI: is only used with IP_SANDBOX=container",
+    );
+    expect(problemsOf({ ...container, IP_SANDBOX_PROXMOX_NODE: "x" })).toContain(
+      "IP_SANDBOX_PROXMOX_NODE: is only used with IP_SANDBOX=proxmox-lxc",
+    );
+  });
+});

@@ -4,7 +4,13 @@
 // word or a command; the adapter never composes a string. The account's key is read at the moment
 // of use and never appears in a command or an error.
 import { readFileSync } from "node:fs";
-import { type HostAccessService, isHostFactsError, PortError } from "@infra-plane/core";
+import {
+  type HostAccessService,
+  type HostRunResult,
+  isHostFactsError,
+  PortError,
+  type SandboxHostRunner,
+} from "@infra-plane/core";
 import {
   checkHostKey,
   type ExecRequest,
@@ -15,7 +21,6 @@ import {
   type SshExec,
   ssh2Exec,
 } from "@infra-plane/host-ssh";
-import type { HostRunResult, SandboxHostRunner } from "@infra-plane/sandbox-proxmox-lxc";
 import { knownOf } from "./host-wiring.js";
 
 export const shellQuote = (s: string): string => `'${s.replaceAll("'", `'\\''`)}'`;
@@ -26,6 +31,8 @@ export const createSandboxHostRunner = (o: {
   readonly exec?: SshExec;
   readonly readFile?: (path: string) => string;
   readonly clock?: () => Date;
+  /** The doc page error messages point to; default the Proxmox LXC page. */
+  readonly doc?: string;
 }): SandboxHostRunner => {
   const exec = o.exec ?? ssh2Exec;
   const readFile = o.readFile ?? ((p: string) => readFileSync(p, "utf8"));
@@ -36,7 +43,7 @@ export const createSandboxHostRunner = (o: {
       if (!t?.drill) {
         throw new PortError(
           "Forbidden",
-          `host ${o.host} has no drill account in host access; see docs/sandbox/proxmox-lxc.md`,
+          `host ${o.host} has no drill account in host access; see ${o.doc ?? "docs/sandbox/proxmox-lxc.md"}`,
         );
       }
       let known: ReturnType<typeof loadKnownHosts>;

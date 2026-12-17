@@ -22,18 +22,19 @@ plan or a proxy route change is rendered or read, a recipe runs in a sandbox (fo
 
 ## Settings
 
-| Variable                      | Default | Meaning                                               |
-| ----------------------------- | ------- | ----------------------------------------------------- |
-| `IP_SANDBOX`                  | unset   | `fake` (demo, refused in production) or `proxmox-lxc` |
-| `IP_SANDBOX_MAX_OPEN`         | 2       | Most sandboxes open at once                           |
-| `IP_SANDBOX_CPU`              | 1       | Default cores                                         |
-| `IP_SANDBOX_MEMORY_MB`        | 512     | Default memory                                        |
-| `IP_SANDBOX_DISK_MB`          | 2048    | Default disk                                          |
-| `IP_SANDBOX_IDLE_SEC`         | 600     | Idle time before the reaper closes it                 |
-| `IP_SANDBOX_EXEC_TIMEOUT_SEC` | 60      | Longest one exec may run                              |
-| `IP_SANDBOX_CHECKS_FILE`      | unset   | YAML file of check recipes (below)                    |
+| Variable                      | Default | Meaning                                                            |
+| ----------------------------- | ------- | ------------------------------------------------------------------ |
+| `IP_SANDBOX`                  | unset   | `fake` (demo, refused in production), `proxmox-lxc` or `container` |
+| `IP_SANDBOX_MAX_OPEN`         | 2       | Most sandboxes open at once                                        |
+| `IP_SANDBOX_CPU`              | 1       | Default cores                                                      |
+| `IP_SANDBOX_MEMORY_MB`        | 512     | Default memory                                                     |
+| `IP_SANDBOX_DISK_MB`          | 2048    | Default disk                                                       |
+| `IP_SANDBOX_IDLE_SEC`         | 600     | Idle time before the reaper closes it                              |
+| `IP_SANDBOX_EXEC_TIMEOUT_SEC` | 60      | Longest one exec may run                                           |
+| `IP_SANDBOX_CHECKS_FILE`      | unset   | YAML file of check recipes (below)                                 |
 
-The adapter keys are in [fake.md](fake.md) and [proxmox-lxc.md](proxmox-lxc.md). Every setting is
+The adapter keys are in [fake.md](fake.md), [proxmox-lxc.md](proxmox-lxc.md) and
+[container.md](container.md) (podman or docker with gVisor). Every setting is
 checked at start-up; an error names the page for the adapter.
 
 ## Policy
@@ -104,4 +105,5 @@ recipes:
 ```
 
 The image is whatever the adapter understands: for the fake it is a label, for Proxmox LXC it is
-documented in [proxmox-lxc.md](proxmox-lxc.md).
+documented in [proxmox-lxc.md](proxmox-lxc.md), and for the container adapter it is an image
+reference that must be on `IP_SANDBOX_CONTAINER_IMAGES` ([container.md](container.md)).

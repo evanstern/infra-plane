@@ -20,10 +20,12 @@ import {
   type SandboxService,
 } from "@infra-plane/core";
 import { createPveClient } from "@infra-plane/hypervisor-proxmox";
+import { createContainerSandbox } from "@infra-plane/sandbox-container";
 import { createFakeSandbox } from "@infra-plane/sandbox-fake";
 import { createProxmoxLxcSandbox } from "@infra-plane/sandbox-proxmox-lxc";
 import type { Config } from "./config.js";
 import { createSandboxHostRunner } from "./sandbox-host-runner.js";
+import { createLocalSandboxRunner } from "./sandbox-local-runner.js";
 
 export interface BuiltSandbox {
   readonly port: SandboxPort;
@@ -81,6 +83,32 @@ export const buildSandbox = (config: Config, o: SandboxWiringOptions): BuiltSand
       host: createSandboxHostRunner({ host: px.host, hostAccess: o.hostAccess, clock: o.clock }),
       clock: o.clock,
     });
+  } else if (sc?.adapter === "container" && sc.container) {
+    const cc = sc.container;
+    if (cc.host !== null && !o.hostAccess) {
+      throw new Error(
+        "IP_SANDBOX_CONTAINER_HOST needs host access (IP_HYGIENE) with a drill account on that host; see docs/sandbox/container.md",
+      );
+    }
+    port = createContainerSandbox({
+      cli: cc.cli,
+      runtime: cc.runtime,
+      allowUnsandboxed: cc.allowUnsandboxed,
+      images: cc.images,
+      pull: cc.pull,
+      keepalive: cc.keepalive,
+      verify: cc.verify,
+      host:
+        cc.host !== null && o.hostAccess
+          ? createSandboxHostRunner({
+              host: cc.host,
+              hostAccess: o.hostAccess,
+              clock: o.clock,
+              doc: "docs/sandbox/container.md",
+            })
+          : createLocalSandboxRunner(),
+      clock: o.clock,
+    });
   } else {
     throw new PortError("Invalid", "the sandbox adapter is not configured");
   }
@@ -118,16 +146,30 @@ export const assertSandboxHost = async (
   config: Config,
   hostAccess: HostAccessService | null,
 ): Promise<void> => {
-  const px = config.sandbox?.proxmox;
-  if (!px) return;
-  const docs = "see docs/sandbox/proxmox-lxc.md";
+  const sc = config.sandbox;
+  const named =
+    sc?.proxmox != null
+      ? {
+          key: "IP_SANDBOX_PROXMOX_HOST",
+          host: sc.proxmox.host,
+          doc: "docs/sandbox/proxmox-lxc.md",
+        }
+      : sc?.container?.host != null
+        ? {
+            key: "IP_SANDBOX_CONTAINER_HOST",
+            host: sc.container.host,
+            doc: "docs/sandbox/container.md",
+          }
+        : null;
+  if (!named) return;
+  const docs = `see ${named.doc}`;
   if (!hostAccess) {
-    throw new Error(`IP_SANDBOX_PROXMOX_HOST: host access is not configured (IP_HYGIENE); ${docs}`);
+    throw new Error(`${named.key}: host access is not configured (IP_HYGIENE); ${docs}`);
   }
-  const t = (await hostAccess.targets()).find((x) => x.entity === px.host);
+  const t = (await hostAccess.targets()).find((x) => x.entity === named.host);
   if (!t?.drill) {
     throw new Error(
-      `IP_SANDBOX_PROXMOX_HOST: host ${px.host} is not set up with a drill account in host access; ${docs}`,
+      `${named.key}: host ${named.host} is not set up with a drill account in host access; ${docs}`,
     );
   }
 };

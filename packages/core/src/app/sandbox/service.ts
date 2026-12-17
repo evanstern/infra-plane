@@ -316,6 +316,7 @@ export const createSandboxService = (o: SandboxServiceOptions): SandboxService =
         openCount: list.filter((s) => s.closedAt === null).length,
         lastReapAt,
         recipes: o.recipes ?? 0,
+        detail: port.detail?.() ?? null,
         sandboxes: list,
       };
     },
@@ -330,6 +331,13 @@ export const createSandboxService = (o: SandboxServiceOptions): SandboxService =
       const network: SandboxNetwork = req.network ?? "none";
       if (req.purpose.trim() === "" || req.purpose.length > 200) {
         throw new GateError("sandbox.invalid", "a sandbox needs a purpose of up to 200 characters");
+      }
+      const allowedImages = port.capabilities().images;
+      if (allowedImages.length > 0 && !allowedImages.includes(req.image)) {
+        throw new GateError(
+          "sandbox.image_not_allowed",
+          "that image is not on the adapter's allowed list",
+        );
       }
       const elevated =
         actor.kind === "agent" ||
