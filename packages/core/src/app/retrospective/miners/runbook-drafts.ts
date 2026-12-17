@@ -14,6 +14,7 @@ import {
   findRepeatedSequences,
   type SessionRow,
 } from "./runbook-sequences.js";
+import { auditTargetOf as targetOf } from "./targets.js";
 import { anyTainted, refOf } from "./turns.js";
 
 export const RUNBOOK_DRAFTS_ID = "runbook-drafts";
@@ -49,15 +50,6 @@ const targetKindOf = (r: AuditEntry): "vm" | "stack" | "host" | "none" => {
   if (typeof r.target?.host === "string")
     return typeof r.target.stack === "string" ? "stack" : "host";
   return "none";
-};
-
-const targetOf = (r: AuditEntry): string | null => {
-  const vmid = r.vmid ?? r.target?.vmid;
-  if (typeof vmid === "number" && vmid > 0) return `vm:${vmid}`;
-  const host = r.target?.host;
-  if (typeof host !== "string" || host === "") return null;
-  const stack = r.target?.stack;
-  return typeof stack === "string" && stack !== "" ? `stack:${host}/${stack}` : `host:${host}`;
 };
 
 const shapeOf = (r: AuditEntry): string =>

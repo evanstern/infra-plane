@@ -15,6 +15,8 @@ export const retroProposalSchema = z.object({
   wording: z.enum(["model", "template"]),
   tainted: z.boolean(),
   taintReasons: z.array(z.string()),
+  /** A memory note the guard held back (spec 185): Dismiss, the note's Drop, is the only choice. */
+  blocked: z.boolean().optional(),
   evidence: z.array(retroEvidenceSchema),
   facts: z.record(
     z.string(),
@@ -34,6 +36,7 @@ export const retroProposalSchema = z.object({
         "lesson-draft",
         "runbook-draft",
         "policy-hint",
+        "memory-note",
       ]),
     })
     .passthrough(),
@@ -81,5 +84,7 @@ export type RetroRunNowView = z.infer<typeof retroRunNowSchema>;
 export const retroDecisionSchema = z.object({
   run: retroRunSchema,
   proposal: retroProposalSchema,
+  /** A memory-note proposal only: Undo of the note's accept or drop, until `until` (spec 185 D3). */
+  undo: z.object({ token: z.string().min(1), until: z.string().min(1) }).optional(),
 });
 export type RetroDecisionView = z.infer<typeof retroDecisionSchema>;

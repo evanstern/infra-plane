@@ -23,6 +23,8 @@ export interface RetroProposal {
   /** True when an evidence row was in a tainted turn or the wording was flagged (D5). */
   readonly tainted: boolean;
   readonly taintReasons: readonly string[];
+  /** A memory note the guard held back (spec 185 D5): Dismiss (the note's Drop) is the only choice. */
+  readonly blocked?: boolean;
   readonly evidence: readonly EvidenceRef[];
   readonly facts: Facts;
   readonly action: ProposalAction;

@@ -541,6 +541,9 @@ importers:
       '@infra-plane/sandbox-fake':
         specifier: workspace:*
         version: link:../../packages/sandbox-fake
+      '@infra-plane/sandbox-firecracker':
+        specifier: workspace:*
+        version: link:../../packages/sandbox-firecracker
       '@infra-plane/sandbox-proxmox-lxc':
         specifier: workspace:*
         version: link:../../packages/sandbox-proxmox-lxc
@@ -1687,6 +1690,16 @@ importers:
         version: link:../config
 
   packages/sandbox-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/sandbox-firecracker:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*

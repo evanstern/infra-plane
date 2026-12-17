@@ -33,7 +33,7 @@ export type SandboxCloseReason = z.infer<typeof sandboxCloseReasonSchema>;
 /** A sandbox as Settings lists it. */
 export const sandboxViewSchema = z.object({
   id: z.string(),
-  /** The adapter that holds it: `fake`, `proxmox-lxc`. */
+  /** The adapter that holds it: `fake`, `proxmox-lxc`, `container`, `firecracker`. */
   adapter: z.string(),
   image: z.string(),
   purpose: z.string(),

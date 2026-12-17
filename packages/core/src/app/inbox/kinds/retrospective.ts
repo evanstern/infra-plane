@@ -41,12 +41,18 @@ export const retrospectiveHref = (runId: string): string =>
 export const retrospectiveWeekly: InboxKind = {
   id: "retrospective.weekly",
   group: "when-you-can",
-  collect: async ({ store }) => {
+  collect: async ({ store, memory }) => {
     if (!store) return [];
     const items: InboxItem[] = [];
+    // A memory-note proposal is open while its note is pending (spec 185 D3): the note decides.
+    const pending = memory ? new Set(memory.pending.map((n) => n.id)) : null;
+    const isOpen = (p: RetroProposal): boolean =>
+      p.action.kind === "memory-note" && pending !== null && p.resultId !== null
+        ? pending.has(p.resultId)
+        : p.state === "open";
     for (const run of await loadRuns(store)) {
       if (run.state !== "complete") continue;
-      const open = run.proposals.filter((p) => p.state === "open");
+      const open = run.proposals.filter(isOpen);
       if (open.length === 0) continue;
       const at = asDate(run.createdAt);
       const href = retrospectiveHref(run.id);

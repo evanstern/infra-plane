@@ -13,7 +13,7 @@ Core.
 agent-runtime (ADR-0008); new sandbox port
 
 - agent-runtime port ([ADR-0008](../../adr/0008-agent-runtime-port.md), ADR-0072).
-- New **sandbox** port ([ADR-0136](../../adr/0136-sandbox-port.md)): built, with fake, Proxmox LXC and container (gVisor) adapters; see [docs/sandbox](../../sandbox/README.md).
+- New **sandbox** port ([ADR-0136](../../adr/0136-sandbox-port.md)): built, with fake, Proxmox LXC, container (gVisor) and Firecracker microVM adapters; see [docs/sandbox](../../sandbox/README.md).
 
 ## Built today and planned
 

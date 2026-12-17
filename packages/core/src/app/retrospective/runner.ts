@@ -5,6 +5,7 @@ import type { Actor } from "../../domain/audit.js";
 import { newId } from "../../domain/ids.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { RetroConfig } from "./config.js";
+import { type RetroMemoryFiler, retroKeyOf, syncMemoryStates } from "./memory-filing.js";
 import {
   RETRO_DEDUP_DAYS,
   RETRO_SCHEMA_VERSION,
@@ -48,6 +49,14 @@ export interface RetroRunnerDeps {
   readonly runbookCellTools?: MinerContext["runbookCellTools"];
   /** Checks a Cedar snippet against the schema (spec 184 D4); absent: hints carry text only. */
   readonly validatePolicy?: MinerContext["validatePolicy"];
+  /**
+   * The memory wiki (spec 185): files a pending note. Absent counts as off: a `memory-note`
+   * finding could not be filed, so it is not filed and the run counts it as skipped
+   * (`memory: memory-off`). The type has no accept.
+   */
+  readonly memory?: RetroMemoryFiler;
+  /** The zone the memory miner reads weekdays and hours in (IP_TIMEZONE); default UTC. */
+  readonly timeZone?: string;
   /** Called after each run is stored; the service uses it to write the run's audit row. */
   readonly onRun?: (run: RetroRunRecord, actor: Actor) => Promise<void>;
 }
@@ -138,7 +147,11 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
       running = true;
       try {
         const now = clock();
-        const earlier = await listRetroRuns(store);
+        const listed = await listRetroRuns(store);
+        // A memory note decided on the memory page counts as decided here too (spec 185 D3, D4).
+        const earlier = deps.memory
+          ? await syncMemoryStates({ store, clock, memory: deps.memory }, listed)
+          : listed;
         const last = earlier.find((r) => r.state === "complete" && r.toSeq !== null);
         const anchor =
           last && last.toSeq !== null && last.toHash !== null
@@ -177,6 +190,11 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
             runbookMinCount: config.runbookMinCount,
             hintDenyMin: config.hintDenyMin,
             hintApproveMin: config.hintApproveMin,
+            memoryMinRepeats: config.memoryMinRepeats,
+            memoryDeclineMin: config.memoryDeclineMin,
+            memoryRoutineMin: config.memoryRoutineMin,
+            windowDays: config.windowDays,
+            ...(deps.timeZone ? { timeZone: deps.timeZone } : {}),
             ...(deps.validatePolicy ? { validatePolicy: deps.validatePolicy } : {}),
             ...(deps.cellTool ? { cellTool: deps.cellTool } : {}),
             ...(deps.runbookCellTools ? { runbookCellTools: deps.runbookCellTools } : {}),
@@ -198,45 +216,99 @@ export const createRetroRunner = (deps: RetroRunnerDeps): RetroRunner => {
               ? "lessons: capture-off"
               : kind === "runbook-draft" && deps.runbookCaptureOn?.() !== true
                 ? "runbook-drafts: capture-off"
-                : null;
+                : kind === "memory-note" && deps.memory === undefined
+                  ? "memory: memory-off"
+                  : null;
           if (reason === null) return true;
           skipped[reason] = (skipped[reason] ?? 0) + 1;
           return false;
         });
 
+        // A note that already carries the finding's key, accepted or pending, is not filed again.
+        const noted = deps.memory ? await deps.memory.taggedKeys() : new Set<string>();
         const seen = new Set<string>();
         const fresh = fileable.filter((f) => {
           if (seen.has(f.key)) return false;
           seen.add(f.key);
+          const tag = retroKeyOf(f.proposal.action);
+          if (tag !== null && noted.has(tag)) return false;
           return !suppressedBy(f, earlier, now);
         });
         fresh.sort((a, b) => b.evidence.length - a.evidence.length || a.key.localeCompare(b.key));
         const kept = fresh.slice(0, config.maxProposals);
 
         const proposals: RetroProposal[] = [];
-        for (const [i, f] of kept.entries()) {
+        for (const f of kept) {
           const w = await wording(f);
+          let tainted = f.tainted || w.flagged;
+          const taintReasons = [
+            ...(f.tainted ? ["A source row was in a tainted turn."] : []),
+            ...w.reasons,
+          ];
+          let action = f.proposal.action;
+          let resultId: string | null = null;
+          let blocked = false;
+          if (action.kind === "memory-note" && deps.memory) {
+            // Filing creates a PENDING note and nothing more; only the operator accepts it.
+            const hold = w.blocked === true ? "block" : tainted ? "flag" : null;
+            try {
+              const { note, review } = await deps.memory.propose(
+                actor,
+                { title: w.title, body: w.body, tags: action.tags },
+                {
+                  proposer: { kind: "miner", id: "memory" },
+                  auditSeqs: f.evidence.slice(0, 50).map((e) => ({ seq: e.seq, hash: e.hash })),
+                  ...(hold
+                    ? {
+                        hold: {
+                          decision: hold,
+                          reasons: (taintReasons.length > 0
+                            ? taintReasons
+                            : ["Held for review."]
+                          ).map((m) => ({
+                            code: hold === "block" ? "wording-blocked" : "retrospective-taint",
+                            message: m.slice(0, 300),
+                          })),
+                        },
+                      }
+                    : {}),
+                },
+              );
+              resultId = note.id;
+              blocked = review === "blocked";
+              if (review !== "clean") {
+                tainted = true;
+                for (const v of note.provenance.verdicts) {
+                  for (const r of v.reasons) {
+                    if (!taintReasons.includes(r.message)) taintReasons.push(r.message);
+                  }
+                }
+              }
+              action = { ...action, title: w.title, body: w.body };
+            } catch {
+              skipped["memory: file-failed"] = (skipped["memory: file-failed"] ?? 0) + 1;
+              continue;
+            }
+          }
           proposals.push({
-            id: `p${i + 1}`,
+            id: `p${proposals.length + 1}`,
             key: f.key,
             minerId: f.key.slice(0, f.key.indexOf(":")),
             kind: f.kind,
             title: w.title,
             body: w.body,
             wording: w.by,
-            tainted: f.tainted || w.flagged,
-            taintReasons: [
-              ...(f.tainted ? ["A source row was in a tainted turn."] : []),
-              ...w.reasons,
-            ],
+            tainted,
+            taintReasons,
+            ...(blocked ? { blocked: true } : {}),
             evidence: f.evidence,
             facts: f.facts,
-            action: f.proposal.action,
+            action,
             state: "open",
             decidedAt: null,
             decidedBy: null,
             evidenceAtDecision: null,
-            resultId: null,
+            resultId,
           });
         }
 

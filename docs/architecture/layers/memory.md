@@ -26,9 +26,10 @@ Only accepted notes are read back; they expire after 180 days unless renewed. Th
 Inbox kinds `memory.proposed` and `memory.expiring`, and Settings > Assistant > Memory are the
 operator's surfaces. See [the memory docs](../../memory/README.md).
 
-Still open: an external memory-service adapter, embedding search over notes, and the retrospective
-memory miner (TASK-212). The weekly retrospective ([spec 177](../../retrospective.md)) is the interface
-later memory and lesson miners plug into (TASK-210, TASK-212).
+The retrospective memory miner (spec 185, TASK-212) files stable facts from the audit log as pending
+notes with provenance; accepting stays the operator's ([memory miner](../../retrospective/memory.md)).
+
+Still open: an external memory-service adapter and embedding search over notes.
 
 Cards that change this layer:
 

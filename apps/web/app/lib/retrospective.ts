@@ -7,6 +7,7 @@ const MINER_TEXT: Record<string, string> = {
   lesson: "Lesson",
   "runbook-draft": "Runbook draft",
   "policy-hint": "Policy hint",
+  "memory-note": "Memory note",
 };
 
 /** A miner or finding kind as words: known kinds named, others with dashes made spaces. */
@@ -29,6 +30,9 @@ export function acceptText(p: Pick<RetroProposalView, "action">): string {
   if (p.action.kind === "policy-hint") {
     return "Accepting only marks the hint as noted. No policy is written; copy the snippet into your own policy file yourself.";
   }
+  if (p.action.kind === "memory-note") {
+    return "Accepting adds exactly this note to memory, after you confirm it. Dismissing drops the note. Either can be undone for 15 minutes.";
+  }
   return "Accepting creates an eval case draft.";
 }
 
@@ -41,6 +45,10 @@ export const captureReviewPath = (
   p.resultId !== null
     ? `/ask/${encodeURIComponent(p.resultId)}`
     : null;
+
+/** True for a proposal whose Accept and Dismiss are a memory note's own (spec 185). */
+export const isMemoryNote = (p: Pick<RetroProposalView, "action">): boolean =>
+  p.action.kind === "memory-note";
 
 /** The one line under a run's title. */
 export function runSummary(run: RetroRunView): string {

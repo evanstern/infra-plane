@@ -10,20 +10,23 @@ With `IP_RETRO_MINERS` unset nothing runs and nothing is built.
 
 ## Configuration
 
-| Variable                         | Default     | Meaning                                                                                                           |
-| -------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| `IP_RETRO_MINERS`                | none        | Comma-separated miner ids to enable: `knowledge-gaps`, `eval-cases`, `lessons`, `runbook-drafts`, `policy-hints`. |
-| `IP_RETRO_SCHEDULE`              | `0 6 * * 1` | When a run starts: `M H * * D`, one minute and hour, a weekday 0-7 or `*`.                                        |
-| `IP_RETRO_WINDOW_DAYS`           | `7`         | How far back a run reads audit rows (1 to 90).                                                                    |
-| `IP_RETRO_MAX_PROPOSALS`         | `20`        | The most proposals one run files; the best supported come first (1 to 200).                                       |
-| `IP_RETRO_GAP_MIN_QUESTIONS`     | `3`         | Questions on one topic before `knowledge-gaps` proposes it (2 to 100).                                            |
-| `IP_RETRO_LESSON_FIX_WINDOW_MIN` | `60`        | Minutes after a change within which a resolved alert counts as fixed by it (`lessons`).                           |
-| `IP_RETRO_LESSON_MIN_REPEATS`    | `3`         | Repeats before `lessons` proposes a lesson (2 to 100).                                                            |
-| `IP_RETRO_RUNBOOK_GAP_MIN`       | `30`        | Minutes of quiet that end an operator's session (`runbook-drafts`, 1 to 1440).                                    |
-| `IP_RETRO_RUNBOOK_MIN_LEN`       | `3`         | Fewest operations in a repeated sequence (`runbook-drafts`, 2 to 8).                                              |
-| `IP_RETRO_RUNBOOK_MIN_COUNT`     | `3`         | Sessions a sequence must repeat in (`runbook-drafts`, 2 to 100).                                                  |
-| `IP_RETRO_HINT_DENY_MIN`         | `5`         | Denials of one request (over at least 2 days) before `policy-hints` suggests a permit (2 to 1000).                |
-| `IP_RETRO_HINT_APPROVE_MIN`      | `10`        | Unchanged approvals before `policy-hints` notes an autonomy candidate (2 to 1000).                                |
+| Variable                         | Default     | Meaning                                                                                                                     |
+| -------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `IP_RETRO_MINERS`                | none        | Comma-separated miner ids to enable: `knowledge-gaps`, `eval-cases`, `lessons`, `runbook-drafts`, `policy-hints`, `memory`. |
+| `IP_RETRO_SCHEDULE`              | `0 6 * * 1` | When a run starts: `M H * * D`, one minute and hour, a weekday 0-7 or `*`.                                                  |
+| `IP_RETRO_WINDOW_DAYS`           | `7`         | How far back a run reads audit rows (1 to 90).                                                                              |
+| `IP_RETRO_MAX_PROPOSALS`         | `20`        | The most proposals one run files; the best supported come first (1 to 200).                                                 |
+| `IP_RETRO_GAP_MIN_QUESTIONS`     | `3`         | Questions on one topic before `knowledge-gaps` proposes it (2 to 100).                                                      |
+| `IP_RETRO_LESSON_FIX_WINDOW_MIN` | `60`        | Minutes after a change within which a resolved alert counts as fixed by it (`lessons`).                                     |
+| `IP_RETRO_LESSON_MIN_REPEATS`    | `3`         | Repeats before `lessons` proposes a lesson (2 to 100).                                                                      |
+| `IP_RETRO_RUNBOOK_GAP_MIN`       | `30`        | Minutes of quiet that end an operator's session (`runbook-drafts`, 1 to 1440).                                              |
+| `IP_RETRO_RUNBOOK_MIN_LEN`       | `3`         | Fewest operations in a repeated sequence (`runbook-drafts`, 2 to 8).                                                        |
+| `IP_RETRO_RUNBOOK_MIN_COUNT`     | `3`         | Sessions a sequence must repeat in (`runbook-drafts`, 2 to 100).                                                            |
+| `IP_RETRO_HINT_DENY_MIN`         | `5`         | Denials of one request (over at least 2 days) before `policy-hints` suggests a permit (2 to 1000).                          |
+| `IP_RETRO_HINT_APPROVE_MIN`      | `10`        | Unchanged approvals before `policy-hints` notes an autonomy candidate (2 to 1000).                                          |
+| `IP_RETRO_MEMORY_MIN_REPEATS`    | `4`         | Runs with one input value before `memory` proposes a usual-input note (2 to 1000).                                          |
+| `IP_RETRO_MEMORY_DECLINE_MIN`    | `3`         | Declined plans of one operation on one target before `memory` proposes a note (2 to 1000).                                  |
+| `IP_RETRO_MEMORY_ROUTINE_MIN`    | `3`         | Days in one weekday and hour bucket before `memory` proposes a routine-time note (2 to 1000; needs a 21 day window).        |
 
 The schedule is read in `IP_TIMEZONE`. Only a daily or weekly time of day is accepted (the scheduler
 has no other cadence); anything else stops start-up with a message that names the variable. A slot
@@ -75,6 +78,7 @@ the proposal cites; never the question or the wording.
 - [Runbook drafts](retrospective/runbook-drafts.md): the same sequence of operations run by hand in several sessions.
 - [Policy hints](retrospective/policy-hints.md): requests denied again and again, and reversible plans approved unchanged every time. A hint is never applied.
 
-Later miners (memory) implement the same
-`RetrospectiveMiner` interface in `packages/core/src/app/retrospective/types.ts` and add one line to
-`RETRO_MINERS`.
+- [Memory](retrospective/memory.md): stable facts in the audit log, filed as pending memory notes you accept or drop.
+
+Miners implement the `RetrospectiveMiner` interface in
+`packages/core/src/app/retrospective/types.ts` and add one line to `RETRO_MINERS`.

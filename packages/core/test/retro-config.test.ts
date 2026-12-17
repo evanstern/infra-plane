@@ -20,6 +20,37 @@ describe("parseRetroConfig", () => {
     expect(config.runbookMinCount).toBe(3);
     expect(config.hintDenyMin).toBe(5);
     expect(config.hintApproveMin).toBe(10);
+    expect(config.memoryMinRepeats).toBe(4);
+    expect(config.memoryDeclineMin).toBe(3);
+    expect(config.memoryRoutineMin).toBe(3);
+  });
+
+  it("reads the memory miner's three keys and names them when out of range", () => {
+    const ok = parseRetroConfig(
+      {
+        IP_RETRO_MEMORY_MIN_REPEATS: "6",
+        IP_RETRO_MEMORY_DECLINE_MIN: "4",
+        IP_RETRO_MEMORY_ROUTINE_MIN: "5",
+      },
+      KNOWN,
+    );
+    expect(ok.problems).toEqual([]);
+    expect(ok.config.memoryMinRepeats).toBe(6);
+    expect(ok.config.memoryDeclineMin).toBe(4);
+    expect(ok.config.memoryRoutineMin).toBe(5);
+    const bad = parseRetroConfig(
+      {
+        IP_RETRO_MEMORY_MIN_REPEATS: "1",
+        IP_RETRO_MEMORY_DECLINE_MIN: "x",
+        IP_RETRO_MEMORY_ROUTINE_MIN: "5000",
+      },
+      KNOWN,
+    );
+    for (const k of ["MIN_REPEATS", "DECLINE_MIN", "ROUTINE_MIN"]) {
+      const m = bad.problems.find((x) => x.includes(`IP_RETRO_MEMORY_${k}`));
+      expect(m).toBeDefined();
+      expect(m).toContain("docs/retrospective.md");
+    }
   });
 
   it("reads the policy-hints miner's two keys and names them when out of range", () => {

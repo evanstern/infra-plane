@@ -2,7 +2,8 @@
 // IP_RETRO_WINDOW_DAYS, IP_RETRO_MAX_PROPOSALS, IP_RETRO_GAP_MIN_QUESTIONS and the lessons miner's
 // IP_RETRO_LESSON_FIX_WINDOW_MIN and IP_RETRO_LESSON_MIN_REPEATS (spec 182), and the runbook-drafts miner's IP_RETRO_RUNBOOK_GAP_MIN,
 // IP_RETRO_RUNBOOK_MIN_LEN and IP_RETRO_RUNBOOK_MIN_COUNT (spec 183), and the policy-hints miner's
-// IP_RETRO_HINT_DENY_MIN and IP_RETRO_HINT_APPROVE_MIN (spec 184), each zod-checked.
+// IP_RETRO_HINT_DENY_MIN and IP_RETRO_HINT_APPROVE_MIN (spec 184), and the memory miner's
+// IP_RETRO_MEMORY_MIN_REPEATS, IP_RETRO_MEMORY_DECLINE_MIN and IP_RETRO_MEMORY_ROUTINE_MIN (spec 185), each zod-checked.
 // Every problem names the variable and the docs page. With no miner enabled nothing runs.
 import { z } from "zod";
 import type { Cadence } from "../scheduler/cadence.js";
@@ -33,6 +34,12 @@ export interface RetroConfig {
   readonly hintDenyMin: number;
   /** Unchanged, successful approvals before an autonomy-candidate hint (spec 184 D3). */
   readonly hintApproveMin: number;
+  /** Succeeded runs holding the same input value before a usual-input note (spec 185 D2a). */
+  readonly memoryMinRepeats: number;
+  /** Declined plans of one operation on one target before a repeated-decline note (spec 185 D2b). */
+  readonly memoryDeclineMin: number;
+  /** Runs in one weekday and hour bucket before a routine-time note (spec 185 D2c). */
+  readonly memoryRoutineMin: number;
 }
 
 export const DEFAULT_RETRO_SCHEDULE = "0 6 * * 1";
@@ -77,6 +84,9 @@ const envSchema = z.object({
   IP_RETRO_RUNBOOK_MIN_COUNT: int("IP_RETRO_RUNBOOK_MIN_COUNT", 2, 100, 3),
   IP_RETRO_HINT_DENY_MIN: int("IP_RETRO_HINT_DENY_MIN", 2, 1000, 5),
   IP_RETRO_HINT_APPROVE_MIN: int("IP_RETRO_HINT_APPROVE_MIN", 2, 1000, 10),
+  IP_RETRO_MEMORY_MIN_REPEATS: int("IP_RETRO_MEMORY_MIN_REPEATS", 2, 1000, 4),
+  IP_RETRO_MEMORY_DECLINE_MIN: int("IP_RETRO_MEMORY_DECLINE_MIN", 2, 1000, 3),
+  IP_RETRO_MEMORY_ROUTINE_MIN: int("IP_RETRO_MEMORY_ROUTINE_MIN", 2, 1000, 3),
 });
 
 const blank = (v: string | undefined): string | undefined =>
@@ -105,6 +115,9 @@ export const parseRetroConfig = (
     IP_RETRO_RUNBOOK_MIN_COUNT: pick("IP_RETRO_RUNBOOK_MIN_COUNT"),
     IP_RETRO_HINT_DENY_MIN: pick("IP_RETRO_HINT_DENY_MIN"),
     IP_RETRO_HINT_APPROVE_MIN: pick("IP_RETRO_HINT_APPROVE_MIN"),
+    IP_RETRO_MEMORY_MIN_REPEATS: pick("IP_RETRO_MEMORY_MIN_REPEATS"),
+    IP_RETRO_MEMORY_DECLINE_MIN: pick("IP_RETRO_MEMORY_DECLINE_MIN"),
+    IP_RETRO_MEMORY_ROUTINE_MIN: pick("IP_RETRO_MEMORY_ROUTINE_MIN"),
   });
   if (!parsed.success) {
     for (const i of parsed.error.issues) problems.push(i.message);
@@ -142,6 +155,9 @@ export const parseRetroConfig = (
     runbookMinCount: e?.IP_RETRO_RUNBOOK_MIN_COUNT ?? 3,
     hintDenyMin: e?.IP_RETRO_HINT_DENY_MIN ?? 5,
     hintApproveMin: e?.IP_RETRO_HINT_APPROVE_MIN ?? 10,
+    memoryMinRepeats: e?.IP_RETRO_MEMORY_MIN_REPEATS ?? 4,
+    memoryDeclineMin: e?.IP_RETRO_MEMORY_DECLINE_MIN ?? 3,
+    memoryRoutineMin: e?.IP_RETRO_MEMORY_ROUTINE_MIN ?? 3,
   };
   return { config, problems };
 };
