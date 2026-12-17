@@ -81,11 +81,12 @@ const rowAttributes = (
   if (e.via !== undefined) a["infra_plane.via"] = e.via;
   if (e.reason !== null) a["infra_plane.reason"] = clip(e.reason);
   if (e.planId !== null) a["infra_plane.plan_id"] = e.planId;
-  if (e.tool === WOULD_DENY_TOOL) {
-    a["authz.would_deny"] = true;
-    const ids = asRecord(e.args).policyIds;
-    if (Array.isArray(ids)) a["authz.would_deny_policy_ids"] = ids.join(",");
+  // ADR-0133 decision 8 (names follow ADR-0111): the decision and the policies behind it.
+  if (e.authz !== undefined) {
+    a["authz.decision"] = e.authz.decision;
+    a["authz.policy_ids"] = e.authz.policyIds.join(",");
   }
+  if (e.tool === WOULD_DENY_TOOL) a["authz.would_deny"] = true;
   if (typeof e.vmid === "number") a["infra_plane.vmid"] = e.vmid;
   let n = 0;
   for (const [k, v] of Object.entries(e.target ?? {}).sort(([x], [y]) => x.localeCompare(y))) {

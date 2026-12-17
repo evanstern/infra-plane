@@ -117,7 +117,12 @@ export const authorizeOperation = async (
   const context = callContextOf(op, input);
   const lists = action === "read" && resource === ESTATE_RESOURCE;
   if (lists && (op.scopeFilter !== undefined || ANY_BINDING_READS.has(op.id))) {
-    if (await authz.mayList(actor)) return { allowed: true };
+    if (await authz.mayList(actor)) {
+      return {
+        allowed: true,
+        decision: { action: toolActionOf(op), resource, policyIds: [] },
+      };
+    }
   }
   const d = await authz.check(actor, toolActionOf(op), resource, context, action);
   if (d.decision === "allow") {

@@ -58,5 +58,61 @@ describe("a log-only policy that would deny", () => {
     expect(rows.some((r) => r.tool === "plan_change" && r.outcome === "succeeded")).toBe(true);
     const span = projectAuditSpans(rows).find((s) => s.name === "authz.would_deny");
     expect(span?.attributes["authz.would_deny"]).toBe(true);
+    expect(span?.attributes["authz.policy_ids"]).toBe("trial-no-reboot");
+  });
+});
+
+describe("policy ids on every decision", () => {
+  it("an allowed call's rows and spans carry the deciding policies, a denial's too", async () => {
+    const store = createMiniStore();
+    const audit = createAuditService(store, () => new Date("2026-01-01T00:00:00Z"));
+    const authz = createAuthorizationService({
+      store,
+      port: createFakeAuthorization(roleRule),
+      audit,
+    });
+    const h = makeHarness({ store, audit, authz });
+    await authz.addBinding("t", {
+      principal: { kind: "user", id: "alice" },
+      role: "viewer",
+      scope: "all",
+    });
+    const services = {
+      store: h.store,
+      hypervisor: h.hv,
+      audit: h.audit,
+      authz,
+      gate: h.gate,
+      clock: h.now,
+    } as unknown as OperationServices;
+    await invokeOperation(
+      operationRegistry,
+      "get_vm",
+      { vmid: 101 },
+      { services, actor: ALICE, surface: "mcp" },
+    );
+    await invokeOperation(
+      operationRegistry,
+      "plan_change",
+      { action: "vm.reboot", vmid: 101 },
+      { services, actor: ALICE, surface: "mcp" },
+    );
+    const rows = await h.auditEntries();
+    const read = rows.filter((r) => r.tool === "get_vm");
+    expect(read.length).toBeGreaterThan(0);
+    for (const r of read) expect(r.authz?.decision).toBe("allow");
+    const denied = rows.find((r) => r.tool === "authz.denied");
+    expect(denied?.authz?.decision).toBe("deny");
+    const spans = projectAuditSpans(rows);
+    expect(
+      spans.find((s) => s.attributes["infra_plane.tool"] === "authz.denied")?.attributes,
+    ).toMatchObject({
+      "authz.decision": "deny",
+    });
+    expect(
+      spans.find((s) => s.attributes["infra_plane.tool"] === "get_vm")?.attributes,
+    ).toMatchObject({
+      "authz.decision": "allow",
+    });
   });
 });

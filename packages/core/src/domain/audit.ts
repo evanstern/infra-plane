@@ -3,6 +3,7 @@ import {
   AUDIT_KINDS,
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
+  type AuditAuthz,
   type AuditKind,
   type AuditOutcome,
   type AuditSurface,
@@ -15,6 +16,7 @@ import type { StoredRecord } from "../ports/record-store.js";
 export type Actor = ContractActor;
 
 export {
+  type AuditAuthz,
   AUDIT_KINDS,
   AUDIT_OUTCOMES,
   AUDIT_SURFACES,
@@ -59,6 +61,8 @@ export interface AuditBody extends StoredRecord {
   readonly conversationId?: string;
   /** Turn (answer id) of an assistant call. Absent likewise. */
   readonly turnId?: string;
+  /** The authorization decision and the policy ids behind it; set on a decided call only. */
+  readonly authz?: AuditAuthz;
 }
 
 /** `operator:<issuer>|<subject>`, `agent:<keyId>`, `system` or `anonymous`. */

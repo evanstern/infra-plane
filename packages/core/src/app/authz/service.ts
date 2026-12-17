@@ -384,6 +384,7 @@ export const createAuthorizationService = (
       planId: info.planId ?? null,
       outcome: "refused",
       reason: err.message,
+      authz: { decision: "deny", policyIds: [...d.policyIds] },
     });
     return err;
   };
