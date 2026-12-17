@@ -473,6 +473,17 @@ export const ERROR_CODES = {
     retryable: true,
     message: "Too many calls; slow down and try again shortly.",
   },
+  // Delegated credentials (spec 180 D9): the exchange failed, or the identity provider said no.
+  "delegation.unavailable": {
+    status: 502,
+    retryable: true,
+    message: "A delegated credential for the upstream could not be obtained.",
+  },
+  "delegation.refused": {
+    status: 403,
+    retryable: false,
+    message: "The identity provider refused a delegated credential for this call.",
+  },
   "mcp_bundle.conflict": {
     status: 409,
     retryable: false,

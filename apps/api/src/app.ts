@@ -24,6 +24,7 @@ import { drillRoutes } from "./api/drills.js";
 import { enginesRoutes } from "./api/engines.js";
 import { evalRoutes } from "./api/evals.js";
 import { expiryRoutes } from "./api/expiry.js";
+import { gatewayCallerRoutes } from "./api/gateway-callers.js";
 import { guardRoutes } from "./api/guard.js";
 import { healthRoutes } from "./api/health.js";
 import { hostAccessRoutes } from "./api/host-access.js";
@@ -139,6 +140,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/inventory", inventoryRoutes());
   app.route("/logs", logsRoutes());
   app.route("/mcp-upstreams", mcpUpstreamRoutes());
+  app.route("/gateway-callers", gatewayCallerRoutes());
   app.route("/mcp-bundles", mcpBundleRoutes());
   app.route("/plans", planRoutes());
   app.route("/plugins", pluginRoutes());

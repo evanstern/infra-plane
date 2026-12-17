@@ -37,6 +37,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "mcp-upstream": s,
     "mcp-bundle": s,
     "gateway-task": s,
+    "delegation-signin": s,
     "agent-runtime": s,
     "agent-run": s,
     "capacity-sample": s,

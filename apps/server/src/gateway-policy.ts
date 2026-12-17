@@ -23,6 +23,7 @@ export const createGatewayPolicy = (authz: AuthorizationService): GatewayPolicyP
         taint: "clean",
         server: context.server,
         tool: context.tool,
+        delegated: context.delegated ?? false,
       },
       group,
     );

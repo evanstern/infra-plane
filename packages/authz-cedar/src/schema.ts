@@ -14,6 +14,9 @@ const CONTEXT_FIELDS = [
   "taint: String",
 ];
 
+/** `delegated`: the call carries a delegated credential for its upstream (spec 180 D9). */
+const EXT_FIELDS = ["server: String", "tool: String", "delegated: Bool"];
+
 const APPLIES = "principal: [User, AgentKey], resource: [Resource]";
 
 const action = (name: string, group: string, extra: readonly string[]): string =>
@@ -30,8 +33,8 @@ export const generatedSchemaText = (tools: readonly ToolActionSpec[]): string =>
     "// Cedar: a policy cannot read them from `context.input`.",
     "",
     "// Pass-through tools of MCP servers behind the gateway share two actions, by their offer.",
-    action("ext.read", "read", ["server: String", "tool: String"]),
-    action("ext.change", "change", ["server: String", "tool: String"]),
+    action("ext.read", "read", EXT_FIELDS),
+    action("ext.change", "change", EXT_FIELDS),
   ];
   for (const t of tools) {
     out.push("");

@@ -3,6 +3,7 @@
 // upstream it is defined in the baseline file and overridden by app records (ADR-0043). Hooks are
 // file-only. A header value or a key is only ever NAMED here (an environment variable), never held.
 import { z } from "zod";
+import { delegationAuditSchema } from "./delegation.js";
 import {
   gatewayLimitsSchema,
   limitStatusSchema,
@@ -265,6 +266,8 @@ export const gatewayAuditExtraSchema = z
     limitBucket: z.enum(["caller", "upstream", "bundle-caller", "bundle"]).optional(),
     searchAdapter: toolSearchAdapterSchema.optional(),
     searchQueryLength: z.number().int().min(0).optional(),
+    /** The delegated credential the call carried (spec 180 D9): ids and times, never a token. */
+    delegation: delegationAuditSchema.optional(),
   })
   .strict();
 export type GatewayAuditExtra = z.infer<typeof gatewayAuditExtraSchema>;

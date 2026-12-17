@@ -12,6 +12,7 @@ import {
   createGatewayBundles,
   createGatewayUpstreams,
   createRateLimiter,
+  type GatewayCallerAuthPort,
   type GatewayLimitDefaults,
   type GatewayOptions,
   type GatewayReply,
@@ -32,6 +33,8 @@ export interface Setup178Options {
   readonly wiki?: Partial<McpUpstreamFileEntry>;
   readonly era?: "2025" | "2026";
   readonly gateway?: Partial<GatewayOptions>;
+  /** Wraps the agent-key caller auth (spec 180: the OAuth chain). */
+  readonly callerAuth?: (agentKeys: GatewayCallerAuthPort) => GatewayCallerAuthPort;
   readonly env?: Record<string, string>;
   /** Global default limits (spec 178 D4). */
   readonly limitDefaults?: GatewayLimitDefaults;
@@ -96,7 +99,9 @@ export const setup178 = async (o: Setup178Options = {}) => {
     limitStatus: (name, own) => bundleLimitStatus(limiter, name, own),
   });
   const gateway = createGateway({
-    callerAuth: createAgentKeyCallerAuth(keys),
+    callerAuth: o.callerAuth
+      ? o.callerAuth(createAgentKeyCallerAuth(keys))
+      : createAgentKeyCallerAuth(keys),
     upstreams,
     bundles,
     adapters: { http: router },
@@ -140,6 +145,7 @@ export const setup178 = async (o: Setup178Options = {}) => {
     return out;
   };
   return {
+    store,
     gateway,
     upstreams,
     bundles,
