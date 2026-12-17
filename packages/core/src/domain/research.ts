@@ -21,4 +21,9 @@ export interface ResearchItemRecord extends StoredRecord {
   readonly abstainReason: string;
   /** The actor key of the operator who opened it. */
   readonly createdBy: string;
+  /**
+   * Every question the item holds, when it was opened from a retrospective knowledge-gap proposal
+   * (spec 177 D7); `question` is the first. Absent on an item opened from one abstained answer.
+   */
+  readonly questions?: readonly string[];
 }
