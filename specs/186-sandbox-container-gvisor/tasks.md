@@ -4,4 +4,4 @@
 - [x] T002 `packages/sandbox-container`: config keys, open/exec/putFile/getFile/close/listLeftovers for podman and docker (D2-D5)
 - [x] T003 Start-up runtime check and gVisor verify probe; Settings row (D6)
 - [x] T004 Contract suite + unit tests against a scripted fake runner (D7, SC1, SC2)
-- [ ] T005 Docs (D8), full gate
+- [x] T005 Docs (D8), full gate
