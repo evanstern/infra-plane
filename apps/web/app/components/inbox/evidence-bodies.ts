@@ -15,6 +15,7 @@ import { HygieneBody } from "./hygiene-body";
 import { IacDriftedBody } from "./iac-drifted-body";
 import { ImageUpdateBody } from "./image-update-body";
 import { IncidentOpenBody } from "./incident-body";
+import { MemoryExpiringBody, MemoryProposedBody } from "./memory-body";
 import { NetworkOutOfSyncBody } from "./network-body";
 import { ResearchOpenBody } from "./research-open-body";
 import { SecretBody } from "./secret-body";
@@ -72,3 +73,6 @@ registerEvidenceBody("image.update", ImageUpdateBody);
 registerEvidenceBody("engine.unreachable", EngineUnreachableBody);
 // The device kind of spec 129 shows what discovery knows about the device, with Adopt and Ignore.
 registerEvidenceBody("device.unknown", DeviceUnknownBody);
+// The memory kinds of spec 179 show the note and its Accept, Drop and Open, or Renew per note.
+registerEvidenceBody("memory.proposed", MemoryProposedBody);
+registerEvidenceBody("memory.expiring", MemoryExpiringBody);

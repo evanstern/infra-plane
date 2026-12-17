@@ -109,6 +109,13 @@ export const memoryChangeSchema = z.object({
 });
 export type MemoryChange = z.infer<typeof memoryChangeSchema>;
 
+/** POST /api/memory/notes: the filed note and how the guard saw it. */
+export const memoryCreatedSchema = z.object({
+  note: memoryNoteSchema,
+  review: z.enum(["clean", "needs-review", "blocked"]),
+});
+export type MemoryCreated = z.infer<typeof memoryCreatedSchema>;
+
 export const memoryListResponseSchema = z.object({
   enabled: z.boolean(),
   items: z.array(memoryNoteSchema),
