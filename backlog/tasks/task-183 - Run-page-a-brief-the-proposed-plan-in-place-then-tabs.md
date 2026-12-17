@@ -1,9 +1,11 @@
 ---
 id: TASK-183
 title: 'Run page: a brief, the proposed plan in place, then tabs'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T05:44:45Z'
+updated_date: '2026-12-17T00:23:16Z'
 labels:
   - declutter
 dependencies:
@@ -23,3 +25,9 @@ The agent run page is titled with what was asked. Under it: the state, one sente
 - [ ] #2 A waiting run shows its plan's block; a non-destructive plan can be approved there
 - [ ] #3 A tool call row leads with its result and opens to its tool id, request and answer, JSON formatted
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/155-run-page-brief. Built on lane A's TASK-177 branch (PR 168) ahead of its merge. sonnet-implementer in .worktrees/task-183.
+<!-- SECTION:PLAN:END -->
