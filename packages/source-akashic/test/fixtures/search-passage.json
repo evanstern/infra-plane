@@ -1,0 +1,15 @@
+{
+  "matches": [
+    {
+      "id": "11111111-0000-4000-8000-000000000003",
+      "title": "Backup convention",
+      "snippet": "Keep backups for 30 days.",
+      "score": 11.2,
+      "passage_id": "22222222-0000-4000-8000-000000000001",
+      "attachment_id": "33333333-0000-4000-8000-000000000001",
+      "page": 2,
+      "heading": "Retention",
+      "locator": "akashic:11111111-0000-4000-8000-000000000003#page=2"
+    }
+  ]
+}

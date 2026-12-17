@@ -76,6 +76,14 @@ const webBase = (raw: string | null): string | null => {
   return `${u.protocol}//${u.host}${path}`;
 };
 
+/** The entry id without a trailing `#...` fragment such as `#page=2`. */
+const stripFragment = (s: string): string => s.split("#")[0] ?? s;
+/** The `#...` fragment of an id or locator, or "". */
+const fragmentOf = (s: string): string => {
+  const i = s.indexOf("#");
+  return i < 0 ? "" : s.slice(i);
+};
+
 const LOCATOR_INDEX_MAX = 5000;
 const REPO_TTL_MS = 5 * 60_000;
 const REPO_FAIL_TTL_MS = 30_000;
@@ -228,10 +236,19 @@ export const createAkashicSource = (options: AkashicSourceOptions): AkashicSourc
       const hits: Omit<SourceHit, "rank">[] = [];
       for (const m of matches) {
         if (!isRecord(m) || !str(m.id)) continue;
+        const entryId = str(m.id) as string;
+        const locator = str(m.locator);
+        const page = num(m.page);
+        const heading = str(m.heading);
+        // A passage hit carries its fragment in the id so that `fetch` yields a per-page citation.
+        const fragment = locator?.startsWith("akashic:") ? fragmentOf(locator) : "";
         hits.push({
-          id: str(m.id) as string,
-          title: str(m.title) ?? (str(m.id) as string),
+          id: `${entryId}${fragment}`,
+          title: str(m.title) ?? entryId,
           snippet: str(m.snippet),
+          ...(locator ? { locator } : {}),
+          ...(page !== null ? { page } : {}),
+          ...(heading ? { heading } : {}),
         });
       }
       // Rank is the position in the list, not the engine's score: fusion uses ranks only (FR-017).
@@ -239,23 +256,29 @@ export const createAkashicSource = (options: AkashicSourceOptions): AkashicSourc
     },
 
     async fetch(id, deadline): Promise<SourceItem | null> {
-      const e = await getEntry(id, deadline);
-      return e
-        ? {
-            id: e.id,
-            title: e.title,
-            content: e.content,
-            ref: e.ref,
-            updatedAt: e.updatedAt,
-            kind: "document",
-          }
-        : null;
+      const entryId = stripFragment(id);
+      const fragment = fragmentOf(id);
+      const e = await getEntry(entryId, deadline);
+      if (!e) return null;
+      // The page locator only applies to curated/document entries, not to repo code entries.
+      const passage = fragment !== "" && e.ref.locator === `akashic:${entryId}`;
+      const page = /^#page=(\d+)$/.exec(fragment)?.[1];
+      const ref = passage ? { ...e.ref, locator: `akashic:${entryId}${fragment}` } : e.ref;
+      if (passage) remember(ref.locator, entryId);
+      return {
+        id: passage ? id : e.id,
+        title: passage && page ? `${e.title} (p. ${page})` : e.title,
+        content: e.content,
+        ref,
+        updatedAt: e.updatedAt,
+        kind: "document",
+      };
     },
 
     async currentVersion(ref: SourceRef, deadline): Promise<CurrentVersion> {
       try {
         let id: string | undefined = ref.locator.startsWith("akashic:")
-          ? ref.locator.slice("akashic:".length)
+          ? stripFragment(ref.locator.slice("akashic:".length))
           : locatorIds.get(ref.locator);
         if (!id) id = await findIdByLocator(ref.locator, deadline);
         if (!id) return { known: false, reason: "unreachable" };
