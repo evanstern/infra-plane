@@ -83,10 +83,14 @@ localOnly: true
 3. Look at the `tools` role. With `toolCalling: auto`, one small tool-call request decides whether
    the model can use tools. A model that cannot is used by retrieve-then-answer, and the assistant
    panel says "Tools not available".
-4. Under Answer quality, choose "Run judge check". It runs the judge role over 20 built-in claim
-   and excerpt pairs with known verdicts and shows how often it agrees. Below the bar
-   (`IP_JUDGE_MIN_AGREEMENT`, else the file's `judgeMinAgreement`, else 0.9) the app shows "Judge
-   below the quality bar" and still uses the model. A role change marks the result stale.
+4. Under Answer quality, choose "Run judge check". It runs the judge role over the built-in claim
+   and excerpt pairs (`evals/judge/calibration.json`, at least 40 supported and 40 unsupported)
+   and shows two rates, each with a 95% interval: the true positive rate (unsupported claims it
+   catches) and the true negative rate (supported claims it accepts). A reply that cannot be read
+   is counted apart. Below a bar (`IP_JUDGE_MIN_TPR` and `IP_JUDGE_MIN_TNR`, each defaulting to
+   `IP_JUDGE_MIN_AGREEMENT`, else the file's `judgeMinAgreement`, else 0.9) the app shows "Judge
+   below the quality bar", names the rate, and still uses the model. A role change marks the
+   result stale, and so does a result stored before the two rates existed.
 
 ## Local only
 

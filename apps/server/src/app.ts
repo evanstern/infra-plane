@@ -90,7 +90,7 @@ import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
 import type { AppDeps, AppEnv, AppServices, GatewayHolder } from "./env.js";
 import { configuredEvalAdapters, loadGuardCorpus } from "./eval-guard.js";
-import { buildEvals } from "./evals-wiring.js";
+import { buildEvalDrafts, buildEvalMatrix, buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
 import { createGatewayPolicy } from "./gateway-policy.js";
@@ -952,6 +952,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(catalog ? { catalog } : {}),
     ...(health ? { health } : {}),
   });
+  const evalService =
+    deps.evals ??
+    buildEvals({
+      config: deps.config,
+      store: deps.store,
+      clock: deps.clock,
+      qa: qaService,
+      llm: qaPorts.llm,
+      models: qaPorts.models,
+    });
+  const evalMatrix = buildEvalMatrix({
+    store: deps.store,
+    clock: deps.clock,
+    evals: evalService,
+    models: qaPorts.models,
+  });
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
@@ -1110,15 +1126,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       entityNames: entityNamesOf,
     }),
-    evals:
-      deps.evals ??
-      buildEvals({
-        config: deps.config,
-        store: deps.store,
-        clock: deps.clock,
-        qa: qaService,
-        llm: qaPorts.llm,
-      }),
+    evals: evalService,
+    ...(evalMatrix ? { evalMatrix } : {}),
+    evalDrafts: buildEvalDrafts({
+      config: deps.config,
+      store: deps.store,
+      clock: deps.clock,
+      evals: evalService,
+    }),
     guardService: createGuardService({
       chain: guardChain,
       evals: createGuardEvalStore(deps.store, deps.clock),

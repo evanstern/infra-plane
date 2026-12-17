@@ -5,6 +5,7 @@
 
 import { lookup } from "node:dns/promises";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { ModelProviderFields } from "@infra-plane/contracts";
 import {
   createModelService,
@@ -14,6 +15,7 @@ import {
   type ModelService,
   type ModelsBaseline,
   type OffLanSource,
+  parseJudgeCalibration,
   type RecordStorePort,
 } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
@@ -24,6 +26,15 @@ import type { LlmAdapter, OpenAiLlmConfig } from "./qa-wiring.js";
 export const LEGACY_PROVIDER = "default";
 /** Where a legacy fake provider points: loopback, never called. */
 const FAKE_URL = "http://127.0.0.1/v1";
+
+/** `evals/judge/calibration.json` at the repository root (and at /app in the image). */
+export const JUDGE_CALIBRATION_FILE = fileURLToPath(
+  new URL("../../../evals/judge/calibration.json", import.meta.url),
+);
+
+/** Reads and validates the judge's built-in calibration cases (spec 176 D1). */
+export const loadJudgeCalibration = (file = JUDGE_CALIBRATION_FILE) =>
+  parseJudgeCalibration(JSON.parse(readFileSync(file, "utf8")));
 
 export interface ModelsWiringOptions {
   readonly store: RecordStorePort;
@@ -134,6 +145,9 @@ export const buildModels = (
     clock: options.clock,
     baseline,
     judgeMinAgreement: config.models.judgeMinAgreement,
+    judgeMinTpr: config.models.judgeMinTpr,
+    judgeMinTnr: config.models.judgeMinTnr,
+    judgeCases: loadJudgeCalibration(),
     resolveHost: options.resolveHost ?? systemResolver,
     createAdapter,
     keyAvailable: (ref) => {

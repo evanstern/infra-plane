@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { errorCodeSchema } from "./errors.js";
+import { judgeRateSchema, modelRoleSettingSchema } from "./models.js";
 import { level3ReasonSchema, provenanceSchema } from "./qa.js";
 
 export const GOLDEN_SET_SCHEMA_VERSION = 1 as const;
@@ -582,6 +583,36 @@ export const EVAL_RUN_STATES = ["running", "finished", "cancelled", "failed"] as
 export const evalRunStateSchema = z.enum(EVAL_RUN_STATES);
 export type EvalRunState = z.infer<typeof evalRunStateSchema>;
 
+// ---- Model matrix (spec 176 D4, D5) ----
+
+/** The roles a comparison can vary: the three that decide an answer's quality. */
+export const MATRIX_ROLES = ["answer", "tools", "judge"] as const;
+export const evalMatrixRoleSchema = z.enum(MATRIX_ROLES);
+export type EvalMatrixRole = z.infer<typeof evalMatrixRoleSchema>;
+
+export const EVAL_MATRIX_MODELS_MIN = 2;
+export const EVAL_MATRIX_MODELS_MAX = 8;
+
+/** The model one run used in place of the role's configured one. */
+export const evalRunOverrideSchema = z
+  .object({ role: evalMatrixRoleSchema, provider: z.string(), model: z.string() })
+  .strict();
+export type EvalRunOverride = z.infer<typeof evalRunOverrideSchema>;
+
+/**
+ * The judge's rates over the calibration cases (spec 176 D2), measured inside a judge-role matrix
+ * run. The same shape the judge check shows; nothing is stored on the model settings.
+ */
+export const evalJudgeResultSchema = z
+  .object({
+    tpr: judgeRateSchema,
+    tnr: judgeRateSchema,
+    /** Cases of either label the judge gave no usable verdict for. */
+    unparsed: nonNegInt,
+  })
+  .strict();
+export type EvalJudgeResult = z.infer<typeof evalJudgeResultSchema>;
+
 /** The stored eval-run record. Holds scores and answer ids, never question or answer text. */
 export const evalRunRecordSchema = z.object({
   id: z.string(),
@@ -599,6 +630,12 @@ export const evalRunRecordSchema = z.object({
   /** Task cases (spec 170); absent in older records. */
   taskCases: z.array(evalTaskScoreSchema).default([]),
   taskTotals: evalTaskTotalsSchema.nullable().default(null),
+  /** Spec 176 D4: the model comparison this run belongs to; null for an ordinary run and older records. */
+  matrixId: z.string().nullable().default(null),
+  /** The one role's model this run used in place of the configured one; null for an ordinary run. */
+  override: evalRunOverrideSchema.nullable().default(null),
+  /** The judge check over the calibration cases, when the overridden role is the judge. */
+  judgeCheck: evalJudgeResultSchema.nullable().default(null),
 });
 export type EvalRunRecord = z.infer<typeof evalRunRecordSchema>;
 
@@ -612,6 +649,10 @@ export const evalRunSummarySchema = z.object({
   caseCount: nonNegInt,
   totals: evalTotalsSchema.nullable(),
   taskTotals: evalTaskTotalsSchema.nullable().default(null),
+  /** Spec 176 D4. Null for an ordinary run. */
+  matrixId: z.string().nullable().default(null),
+  override: evalRunOverrideSchema.nullable().default(null),
+  judgeCheck: evalJudgeResultSchema.nullable().default(null),
 });
 export type EvalRunSummary = z.infer<typeof evalRunSummarySchema>;
 
@@ -657,3 +698,270 @@ export const evalRunListSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type EvalRunList = z.infer<typeof evalRunListSchema>;
+
+// ---- Judge calibration (spec 176 D1, D5) ----
+
+export const JUDGE_CALIBRATION_SCHEMA_VERSION = 1 as const;
+/** The least cases per label the built-in calibration set holds (spec 176 D1). */
+export const JUDGE_CALIBRATION_MIN_PER_LABEL = 40;
+
+export const JUDGE_VERDICTS = ["supported", "unsupported"] as const;
+export const judgeVerdictSchema = z.enum(JUDGE_VERDICTS);
+export type JudgeVerdict = z.infer<typeof judgeVerdictSchema>;
+
+/** One claim and excerpt pair with a known verdict. Synthetic: no site data. */
+export const judgeCalibrationCaseSchema = z
+  .object({
+    id: evalIdSchema,
+    claim: z.string().min(1).max(500),
+    excerpt: z.string().min(1).max(2000),
+    /** What a correct judge says. */
+    verdict: judgeVerdictSchema,
+  })
+  .strict();
+export type JudgeCalibrationCase = z.infer<typeof judgeCalibrationCaseSchema>;
+
+/** `evals/judge/calibration.json`. */
+export const judgeCalibrationSetSchema = z
+  .object({
+    schema: z.literal(JUDGE_CALIBRATION_SCHEMA_VERSION),
+    cases: z.array(judgeCalibrationCaseSchema).min(1).max(1000),
+  })
+  .strict()
+  .superRefine((s, ctx) => {
+    const seen = new Set<string>();
+    s.cases.forEach((c, i) => {
+      if (seen.has(c.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `duplicate case id ${c.id}`,
+          path: ["cases", i, "id"],
+        });
+      }
+      seen.add(c.id);
+    });
+  });
+export type JudgeCalibrationSet = z.infer<typeof judgeCalibrationSetSchema>;
+
+// ---- Draft eval cases from conversations (spec 176 D3, D5) ----
+
+export const EVAL_DRAFT_SCHEMA_VERSION = 1 as const;
+
+/** The tag every case made from a conversation carries. */
+export const EVAL_DRAFT_TAG = "from-conversation";
+
+/** The ids a draft was made from; each is null when it does not apply. Never any site text. */
+export const evalDraftSourceSchema = z
+  .object({
+    conversationId: z.string().nullable(),
+    answerId: z.string().nullable(),
+    planId: z.string().nullable(),
+    /** The audit row of a refused call, or of the `plan_change` call behind a rejected plan. */
+    auditSeq: nonNegInt.nullable(),
+  })
+  .strict();
+export type EvalDraftSource = z.infer<typeof evalDraftSourceSchema>;
+
+export const EVAL_DRAFT_KINDS = ["answer", "task"] as const;
+export const evalDraftKindSchema = z.enum(EVAL_DRAFT_KINDS);
+export type EvalDraftKind = z.infer<typeof evalDraftKindSchema>;
+
+/** Where a draft went: the set it was added to, and when. */
+export const evalDraftAddedSchema = z.object({ set: evalIdSchema, at: iso }).strict();
+export type EvalDraftAdded = z.infer<typeof evalDraftAddedSchema>;
+
+/**
+ * The stored `eval-case-draft` record (spec 176 D3): the case JSON as the operator is editing it,
+ * which may not validate yet, and the ids it was made from. It holds the question text of the
+ * conversation, so it lives as a record, never in the repository's `evals/golden`.
+ */
+export const evalDraftRecordSchema = z.object({
+  id: z.string(),
+  version: z.number().int().min(1),
+  createdAt: z.date(),
+  schema: z.literal(EVAL_DRAFT_SCHEMA_VERSION),
+  actor: actorSchema,
+  kind: evalDraftKindSchema,
+  /** The case as JSON. Not validated until it is added to a set. */
+  case: z.record(z.string(), z.unknown()),
+  source: evalDraftSourceSchema,
+  updatedAt: iso,
+  addedTo: evalDraftAddedSchema.nullable(),
+});
+export type EvalDraftRecord = z.infer<typeof evalDraftRecordSchema>;
+
+/** One problem found in a draft case: where, and what. */
+export const evalDraftIssueSchema = z.object({ path: z.string(), message: z.string() }).strict();
+export type EvalDraftIssue = z.infer<typeof evalDraftIssueSchema>;
+
+/**
+ * Validates a draft's case JSON against the golden case schema and returns its problems, one per
+ * issue, with a dotted path (`expect.0.at`); empty when the case is valid. The server and the
+ * editor use this one function, so the inline errors are the ones adding to a set would raise.
+ */
+export const evalDraftIssues = (raw: unknown): EvalDraftIssue[] => {
+  const parsed = goldenCaseSchema.safeParse(raw);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((i) => ({
+    path: i.path.map(String).join("."),
+    message: i.message,
+  }));
+};
+
+/** A draft on the wire: the case, its problems now, and where it was made from and went. */
+export const evalDraftViewSchema = z.object({
+  id: z.string(),
+  version: z.number().int().min(1),
+  createdAt: iso,
+  updatedAt: iso,
+  kind: evalDraftKindSchema,
+  case: z.record(z.string(), z.unknown()),
+  source: evalDraftSourceSchema,
+  issues: z.array(evalDraftIssueSchema),
+  addedTo: evalDraftAddedSchema.nullable(),
+  /** Sets the draft could be added to now: named sets whose file the app may write. */
+  writableSets: z.array(evalIdSchema),
+});
+export type EvalDraftView = z.infer<typeof evalDraftViewSchema>;
+
+/** Body of POST /api/evals/drafts: what to make a case from. */
+export const createEvalDraftRequestSchema = z.discriminatedUnion("from", [
+  z
+    .object({
+      from: z.literal("conversation"),
+      conversationId: z.string().min(1).max(200),
+      /** The turn to use; the last answered or abstained turn when left out. */
+      answerId: z.string().min(1).max(200).optional(),
+    })
+    .strict(),
+  /** One answered or abstained turn, by its answer id (the Ask history's turn). */
+  z.object({ from: z.literal("answer"), answerId: z.string().min(1).max(200) }).strict(),
+  /** A plan the operator rejected. */
+  z.object({ from: z.literal("plan"), planId: z.string().min(1).max(200) }).strict(),
+  /** A tool call refused by policy or the guard, by its audit sequence number. */
+  z.object({ from: z.literal("audit"), seq: nonNegInt }).strict(),
+  /** A refused tool step of an answer, as the conversation shows it (the model's call id). */
+  z
+    .object({
+      from: z.literal("tool"),
+      answerId: z.string().min(1).max(200),
+      callId: z.string().min(1).max(200),
+    })
+    .strict(),
+]);
+export type CreateEvalDraftRequest = z.infer<typeof createEvalDraftRequestSchema>;
+
+/** Body of PUT /api/evals/drafts/:id: the edited case JSON, and the version the editor saw. */
+export const updateEvalDraftRequestSchema = z
+  .object({
+    case: z.record(z.string(), z.unknown()),
+    expectedVersion: z.number().int().min(1),
+  })
+  .strict();
+export type UpdateEvalDraftRequest = z.infer<typeof updateEvalDraftRequestSchema>;
+
+/** Body of POST /api/evals/drafts/:id/add: the set, and the operator's confirmation. */
+export const addEvalDraftRequestSchema = z
+  .object({
+    set: evalIdSchema,
+    confirm: z.literal(true),
+    expectedVersion: z.number().int().min(1),
+  })
+  .strict();
+export type AddEvalDraftRequest = z.infer<typeof addEvalDraftRequestSchema>;
+
+export const evalDraftIdParamSchema = z.object({ id: z.string().min(1).max(200) });
+
+/** The result of adding a draft to a set. */
+export const evalDraftAddResultSchema = z.object({
+  draft: evalDraftViewSchema,
+  set: evalSetSummarySchema,
+});
+export type EvalDraftAddResult = z.infer<typeof evalDraftAddResultSchema>;
+
+/** GET /api/evals/drafts; newest first. */
+export const evalDraftListSchema = z.object({ drafts: z.array(evalDraftViewSchema) });
+export type EvalDraftList = z.infer<typeof evalDraftListSchema>;
+
+export const EVAL_MATRIX_SCHEMA_VERSION = 1 as const;
+export const EVAL_MATRIX_STATES = ["running", "finished", "cancelled", "failed"] as const;
+export const evalMatrixStateSchema = z.enum(EVAL_MATRIX_STATES);
+export type EvalMatrixState = z.infer<typeof evalMatrixStateSchema>;
+
+/** Body of POST /api/evals/matrices: one set, one role, and the models to compare for it. */
+export const startEvalMatrixRequestSchema = z
+  .object({
+    set: evalIdSchema,
+    role: evalMatrixRoleSchema,
+    models: z.array(modelRoleSettingSchema).min(EVAL_MATRIX_MODELS_MIN).max(EVAL_MATRIX_MODELS_MAX),
+  })
+  .strict()
+  .superRefine((m, ctx) => {
+    const seen = new Set<string>();
+    m.models.forEach((x, i) => {
+      const key = `${x.provider}\n${x.model}`;
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${x.provider}/${x.model} is listed twice`,
+          path: ["models", i],
+        });
+      }
+      seen.add(key);
+    });
+  });
+export type StartEvalMatrixRequest = z.infer<typeof startEvalMatrixRequestSchema>;
+
+/** One model of a comparison, with the run it got once that run has started. */
+export const evalMatrixEntrySchema = z
+  .object({ provider: z.string(), model: z.string(), runId: z.string().nullable() })
+  .strict();
+export type EvalMatrixEntry = z.infer<typeof evalMatrixEntrySchema>;
+
+/**
+ * The stored `eval-matrix` record: the plan of a comparison and where it stands. The runs are
+ * ordinary `eval-run` records that carry its id as `matrixId`.
+ */
+export const evalMatrixRecordSchema = z.object({
+  id: z.string(),
+  version: z.number().int().min(1),
+  createdAt: z.date(),
+  schema: z.literal(EVAL_MATRIX_SCHEMA_VERSION),
+  actor: actorSchema,
+  set: evalIdSchema,
+  role: evalMatrixRoleSchema,
+  /** The role's configured model when the comparison started; it is never changed. */
+  configured: z.object({ provider: z.string(), model: z.string() }).strict().nullable(),
+  entries: z.array(evalMatrixEntrySchema),
+  state: evalMatrixStateSchema,
+  startedAt: iso,
+  finishedAt: iso.nullable(),
+});
+export type EvalMatrixRecord = z.infer<typeof evalMatrixRecordSchema>;
+
+/** A comparison as the page shows it: each entry with its run's summary, side by side. */
+export const evalMatrixViewSchema = z.object({
+  matrixId: z.string(),
+  set: evalIdSchema,
+  role: evalMatrixRoleSchema,
+  configured: z.object({ provider: z.string(), model: z.string() }).strict().nullable(),
+  state: evalMatrixStateSchema,
+  startedAt: iso,
+  finishedAt: iso.nullable(),
+  entries: z.array(
+    z
+      .object({
+        provider: z.string(),
+        model: z.string(),
+        /** Null until the entry's turn comes. */
+        run: evalRunSummarySchema.nullable(),
+      })
+      .strict(),
+  ),
+});
+export type EvalMatrixView = z.infer<typeof evalMatrixViewSchema>;
+
+export const evalMatrixListSchema = z.object({ matrices: z.array(evalMatrixViewSchema) });
+export type EvalMatrixList = z.infer<typeof evalMatrixListSchema>;
+
+export const evalMatrixIdParamSchema = z.object({ id: z.string().min(1).max(200) });

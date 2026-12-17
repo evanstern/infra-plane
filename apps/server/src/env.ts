@@ -26,6 +26,8 @@ import type {
   DriftCheckService,
   DriftService,
   DrillService,
+  EvalDraftService,
+  EvalMatrixService,
   EvalService,
   ExpiryService,
   ForgeChangeConfig,
@@ -287,6 +289,10 @@ export interface AppServices extends AppDeps {
   readonly reports: ReportService;
   /** Answer-quality evals: golden sets and their runs (spec 068). */
   readonly evals: EvalService;
+  /** Draft eval cases made from conversations (spec 176). */
+  readonly evalDrafts: EvalDraftService;
+  /** Model comparisons over a set (spec 176 D4); absent without a model service. */
+  readonly evalMatrix?: EvalMatrixService;
   /** The guard: status for Settings and the corpus eval (spec 173 D9). */
   readonly guardService: GuardService;
   /** Runbook search and document reads over the document sources (spec 053). */

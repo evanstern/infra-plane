@@ -77,6 +77,9 @@ const run = (
   caseCount: 2,
   totals: state === "running" ? null : totals(precision),
   taskTotals: null,
+  matrixId: null,
+  override: null,
+  judgeCheck: null,
   cases: state === "running" ? [] : [good, bad],
   taskCases: [],
 });

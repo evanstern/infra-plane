@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatTime } from "~/lib/api";
 import {
   getModels,
+  judgeShort,
   judgeSummary,
   judgeWarning,
   type ModelJudgeCheckView,
@@ -56,12 +57,14 @@ const SourceMark = ({ source }: { source: "file" | "app" | null }) =>
 /** The judge check: the last result, its warning below the bar, and a button to run it. */
 export function JudgeCheckPanel({
   check,
-  minAgreement,
+  minTpr,
+  minTnr,
   csrf,
   onRan,
 }: {
   check: ModelJudgeCheckView | null;
-  minAgreement: number;
+  minTpr: number;
+  minTnr: number;
   csrf: string | null;
   onRan: (c: ModelJudgeCheckView) => void;
 }) {
@@ -72,16 +75,20 @@ export function JudgeCheckPanel({
     <div data-slot="judge-check" className="space-y-2">
       <h3 className="text-base font-semibold">Judge check</h3>
       <p className="text-sm text-muted-foreground">
-        Runs the judge model over {check?.total ?? 20} built-in claim and excerpt pairs with known
-        verdicts and shows how often it agrees. Below {Math.round(minAgreement * 100)}% the app
-        warns and still uses it.
+        Runs the judge model over {check && !check.legacy ? check.total : "the"} built-in claim and
+        excerpt pairs with known verdicts. It shows how often the judge catches an unsupported claim
+        (true positive rate, at least {Math.round(minTpr * 100)}%) and how often it accepts a
+        supported one (true negative rate, at least {Math.round(minTnr * 100)}%). Below either bar
+        the app warns and still uses it.
       </p>
       {check ? (
         <p className="text-sm" data-slot="judge-check-result">
           {judgeSummary(check)}, {formatTime(check.at)}.{" "}
           {check.stale ? (
             <span data-slot="judge-check-stale">
-              Stale: the judge model changed since this result.
+              {check.legacy
+                ? "Stale: an old result with agreement only. Run the check again to see both rates."
+                : "Stale: the judge model changed since this result."}
             </span>
           ) : null}
         </p>
@@ -357,7 +364,7 @@ function RoleEditor({
                     {warning ? (
                       <span className="font-medium text-destructive">{warning}</span>
                     ) : list.judge.check ? (
-                      `${Math.round(list.judge.check.agreement * 100)}% agreement${list.judge.check.stale ? " (stale)" : ""}`
+                      judgeShort(list.judge.check)
                     ) : (
                       "Not checked yet"
                     )}

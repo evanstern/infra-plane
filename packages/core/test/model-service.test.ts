@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 import {
   createModelService,
   GateError,
-  JUDGE_CALIBRATION_CASES,
   type LlmProviderPort,
   type ModelsBaseline,
   NotLocalAddressError,
 } from "../src/index.js";
+import { loadJudgeCases } from "./support/judge-cases.js";
 import { createMiniStore } from "./support/mini-store.js";
+
+const JUDGE_CALIBRATION_CASES = loadJudgeCases();
 
 const NOW = new Date("2026-12-12T12:00:00.000Z");
 const operator = { kind: "operator", subject: "op-1", issuer: "https://idp.test" } as const;
@@ -50,6 +52,7 @@ const setup = (
   opts: {
     tools?: Record<string, boolean>;
     verdict?: (claim: string, excerpt: string) => string;
+    bars?: { judgeMinTpr?: number; judgeMinTnr?: number };
   } = {},
 ) => {
   const store = createMiniStore();
@@ -60,6 +63,8 @@ const setup = (
     clock: () => NOW,
     baseline: b,
     judgeMinAgreement: 0.9,
+    judgeCases: JUDGE_CALIBRATION_CASES,
+    ...opts.bars,
     resolveHost: async (h) => {
       const v = dns[h];
       if (!v) throw new Error("NXDOMAIN");
@@ -447,31 +452,122 @@ describe("judge check", () => {
       ? "SUPPORTED"
       : "UNSUPPORTED";
 
-  it("measures agreement over the calibration cases and stores it with its model", async () => {
+  it("measures TPR and TNR over the calibration cases and stores them with the model", async () => {
     const { service } = setup(baseline(), { verdict: () => "supported" });
     await service.load();
     const c = await service.runJudgeCheck(operator);
-    expect(c.total).toBe(20);
-    expect(c.correct).toBe(10);
+    expect(c.total).toBe(JUDGE_CALIBRATION_CASES.length);
+    expect(c.correct).toBe(JUDGE_CALIBRATION_CASES.length / 2);
     expect(c.agreement).toBeCloseTo(0.5);
+    // A judge that says "supported" to everything accepts every good claim and catches no bad one.
+    expect(c.tnr).toMatchObject({ hits: 45, total: 45, parse: 0, rate: 1 });
+    expect(c.tpr).toMatchObject({ hits: 0, total: 45, parse: 0, rate: 0 });
+    expect(c.tpr?.low).toBeCloseTo(0, 10);
+    expect(c.tpr?.high).toBeCloseTo(0.0787, 3);
+    expect(c.tnr?.low).toBeCloseTo(0.9213, 3);
+    expect(c.tnr?.high).toBeCloseTo(1, 10);
     expect(c).toMatchObject({
       provider: "local",
       model: "small",
       stale: false,
+      legacy: false,
       belowBar: true,
+      below: ["tpr"],
       unparsed: 0,
     });
     const again = await service.judgeCheck();
     expect(again?.agreement).toBeCloseTo(0.5);
-    expect((await service.list()).judge).toMatchObject({ minAgreement: 0.9 });
+    expect(again?.tpr?.rate).toBe(0);
+    expect((await service.list()).judge).toMatchObject({
+      minAgreement: 0.9,
+      minTpr: 0.9,
+      minTnr: 0.9,
+    });
+  });
+
+  it("a judge that says unsupported to everything misses the TNR bar, not the TPR bar", async () => {
+    const { service } = setup(baseline(), { verdict: () => "unsupported" });
+    await service.load();
+    const c = await service.runJudgeCheck(operator);
+    expect(c.tpr?.rate).toBe(1);
+    expect(c.tnr?.rate).toBe(0);
+    expect(c.below).toEqual(["tnr"]);
+  });
+
+  it("holds each rate to its own bar", async () => {
+    const { service } = setup(baseline(), {
+      verdict: () => "unsupported",
+      bars: { judgeMinTpr: 0.99, judgeMinTnr: 0 },
+    });
+    await service.load();
+    const c = await service.runJudgeCheck(operator);
+    expect(c.below).toEqual([]);
+    expect(c.belowBar).toBe(false);
+    expect(service.judgeMinTpr).toBe(0.99);
+    expect(service.judgeMinTnr).toBe(0);
+  });
+
+  it("an imperfect judge misses both bars and the intervals bracket the rates", async () => {
+    // Wrong on every third case; the cases alternate in label, so both labels suffer.
+    let n = 0;
+    const { service } = setup(baseline(), {
+      verdict: (claim) =>
+        n++ % 3 !== 0 ? right(claim) : right(claim) === "SUPPORTED" ? "UNSUPPORTED" : "SUPPORTED",
+    });
+    await service.load();
+    const c = await service.runJudgeCheck(operator);
+    expect(c.below).toEqual(["tpr", "tnr"]);
+    for (const r of [c.tpr, c.tnr]) {
+      expect(r?.low).toBeLessThanOrEqual(r?.rate ?? 0);
+      expect(r?.high).toBeGreaterThanOrEqual(r?.rate ?? 1);
+    }
+  });
+
+  it("shows a result stored before the rates as agreement only, and stale", async () => {
+    const { service, store } = setup(baseline(), { verdict: () => "supported" });
+    await service.load();
+    await store.put("model-config", {
+      id: "judge-check:judge",
+      version: 1,
+      createdAt: NOW,
+      kind: "judge-check",
+      name: "judge",
+      removed: false,
+      updatedAt: NOW.toISOString(),
+      updatedBy: "operator:op-1",
+      value: {
+        agreement: 0.7,
+        correct: 14,
+        total: 20,
+        unparsed: 1,
+        at: NOW.toISOString(),
+        provider: "local",
+        model: "small",
+        fingerprint: JSON.stringify(["http://127.0.0.1:11434/v1", "openai-compatible", "small"]),
+      },
+    });
+    const c = await service.judgeCheck();
+    expect(c).toMatchObject({
+      agreement: 0.7,
+      total: 20,
+      legacy: true,
+      stale: true,
+      tpr: null,
+      tnr: null,
+      belowBar: true,
+      below: ["agreement"],
+    });
   });
 
   it("counts an unreadable reply as a miss, and says how many", async () => {
     const { service } = setup(baseline(), { verdict: () => "hmm, hard to say" });
     await service.load();
     const c = await service.runJudgeCheck(operator);
-    expect(c.unparsed).toBe(20);
+    expect(c.unparsed).toBe(JUDGE_CALIBRATION_CASES.length);
     expect(c.correct).toBe(0);
+    // Parse failures are counted apart and are not hits.
+    expect(c.tpr).toMatchObject({ hits: 0, parse: 45, total: 45 });
+    expect(c.tnr).toMatchObject({ hits: 0, parse: 45, total: 45 });
   });
 
   it("a perfect judge is not below the bar", async () => {

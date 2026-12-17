@@ -38,6 +38,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "image-update",
   "eval-run",
   "eval-transcript",
+  "eval-case-draft",
+  "eval-matrix",
   "guard-eval",
   "research-item",
   "drift-check",

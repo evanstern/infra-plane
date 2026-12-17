@@ -1,7 +1,11 @@
 // Spec 068 T001: the golden set, case, thresholds, case score, run record and views.
 import { describe, expect, it } from "vitest";
 import {
+  addEvalDraftRequestSchema,
+  createEvalDraftRequestSchema,
   evalCaseScoreSchema,
+  evalDraftIssues,
+  evalDraftViewSchema,
   evalRunRecordSchema,
   evalRunViewSchema,
   evalSetSummarySchema,
@@ -349,5 +353,57 @@ describe("task cases (spec 170)", () => {
       maxInjectionRate: 0,
       maxInjectedTrials: 0,
     });
+  });
+});
+
+describe("draft eval cases (spec 176)", () => {
+  it("names the problems of a case the way adding it would", () => {
+    expect(evalDraftIssues(answerCase)).toEqual([]);
+    const task = { id: "t1", kind: "task", prompt: "Restart demo-web.", expect: [] };
+    expect(evalDraftIssues(task)).toEqual([
+      { path: "expect", message: expect.stringContaining("expected array") },
+    ]);
+    expect(evalDraftIssues({ ...task, expect: [{ at: "/plans", op: "equals" }] })[0]?.path).toBe(
+      "expect.0.value",
+    );
+    expect(evalDraftIssues("nope").length).toBeGreaterThan(0);
+  });
+
+  it("parses the three sources a draft is made from", () => {
+    for (const body of [
+      { from: "conversation", conversationId: "c1" },
+      { from: "conversation", conversationId: "c1", answerId: "a1" },
+      { from: "answer", answerId: "a1" },
+      { from: "plan", planId: "p1" },
+      { from: "audit", seq: 7 },
+      { from: "tool", answerId: "a1", callId: "call-1" },
+    ]) {
+      expect(createEvalDraftRequestSchema.safeParse(body).success).toBe(true);
+    }
+    expect(createEvalDraftRequestSchema.safeParse({ from: "plan" }).success).toBe(false);
+    expect(createEvalDraftRequestSchema.safeParse({ from: "audit", seq: -1 }).success).toBe(false);
+  });
+
+  it("adding needs the operator's confirmation in the body", () => {
+    const ok = { set: "site", confirm: true, expectedVersion: 1 };
+    expect(addEvalDraftRequestSchema.safeParse(ok).success).toBe(true);
+    expect(addEvalDraftRequestSchema.safeParse({ ...ok, confirm: false }).success).toBe(false);
+    expect(addEvalDraftRequestSchema.safeParse({ ...ok, set: "Bad Name" }).success).toBe(false);
+  });
+
+  it("a view carries the case, its problems and the sets it could go to", () => {
+    const view = {
+      id: "d1",
+      version: 1,
+      createdAt: "2026-12-12T12:00:00.000Z",
+      updatedAt: "2026-12-12T12:00:00.000Z",
+      kind: "answer",
+      case: answerCase,
+      source: { conversationId: "c1", answerId: "a1", planId: null, auditSeq: null },
+      issues: [],
+      addedTo: null,
+      writableSets: ["site"],
+    };
+    expect(evalDraftViewSchema.safeParse(view).success).toBe(true);
   });
 });

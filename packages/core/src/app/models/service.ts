@@ -7,7 +7,10 @@
 // built by an injected factory, and `keyAvailable` comes from an injected reader that answers
 // yes or no. No view, error or audit entry built here holds a key. The store has no delete, so a
 // removal writes a tombstone.
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
+  type JudgeBarName,
+  type JudgeRate,
   MODEL_PROVIDER_NAME_PATTERN,
   MODEL_ROLES,
   type ModelJudgeCheckView,
@@ -34,9 +37,9 @@ import {
   NotLocalAddressError,
 } from "../../ports/llm-provider.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
-import { buildJudgeMessages, parseJudgeVerdict } from "../qa-prompts.js";
 import { classifyUrl, type HostResolver } from "./address.js";
-import { JUDGE_CALIBRATION_CASES } from "./judge-calibration.js";
+import type { JudgeCalibrationCase } from "./judge-calibration.js";
+import { measureJudge, rateOfTally } from "./judge-check.js";
 import { createLlmRouter, type LlmRouter, type ModelDirectory } from "./router.js";
 
 /** The configuration under the app's records: the file, or the old variables as `default`. */
@@ -67,8 +70,21 @@ export interface ModelServiceOptions {
   readonly store: RecordStorePort;
   readonly clock: () => Date;
   readonly baseline: ModelsBaseline;
-  /** The least agreement the judge check may show before Settings warns. */
+  /**
+   * The old single bar (IP_JUDGE_MIN_AGREEMENT, else the file's `judgeMinAgreement`): the fallback
+   * for both rate bars, and the bar a stored result from before spec 176 is held to.
+   */
   readonly judgeMinAgreement: number;
+  /** The least TPR (catching unsupported claims) before Settings warns; default `judgeMinAgreement`. */
+  readonly judgeMinTpr?: number;
+  /** The least TNR (accepting supported claims) before Settings warns; default `judgeMinAgreement`. */
+  readonly judgeMinTnr?: number;
+  /**
+   * The calibration cases the judge check runs over (spec 176 D1), read by the server from
+   * `evals/judge/calibration.json` and validated with `parseJudgeCalibration`. Absent: the judge
+   * check cannot run.
+   */
+  readonly judgeCases?: readonly JudgeCalibrationCase[];
   /** DNS, injected. Rejecting or an empty list means "not local". */
   readonly resolveHost: HostResolver;
   /** Builds the adapter of one effective provider; null when its adapter is not available. */
@@ -88,6 +104,8 @@ export interface ModelService {
   readonly llm: LlmRouter;
   readonly fromFile: boolean;
   readonly judgeMinAgreement: number;
+  readonly judgeMinTpr: number;
+  readonly judgeMinTnr: number;
   /** Reads the records and rebuilds the effective set. Call once at start. */
   load(): Promise<void>;
   list(): Promise<ModelList>;
@@ -122,6 +140,26 @@ export interface ModelService {
   judgeCheck(): Promise<ModelJudgeCheckView | null>;
   /** Re-runs the tool-calling probes of every `auto` provider and model in use. */
   refreshProbes(): Promise<void>;
+  /**
+   * Runs `fn` with one role answered by another model (spec 176 D4): every model call made inside
+   * `fn`, and inside the work `fn` starts, resolves that role to `setting`. The role's own
+   * setting, and every other role, are untouched, and other callers never see the override. The
+   * local-only rule still applies. Throws `models.not_found` for a provider that is not set up.
+   */
+  withRoleOverride<T>(
+    role: ModelRoleName,
+    setting: ModelRoleSetting,
+    fn: () => Promise<T>,
+  ): Promise<T>;
+  /** The provider and model each role uses now, for a comparison to start from. Never a key. */
+  configuredModels(): Promise<{
+    readonly roles: ReadonlyArray<{
+      readonly role: ModelRoleName;
+      readonly provider: string;
+      readonly model: string;
+    }>;
+    readonly providers: readonly string[];
+  }>;
   /** Whether the tools role can take part in a tool phase right now. */
   toolsAvailable(): boolean;
   /** Start-up problems: local-only with a provider that is not on a private address. */
@@ -142,11 +180,20 @@ interface ConfigRecord extends StoredRecord {
   readonly updatedBy: string;
 }
 
+interface StoredRate {
+  readonly hits: number;
+  readonly total: number;
+  readonly parse: number;
+}
+
 interface StoredCheck {
   readonly agreement: number;
   readonly correct: number;
   readonly total: number;
   readonly unparsed: number;
+  /** Spec 176: absent in a result stored before it. */
+  readonly tpr?: StoredRate;
+  readonly tnr?: StoredRate;
   readonly at: string;
   readonly provider: string;
   readonly model: string;
@@ -181,6 +228,8 @@ const conflict = (): GateError =>
 export const createModelService = (opts: ModelServiceOptions): ModelService => {
   const { store, clock, baseline } = opts;
   const probeTimeout = opts.probeTimeoutMs ?? 15_000;
+  const minTpr = opts.judgeMinTpr ?? opts.judgeMinAgreement;
+  const minTnr = opts.judgeMinTnr ?? opts.judgeMinAgreement;
   const keyOk = opts.keyAvailable ?? (() => true);
   let snap: Snapshot = emptySnapshot(baseline);
   const adapters = new Map<string, { fp: string; adapter: LlmProviderPort | null }>();
@@ -264,7 +313,12 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     snap = { providers, roles, localOnly, check };
   };
 
+  /** Role overrides of the running async call chain (spec 176 D4); empty everywhere else. */
+  const overrides = new AsyncLocalStorage<ReadonlyMap<ModelRoleName, ModelRoleSetting>>();
+
   const settingOf = (role: ModelRoleName) => {
+    const over = overrides.getStore()?.get(role);
+    if (over) return { setting: over, source: "app" as const, version: null, fallback: false };
     const own = snap.roles.get(role);
     if (own) return { ...own, fallback: false };
     // The guard role falls back to the judge, then to the answer role (spec 173 D2).
@@ -435,21 +489,40 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     };
   };
 
+  const rateView = (r: StoredRate): JudgeRate => rateOfTally(r);
+
   const checkView = (): ModelJudgeCheckView | null => {
     const rec = snap.check;
     if (!rec || rec.removed) return null;
     const c = rec.value as StoredCheck;
     const cur = judgeFingerprint();
+    const legacy = c.tpr === undefined || c.tnr === undefined;
+    const tpr = c.tpr ? rateView(c.tpr) : null;
+    const tnr = c.tnr ? rateView(c.tnr) : null;
+    // A rate with no case at all cannot meet a bar.
+    const below: JudgeBarName[] = legacy
+      ? c.agreement < Math.min(minTpr, minTnr)
+        ? ["agreement"]
+        : []
+      : [
+          ...((tpr?.rate ?? 0) < minTpr ? (["tpr"] as const) : []),
+          ...((tnr?.rate ?? 0) < minTnr ? (["tnr"] as const) : []),
+        ];
     return {
       agreement: c.agreement,
       correct: c.correct,
       total: c.total,
       unparsed: c.unparsed,
+      tpr,
+      tnr,
+      legacy,
       at: c.at,
       provider: c.provider,
       model: c.model,
-      stale: cur === null || cur.fp !== c.fingerprint,
-      belowBar: c.agreement < opts.judgeMinAgreement,
+      // An old result shows agreement only and is always stale: it never measured the two rates.
+      stale: legacy || cur === null || cur.fp !== c.fingerprint,
+      belowBar: below.length > 0,
+      below,
     };
   };
 
@@ -485,12 +558,37 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     return items;
   };
 
+  /** One tool-calling probe of a provider and model; the result is kept for `toolState`. */
+  const probeOne = async (p: EffectiveProvider, model: string): Promise<void> => {
+    const key = probeKey(p.name, model);
+    const at = clock().toISOString();
+    const adapter = adapterOf(p);
+    if (!adapter?.probeTools) {
+      probes.set(key, { state: "unchecked", at, detail: "This adapter cannot be probed." });
+      return;
+    }
+    try {
+      await directory.allow(p.name);
+      const ok = await adapter.probeTools({
+        model,
+        deadline: new Date(clock().getTime() + probeTimeout),
+      });
+      probes.set(key, { state: ok ? "ok" : "no-tools", at, detail: null });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? redactSecrets(err.message).slice(0, 200) : "the probe failed";
+      probes.set(key, { state: "error", at, detail: msg });
+    }
+  };
+
   // ---- The service ----
 
   const service: ModelService = {
     llm,
     fromFile: baseline.fromFile,
     judgeMinAgreement: opts.judgeMinAgreement,
+    judgeMinTpr: minTpr,
+    judgeMinTnr: minTnr,
 
     load: rebuild,
 
@@ -505,7 +603,12 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
         localOnly: { ...snap.localOnly },
         providers,
         roles: MODEL_ROLES.map(roleView),
-        judge: { minAgreement: opts.judgeMinAgreement, check: checkView() },
+        judge: {
+          minAgreement: opts.judgeMinAgreement,
+          minTpr,
+          minTnr,
+          check: checkView(),
+        },
         offLan: await offLan(),
       };
     },
@@ -653,37 +756,22 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
       const cur = judgeFingerprint();
       if (!cur)
         throw new GateError("models.unavailable", "No model is configured for the judge role.");
+      const cases = opts.judgeCases ?? [];
+      if (cases.length === 0) {
+        throw new GateError("models.unavailable", "No judge calibration cases are loaded.");
+      }
       const deadline = new Date(clock().getTime() + (opts.judgeCheckTimeoutMs ?? 120_000));
-      let correct = 0;
-      let unparsed = 0;
-      let next = 0;
-      const worker = async (): Promise<void> => {
-        for (;;) {
-          const c = JUDGE_CALIBRATION_CASES[next++];
-          if (!c) return;
-          try {
-            const reply = await llm.complete({
-              purpose: "judge",
-              messages: buildJudgeMessages(c.claim, c.excerpt, { citations: 1 }),
-              maxTokens: 256,
-              deadline,
-            });
-            const v = parseJudgeVerdict(reply);
-            if (v === "not-verified") unparsed += 1;
-            else if (v === c.verdict) correct += 1;
-          } catch (err) {
-            if (err instanceof NotLocalAddressError) throw err;
-            unparsed += 1;
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: 4 }, worker));
-      const total = JUDGE_CALIBRATION_CASES.length;
+      const tally = await measureJudge({ cases, llm, deadline });
+      const total = cases.length;
+      const correct = tally.supported.hits + tally.unsupported.hits;
       const stored: StoredCheck = {
         agreement: total === 0 ? 0 : correct / total,
         correct,
         total,
-        unparsed,
+        unparsed: tally.supported.parse + tally.unsupported.parse,
+        // The positive class is "unsupported": catching a bad citation is the job.
+        tpr: tally.unsupported,
+        tnr: tally.supported,
         at: clock().toISOString(),
         provider: cur.provider,
         model: cur.model,
@@ -709,25 +797,37 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
         const key = probeKey(p.name, s.setting.model);
         if (seen.has(key)) continue;
         seen.add(key);
-        const at = clock().toISOString();
-        const adapter = adapterOf(p);
-        if (!adapter?.probeTools) {
-          probes.set(key, { state: "unchecked", at, detail: "This adapter cannot be probed." });
-          continue;
-        }
-        try {
-          await directory.allow(p.name);
-          const ok = await adapter.probeTools({
-            model: s.setting.model,
-            deadline: new Date(clock().getTime() + probeTimeout),
-          });
-          probes.set(key, { state: ok ? "ok" : "no-tools", at, detail: null });
-        } catch (err) {
-          const msg =
-            err instanceof Error ? redactSecrets(err.message).slice(0, 200) : "the probe failed";
-          probes.set(key, { state: "error", at, detail: msg });
-        }
+        await probeOne(p, s.setting.model);
       }
+    },
+
+    async withRoleOverride(role, setting, fn) {
+      await rebuild();
+      const p = snap.providers.get(setting.provider);
+      if (!p) {
+        throw new GateError(
+          "models.not_found",
+          `There is no provider named "${setting.provider}".`,
+        );
+      }
+      // A model the roles never named has no probe yet; the tool phase needs to know.
+      if (role === "tools" && p.fields.toolCalling === "auto") {
+        await probeOne(p, setting.model).catch(() => undefined);
+      }
+      const next = new Map(overrides.getStore() ?? []);
+      next.set(role, setting);
+      return overrides.run(next, fn);
+    },
+
+    async configuredModels() {
+      await rebuild();
+      return {
+        roles: MODEL_ROLES.flatMap((role) => {
+          const own = snap.roles.get(role)?.setting;
+          return own ? [{ role, provider: own.provider, model: own.model }] : [];
+        }),
+        providers: [...snap.providers.keys()].sort(),
+      };
     },
 
     toolsAvailable: () => directory.resolve("tools")?.toolCalling === true,

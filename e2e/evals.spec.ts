@@ -83,4 +83,39 @@ test.describe("answer quality", () => {
     await page.waitForURL(/\/ask\/[^/]+$/);
     await expect(page.getByRole("heading", { name: "Ask", exact: true })).toBeVisible();
   });
+
+  // Spec 176: "Make eval case" on a finished turn opens a draft as formatted JSON that validates
+  // (the demo stack names no IP_EVAL_SETS, so no set file is writable and the draft is downloaded).
+  test("makes a draft eval case from a conversation", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(WIDE);
+    await page.goto("/auth/sign-in?returnTo=/ask");
+    await expect(page.getByRole("heading", { name: "Ask", exact: true })).toBeVisible();
+    await page.getByLabel("Ask a question").fill("Where is the backup runbook kept?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await page.waitForURL(/\/ask\/.+/);
+    const turn = page.locator("[data-slot=turn]").first();
+    await expect(turn).toHaveAttribute("data-status", "done", { timeout: 40_000 });
+
+    await turn.getByRole("button", { name: "Make eval case", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const json = dialog.getByRole("textbox", { name: "Case JSON" });
+    await expect(json).toBeVisible();
+    await expect(json).toHaveValue(/"tags": \[\s*"from-conversation"\s*\]/);
+    await expect(dialog).toContainText("The case is valid.");
+    await expect(dialog.getByRole("button", { name: "Download" })).toBeVisible();
+
+    // A rule broken in the editor shows its problem inline.
+    await json.fill('{ "id": "x", "question": "q", "expect": "maybe" }');
+    await expect(dialog.getByRole("alert")).toContainText("expect");
+  });
+
+  // Spec 176 D4: Compare models offers the configured models and needs two of them to start.
+  test("offers Compare models and keeps it off until two models are chosen", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/settings?open=answer-quality");
+    const compare = page.locator("[data-slot=compare-models]");
+    await expect(compare.getByRole("heading", { name: "Compare models" })).toBeVisible();
+    await expect(compare.getByRole("button", { name: "Compare", exact: true })).toBeDisabled();
+  });
 });

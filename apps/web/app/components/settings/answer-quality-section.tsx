@@ -42,6 +42,7 @@ import {
 } from "~/lib/evals";
 import { getJudgeCheck, type ModelJudgeCheckView } from "~/lib/models";
 import { answerQualityState, COULD_NOT_BE_READ } from "~/lib/settings-states";
+import { CompareModels } from "./compare-models";
 import { GuardRow } from "./guard-section";
 import { JudgeCheckPanel } from "./models-section";
 import { DetailList, RowDialog, SettingsRow, SettingsRows } from "./settings-row";
@@ -284,6 +285,8 @@ export function AnswerQualitySection() {
   const [judge, setJudge] = useState<{
     check: ModelJudgeCheckView | null;
     minAgreement: number;
+    minTpr: number;
+    minTnr: number;
   } | null>(null);
   useEffect(() => {
     getJudgeCheck().then(setJudge, () => setJudge(null));
@@ -382,7 +385,8 @@ export function AnswerQualitySection() {
       {judge ? (
         <JudgeCheckPanel
           check={judge.check}
-          minAgreement={judge.minAgreement}
+          minTpr={judge.minTpr}
+          minTnr={judge.minTnr}
           csrf={csrf}
           onRan={(check) => setJudge({ ...judge, check })}
         />
@@ -429,6 +433,9 @@ export function AnswerQualitySection() {
             />
           ))}
         </SettingsRows>
+      ) : null}
+      {sets !== null && sets.length > 0 ? (
+        <CompareModels sets={sets} onStarted={() => void refresh()} />
       ) : null}
       {runs.length === 0 && sets !== null && sets.length > 0 ? (
         <p data-slot="eval-runs-empty" className="text-sm text-fg-muted">

@@ -386,6 +386,7 @@ const main = async (): Promise<void> => {
   );
   // Model providers and roles (spec 122): read the app's records, refuse local-only with a
   // provider that is not on a private address, then probe tool calling without holding start-up.
+  for (const note of config.models.notes) console.warn(`models: ${note}`);
   if (qaPortsBase.models) {
     await qaPortsBase.models.load();
     const modelProblems = await qaPortsBase.models.startupProblems();

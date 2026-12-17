@@ -58,6 +58,7 @@ import {
   type Coverage,
   type CreatedAgentKey,
   type CreatedAgentRuntime,
+  type CreateEvalDraftRequest,
   type CredentialsView,
   captureDraftSchema,
   captureOptionsSchema,
@@ -100,6 +101,10 @@ import {
   type EngineSummary,
   type EntityHealthView,
   type ErrorCode,
+  type EvalDraftAddResult,
+  type EvalDraftView,
+  type EvalMatrixList,
+  type EvalMatrixView,
   type EvalRunList,
   type EvalRunView,
   type EvalSetList,
@@ -114,6 +119,10 @@ import {
   engineSearchResultSchema,
   entityHealthSchema,
   errorEnvelopeSchema,
+  evalDraftAddResultSchema,
+  evalDraftViewSchema,
+  evalMatrixListSchema,
+  evalMatrixViewSchema,
   evalRunListSchema,
   evalRunViewSchema,
   evalSetListSchema,
@@ -261,6 +270,7 @@ import {
   type SnapshotView,
   type StackDetail,
   type StackDrift,
+  type StartEvalMatrixRequest,
   type StartInvestigationRequest,
   type StartRunRequest,
   type StatusNoteInput,
@@ -1027,6 +1037,70 @@ export function cancelEvalRun(id: string, csrf: string | null): Promise<EvalRunV
   return request(`/api/evals/runs/${encodeURIComponent(id)}/cancel`, csrf, evalRunViewSchema, {
     method: "POST",
   });
+}
+
+// ---- Draft eval cases from conversations (spec 176 D3) ----
+
+export type { EvalDraftAddResult, EvalDraftView };
+
+/** Makes a draft eval case from a conversation turn, a rejected plan or a refused tool step. */
+export function createEvalDraft(
+  from: CreateEvalDraftRequest,
+  csrf: string | null,
+): Promise<EvalDraftView> {
+  return request("/api/evals/drafts", csrf, evalDraftViewSchema, jsonPost(from));
+}
+
+/** Stores the edited case JSON (valid or not); the view carries its problems. */
+export function putEvalDraft(
+  id: string,
+  body: { case: Record<string, unknown>; expectedVersion: number },
+  csrf: string | null,
+): Promise<EvalDraftView> {
+  return request(`/api/evals/drafts/${encodeURIComponent(id)}`, csrf, evalDraftViewSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Adds the draft to a set whose file the app can write; the operator has confirmed. */
+export function addEvalDraft(
+  id: string,
+  body: { set: string; expectedVersion: number },
+  csrf: string | null,
+): Promise<EvalDraftAddResult> {
+  return request(
+    `/api/evals/drafts/${encodeURIComponent(id)}/add`,
+    csrf,
+    evalDraftAddResultSchema,
+    jsonPost({ ...body, confirm: true }),
+  );
+}
+
+// ---- Model comparison (spec 176 D4) ----
+
+export type { EvalMatrixList, EvalMatrixView };
+
+export function listEvalMatrices(): Promise<EvalMatrixList> {
+  return request("/api/evals/matrices", null, evalMatrixListSchema);
+}
+
+/** Starts a comparison of one set across models for one role; answers at once, state `running`. */
+export function startEvalMatrix(
+  body: StartEvalMatrixRequest,
+  csrf: string | null,
+): Promise<EvalMatrixView> {
+  return request("/api/evals/matrices", csrf, evalMatrixViewSchema, jsonPost(body));
+}
+
+export function cancelEvalMatrix(id: string, csrf: string | null): Promise<EvalMatrixView> {
+  return request(
+    `/api/evals/matrices/${encodeURIComponent(id)}/cancel`,
+    csrf,
+    evalMatrixViewSchema,
+    { method: "POST" },
+  );
 }
 
 // ---- Unified health (spec 045) ----

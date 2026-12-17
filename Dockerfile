@@ -24,7 +24,7 @@ RUN mkdir /out \
       apps/*/package.json apps/*/node_modules apps/*/dist apps/web/build \
       packages/*/package.json packages/*/node_modules packages/*/dist \
       examples/*/package.json examples/*/node_modules examples/*/dist \
-      packages/store-postgres/migrations packages/authz-cedar/policies evals/golden docs/help /out/
+      packages/store-postgres/migrations packages/authz-cedar/policies evals/golden evals/judge docs/help /out/
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production

@@ -74,6 +74,10 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "eval-run": ["conditionalWrite"],
   // One record per failed task trial, written once (spec 170 D8).
   "eval-transcript": [],
+  // A draft eval case is edited in place until it is added to a set (spec 176 D3).
+  "eval-case-draft": ["conditionalWrite"],
+  // A model comparison is updated in place as its runs start and end (spec 176 D4).
+  "eval-matrix": ["conditionalWrite"],
   // The newest guard eval report, one record edited in place (spec 173 D9).
   "guard-eval": ["conditionalWrite"],
   // An open research item the operator asked for on an abstained answer (spec 072 D5).

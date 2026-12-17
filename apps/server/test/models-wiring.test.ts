@@ -5,7 +5,7 @@ import { createFakeLlm } from "@infra-plane/llm-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
 import { type Env, loadConfig } from "../src/config.js";
-import { modelsBaseline, offLanSources } from "../src/models-wiring.js";
+import { loadJudgeCalibration, modelsBaseline, offLanSources } from "../src/models-wiring.js";
 import { buildQaPorts, realQaFactories } from "../src/qa-wiring.js";
 
 const base: Env = {
@@ -125,5 +125,13 @@ describe("offLanSources", () => {
     const s = offLanSources(c);
     expect(s.map((x) => x.name)).toContain("Akashic knowledge");
     expect(JSON.stringify(s)).not.toContain("tok-never-shown");
+  });
+});
+
+describe("loadJudgeCalibration", () => {
+  it("reads the repo's built-in set: at least 40 cases per label", () => {
+    const cases = loadJudgeCalibration();
+    expect(cases.filter((c) => c.verdict === "supported").length).toBeGreaterThanOrEqual(40);
+    expect(cases.filter((c) => c.verdict === "unsupported").length).toBeGreaterThanOrEqual(40);
   });
 });
