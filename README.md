@@ -323,7 +323,10 @@ To run it for real, follow [`docs/deploy.md`](docs/deploy.md).
 
 ## Architecture decisions
 
-Each decision is an ADR in [`docs/adr/`](docs/adr/). The ones that shape slices 1 and 2:
+Each decision is an ADR in [`docs/adr/`](docs/adr/). The layer map for the agent platform is in
+[`docs/architecture/agent-platform-layers.md`](docs/architecture/agent-platform-layers.md).
+
+The ones that shape slices 1 and 2:
 
 - [ADR-0005](docs/adr/0005-ports-and-adapters.md): ports and adapters
 - [ADR-0006](docs/adr/0006-llm-provider-port.md): LLM provider port

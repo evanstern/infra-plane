@@ -49,3 +49,4 @@ Start at [[overview]].
 - [[effect-classes]] — the marks next to the assistant's tools: what a tool may do.
 - [[schedules-vs-agents]] — how a schedule, an agent run and a runbook differ.
 - [[command-bar]] — the Ctrl or Cmd+K bar: go to, run or ask.
+- [Agent platform layers](../architecture/agent-platform-layers.md) — the eleven layers of the agent platform, who owns each, and what is built.
