@@ -42,6 +42,11 @@ export interface DelegatedToken {
 export interface DelegationPort {
   readonly adapter: DelegationAdapterName;
   exchange(request: DelegationRequest): Promise<DelegatedToken>;
+  /**
+   * The public keys an upstream verifies this adapter's tokens with (a JWKS), for an adapter that
+   * signs its own; the gateway serves them at `/.well-known/jwks.json`. Absent: nothing to publish.
+   */
+  publicKeys?(): Promise<{ readonly keys: readonly Record<string, unknown>[] }>;
 }
 
 /**

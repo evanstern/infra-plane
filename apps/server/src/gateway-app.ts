@@ -8,7 +8,7 @@ import { createGatewayHandler } from "@infra-plane/mcp";
 import { Hono } from "hono";
 import type { Config } from "./config.js";
 import { GATEWAY_INTERNAL_PREFIX, gatewayInternalRoutes } from "./gateway-internal.js";
-import { mountProtectedResourceMetadata } from "./gateway-oauth.js";
+import { mountDelegationJwks, mountProtectedResourceMetadata } from "./gateway-oauth.js";
 import { cachedProbe } from "./middleware/store-guard.js";
 
 export interface GatewayAppDeps {
@@ -40,6 +40,7 @@ export const createGatewayApp = (deps: GatewayAppDeps): Hono => {
   });
 
   if (deps.config) mountProtectedResourceMetadata(app, deps.config);
+  mountDelegationJwks(app, deps.gateway);
   app.all(
     "/mcp/gateway/bundle/:bundle",
     createGatewayHandler(deps.gateway, { sessionCookieName: SESSION_COOKIE }),

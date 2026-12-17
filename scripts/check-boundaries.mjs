@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|wiki-folder|health-fake|health-gatus|metrics-beszel|metrics-hypervisor|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|embed-openai|hook-http|caller-auth-oauth|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|agent-runtime-paperclip|agent-runtime-openclaw|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|discovery-fake|discovery-pihole|discovery-nmap|sot-netbox|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry|drill-archive-ssh|drill-archive-fake|broker-proxmox|broker-github-app|audit-export-otlp|audit-export-fake)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|wiki-folder|health-fake|health-gatus|metrics-beszel|metrics-hypervisor|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|embed-openai|hook-http|caller-auth-oauth|delegation-self-issued|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|agent-runtime-paperclip|agent-runtime-openclaw|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|discovery-fake|discovery-pihole|discovery-nmap|sot-netbox|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry|drill-archive-ssh|drill-archive-fake|broker-proxmox|broker-github-app|audit-export-otlp|audit-export-fake)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -188,6 +188,13 @@ const PURE_ADAPTERS = [
   // package and checks JWTs with `jose`; the JWT code lives here, never in the gateway.
   {
     dir: "packages/caller-auth-oauth",
+    testOnly: new Set(["vitest"]),
+    extra: new Set(["@infra-plane/gateway", "jose"]),
+  },
+  // Spec 180 (ADR-0127, ADR-0135): the self-issued delegation adapter imports the port from the
+  // gateway package and signs with `jose`.
+  {
+    dir: "packages/delegation-self-issued",
     testOnly: new Set(["vitest"]),
     extra: new Set(["@infra-plane/gateway", "jose"]),
   },

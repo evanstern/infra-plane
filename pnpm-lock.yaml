@@ -340,6 +340,9 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/delegation-self-issued':
+        specifier: workspace:*
+        version: link:../../packages/delegation-self-issued
       '@infra-plane/deploy-exec':
         specifier: workspace:*
         version: link:../../packages/deploy-exec
@@ -923,6 +926,19 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/delegation-self-issued:
+    dependencies:
+      '@infra-plane/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      jose:
+        specifier: ^6.3.0
+        version: 6.3.0
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*

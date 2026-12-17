@@ -7,6 +7,7 @@
 
 import type { McpBundleFileEntry, McpUpstreamFileEntry } from "@infra-plane/contracts";
 import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
+import { createSelfIssuedDelegation } from "@infra-plane/delegation-self-issued";
 import { createOpenAiEmbed } from "@infra-plane/embed-openai";
 import {
   bundleLimitStatus,
@@ -117,11 +118,23 @@ export const buildToolSearch = (
 /** The delegation adapters the config turned on (spec 180 D3); none unless named. */
 export const buildDelegationPorts = (
   config: Config,
-  options: { readonly clock: () => Date },
+  options: { readonly clock: () => Date; readonly readEnv?: (name: string) => string | undefined },
 ): DelegationPort[] => {
   const ports: DelegationPort[] = [];
+  const readEnv = options.readEnv ?? ((n: string) => process.env[n]);
   for (const name of config.delegation.adapters) {
     if (name === "fake") ports.push(createFakeDelegation({ clock: options.clock }));
+    if (name === "self-issued" && config.delegation.selfIssued) {
+      const si = config.delegation.selfIssued;
+      const pem = si.keyEnv ? readEnv(si.keyEnv) : undefined;
+      ports.push(
+        createSelfIssuedDelegation({
+          issuer: si.issuer,
+          clock: options.clock,
+          ...(pem ? { privateKeyPem: pem } : {}),
+        }),
+      );
+    }
   }
   return ports;
 };
@@ -152,7 +165,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     perCaller: limitFromRate(config.gatewayLimits.perCaller),
     perUpstream: limitFromRate(config.gatewayLimits.perUpstream),
   };
-  const delegationPorts = buildDelegationPorts(config, { clock: options.clock });
+  const delegationPorts = buildDelegationPorts(config, { clock: options.clock, readEnv });
   const delegation =
     delegationPorts.length > 0
       ? createDelegationBroker({ ports: delegationPorts, clock: options.clock })

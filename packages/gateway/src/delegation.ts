@@ -34,6 +34,8 @@ export interface DelegationBroker {
   readonly adapters: readonly DelegationAdapterName[];
   /** True when the upstream's adapter is available (a start-up check). */
   has(adapter: DelegationAdapterName): boolean;
+  /** The public keys of every adapter that signs its own tokens; empty when none does. */
+  publicKeys(): Promise<{ keys: Record<string, unknown>[] }>;
   /** Throws `GatewayError` (`delegation.unavailable` or `delegation.refused`). */
   tokenFor(delegation: UpstreamDelegation, caller: DelegationCaller): Promise<IssuedDelegation>;
 }
@@ -69,6 +71,13 @@ export const createDelegationBroker = (opts: DelegationBrokerOptions): Delegatio
   return {
     adapters: [...byName.keys()],
     has: (adapter) => byName.has(adapter),
+    async publicKeys() {
+      const keys: Record<string, unknown>[] = [];
+      for (const p of opts.ports) {
+        if (p.publicKeys) keys.push(...(await p.publicKeys()).keys);
+      }
+      return { keys };
+    },
     async tokenFor(delegation, caller) {
       const port = byName.get(delegation.adapter);
       if (!port) {

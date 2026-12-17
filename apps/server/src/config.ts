@@ -1,6 +1,7 @@
 // Server configuration from the environment (T028).
 // Every secret may come from `X_FILE` instead of `X`; setting both is an error.
 // Error messages name the variable and the rule, never the value.
+import { createPrivateKey } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
@@ -544,6 +545,14 @@ const delegationDoc = (adapter: string): string => `docs/identity/delegation-${a
 /** Delegated credentials (spec 180): the adapters the operator turned on; none by default. */
 export interface DelegationConfig {
   readonly adapters: readonly DelegationAdapterName[];
+  /** Set when `self-issued` is on (spec 180 D5). */
+  readonly selfIssued: {
+    /** The `iss` of issued tokens: the gateway's public URL. */
+    readonly issuer: string;
+    /** The environment variable holding the PEM key (its NAME); null for an ephemeral key. */
+    readonly keyEnv: string | null;
+    readonly ephemeral: boolean;
+  } | null;
 }
 
 /** OAuth callers on the gateway (spec 180 D1): off, or the issuer the tokens must come from. */
@@ -1317,6 +1326,10 @@ const schema = z.object({
   IP_GATEWAY_OAUTH_SCOPES: optional,
   // Delegated credentials (spec 180): nothing is on by assumption; a comma list names the adapters.
   IP_DELEGATION_ADAPTERS: optional,
+  IP_DELEGATION_SIGNING_KEY_ENV: optional,
+  IP_DELEGATION_SIGNING_KEY: z
+    .enum(["ephemeral"], { error: `must be "ephemeral" (see ${delegationDoc("self-issued")})` })
+    .optional(),
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
   IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
@@ -4951,6 +4964,64 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       );
     } else if (!delegationAdapters.includes(known.data)) delegationAdapters.push(known.data);
   }
+  // Self-issued (spec 180 D5): the key's variable NAME, or an ephemeral key for a demo.
+  let selfIssued: DelegationConfig["selfIssued"] = null;
+  const siDoc = delegationDoc("self-issued");
+  if (!delegationAdapters.includes("self-issued")) {
+    for (const k of ["IP_DELEGATION_SIGNING_KEY_ENV", "IP_DELEGATION_SIGNING_KEY"] as const) {
+      if (e[k] !== undefined) {
+        problems.push(
+          `${k}: is set but self-issued is not in IP_DELEGATION_ADAPTERS (see ${siDoc})`,
+        );
+      }
+    }
+  } else {
+    const start = problems.length;
+    const keyEnv = e.IP_DELEGATION_SIGNING_KEY_ENV;
+    const ephemeral = e.IP_DELEGATION_SIGNING_KEY === "ephemeral";
+    if (keyEnv !== undefined && ephemeral) {
+      problems.push(
+        `IP_DELEGATION_SIGNING_KEY: not allowed together with IP_DELEGATION_SIGNING_KEY_ENV; choose one (see ${siDoc})`,
+      );
+    } else if (keyEnv === undefined && !ephemeral) {
+      problems.push(
+        `IP_DELEGATION_SIGNING_KEY_ENV: is required for the self-issued adapter; name the variable that holds the PEM key (see ${siDoc})`,
+      );
+    } else if (ephemeral && e.NODE_ENV === "production") {
+      problems.push(
+        `IP_DELEGATION_SIGNING_KEY: ephemeral is not allowed when NODE_ENV=production (see ${siDoc})`,
+      );
+    } else if (keyEnv !== undefined) {
+      const pem = values[keyEnv] ?? "";
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv)) {
+        problems.push(
+          `IP_DELEGATION_SIGNING_KEY_ENV: must be the name of an environment variable (see ${siDoc})`,
+        );
+      } else if (pem === "") {
+        problems.push(`IP_DELEGATION_SIGNING_KEY_ENV: ${keyEnv} is not set (see ${siDoc})`);
+      } else {
+        try {
+          const k = createPrivateKey(pem);
+          if (k.asymmetricKeyType !== "ec" || k.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
+            problems.push(
+              `IP_DELEGATION_SIGNING_KEY_ENV: ${keyEnv} must hold an EC P-256 key (ES256) (see ${siDoc})`,
+            );
+          }
+        } catch {
+          problems.push(
+            `IP_DELEGATION_SIGNING_KEY_ENV: ${keyEnv} must hold a PEM private key in PKCS#8 form (see ${siDoc})`,
+          );
+        }
+      }
+    }
+    if (problems.length === start) {
+      selfIssued = {
+        issuer: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
+        keyEnv: keyEnv ?? null,
+        ephemeral,
+      };
+    }
+  }
   if (mcpUpstreams?.source === "file") {
     for (const entry of mcpUpstreams.entries) {
       const d = entry.delegation;
@@ -5482,7 +5553,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       perUpstream: e.IP_GATEWAY_RATE_PER_UPSTREAM ?? null,
     },
     gatewayOAuth,
-    delegation: { adapters: delegationAdapters },
+    delegation: { adapters: delegationAdapters, selfIssued },
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
     databaseUrl: e.IP_DATABASE_URL,

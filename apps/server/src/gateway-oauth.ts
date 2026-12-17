@@ -10,6 +10,7 @@ import {
   createCallerAuthChain,
   type GatewayCallerAuthPort,
   type GatewayResourceUrls,
+  type GatewayService,
   looksLikeJwt,
 } from "@infra-plane/gateway";
 import type { Hono } from "hono";
@@ -90,5 +91,23 @@ export const mountProtectedResourceMetadata = (
     const upstream = c.req.param("upstream");
     if (!MCP_UPSTREAM_NAME_PATTERN.test(upstream)) return c.notFound();
     return c.json(metadata(config, urls?.resourceUrl({ upstream }) ?? ""), 200, cache);
+  });
+};
+
+/**
+ * `/.well-known/jwks.json` (spec 180 D5): the public keys an upstream verifies the self-issued
+ * delegated tokens against. Public by design; 404 when no adapter signs its own tokens.
+ */
+export const mountDelegationJwks = (
+  // biome-ignore lint/suspicious/noExplicitAny: an app of any environment: the route reads none of it
+  app: Hono<any>,
+  gateway: Pick<GatewayService, "delegationKeys">,
+): void => {
+  if (!gateway.delegationKeys) return;
+  const keys = gateway.delegationKeys.bind(gateway);
+  app.get("/.well-known/jwks.json", async (c) => {
+    const set = await keys();
+    if (set.keys.length === 0) return c.notFound();
+    return c.json(set, 200, { "cache-control": "public, max-age=300" });
   });
 };

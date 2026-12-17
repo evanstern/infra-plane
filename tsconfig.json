@@ -86,6 +86,9 @@
       "path": "packages/caller-auth-oauth"
     },
     {
+      "path": "packages/delegation-self-issued"
+    },
+    {
       "path": "packages/embed-openai"
     },
     {

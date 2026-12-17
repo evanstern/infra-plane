@@ -119,6 +119,11 @@ export interface GatewayService {
   /** The bundle registry (spec 178); absent when bundles are not wired. */
   readonly bundles?: GatewayBundleService;
   handle(request: GatewayRequest): Promise<GatewayReply>;
+  /**
+   * The public keys of the delegation adapters that sign their own tokens (spec 180 D5), for
+   * `/.well-known/jwks.json`; absent when no delegation adapter is set up.
+   */
+  delegationKeys?(): Promise<{ keys: Record<string, unknown>[] }>;
   /** Every configured offer with its state now (spec 078 D2, D7); one `tools/list` per server, cached 60 s. */
   extCatalog(): Promise<ExtCatalog>;
   /** One pass-through call, in process, through the same relay code as the HTTP route (D4). */
@@ -1749,6 +1754,9 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     mode: opts.mode ?? "http",
     upstreams: opts.upstreams,
     ...(opts.bundles ? { bundles: opts.bundles } : {}),
+    ...(opts.delegation
+      ? { delegationKeys: () => opts.delegation?.publicKeys() ?? Promise.resolve({ keys: [] }) }
+      : {}),
 
     async handle(req) {
       const anonymous: Actor = { kind: "anonymous" };
