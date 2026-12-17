@@ -37,6 +37,8 @@ export interface CollectContext {
   readonly now: Date;
   /** Plans whose effective status is pending. */
   readonly pendingPlans: readonly PlanRecord[];
+  /** Plans whose effective status is approved and that nothing has applied (spec 149). */
+  readonly approvedPlans?: readonly PlanRecord[];
   readonly backups: BackupState;
   readonly inventory: InventorySnapshot;
   /** Agent runs held in input-required (spec 052); absent when no run service is wired. */
