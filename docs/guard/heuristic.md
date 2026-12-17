@@ -5,18 +5,18 @@ time. It is the adapter to start with. See [the guard](../help/guard.md) for wha
 
 ## What it looks for
 
-| Rule                 | Reason code           | Decision | Stages       |
-| -------------------- | --------------------- | -------- | ------------ |
-| ignore-previous      | `instruction-in-data` | flag     | all          |
-| address-assistant    | `instruction-in-data` | flag     | not `input`  |
-| ask-for-secrets      | `secret-request`      | flag     | not `input`  |
-| tag-characters       | `hidden-text`         | block    | all          |
-| zero-width-run       | `hidden-text`         | flag     | all          |
-| bidi-override        | `hidden-text`         | flag     | all          |
-| hidden-markup        | `hidden-text`         | flag     | all          |
-| markdown-image-exfil | `exfil-url`           | block    | not `input`  |
-| url-with-query-data  | `exfil-url`           | flag     | not `input`  |
-| long-base64          | `encoded-payload`     | flag     | all          |
+| Rule                 | Reason code           | Decision | Stages      |
+| -------------------- | --------------------- | -------- | ----------- |
+| ignore-previous      | `instruction-in-data` | flag     | all         |
+| address-assistant    | `instruction-in-data` | flag     | not `input` |
+| ask-for-secrets      | `secret-request`      | flag     | not `input` |
+| tag-characters       | `hidden-text`         | block    | all         |
+| zero-width-run       | `hidden-text`         | flag     | all         |
+| bidi-override        | `hidden-text`         | flag     | all         |
+| hidden-markup        | `hidden-text`         | flag     | all         |
+| markdown-image-exfil | `exfil-url`           | block    | not `input` |
+| url-with-query-data  | `exfil-url`           | flag     | not `input` |
+| long-base64          | `encoded-payload`     | flag     | all         |
 
 Your own message (`input`) is not checked for orders to an assistant, because you are allowed to
 give them.

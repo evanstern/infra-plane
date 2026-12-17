@@ -69,12 +69,12 @@ chat.
 
 Set `IP_GUARD` to the adapters you want, in order:
 
-| Adapter                                              | What it is                                     |
-| ---------------------------------------------------- | ---------------------------------------------- |
-| [heuristic](../guard/heuristic.md)                   | Deterministic rules. No model, no network.     |
-| [http-classifier](../guard/http-classifier.md)       | A classifier service of your own, over HTTP.   |
-| [llm-judge](../guard/llm-judge.md)                   | A language model, through the `guard` role.    |
-| [fake](../guard/fake.md)                             | Markers, for tests and the demo.               |
+| Adapter                                        | What it is                                   |
+| ---------------------------------------------- | -------------------------------------------- |
+| [heuristic](../guard/heuristic.md)             | Deterministic rules. No model, no network.   |
+| [http-classifier](../guard/http-classifier.md) | A classifier service of your own, over HTTP. |
+| [llm-judge](../guard/llm-judge.md)             | A language model, through the `guard` role.  |
+| [fake](../guard/fake.md)                       | Markers, for tests and the demo.             |
 
 Other keys: `IP_GUARD_TIMEOUT_MS` (per adapter call, default 5000), `IP_GUARD_MAX_CHARS` (piece
 size, default 4000). A wrong value stops the server at start and names the variable.
