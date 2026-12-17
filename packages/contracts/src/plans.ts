@@ -31,6 +31,7 @@ import {
   nodeRefreshFingerprintSchema,
 } from "./host-housekeeping.js";
 import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
+import { taintRecordSchema } from "./guard.js";
 import { extFingerprintSchema, extPlanTargetSchema, isExtPlanAction } from "./mcp-gateway.js";
 import {
   isNetworkPlanAction,
@@ -332,6 +333,11 @@ export const planSchema = z.object({
   backupEstimate: backupEstimateSchema.optional(),
   /** The plan's brief (spec 140); absent on plans made before it. */
   brief: planBriefSchema.optional(),
+  /**
+   * Set when the guard tainted the turn that proposed the plan (spec 173 D7, D8): the plan then
+   * needs a person's full approval on the plan page. Absent on a clean plan.
+   */
+  taint: taintRecordSchema.optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 

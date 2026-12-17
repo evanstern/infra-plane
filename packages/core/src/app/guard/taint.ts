@@ -125,3 +125,9 @@ export const withheldContent = (reasons: readonly GuardReason[]): string =>
 
 /** The one-line text of a held message or answer. */
 export const heldText = (what: "message" | "answer"): string => `The guard held this ${what} back`;
+
+/** The `taint` a plan proposal carries: set only when the turn is tainted. */
+export const taintOf = (turn: TurnGuard | undefined): { taint?: TaintRecord } => {
+  const record = turn?.record();
+  return record ? { taint: record } : {};
+};

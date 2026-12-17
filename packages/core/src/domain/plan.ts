@@ -30,6 +30,7 @@ import {
   type PlanWarning,
   type StackPlanTarget,
   type StepStatus,
+  type TaintRecord,
 } from "@infra-plane/contracts";
 import type { Actor } from "./audit.js";
 import type { PlanFingerprint } from "./fingerprint.js";
@@ -161,6 +162,8 @@ export interface PlanRecord {
   readonly backupEstimate?: BackupEstimateView;
   /** The plan's brief (spec 140), built by the gate's family at plan time; absent on older plans. */
   readonly brief?: PlanBrief;
+  /** The guard tainted the turn that proposed this plan (spec 173 D7): it needs full approval. */
+  readonly taint?: TaintRecord;
   readonly [field: string]: unknown;
 }
 

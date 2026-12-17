@@ -537,6 +537,28 @@ export const createQa = (opts: QaOptions): Qa => {
       });
     /** Plans this turn created: shown whatever the answer does, since they exist (spec 040). */
     let createdPlans: readonly CreatedPlan[] = [];
+    /**
+     * Spec 173 D7: a plan the turn proposed carries the turn's taint at the end of the turn, even
+     * when it rose after the plan was made. Never lowers; a failure here leaves the plan as made.
+     */
+    const refreshPlanTaint = async (): Promise<void> => {
+      const record = turn.record();
+      if (!record || createdPlans.length === 0 || !opts.tools) return;
+      const gate = opts.tools.services().gate;
+      const next: CreatedPlan[] = [];
+      for (const created of createdPlans) {
+        if ((created.plan.taint?.reasons.length ?? 0) >= record.reasons.length) {
+          next.push(created);
+          continue;
+        }
+        try {
+          next.push({ ...created, plan: await gate.taintPlan(created.plan.id, record) });
+        } catch {
+          next.push(created);
+        }
+      }
+      createdPlans = next;
+    };
     const planParts = (): DisplayPart[] =>
       buildPlanDisplays(
         createdPlans,
@@ -570,6 +592,7 @@ export const createQa = (opts: QaOptions): Qa => {
       retract: boolean,
       cutOff = false,
     ): Promise<TurnResult> => {
+      await refreshPlanTaint();
       const parts = planParts();
       await finalize({
         ...sourcesPatch(),
@@ -629,6 +652,7 @@ export const createQa = (opts: QaOptions): Qa => {
           }
         }
       }
+      await refreshPlanTaint();
       const parts = planParts();
       await finalize({
         ...sourcesPatch(),
@@ -801,6 +825,7 @@ export const createQa = (opts: QaOptions): Qa => {
           toolStored = phase.stored;
           displayRequests = phase.displayRequests;
           createdPlans = phase.createdPlans ?? [];
+          await refreshPlanTaint();
           if (phase.confirmation) {
             const at = clock();
             confirmation = {
@@ -887,7 +912,7 @@ export const createQa = (opts: QaOptions): Qa => {
             ])
           : [];
       // Created plans show themselves; all blocks follow the order of the calls that made them.
-      const displays =
+      const composeDisplays = (): DisplayPart[] =>
         createdPlans.length > 0
           ? [...shown, ...planParts()].sort(
               (a, b) =>
@@ -895,6 +920,7 @@ export const createQa = (opts: QaOptions): Qa => {
                 toolSteps.findIndex((s) => `display-${s.callId}` === b.id),
             )
           : shown;
+      let displays = composeDisplays();
       // One entry per item the budget skipped, in rank order (spec 021).
       const seen = new Set<string>();
       budgetSkipped = alloc.skipped.flatMap((n) => {
@@ -1107,6 +1133,11 @@ export const createQa = (opts: QaOptions): Qa => {
           origin: { kind: "model" },
         });
         if (verdict.decision === "block") return await abstain("guard-held-answer", true, cutOff);
+        // A taint raised by the answer reaches the plans this turn proposed (spec 173 D7).
+        if (verdict.decision === "flag" && createdPlans.length > 0) {
+          await refreshPlanTaint();
+          displays = composeDisplays();
+        }
       }
 
       const open = sentences.some((s) => s.citations.some((x) => x.level3 === "checking"));

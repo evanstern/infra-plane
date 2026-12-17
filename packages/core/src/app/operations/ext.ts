@@ -19,6 +19,7 @@ import { z } from "zod";
 import { isGateError } from "../../domain/plan.js";
 import { isToolGatewayUnavailable } from "../../ports/tool-gateway.js";
 import { offeredOf, validateAgainstSchema } from "../ext-arguments.js";
+import { taintOf } from "../guard/taint.js";
 import { planJson } from "../surface-views.js";
 import { flattenRow } from "./displays.js";
 import { defineOperation } from "./registry.js";
@@ -149,7 +150,7 @@ const opOf = (entry: ExtToolEntry): AnyOperation => {
       if (entry.effect === "change") {
         try {
           const plan = await services.gate.planChange(
-            { actor, surface: "mcp" },
+            { actor, surface: "mcp", ...taintOf(turn) },
             {
               action: "ext.call",
               params: { server: entry.server, tool: entry.tool, arguments: args, surface },
