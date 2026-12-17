@@ -45,7 +45,10 @@ export interface Guard extends GatewayGuardPort {
   throws: boolean;
 }
 
-export const setup2026 = async (over: Partial<McpUpstreamFileEntry> = {}) => {
+export const setup2026 = async (
+  over: Partial<McpUpstreamFileEntry> = {},
+  options: { guard?: boolean } = {},
+) => {
   const now = new Date("2026-12-17T12:00:00.000Z");
   const clock = () => now;
   const store = createMemoryStore();
@@ -86,7 +89,7 @@ export const setup2026 = async (over: Partial<McpUpstreamFileEntry> = {}) => {
     upstreams,
     adapters: { http: stub },
     audit,
-    guard,
+    ...(options.guard === false ? {} : { guard }),
     tasks: createTaskBindings(store, clock),
     clock,
     readEnv: () => undefined,
