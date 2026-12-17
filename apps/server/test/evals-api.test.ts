@@ -93,7 +93,11 @@ describe("eval routes", () => {
       );
     }
     expect(view.state).toBe("finished");
-    expect(view.cases).toHaveLength(sets.sets[0]?.caseCount ?? -1);
+    // Answer cases and task cases (spec 170) are scored apart; together they are the set's cases.
+    expect(view.cases.length + view.taskCases.length).toBe(sets.sets[0]?.caseCount ?? -1);
+    expect(view.taskCases.length).toBeGreaterThanOrEqual(3);
+    expect(view.taskCases.every((c) => c.passed && c.passHatK === 1)).toBe(true);
+    expect(view.taskTotals).toMatchObject({ passHatKShare: 1, flips: 0, minefieldHits: 0 });
     expect(view.totals?.passed).toBe(view.totals?.cases);
     expect(view.cases.every((c) => c.conversationId !== null)).toBe(true);
 
