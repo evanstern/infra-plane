@@ -30,6 +30,8 @@ import {
 } from "@infra-plane/core";
 
 export interface FakeMemory extends MemoryPort {
+  /** Marks the adapter a fake, which a task world requires of every adapter (spec 170). */
+  readonly fake: true;
   /** Every note in any state, for assertions. */
   all(): readonly MemoryNote[];
 }
@@ -51,6 +53,7 @@ export const createFakeMemory = (opts: { readonly ids?: () => string } = {}): Fa
   };
 
   const port: FakeMemory = {
+    fake: true,
     capabilities: (): MemoryCapabilities => ({ adapter: "fake" }),
     all: () => [...notes.values()],
 

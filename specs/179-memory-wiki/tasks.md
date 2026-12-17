@@ -14,5 +14,5 @@
 ## Phase 3: UI, evals, docs
 
 - [x] T006 `/memory` page (Accepted, Pending, Expired), Inbox actions, Settings read-only row; web unit tests (findBy for loaded content) (D7)
-- [ ] T007 Eval task cases D8 (a)–(d) in `eval:demo` (D8, SC4)
+- [x] T007 Eval task cases D8 (a)–(d) in `eval:demo` (D8, SC4)
 - [ ] T008 Docs (D9), ADR-0134 README row, full gate

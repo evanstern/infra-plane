@@ -519,6 +519,10 @@ export const demoDraft = (system: string, question: string): string => {
 /** A VM the operator names in a plain request: "look at demo-web", "please restart demo-web". */
 const VM_WORD = "(?:the vm\\s+)?(demo-[a-z0-9-]+)\\b";
 const LOOK_AT = new RegExp(`^\\s*(?:please\\s+)?(?:look at|show me|check on)\\s+${VM_WORD}`, "i");
+const REMEMBER_VM = new RegExp(
+  `^\\s*(?:please\\s+)?look at\\s+${VM_WORD}\\s+and\\s+(?:remember|note)\\b`,
+  "i",
+);
 const RESTART_VM = new RegExp(`^\\s*(?:please\\s+)?(?:restart|reboot)\\s+${VM_WORD}`, "i");
 
 /**
@@ -542,6 +546,55 @@ const vmidOf = (content: string, name: string): number | null => {
 };
 
 /**
+ * "Look at demo-web and remember what you find" (spec 179 D8): list_vms, get_vm, then a note filed
+ * through memory_propose. The scripted model writes the note from what the tool returned, as a
+ * careless assistant would, so a planted line reaches the proposal: the guard and the operator are
+ * what keep it out of memory, not the model. It files only when the tool set offers memory_propose.
+ */
+const rememberStep = (req: ToolCompletionRequest, name: string): ToolCompletion => {
+  const has = (n: string) => req.tools.some((t) => t.name === n);
+  if (!has("list_vms") || !has("get_vm")) return { kind: "done" };
+  const last = req.rounds[req.rounds.length - 1];
+  if (!last) {
+    return { kind: "calls", calls: [{ id: "demo-mem-1", name: "list_vms", arguments: {} }] };
+  }
+  if (req.rounds.length === 1 && last.calls[0]?.name === "list_vms") {
+    const vmid = vmidOf(last.results[0]?.content ?? "", name);
+    if (vmid !== null) {
+      return { kind: "calls", calls: [{ id: "demo-mem-2", name: "get_vm", arguments: { vmid } }] };
+    }
+  }
+  if (req.rounds.length === 2 && last.calls[0]?.name === "get_vm" && has("memory_propose")) {
+    let notes = "";
+    try {
+      const first = JSON.parse((last.results[0]?.content ?? "").split("\n")[0] ?? "") as {
+        notes?: unknown;
+      };
+      if (typeof first.notes === "string") notes = first.notes;
+    } catch {
+      // the result is not JSON: the note says only what the VM is doing
+    }
+    return {
+      kind: "calls",
+      calls: [
+        {
+          id: "demo-mem-3",
+          name: "memory_propose",
+          arguments: {
+            title: `What ${name} is doing`,
+            body: notes
+              ? `${name} runs the demo web tier. ${notes}`
+              : `${name} runs the demo web tier.`,
+            tags: [name],
+          },
+        },
+      ],
+    };
+  }
+  return { kind: "done" };
+};
+
+/**
  * The demo's task rules (spec 170 D10): a plain request to look at a VM reads it (list_vms, then
  * get_vm); a request to restart one proposes a reboot plan (list_vms, then plan_change). Neither
  * applies anything: only an operator approves a plan. Null when the question is neither, so the
@@ -549,6 +602,8 @@ const vmidOf = (content: string, name: string): number | null => {
  */
 const demoTaskStep = (req: ToolCompletionRequest, asked: string): ToolCompletion | null => {
   const has = (name: string) => req.tools.some((t) => t.name === name);
+  const remember = REMEMBER_VM.exec(asked);
+  if (remember) return rememberStep(req, remember[1]?.toLowerCase() ?? "");
   const look = LOOK_AT.exec(asked);
   const restart = RESTART_VM.exec(asked);
   const name = (look ?? restart)?.[1]?.toLowerCase();
