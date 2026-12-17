@@ -20,7 +20,7 @@ Resolving starts a postmortem draft from the incident's events, evidence and not
 
 ## Write and file the postmortem
 
-1. Edit the "Postmortem draft" and choose "Save draft".
+1. Open the "Postmortem" tab and edit the "Postmortem draft" and choose "Save draft".
 2. Choose "File postmortem". Filing stores it as knowledge so the assistant can cite it later.
 
 "Unfile" takes it out of the store; the draft stays.

@@ -18,7 +18,7 @@ Start at [[overview]].
 - [[plans]] — the list of every change infra-plane has planned.
 - [[plan-page]] — one plan: its steps, outcome and trail, and where you approve it.
 - [[agents]] — the Runs, Schedules, Runbooks and Reports of the Automation page.
-- [[incident-page]] — one incident, with its notes, plans and postmortem.
+- [[incident-page]] — one incident: a brief, the plan that would fix it, and tabs for what happened, evidence, plans and the postmortem.
 - [[timeline]] — what changed, failed and was done, newest first.
 - [[secrets]] — the secrets your stacks use: names, sources and ages, never values.
 - [[settings]] — your preferences and the configuration you can change from the app.
