@@ -16,4 +16,4 @@
 ## Phase 3: UI and docs
 
 - [x] T008 Settings: delegation per upstream (view and edit), OAuth callers status; web tests with findBy for loaded content
-- [ ] T009 Docs (D10), ADR-0135 README row, identity layer page, full gate
+- [x] T009 Docs (D10), ADR-0135 README row, identity layer page, full gate
