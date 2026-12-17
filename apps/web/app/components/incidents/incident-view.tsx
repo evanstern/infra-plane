@@ -1,12 +1,14 @@
-// The incident page (spec 066 D7, SPEC 9.2): header with the Incident pill, title, severity and
-// entities; the evidence; the events as one Timeline group; notes; plans opened from it; the
-// resolution; and the postmortem draft. Acknowledge, resolve and reopen are record writes by the
-// operator; every change comes back as the new version of the incident, which the page shows.
+// The incident page (spec 066 D7, SPEC 9.2; spec 165): a brief on top (title, state, one sentence,
+// what it touches, since when, the newest reading, and the buttons of the state); the plan that
+// would fix it as the shared plan block; then four tabs, opening on What happened: the events with
+// the notes as entries, Evidence with Members behind a link, Plans, and the Postmortem.
+// Acknowledge, resolve and reopen are record writes by the operator; every change comes back as
+// the new version of the incident, which the page shows.
 import type { IncidentView, PostmortemView } from "@infra-plane/contracts";
-import { ActorTag, toActorTag } from "@infra-plane/ui/components/ds/actor-tag";
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
-import { entityPath, TimelineRow } from "@infra-plane/ui/components/ds/timeline-row";
+import { SectionTabs } from "@infra-plane/ui/components/ds/section-tabs";
+import { TimelineRow } from "@infra-plane/ui/components/ds/timeline-row";
 import { Button } from "@infra-plane/ui/components/ui/button";
+import { Dialog, DialogContent } from "@infra-plane/ui/components/ui/dialog";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import {
@@ -19,7 +21,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { Textarea } from "@infra-plane/ui/components/ui/textarea";
 import { formatAgo, formatTime } from "@infra-plane/ui/lib/format";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   ApiError,
@@ -34,8 +36,22 @@ import {
   resolveIncident,
   setIncidentMembers,
 } from "~/lib/api";
-import { vmIdsOf } from "~/lib/incidents";
+import { incidentBrief, planWaits, vmIdsOf, whatHappened } from "~/lib/incidents";
+import { IncidentBriefHeader } from "./incident-brief";
+import { IncidentPlanBlock } from "./incident-plan-block";
 import { PostmortemEditor } from "./postmortem-editor";
+import { useLinkedPlans } from "./use-linked-plans";
+
+/** A plan's state in words, for its row on the Plans tab. */
+const PLAN_STATE_WORDS: Record<string, string> = {
+  pending: "Waits for approval",
+  approved: "Approved, not run",
+  applying: "Running",
+  applied: "Applied",
+  rejected: "Rejected",
+  expired: "Lapsed",
+  invalid: "No longer valid",
+};
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
 
@@ -94,6 +110,9 @@ export function IncidentPage({
   const [noteText, setNoteText] = useState("");
   const [planId, setPlanId] = useState("");
   const [drafting, setDrafting] = useState<"waiting" | "late" | null>(null);
+  const [tab, setTab] = useState("what-happened");
+  const [membersOpen, setMembersOpen] = useState(false);
+  const linked = useLinkedPlans(view.plans.map((p) => p.planId));
 
   useEffect(() => {
     setView(initial);
@@ -102,6 +121,30 @@ export function IncidentPage({
 
   const active = view.status !== "resolved";
   const vmIds = vmIdsOf(view.entities);
+
+  // The plans this page has read: which wait for the operator, newest link first.
+  const planStates = view.plans.flatMap((p) => {
+    const d = linked.details[p.planId];
+    return d ? [{ planId: p.planId, status: d.status }] : [];
+  });
+  const waiting = [...view.plans]
+    .sort((a, b) => (a.linkedAt < b.linkedAt ? 1 : a.linkedAt > b.linkedAt ? -1 : 0))
+    .flatMap((p) => {
+      const d = linked.details[p.planId];
+      return d && planWaits(d.status) ? [d] : [];
+    });
+  const pendingCount = planStates.filter((p) => p.status === "pending").length;
+  const brief = incidentBrief(view, planStates, nowMs);
+  const entries = useMemo(() => whatHappened(view.events, view.notes), [view.events, view.notes]);
+
+  function showTab(id: string) {
+    setTab(id);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}#${id}`,
+    );
+  }
 
   // A resolved incident's draft is written in the background: ask for it until it is there.
   const wantsDraft = (view.status === "resolved" || view.hasDraft) && draft === null;
@@ -232,58 +275,250 @@ export function IncidentPage({
     void getIncident(view.id).then(setView, () => undefined);
   }
 
-  return (
-    <article aria-label={view.title} className="grid max-w-[1000px] gap-6 pb-10">
-      <header className="grid gap-2">
-        <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">{view.title}</h1>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <StatusBadge family="Incident" state={view.status} />
-          <span>
-            Severity <span className="font-medium">{view.severity}</span>
-          </span>
-          {view.entities.map((e) => {
-            const href = entityPath(e);
-            return href ? (
-              <Link
-                key={e}
-                to={href}
-                className="mono text-fg-accent underline-offset-2 hover:underline"
-              >
-                {e}
-              </Link>
-            ) : (
-              <span key={e} className="mono text-fg-muted">
-                {e}
-              </span>
+  const waitingPlan = waiting[0];
+  const moreWaiting = waiting.length - 1;
+
+  const whatHappenedTab = (
+    <div className="grid gap-4">
+      <section aria-label="Incident timeline" className="grid gap-2">
+        {entries.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>
+        ) : (
+          <ol className="m-0 list-none border-t border-border p-0">
+            {entries.map((event) => (
+              <TimelineRow key={event.id} event={event} showEntity={false} />
+            ))}
+          </ol>
+        )}
+      </section>
+      {active ? (
+        <form aria-label="Add a note" noValidate onSubmit={addNote} className="grid max-w-xl gap-2">
+          <Label htmlFor={`${uid}-note`}>Add a note</Label>
+          <Textarea
+            id={`${uid}-note`}
+            rows={2}
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+          />
+          <div>
+            <Button type="submit" variant="outline" disabled={busy}>
+              Add note
+            </Button>
+          </div>
+        </form>
+      ) : null}
+    </div>
+  );
+
+  const evidenceTab = (
+    <div className="grid gap-3">
+      {view.evidence.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No evidence is attached to the members.</p>
+      ) : (
+        <Table aria-label="Evidence">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Fact</TableHead>
+              <TableHead>Source</TableHead>
+              <TableHead>Age</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {view.evidence.map((row) => (
+              <TableRow key={`${row.source}:${row.fact}`}>
+                <TableCell className="whitespace-normal">{row.fact}</TableCell>
+                <TableCell className="mono text-xs whitespace-normal text-fg-muted">
+                  {row.source}
+                </TableCell>
+                <TableCell className="text-xs whitespace-nowrap">
+                  {formatAgo(row.at, nowMs)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      <div>
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto p-0"
+          onClick={() => setMembersOpen(true)}
+        >
+          Change what belongs to this incident
+        </Button>
+      </div>
+    </div>
+  );
+
+  const membersDialog = (
+    <Dialog open={membersOpen} onOpenChange={setMembersOpen}>
+      <DialogContent
+        title="What belongs to this incident"
+        description="The alert groups, Inbox items and events grouped under this incident"
+        className="top-[12vh] max-w-xl"
+      >
+        <div className="grid gap-3 overflow-y-auto p-4">
+          <h2 className="text-lg font-semibold">What belongs to this incident</h2>
+          {error ? <Alert>{error}</Alert> : null}
+          <ul aria-label="Members" className="grid gap-1 text-sm">
+            {view.members.map((m) => (
+              <li key={`${m.kind}:${m.id}`} className="flex flex-wrap items-center gap-x-3">
+                <span className="text-fg-muted">{m.kind}</span>
+                {m.link ? (
+                  <Link to={m.link} className="text-fg-accent underline-offset-2 hover:underline">
+                    {m.label ?? m.id}
+                  </Link>
+                ) : (
+                  <span>{m.label ?? m.id}</span>
+                )}
+                {m.auto ? <span className="text-fg-muted">joined by itself</span> : null}
+                {active ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Remove member ${m.label ?? m.id}`}
+                    onClick={() =>
+                      void act(() =>
+                        setIncidentMembers(
+                          view.id,
+                          { remove: [{ kind: m.kind, id: m.id }] },
+                          view.version,
+                          csrf,
+                        ),
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <div>
+            <Button type="button" variant="outline" onClick={() => setMembersOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+
+  const plansTab = (
+    <div className="grid gap-3">
+      {view.plans.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No plan is linked to this incident.</p>
+      ) : (
+        <ul aria-label="Plans" className="grid gap-1 text-sm">
+          {view.plans.map((p) => {
+            const d = linked.details[p.planId];
+            const title = d?.brief?.title ?? p.planId;
+            return (
+              <li key={p.planId} className="flex flex-wrap items-center gap-x-3">
+                <Link
+                  to={planPath(p.planId)}
+                  className="text-fg-accent underline-offset-2 hover:underline"
+                >
+                  {title}
+                </Link>
+                <span className="text-fg-muted">
+                  {d
+                    ? (PLAN_STATE_WORDS[d.status] ?? d.status)
+                    : linked.failed.has(p.planId)
+                      ? "Could not be read"
+                      : "Reading the plan..."}
+                </span>
+                <span className="text-fg-muted">linked {formatTime(p.linkedAt)}</span>
+              </li>
             );
           })}
+        </ul>
+      )}
+      {active ? (
+        <div className="grid gap-3">
+          {vmIds.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {vmIds.map((vmid) => (
+                <Button
+                  key={vmid}
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void openRebootPlan(vmid)}
+                >
+                  Open a reboot plan for vm:{vmid}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          <form
+            aria-label="Link a plan"
+            noValidate
+            onSubmit={linkPlan}
+            className="flex flex-wrap items-end gap-2"
+          >
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${uid}-plan`}>Link an existing plan</Label>
+              <Input
+                id={`${uid}-plan`}
+                className="mono w-72"
+                placeholder="plan id"
+                value={planId}
+                onChange={(e) => setPlanId(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="outline" disabled={busy}>
+              Link plan
+            </Button>
+          </form>
+          <p className="text-sm text-fg-muted">
+            A plan runs nothing until an operator approves it.
+          </p>
         </div>
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
-          <span>Declared {formatTime(view.declaredAt)} by</span>
-          <ActorTag {...toActorTag(view.declaredBy)} />
-          {view.acknowledgedAt && view.acknowledgedBy ? (
-            <>
-              <span>, acknowledged {formatTime(view.acknowledgedAt)} by</span>
-              <ActorTag {...toActorTag(view.acknowledgedBy)} />
-            </>
-          ) : null}
+      ) : null}
+    </div>
+  );
+
+  const postmortemTab = (
+    <Section title="Postmortem" label="Postmortem">
+      {draft ? (
+        <PostmortemEditor incidentId={view.id} draft={draft} csrf={csrf} onChange={onDraftChange} />
+      ) : drafting === "late" ? (
+        <p className="text-sm text-fg-muted">
+          The draft is taking longer than expected. Reload the page to look again.
         </p>
-        <div className="flex flex-wrap gap-2">
-          {view.status === "open" ? (
-            <Button type="button" disabled={busy} onClick={() => setForm("acknowledge")}>
-              Acknowledge
-            </Button>
-          ) : null}
-          {active ? (
-            <Button
-              type="button"
-              variant={view.status === "open" ? "outline" : "default"}
-              disabled={busy}
-              onClick={() => setForm("resolve")}
-            >
-              Resolve
-            </Button>
-          ) : (
+      ) : drafting ? (
+        <p role="status" className="text-sm text-fg-muted">
+          Drafting the postmortem from this incident's timeline, evidence and notes...
+        </p>
+      ) : (
+        <p className="text-sm text-fg-muted">Write the postmortem once the incident is resolved.</p>
+      )}
+    </Section>
+  );
+
+  return (
+    <article aria-label={view.title} className="grid max-w-[1000px] gap-6 pb-10">
+      <IncidentBriefHeader view={view} brief={brief}>
+        {view.status === "open" ? (
+          <Button type="button" disabled={busy} onClick={() => setForm("acknowledge")}>
+            Acknowledge
+          </Button>
+        ) : null}
+        {active ? (
+          <Button
+            type="button"
+            variant={view.status === "open" ? "outline" : "default"}
+            disabled={busy}
+            onClick={() => setForm("resolve")}
+          >
+            Resolve
+          </Button>
+        ) : (
+          <>
             <Button
               type="button"
               variant="outline"
@@ -292,9 +527,14 @@ export function IncidentPage({
             >
               Reopen
             </Button>
-          )}
-        </div>
-      </header>
+            {view.postmortem ? null : (
+              <Button type="button" variant="outline" onClick={() => showTab("postmortem")}>
+                Write postmortem
+              </Button>
+            )}
+          </>
+        )}
+      </IncidentBriefHeader>
 
       {form === "acknowledge" ? (
         <form
@@ -353,215 +593,49 @@ export function IncidentPage({
       ) : null}
       {error ? <Alert>{error}</Alert> : null}
 
-      {view.resolution ? (
-        <Section title="Resolution">
-          <p className="text-sm whitespace-pre-wrap">{view.resolution.text}</p>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
-            <span>Resolved {formatTime(view.resolution.at)} by</span>
-            <ActorTag {...toActorTag(view.resolution.by)} />
-          </p>
-        </Section>
+      {waitingPlan ? (
+        <section aria-label="The plan that would fix it" className="grid max-w-xl gap-2">
+          <IncidentPlanBlock
+            detail={waitingPlan}
+            csrf={csrf}
+            nowMs={nowMs}
+            reload={linked.reload}
+          />
+          {moreWaiting > 0 ? (
+            <p className="m-0 text-sm text-fg-muted">
+              {moreWaiting} more {moreWaiting === 1 ? "plan waits" : "plans wait"} {"\u2014"}{" "}
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 align-baseline"
+                onClick={() => showTab("plans")}
+              >
+                see Plans
+              </Button>
+            </p>
+          ) : null}
+        </section>
       ) : null}
 
-      <Section title="Evidence">
-        {view.evidence.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No evidence is attached to the members.</p>
-        ) : (
-          <Table aria-label="Evidence">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fact</TableHead>
-                <TableHead>Source</TableHead>
-                <TableHead>Age</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {view.evidence.map((row) => (
-                <TableRow key={`${row.source}:${row.fact}`}>
-                  <TableCell className="whitespace-normal">{row.fact}</TableCell>
-                  <TableCell className="mono text-xs whitespace-normal text-fg-muted">
-                    {row.source}
-                  </TableCell>
-                  <TableCell className="text-xs whitespace-nowrap">
-                    {formatAgo(row.at, nowMs)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        <h3 className="text-sm font-semibold">Members</h3>
-        <ul aria-label="Members" className="grid gap-1 text-sm">
-          {view.members.map((m) => (
-            <li key={`${m.kind}:${m.id}`} className="flex flex-wrap items-center gap-x-3">
-              <span className="text-fg-muted">{m.kind}</span>
-              {m.link ? (
-                <Link to={m.link} className="text-fg-accent underline-offset-2 hover:underline">
-                  {m.label ?? m.id}
-                </Link>
-              ) : (
-                <span>{m.label ?? m.id}</span>
-              )}
-              {m.auto ? <span className="text-fg-muted">joined by itself</span> : null}
-              {active ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  aria-label={`Remove member ${m.label ?? m.id}`}
-                  onClick={() =>
-                    void act(() =>
-                      setIncidentMembers(
-                        view.id,
-                        { remove: [{ kind: m.kind, id: m.id }] },
-                        view.version,
-                        csrf,
-                      ),
-                    )
-                  }
-                >
-                  Remove
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      <Section title="Timeline" label="Incident timeline">
-        {view.events.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>
-        ) : (
-          <ol className="m-0 list-none border-t border-border p-0">
-            {view.events.map((event) => (
-              <TimelineRow key={event.id} event={event} showEntity={false} />
-            ))}
-          </ol>
-        )}
-      </Section>
-
-      <Section title="Notes">
-        {view.notes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No notes yet.</p>
-        ) : (
-          <ul aria-label="Notes" className="grid gap-2">
-            {view.notes.map((n) => (
-              <li key={n.id} className="grid gap-0.5 text-sm">
-                <span className="flex flex-wrap items-center gap-x-2 text-fg-muted">
-                  <ActorTag {...toActorTag(n.by)} />
-                  <time dateTime={n.at}>{formatTime(n.at)}</time>
-                </span>
-                <span className="whitespace-pre-wrap">{n.text}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {active ? (
-          <form
-            aria-label="Add a note"
-            noValidate
-            onSubmit={addNote}
-            className="grid max-w-xl gap-2"
-          >
-            <Label htmlFor={`${uid}-note`}>Add a note</Label>
-            <Textarea
-              id={`${uid}-note`}
-              rows={2}
-              value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
-            />
-            <div>
-              <Button type="submit" variant="outline" disabled={busy}>
-                Add note
-              </Button>
-            </div>
-          </form>
-        ) : null}
-      </Section>
-
-      <Section title="Plans">
-        {view.plans.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No plan is linked to this incident.</p>
-        ) : (
-          <ul aria-label="Plans" className="grid gap-1 text-sm">
-            {view.plans.map((p) => (
-              <li key={p.planId} className="flex flex-wrap items-center gap-x-3">
-                <Link
-                  to={planPath(p.planId)}
-                  className="mono text-fg-accent underline-offset-2 hover:underline"
-                >
-                  {p.planId}
-                </Link>
-                <span className="text-fg-muted">linked {formatTime(p.linkedAt)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {active ? (
-          <div className="grid gap-3">
-            {vmIds.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {vmIds.map((vmid) => (
-                  <Button
-                    key={vmid}
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => void openRebootPlan(vmid)}
-                  >
-                    Open a reboot plan for vm:{vmid}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-            <form
-              aria-label="Link a plan"
-              noValidate
-              onSubmit={linkPlan}
-              className="flex flex-wrap items-end gap-2"
-            >
-              <div className="grid gap-1.5">
-                <Label htmlFor={`${uid}-plan`}>Link an existing plan</Label>
-                <Input
-                  id={`${uid}-plan`}
-                  className="mono w-72"
-                  placeholder="plan id"
-                  value={planId}
-                  onChange={(e) => setPlanId(e.target.value)}
-                />
-              </div>
-              <Button type="submit" variant="outline" disabled={busy}>
-                Link plan
-              </Button>
-            </form>
-            <p className="text-sm text-fg-muted">
-              A plan runs nothing until an operator approves it on its own page.
-            </p>
-          </div>
-        ) : null}
-      </Section>
-
-      {draft || drafting ? (
-        <Section title="Postmortem" label="Postmortem">
-          {draft ? (
-            <PostmortemEditor
-              incidentId={view.id}
-              draft={draft}
-              csrf={csrf}
-              onChange={onDraftChange}
-            />
-          ) : drafting === "late" ? (
-            <p className="text-sm text-fg-muted">
-              The draft is taking longer than expected. Reload the page to look again.
-            </p>
-          ) : (
-            <p role="status" className="text-sm text-fg-muted">
-              Drafting the postmortem from this incident's timeline, evidence and notes...
-            </p>
-          )}
-        </Section>
-      ) : null}
+      <SectionTabs
+        label="Incident sections"
+        hashSync
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { id: "what-happened", label: "What happened", content: whatHappenedTab },
+          { id: "evidence", label: "Evidence", content: evidenceTab },
+          {
+            id: "plans",
+            label: "Plans",
+            count: pendingCount,
+            countLabel: `${pendingCount} waiting for approval`,
+            content: plansTab,
+          },
+          { id: "postmortem", label: "Postmortem", content: postmortemTab },
+        ]}
+      />
+      {membersDialog}
     </article>
   );
 }

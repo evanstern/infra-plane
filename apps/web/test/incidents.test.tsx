@@ -29,6 +29,9 @@ const fns = {
   filePostmortem: vi.fn(),
   unfilePostmortem: vi.fn(),
   createRebootPlan: vi.fn(),
+  getPlan: vi.fn(),
+  decidePlan: vi.fn(),
+  applyPlan: vi.fn(),
 };
 vi.mock("../app/lib/api", async (orig) => ({
   ...(await orig<typeof import("../app/lib/api")>()),
@@ -44,12 +47,17 @@ vi.mock("../app/lib/api", async (orig) => ({
   filePostmortem: (...a: unknown[]) => fns.filePostmortem(...a),
   unfilePostmortem: (...a: unknown[]) => fns.unfilePostmortem(...a),
   createRebootPlan: (...a: unknown[]) => fns.createRebootPlan(...a),
+  getPlan: (...a: unknown[]) => fns.getPlan(...a),
+  decidePlan: (...a: unknown[]) => fns.decidePlan(...a),
+  applyPlan: (...a: unknown[]) => fns.applyPlan(...a),
 }));
 
 beforeEach(() => {
   for (const f of Object.values(fns)) f.mockReset();
   fns.getIncident.mockResolvedValue(incidentFixture());
   fns.getPostmortem.mockResolvedValue(null);
+  fns.getPlan.mockRejectedValue(new Error("not read"));
+  window.history.replaceState(null, "", "/");
 });
 afterEach(cleanup);
 
@@ -116,7 +124,8 @@ describe("incident helpers", () => {
 });
 
 describe("incident page", () => {
-  it("shows the Incident pill, title, severity, entity, evidence, members and events; no list link", () => {
+  it("shows the Incident pill, title, severity, entity, evidence, members and events; no list link", async () => {
+    const user = userEvent.setup();
     mount();
     expect(screen.getByRole("heading", { level: 1, name: "demo-web is down" })).toBeTruthy();
     const header = screen.getByRole("article");
@@ -125,12 +134,14 @@ describe("incident page", () => {
     expect(within(header).getByRole("link", { name: "vm:101" }).getAttribute("href")).toBe(
       "/estate/vms/101",
     );
-    const evidence = screen.getByRole("table", { name: "Evidence" });
-    expect(within(evidence).getByText(/HttpDown/)).toBeTruthy();
-    const members = screen.getByRole("list", { name: "Members" });
-    expect(within(members).getByRole("link", { name: "http-down on vm:101" })).toBeTruthy();
     const timeline = screen.getByRole("region", { name: "Incident timeline" });
     expect(within(timeline).getByText("Incident declared: demo-web is down")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Evidence" }));
+    const evidence = screen.getByRole("table", { name: "Evidence" });
+    expect(within(evidence).getByText(/HttpDown/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change what belongs to this incident" }));
+    const members = screen.getByRole("list", { name: "Members" });
+    expect(within(members).getByRole("link", { name: "http-down on vm:101" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /all incidents/i })).toBeNull();
   });
 
@@ -207,8 +218,9 @@ describe("incident page", () => {
     await waitFor(() =>
       expect(fns.addIncidentNote).toHaveBeenCalledWith(INCIDENT_ID, "Restarting nginx", 1, "tok-1"),
     );
-    const notes = await screen.findByRole("list", { name: "Notes" });
-    expect(within(notes).getByText("Restarting nginx")).toBeTruthy();
+    const timeline = screen.getByRole("region", { name: "Incident timeline" });
+    expect(await within(timeline).findByText("Note: Restarting nginx")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Notes" })).toBeNull();
   });
 
   it("will not send an empty note", async () => {
@@ -224,6 +236,7 @@ describe("incident page", () => {
     const router = mount();
     fns.createRebootPlan.mockResolvedValue({ id: "urn:example:plan:p1" });
     fns.linkIncidentPlan.mockResolvedValue(incidentFixture({ version: 2 }));
+    await user.click(screen.getByRole("tab", { name: "Plans" }));
     await user.click(screen.getByRole("button", { name: "Open a reboot plan for vm:101" }));
     await waitFor(() => expect(fns.createRebootPlan).toHaveBeenCalledWith(101, "tok-1"));
     expect(fns.linkIncidentPlan).toHaveBeenCalledWith(
@@ -247,6 +260,7 @@ describe("incident page", () => {
         plans: [{ planId: "plan-7", linkedAt: "2026-12-12T08:20:00.000Z", by: OPERATOR }],
       }),
     );
+    await user.click(screen.getByRole("tab", { name: "Plans" }));
     await user.click(screen.getByLabelText("Link an existing plan"));
     await user.paste("plan-7");
     await user.click(screen.getByRole("button", { name: "Link plan" }));
@@ -261,6 +275,8 @@ describe("incident page", () => {
     const user = userEvent.setup();
     mount();
     fns.setIncidentMembers.mockResolvedValue(incidentFixture({ version: 2, members: [] }));
+    await user.click(screen.getByRole("tab", { name: "Evidence" }));
+    await user.click(screen.getByRole("button", { name: "Change what belongs to this incident" }));
     await user.click(screen.getByRole("button", { name: "Remove member http-down on vm:101" }));
     expect(fns.setIncidentMembers).toHaveBeenCalledWith(
       INCIDENT_ID,
@@ -291,7 +307,7 @@ describe("incident page", () => {
         "tok-1",
       ),
     );
-    expect(await screen.findByText("Restarted the proxy.")).toBeTruthy();
+    expect(await screen.findByText(/Restarted the proxy\./)).toBeTruthy();
     expect(
       screen.getByRole("article").querySelector("[data-family=Incident][data-state=resolved]"),
     ).not.toBeNull();
@@ -303,6 +319,7 @@ describe("incident page", () => {
 
   it("shows the draft once the job has written it", async () => {
     fns.getPostmortem.mockResolvedValue(postmortemFixture());
+    window.history.replaceState(null, "", "/#postmortem");
     mount(resolved({ hasDraft: false }));
     expect(await screen.findByRole("form", { name: "Postmortem draft" })).toBeTruthy();
   });
@@ -343,6 +360,10 @@ describe("incident page", () => {
 });
 
 describe("postmortem editor", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/#postmortem");
+  });
+
   it("shows the seven sections, the template note, the inferred count and the sources", () => {
     mount(resolved(), postmortemFixture());
     const form = screen.getByRole("form", { name: "Postmortem draft" });
