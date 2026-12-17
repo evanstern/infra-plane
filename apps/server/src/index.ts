@@ -117,11 +117,14 @@ const mainGateway = async (config: Config): Promise<void> => {
   const audit = createAuditService(store, clock, { readWindowSec: config.auditReadWindowSec });
   const mcpUpstreamFake =
     config.mcpUpstreams?.source === "fake" ? createFakeMcpUpstream() : undefined;
+  // The gateway role has no model service, so the llm-judge adapter is left out (spec 173 D6).
+  const guardChain = buildGuardChain(config.guard, { llm: () => null, withoutLlmJudge: true });
   const gateway = buildGateway(config, {
     clock,
     store,
     audit,
     agentKeys: createAgentKeyService(store, clock),
+    ...(guardChain.enabled ? { guard: guardChain } : {}),
     ...(mcpUpstreamFake ? { fake: mcpUpstreamFake } : {}),
   });
   const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token });

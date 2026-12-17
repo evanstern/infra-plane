@@ -739,6 +739,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       audit: deps.audit,
       agentKeys,
       policy: createGatewayPolicy(authz),
+      ...(guardChain.enabled ? { guard: guardChain } : {}),
       ...(deps.mcpUpstreamFake ? { fake: deps.mcpUpstreamFake } : {}),
     });
   // Role `app` reaches the gateway over HTTP; `all` uses it in process (spec 171 D6). The upstream

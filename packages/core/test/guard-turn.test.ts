@@ -1,5 +1,5 @@
 // Spec 173 D5, D7, SC1, SC2: the four stages in the chat loop, and the turn's taint.
-import type { GuardRequest, GuardVerdict } from "@infra-plane/contracts";
+import type { ExtCallOutcome, GuardRequest, GuardVerdict } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -7,6 +7,7 @@ import {
   createTurnGuard,
   defineOperation,
   type GuardPort,
+  loadExtOperations,
   type OperationServices,
   runToolPhase,
   screenProposal,
@@ -272,5 +273,67 @@ describe("memory stage: screenProposal and capture", () => {
     const r = await screenProposal(broken, "text");
     expect(r).toMatchObject({ decision: "flag", held: false });
     expect(r.reasons[0]?.code).toBe("guard-unavailable");
+  });
+});
+
+describe("a pass-through result the gateway flagged (spec 173 D6)", () => {
+  const entry = {
+    server: "demo",
+    tool: "echo",
+    effect: "read" as const,
+    state: "offered" as const,
+    detail: "",
+    description: "Echoes.",
+    inputSchema: { type: "object", properties: {} },
+  };
+  const rendered = {
+    kind: "text" as const,
+    text: "hello",
+    truncated: false,
+    notice: null,
+    isError: false,
+  };
+  const opOf = async (outcome: ExtCallOutcome) => {
+    const services = {
+      gateway: {
+        extCatalog: async () => ({ entries: [entry] }),
+        callExt: async () => outcome,
+      },
+    } as unknown as OperationServices;
+    const loaded = await loadExtOperations(services, { servers: "*" });
+    const op = loaded.operations[0];
+    if (!op) throw new Error("no ext operation");
+    return { op, services };
+  };
+
+  it("raises the turn's taint when the gateway flagged it", async () => {
+    const { op, services } = await opOf({
+      ok: true,
+      rendered,
+      guard: {
+        decision: "flag",
+        reasons: [{ code: "hidden-text", message: "Hidden characters." }],
+      },
+    });
+    const turn = createTurnGuard(markerGuard());
+    await op.run({ services, actor: operator, via: "assistant", turn }, {});
+    expect(turn.taint()).toBe("tainted");
+    expect(turn.reasons().map((r) => r.code)).toEqual(["hidden-text"]);
+  });
+
+  it("raises it on a block too, and leaves a clean turn alone", async () => {
+    const blocked = await opOf({ ok: false, code: "guard.blocked", message: "held back" });
+    const turn = createTurnGuard(markerGuard());
+    await expect(
+      blocked.op.run({ services: blocked.services, actor: operator, via: "assistant", turn }, {}),
+    ).rejects.toThrow(/guard.blocked/);
+    expect(turn.taint()).toBe("tainted");
+    const clean = await opOf({ ok: true, rendered });
+    const turn2 = createTurnGuard(markerGuard());
+    await clean.op.run(
+      { services: clean.services, actor: operator, via: "assistant", turn: turn2 },
+      {},
+    );
+    expect(turn2.taint()).toBe("clean");
   });
 });

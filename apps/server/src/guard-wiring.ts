@@ -17,6 +17,8 @@ export interface GuardWiringDeps {
   /** The router the llm-judge adapter asks, read at each call; null when no model is configured. */
   readonly llm: () => LlmProviderPort | null;
   readonly fetch?: typeof fetch;
+  /** Leave the llm-judge adapter out: the gateway role has no model service (spec 171 D6). */
+  readonly withoutLlmJudge?: boolean;
 }
 
 export const buildGuardChain = (cfg: GuardConfig, deps: GuardWiringDeps): GuardChain => {
@@ -48,6 +50,7 @@ export const buildGuardChain = (cfg: GuardConfig, deps: GuardWiringDeps): GuardC
         }
         break;
       case "llm-judge":
+        if (deps.withoutLlmJudge) break;
         // With no model the adapter errors on every call, and the stage's failure mode decides.
         adapters.push({
           id,

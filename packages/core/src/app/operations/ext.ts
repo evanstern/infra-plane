@@ -140,7 +140,7 @@ const opOf = (entry: ExtToolEntry): AnyOperation => {
     audit: { target: () => ({ server: entry.server, tool: entry.tool }) },
     evidence: { target: () => `${entry.tool} on ${entry.server}` },
     ...(entry.effect === "read" ? { display: extDisplay } : {}),
-    run: async ({ services, actor, via }, args) => {
+    run: async ({ services, actor, via, turn }, args) => {
       checkArguments(entry, args);
       const surface = via === "assistant" ? "assistant" : "mcp";
       if (!services.gateway) {
@@ -168,7 +168,27 @@ const opOf = (entry: ExtToolEntry): AnyOperation => {
         tool: entry.tool,
         arguments: args,
       });
-      if (!out.ok) throw new OperationRefusal(`${out.code}: ${out.message}`, out.code, out.message);
+      if (!out.ok) {
+        // A result the gateway's guard blocked still raises the turn's taint (spec 173 D6, D7).
+        if (out.code === "guard.blocked") {
+          turn?.raise({
+            stage: "tool_result",
+            decision: "block",
+            reasons: [{ code: out.code, message: out.message }],
+            adapter: "gateway",
+          });
+        }
+        throw new OperationRefusal(`${out.code}: ${out.message}`, out.code, out.message);
+      }
+      // A flag from the gateway raises the turn's taint; the result goes on as data (spec 173 D6).
+      if (out.guard) {
+        turn?.raise({
+          stage: "tool_result",
+          decision: out.guard.decision,
+          reasons: out.guard.reasons,
+          adapter: "gateway",
+        });
+      }
       return untrusted(id, out.rendered) as unknown as Record<string, unknown>;
     },
   }) as AnyOperation;
