@@ -7,13 +7,13 @@ rule's position and pointer, never the value that matched.
 
 ## Config keys
 
-| Key         | Value                                                                       |
-| ----------- | --------------------------------------------------------------------------- |
-| `id`        | Lower-case slug, unique among hooks.                                        |
-| `adapter`   | `deny-args`                                                                 |
-| `stage`     | `request`                                                                   |
+| Key         | Value                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `id`        | Lower-case slug, unique among hooks.                                                                               |
+| `adapter`   | `deny-args`                                                                                                        |
+| `stage`     | `request`                                                                                                          |
 | `rules`     | A list of `{ pointer: "/path/0/name", pattern: "regex" }`; the pattern must compile and is at most 200 characters. |
-| `upstreams` | Optional scope; `bundles` likewise.                                         |
+| `upstreams` | Optional scope; `bundles` likewise.                                                                                |
 
 A pattern that does not compile, or a hook with stage `response`, stops start-up with a message
 naming this page. Keep patterns simple: a pattern is run on every matching call.

@@ -73,7 +73,7 @@ export const createEmbeddingsSearch = (opts: EmbeddingsSearchOptions): ToolSearc
         if (dims === 0 || vectors.some((v) => v.length !== dims)) {
           throw new Error("embedding dimensions mismatch");
         }
-        missing.forEach((m, i) => remember(m.key, vectors[i + 1] ?? []));
+        for (const [i, m] of missing.entries()) remember(m.key, vectors[i + 1] ?? []);
         const q = vectors[0] ?? [];
         const hits = keyed
           .map(({ t, key }) => {

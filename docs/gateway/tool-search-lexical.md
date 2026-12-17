@@ -6,9 +6,9 @@ search is on and no adapter is named.
 
 ## Config keys
 
-| Variable                         | Value                                 |
-| -------------------------------- | ------------------------------------- |
-| `IP_GATEWAY_TOOL_SEARCH`         | `on`                                  |
+| Variable                         | Value                                   |
+| -------------------------------- | --------------------------------------- |
+| `IP_GATEWAY_TOOL_SEARCH`         | `on`                                    |
 | `IP_GATEWAY_TOOL_SEARCH_ADAPTER` | `lexical` (optional, it is the default) |
 
 The embeddings keys must not be set. Nothing is searched until `IP_GATEWAY_TOOL_SEARCH=on`.
@@ -22,8 +22,15 @@ IP_GATEWAY_TOOL_SEARCH=on
 Call the search tool on any endpoint, for example the bundle `triage`:
 
 ```json
-{ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-  "params": { "name": "gateway__search_tools", "arguments": { "query": "open a ticket", "limit": 3 } } }
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "gateway__search_tools",
+    "arguments": { "query": "open a ticket", "limit": 3 }
+  }
+}
 ```
 
 ## How to verify

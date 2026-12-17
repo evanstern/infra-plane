@@ -8,12 +8,12 @@ no log, no audit entry and no error. If a variable is not set the call is refuse
 
 ## Config keys
 
-| Key         | Value                                                               |
-| ----------- | ------------------------------------------------------------------- |
-| `id`        | Lower-case slug, unique among hooks.                                |
-| `adapter`   | `header-inject`                                                     |
-| `stage`     | `request` (the only stage this adapter runs at)                     |
-| `headers`   | A list of `{ name, valueRef: { kind: env, name: VARIABLE } }`.      |
+| Key         | Value                                                                         |
+| ----------- | ----------------------------------------------------------------------------- |
+| `id`        | Lower-case slug, unique among hooks.                                          |
+| `adapter`   | `header-inject`                                                               |
+| `stage`     | `request` (the only stage this adapter runs at)                               |
+| `headers`   | A list of `{ name, valueRef: { kind: env, name: VARIABLE } }`.                |
 | `upstreams` | Optional: only calls to these servers. `bundles`: only through these bundles. |
 
 ## Example

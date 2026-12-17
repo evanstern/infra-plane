@@ -19,16 +19,16 @@ that is none of these follows `failMode`.
 
 ## Config keys
 
-| Key         | Value                                                                              |
-| ----------- | ---------------------------------------------------------------------------------- |
-| `id`        | Lower-case slug, unique among hooks.                                               |
-| `adapter`   | `http`                                                                             |
-| `stage`     | `request` or `response`                                                            |
-| `url`       | The webhook, http or https.                                                        |
-| `timeoutMs` | 100 to 30000; default 3000.                                                        |
-| `failMode`  | `refuse` (default: the call is refused with `gateway.hook_refused`) or `continue`. |
+| Key         | Value                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | Lower-case slug, unique among hooks.                                                                                                        |
+| `adapter`   | `http`                                                                                                                                      |
+| `stage`     | `request` or `response`                                                                                                                     |
+| `url`       | The webhook, http or https.                                                                                                                 |
+| `timeoutMs` | 100 to 30000; default 3000.                                                                                                                 |
+| `failMode`  | `refuse` (default: the call is refused with `gateway.hook_refused`) or `continue`.                                                          |
 | `headers`   | Optional `{ name, valueRef: { kind: env, name } }` list for the webhook's own auth; if a variable is not set the hook fails per `failMode`. |
-| `upstreams` | Optional scope; `bundles` likewise.                                                |
+| `upstreams` | Optional scope; `bundles` likewise.                                                                                                         |
 
 ## Example
 

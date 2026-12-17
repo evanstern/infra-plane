@@ -25,16 +25,16 @@ this repository.
 
 ## Configuration
 
-| Variable                        | What it does                                                                                                                                                                           |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IP_MCP_UPSTREAMS_FILE`         | Path of a YAML or JSON file that lists the servers (the baseline). Optional: servers can also be added only in the app (Settings, MCP servers).                                        |
-| `IP_MCP_UPSTREAMS`              | Demo only: `fake` serves one built-in upstream, `demo`, in process. Not allowed with `IP_MCP_UPSTREAMS_FILE` or when `NODE_ENV=production`.                                            |
-| `IP_MCP_UPSTREAMS_CONTROL_PORT` | Demo only, with `IP_MCP_UPSTREAMS=fake`: a port (the demo compose file uses 9508) that makes the demo upstream slow or down and lists what reached it.                                 |
-| `IP_GATEWAY_TOOL_SEARCH`        | `on` offers the `gateway__search_tools` tool on every endpoint; default `off`. See [Tool search](#tool-search).                                                                      |
-| `IP_GATEWAY_TOOL_SEARCH_ADAPTER` | `lexical` (default when search is on), `embeddings` or `fake` (demo and tests; not in production).                                                                                   |
-| `IP_GATEWAY_EMBED_URL`, `IP_GATEWAY_EMBED_MODEL`, `IP_GATEWAY_EMBED_KEY_ENV` | Embeddings adapter only: the OpenAI-compatible server, the model, and the NAME of the variable that holds the key.                                      |
-| `IP_GATEWAY_RATE_PER_CALLER`, `IP_GATEWAY_RATE_PER_UPSTREAM` | Default limits in calls a minute for servers that set none; unset means no limit. See [Rate limits](#rate-limits).                                         |
-| Header variables                | One environment variable per secret header, named in the file or in the app. The value lives in your deployment config (from your vault); infra-plane stores only the variable's name. |
+| Variable                                                                     | What it does                                                                                                                                                                           |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IP_MCP_UPSTREAMS_FILE`                                                      | Path of a YAML or JSON file that lists the servers (the baseline). Optional: servers can also be added only in the app (Settings, MCP servers).                                        |
+| `IP_MCP_UPSTREAMS`                                                           | Demo only: `fake` serves one built-in upstream, `demo`, in process. Not allowed with `IP_MCP_UPSTREAMS_FILE` or when `NODE_ENV=production`.                                            |
+| `IP_MCP_UPSTREAMS_CONTROL_PORT`                                              | Demo only, with `IP_MCP_UPSTREAMS=fake`: a port (the demo compose file uses 9508) that makes the demo upstream slow or down and lists what reached it.                                 |
+| `IP_GATEWAY_TOOL_SEARCH`                                                     | `on` offers the `gateway__search_tools` tool on every endpoint; default `off`. See [Tool search](#tool-search).                                                                        |
+| `IP_GATEWAY_TOOL_SEARCH_ADAPTER`                                             | `lexical` (default when search is on), `embeddings` or `fake` (demo and tests; not in production).                                                                                     |
+| `IP_GATEWAY_EMBED_URL`, `IP_GATEWAY_EMBED_MODEL`, `IP_GATEWAY_EMBED_KEY_ENV` | Embeddings adapter only: the OpenAI-compatible server, the model, and the NAME of the variable that holds the key.                                                                     |
+| `IP_GATEWAY_RATE_PER_CALLER`, `IP_GATEWAY_RATE_PER_UPSTREAM`                 | Default limits in calls a minute for servers that set none; unset means no limit. See [Rate limits](#rate-limits).                                                                     |
+| Header variables                                                             | One environment variable per secret header, named in the file or in the app. The value lives in your deployment config (from your vault); infra-plane stores only the variable's name. |
 
 The file is the baseline and the app overrides it field by field (ADR-0043): a server from the file
 shows "from config" in Settings; an operator can change its policy or disable it, and **Reset**
@@ -265,11 +265,11 @@ assumption.
 A bundle with `searchOnly: true` lists only the search tool, which suits a very large tool set; its
 tools are still called by qualified name. With search off, `searchOnly` has no effect.
 
-| Adapter      | What it does                                                          | Page                                                       |
-| ------------ | --------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `lexical`    | BM25 over name, description and parameter names; no dependency.       | [tool-search-lexical](gateway/tool-search-lexical.md)       |
-| `embeddings` | Cosine similarity over an OpenAI-compatible `/v1/embeddings` server.  | [tool-search-embeddings](gateway/tool-search-embeddings.md) |
-| `fake`       | Deterministic, for tests and the demo.                                | [tool-search-fake](gateway/tool-search-fake.md)             |
+| Adapter      | What it does                                                         | Page                                                        |
+| ------------ | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `lexical`    | BM25 over name, description and parameter names; no dependency.      | [tool-search-lexical](gateway/tool-search-lexical.md)       |
+| `embeddings` | Cosine similarity over an OpenAI-compatible `/v1/embeddings` server. | [tool-search-embeddings](gateway/tool-search-embeddings.md) |
+| `fake`       | Deterministic, for tests and the demo.                               | [tool-search-fake](gateway/tool-search-fake.md)             |
 
 Audit: the entry of a search call carries `searchAdapter` and `searchQueryLength`; the query text is
 never stored, since it may hold untrusted text. When the embeddings server fails, that query is
@@ -298,12 +298,12 @@ hooks:
     rules: [{ pointer: /path, pattern: "^/etc/" }]
 ```
 
-| Adapter         | What it does                                                                  | Page                                              |
-| --------------- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
-| `header-inject` | Adds headers, valued from environment variables, to the upstream call.        | [hook-header-inject](gateway/hook-header-inject.md) |
-| `deny-args`     | Refuses calls whose arguments match a JSON pointer and a regular expression.  | [hook-deny-args](gateway/hook-deny-args.md)         |
-| `http`          | POSTs the message to your webhook; a timeout or non-2xx follows `failMode`.   | [hook-http](gateway/hook-http.md)                   |
-| `fake`          | Continues or refuses as configured, for tests and the demo.                   | [hook-fake](gateway/hook-fake.md)                   |
+| Adapter         | What it does                                                                 | Page                                                |
+| --------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| `header-inject` | Adds headers, valued from environment variables, to the upstream call.       | [hook-header-inject](gateway/hook-header-inject.md) |
+| `deny-args`     | Refuses calls whose arguments match a JSON pointer and a regular expression. | [hook-deny-args](gateway/hook-deny-args.md)         |
+| `http`          | POSTs the message to your webhook; a timeout or non-2xx follows `failMode`.  | [hook-http](gateway/hook-http.md)                   |
+| `fake`          | Continues or refuses as configured, for tests and the demo.                  | [hook-fake](gateway/hook-fake.md)                   |
 
 ## Rate limits
 

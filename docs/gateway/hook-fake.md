@@ -6,14 +6,14 @@ agent and in the audit.
 
 ## Config keys
 
-| Key         | Value                                                    |
-| ----------- | -------------------------------------------------------- |
-| `id`        | Lower-case slug, unique among hooks.                     |
-| `adapter`   | `fake`                                                   |
-| `stage`     | `request` or `response`                                  |
-| `action`    | `continue` (default) or `refuse`                         |
-| `message`   | Optional text of the refusal (at most 200 characters).   |
-| `upstreams` | Optional scope; `bundles` likewise.                      |
+| Key         | Value                                                  |
+| ----------- | ------------------------------------------------------ |
+| `id`        | Lower-case slug, unique among hooks.                   |
+| `adapter`   | `fake`                                                 |
+| `stage`     | `request` or `response`                                |
+| `action`    | `continue` (default) or `refuse`                       |
+| `message`   | Optional text of the refusal (at most 200 characters). |
+| `upstreams` | Optional scope; `bundles` likewise.                    |
 
 ## Example
 

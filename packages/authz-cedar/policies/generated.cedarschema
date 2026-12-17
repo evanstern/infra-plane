@@ -311,7 +311,7 @@ action "tool:gateway_upstreams_list" in ["read"] appliesTo {
 
 action "tool:gateway_upstream_set" in ["record"] appliesTo {
   principal: [User, AgentKey], resource: [Resource],
-  context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, input?: { "url"?: String, "transport"?: String, "enabled"?: Bool, "description"?: String, "headers"?: Set<{ "name": String, "valueRef": { "kind": String, "name": String } }>, "timeoutMs"?: Long, "policy"?: String, "allowTools"?: Set<String>, "offered"?: Set<{ "tool": String, "effect": String }>, "expectedVersion"?: Long, "name": String } },
+  context: { effect: String, reversible: Bool, destructive: Bool, proposedBySelf: Bool, otherApprovers: Long, taint: String, input?: { "url"?: String, "transport"?: String, "enabled"?: Bool, "description"?: String, "headers"?: Set<{ "name": String, "valueRef": { "kind": String, "name": String } }>, "timeoutMs"?: Long, "policy"?: String, "allowTools"?: Set<String>, "offered"?: Set<{ "tool": String, "effect": String }>, "limits"?: { "perCaller"?: { "rate": Long, "burst": Long }, "perUpstream"?: { "rate": Long, "burst": Long } }, "expectedVersion"?: Long, "name": String } },
 };
 
 action "tool:gateway_upstream_disable" in ["record"] appliesTo {
