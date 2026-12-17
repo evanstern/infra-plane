@@ -23,3 +23,9 @@ export const actorSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("system") }),
 ]);
 export type ActorView = z.infer<typeof actorSchema>;
+
+/**
+ * The actor as the gateway, the core and the audit chain share it (spec 171 D3). The core's own
+ * `Actor` is this type; the wire form (`ActorView`) is the same shape.
+ */
+export type Actor = ActorView;

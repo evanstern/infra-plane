@@ -1,13 +1,33 @@
 // The MCP auth gateway route (spec 077, ADR-0070): ALL /mcp/gateway/:upstream. It speaks Streamable
 // HTTP to the caller (one JSON-RPC message per POST, a JSON reply) and relays to the named upstream.
-// All decisions (caller auth, key scope, tool policy, method allow-list, audit) are in the core's
-// gateway; this handler only moves bytes: it reads the body, hands the request over and writes the
+// All decisions (caller auth, key scope, tool policy, method allow-list, audit) are in the gateway
+// package; this handler only moves bytes: it reads the body, hands the request over and writes the
 // reply. It is a separate route from /mcp, so infra-plane's own tools and proxied ones never mix.
 import { type ErrorCode, errorEnvelope } from "@infra-plane/contracts";
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
-import type { McpServices } from "./env.js";
 import type { McpHandlerOptions } from "./server.js";
+
+/**
+ * What this route needs of the gateway (spec 171): one HTTP request in, one reply out. The gateway
+ * package's service satisfies it structurally; this app imports only the core and the contracts.
+ */
+export interface GatewayHttpHandler {
+  handle(request: {
+    readonly httpMethod: string;
+    readonly authorization: string | undefined;
+    readonly hasSessionCookie: boolean;
+    readonly upstream: string;
+    readonly body: unknown;
+    readonly bodyInvalid?: boolean;
+    readonly sessionId?: string;
+    readonly protocolVersion?: string;
+  }): Promise<{
+    readonly status: number;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body: unknown | null;
+  }>;
+}
 
 /** The largest request body relayed (bytes of text). */
 export const MAX_GATEWAY_BODY = 4 * 1024 * 1024;
@@ -16,9 +36,8 @@ const refuse = (c: Context, code: ErrorCode, status: 404): Response =>
   c.json(errorEnvelope(code), status);
 
 export const createGatewayHandler =
-  (services: McpServices, options: McpHandlerOptions) =>
+  (gateway: GatewayHttpHandler | undefined, options: McpHandlerOptions) =>
   async (c: Context): Promise<Response> => {
-    const gateway = services.gateway;
     if (!gateway) return refuse(c, "gateway.unknown_upstream", 404);
 
     let body: unknown;

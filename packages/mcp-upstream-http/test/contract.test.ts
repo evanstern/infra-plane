@@ -1,4 +1,4 @@
-import { mcpUpstreamContract } from "@infra-plane/core/test/contract";
+import { mcpUpstreamContract } from "@infra-plane/gateway/test/contract";
 import { createHttpMcpUpstream } from "../src/index.js";
 import { SECRET, startMcpFixture } from "./fixtures/mcp-fixture-server.js";
 

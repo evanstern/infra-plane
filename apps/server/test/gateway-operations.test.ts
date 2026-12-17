@@ -1,12 +1,9 @@
 // Spec 077 T008: gateway_upstreams_list (read, offered to agents) and the four writes (record,
 // operator only, with a preview and an inverse, audited, conflict on a stale version).
-import { describe, expect, it } from "vitest";
+
 import {
   type AuditInput,
-  createAgentKeyCallerAuth,
   createAgentKeyService,
-  createGateway,
-  createGatewayUpstreams,
   DEFAULT_AGENT_TOOL_SET,
   INVESTIGATOR_TOOL_SET,
   invokeOperation,
@@ -15,9 +12,13 @@ import {
   operationRegistry,
   portFeatures,
   resolveToolSet,
-} from "../src/index.js";
-import { createMiniStore } from "./support/mini-store.js";
-import { createStubMcpUpstream } from "./support/stub-mcp-upstream.js";
+  withGateErrors,
+} from "@infra-plane/core";
+import { createGateway, createGatewayUpstreams } from "@infra-plane/gateway";
+import { createStubMcpUpstream } from "@infra-plane/gateway/test/contract";
+import { createMemoryStore } from "@infra-plane/store-memory";
+import { describe, expect, it } from "vitest";
+import { createAgentKeyCallerAuth } from "../src/gateway-caller-auth.js";
 
 const NOW = new Date("2026-12-12T12:00:00.000Z");
 const operator = { kind: "operator", subject: "op-1", issuer: "https://idp.test" } as const;
@@ -38,7 +39,7 @@ const body = {
 
 const setup = () => {
   const entries: AuditInput[] = [];
-  const store = createMiniStore();
+  const store = createMemoryStore();
   const stub = createStubMcpUpstream();
   const upstreams = createGatewayUpstreams({
     store,
@@ -59,7 +60,11 @@ const setup = () => {
     audit,
     clock: () => NOW,
   });
-  const services = { audit, gateway } as unknown as OperationServices;
+  const services = {
+    audit,
+    gateway,
+    gatewayAdmin: withGateErrors(upstreams),
+  } as unknown as OperationServices;
   const call = (id: string, input: unknown, actor: typeof agent | typeof operator = operator) =>
     invokeOperation(operationRegistry, id, input, { services, actor, surface: "mcp" });
   return { call, entries, services };
@@ -94,7 +99,7 @@ describe("registration", () => {
       resolveToolSet(
         operationRegistry,
         { id: "all", operations: operationRegistry.list.map((o) => o.id) },
-        portFeatures({ hypervisor: hv, ...(withGateway ? { gateway: {} as never } : {}) }),
+        portFeatures({ hypervisor: hv, ...(withGateway ? { gatewayAdmin: {} as never } : {}) }),
       ).map((o) => o.id);
     expect(ids(false)).not.toContain("gateway_upstreams_list");
     expect(ids(true)).toContain("gateway_upstreams_list");
@@ -156,7 +161,7 @@ describe("gateway_upstreams_list and the writes", () => {
         ?.preview?.({ services, actor: operator }, input);
       expect(preview?.records).toMatchObject([{ kind: "mcp-upstream", id: "notes" }]);
     }
-    expect((await services.gateway?.upstreams.get("notes"))?.version).toBe(1);
+    expect((await services.gatewayAdmin?.get("notes"))?.version).toBe(1);
     expect(operationRegistry.get("gateway_upstream_set")?.inverse?.input(body, {})).toEqual({
       name: "notes",
     });

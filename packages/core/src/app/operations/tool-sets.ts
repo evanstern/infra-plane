@@ -293,6 +293,7 @@ export const portFeatures = (
         | "certRenewal"
         | "discovery"
         | "gateway"
+        | "gatewayAdmin"
         | "alerts"
         | "detectors"
         | "drills"
@@ -374,7 +375,7 @@ export const portFeatures = (
   // The deploy service exists when deploy runners are configured (spec 058).
   ...(services.deploys ? { deploys: { configured: true } } : {}),
   // The gateway exists on the server; writes are always open (the demo's server is editable too).
-  ...(services.gateway ? { gateway: { configured: true, write: true } } : {}),
+  ...(services.gatewayAdmin ? { gateway: { configured: true, write: true } } : {}),
   // The network service exists when a proxy or DNS instance is configured (spec 074).
   ...(services.network ? { network: { configured: true } } : {}),
   // The provisioning service exists when a profile is configured (spec 076).

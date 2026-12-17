@@ -23,6 +23,7 @@ import type { ForgeChangePort } from "../../ports/forge-change.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { KnowledgeStorePort } from "../../ports/knowledge-store.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
+import type { GatewayAdminPort, ToolGatewayPort } from "../../ports/tool-gateway.js";
 import type { WikiPort } from "../../ports/wiki.js";
 import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
@@ -45,7 +46,6 @@ import type { DrillService } from "../drills/service.js";
 import type { ContextEngineService } from "../engines/service.js";
 import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
-import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
 import type { StatusNoteService } from "../household/notes.js";
 import type { HousekeepingService } from "../housekeeping/service.js";
@@ -108,8 +108,10 @@ export interface OperationServices {
   readonly backupSkip?: BackupSkipService;
   /** Status notes shown on the household status page (spec 133); always present on the server. */
   readonly statusNotes?: StatusNoteService;
-  /** The MCP auth gateway (spec 077); always present on the server, with or without upstreams. */
-  readonly gateway?: GatewayService;
+  /** Pass-through tools (spec 078): the MCP gateway in process, or over HTTP (spec 171 D2). */
+  readonly gateway?: ToolGatewayPort;
+  /** The upstream registry the operator edits (spec 077); always in process over the store. */
+  readonly gatewayAdmin?: GatewayAdminPort;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
   /** The deploy records; present when deploy runners are configured (spec 058). */

@@ -1,7 +1,7 @@
 // Gateway caller-auth port (ADR-0070, spec 077 D1): answers "who is this caller, and which upstreams
 // may it reach". It takes the raw `Authorization` header, so an adapter that checks OIDC access
 // tokens fits later without a change to this port. The first adapter checks agent keys
-// (`createAgentKeyCallerAuth`). An adapter never puts a credential in a result.
+// (`createAgentKeyCallerAuth`, in the app layer: it wraps the agent-key service, which the gateway never sees). An adapter never puts a credential in a result.
 
 /** A caller the gateway accepted. */
 export interface GatewayCaller {

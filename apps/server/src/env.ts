@@ -30,7 +30,7 @@ import type {
   ExpiryService,
   ForgeChangeConfig,
   Gate,
-  GatewayService,
+  GatewayAdminPort,
   HealthService,
   HostAccessService,
   HouseholdStatusService,
@@ -65,16 +65,27 @@ import type {
   StatusNoteService,
   StorageService,
   TimelineService,
+  ToolGatewayPort,
   VmProposer,
   VmResourcesService,
   VmTranscodesService,
 } from "@infra-plane/core";
+import type { GatewayService } from "@infra-plane/gateway";
 import type { FakeLogStore } from "@infra-plane/logs-fake";
 import type { FakeMcpUpstream } from "@infra-plane/mcp-upstream-fake";
 import type { Config } from "./config.js";
 import type { DependencyWiring } from "./dependencies-wiring.js";
 import type { QaPorts } from "./qa-wiring.js";
 import type { ReportBinding } from "./reports-wiring.js";
+
+/**
+ * The tool gateway and the upstream registry, reached late (spec 078, 171): the gate's `ext` family
+ * and the chat turns read them when they run, after `createApp` has built them.
+ */
+export interface GatewayHolder {
+  current: ToolGatewayPort | undefined;
+  admin?: GatewayAdminPort | undefined;
+}
 
 export interface AppDeps {
   readonly config: Config;
@@ -136,7 +147,9 @@ export interface AppDeps {
   /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
-  readonly gateway?: GatewayService;
+  readonly gatewayService?: GatewayService;
+  /** `fetch` for the HTTP tool gateway of role `app` (spec 171 D7); tests route it to a test gateway. */
+  readonly gatewayFetch?: typeof fetch;
   /** The demo's in-process MCP upstream, built at start-up so its control port and the app share it. */
   readonly mcpUpstreamFake?: FakeMcpUpstream;
   /** Restore drills (spec 049); absent when IP_DRILL is unset. Start-up builds it for the gate; createApp builds it from the configuration when omitted. */
@@ -181,7 +194,7 @@ export interface AppDeps {
   /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
   readonly catalogHolder?: { current: CatalogService | undefined };
   /** The gateway the gate's `ext` family calls, reached late; createApp sets it (spec 078). */
-  readonly gatewayHolder?: { current: GatewayService | undefined };
+  readonly gatewayHolder?: GatewayHolder;
   /** The `network.read` job kind; present with the network service. */
   readonly networkJob?: JobKind;
   /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */
@@ -236,6 +249,10 @@ export interface AppServices extends AppDeps {
   readonly agentRuntimes: AgentRuntimeService;
   readonly agentRuns: AgentRunService;
   readonly qa: QaPorts;
+  /** Pass-through tools: the tool gateway, in process or over HTTP (spec 171). */
+  readonly gateway?: ToolGatewayPort;
+  /** The MCP upstream registry, in process over the store (spec 077). */
+  readonly gatewayAdmin?: GatewayAdminPort;
   /** The cited Q&A operation over `qa`: owns the fetch cache and the background judge. */
   readonly qaService: Qa;
   /** Read-only review of past conversations and answers. */

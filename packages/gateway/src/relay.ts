@@ -5,8 +5,12 @@
 // SHA-256 of the arguments (D7). The HTTP surface (apps/mcp) only moves bytes in and out.
 import { createHash } from "node:crypto";
 import {
+  type Actor,
   type ErrorCode,
-  type ExtSurface,
+  type ExtCallOutcome,
+  type ExtCallRequest,
+  type ExtCatalog,
+  type ExtToolEntry,
   errorEnvelope,
   extOperationId,
   GATEWAY_RPC_CODES,
@@ -14,15 +18,6 @@ import {
   MCP_UPSTREAM_NAME_PATTERN,
   statusOf,
 } from "@infra-plane/contracts";
-import { type Actor, canonicalJson } from "../../domain/audit.js";
-import { callerReaches, type GatewayCallerAuthPort } from "../../ports/gateway-caller-auth.js";
-import {
-  isMcpUpstreamError,
-  type JsonRpcMessage,
-  type McpSendOptions,
-  type McpUpstreamPort,
-} from "../../ports/mcp-upstream.js";
-import type { AuditService } from "../audit-service.js";
 import {
   adapterFor,
   buildTarget,
@@ -30,14 +25,7 @@ import {
   listAllTools,
   type UpstreamEnvReader,
 } from "./client.js";
-import {
-  type ExtCatalog,
-  type ExtRendered,
-  type ExtToolEntry,
-  extStateOf,
-  renderExtResult,
-  usableInputSchema,
-} from "./ext.js";
+import { extStateOf, renderExtResult, usableInputSchema } from "./ext.js";
 import {
   filterToolsReply,
   policyNeedsTools,
@@ -45,8 +33,17 @@ import {
   toolsOfReply,
   type UpstreamTool,
 } from "./policy.js";
+import type { GatewayAuditPort } from "./ports/audit.js";
+import { callerReaches, type GatewayCallerAuthPort } from "./ports/gateway-caller-auth.js";
+import {
+  isMcpUpstreamError,
+  type JsonRpcMessage,
+  type McpSendOptions,
+  type McpUpstreamPort,
+} from "./ports/mcp-upstream.js";
 import { createToolCache } from "./tool-cache.js";
 import type { GatewayUpstreamService } from "./upstreams.js";
+import { canonicalJson } from "./util/canonical-json.js";
 
 /** One HTTP request to `/mcp/gateway/:upstream`, as the surface hands it over. */
 export interface GatewayRequest {
@@ -81,27 +78,11 @@ export interface GatewayService {
   callExt(request: ExtCallRequest): Promise<ExtCallOutcome>;
 }
 
-/** One pass-through call (spec 078): who asks, through which surface, and what for. */
-export interface ExtCallRequest {
-  readonly actor: Actor;
-  readonly surface: ExtSurface;
-  readonly server: string;
-  readonly tool: string;
-  readonly arguments: Readonly<Record<string, unknown>>;
-  /** The key's reachable servers, for an agent on /mcp; absent for the operator's assistant. */
-  readonly callerUpstreams?: readonly string[];
-  readonly planId?: string | null;
-}
-
-export type ExtCallOutcome =
-  | { readonly ok: true; readonly rendered: ExtRendered }
-  | { readonly ok: false; readonly code: ErrorCode; readonly message: string };
-
 export interface GatewayOptions {
   readonly callerAuth: GatewayCallerAuthPort;
   readonly upstreams: GatewayUpstreamService;
   readonly adapters: Readonly<Record<string, McpUpstreamPort>>;
-  readonly audit: Pick<AuditService, "record">;
+  readonly audit: GatewayAuditPort;
   readonly clock: () => Date;
   readonly readEnv?: UpstreamEnvReader;
   readonly mode?: "http" | "fake";

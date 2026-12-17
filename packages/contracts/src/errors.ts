@@ -367,6 +367,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The MCP server answered with an error.",
   },
+  // Tool gateway as its own role (spec 171, ADR-0127 decision 7): the app could not reach it.
+  "gateway.unavailable": {
+    status: 503,
+    retryable: true,
+    message: "The tool gateway can't be reached right now.",
+  },
   "mcp_upstream.conflict": {
     status: 409,
     retryable: false,

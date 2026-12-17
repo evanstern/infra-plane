@@ -19,7 +19,6 @@ import {
   createAgentKeyService,
   createAuditService,
   createConsoleSessions,
-  type GatewayService,
   type RecordRouting,
   type RecordStorePort,
   type WebLoadContext,
@@ -39,6 +38,7 @@ import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
 import { startConfiguredDiscoveryControl } from "./discovery-wiring.js";
+import type { GatewayHolder } from "./env.js";
 import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
@@ -70,6 +70,11 @@ const loadVite = async (): Promise<ViteModule> => {
 
 const main = async (): Promise<void> => {
   const config = loadConfig();
+  if (config.role === "gateway") {
+    throw new Error(
+      "IP_ROLE=gateway is not served by the dev server: run the built server (see docs/deploy.md#roles)",
+    );
+  }
   const clock = () => new Date();
   if (config.hypervisor.kind !== "fake") {
     throw new Error("dev server: only IP_HYPERVISOR=fake is supported");
@@ -121,7 +126,7 @@ const main = async (): Promise<void> => {
   const runtime = buildRuntime(config, { clock })?.inventory;
   // The catalog is built inside createApp; the network service resolves targets through this.
   const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
-  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
+  const gatewayHolder: GatewayHolder = { current: undefined };
   const {
     inventory,
     gate,

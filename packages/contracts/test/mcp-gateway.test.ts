@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  extCallOutcomeSchema,
+  extCallRequestSchema,
+  extCatalogSchema,
   GATEWAY_METHODS,
   isGatewayMethod,
   mcpUpstreamFieldsSchema,
@@ -56,5 +59,56 @@ describe("mcp gateway contracts", () => {
     expect(Object.keys(mcpUpstreamViewSchema.shape)).not.toContain("value");
     const header = mcpUpstreamViewSchema.shape.headers.element.shape;
     expect(Object.keys(header).sort()).toEqual(["name", "status", "valueRef"]);
+  });
+});
+
+describe("ext catalog and call shapes (spec 171 D3)", () => {
+  it("round-trips a catalog, a call request and both outcomes", () => {
+    const catalog = {
+      entries: [
+        {
+          server: "demo",
+          tool: "stats",
+          effect: "read",
+          state: "offered",
+          detail: null,
+          description: "Stats",
+          inputSchema: { type: "object" },
+        },
+      ],
+    };
+    expect(extCatalogSchema.parse(catalog)).toEqual(catalog);
+    const req = {
+      actor: { kind: "agent", keyId: "k1" },
+      surface: "mcp",
+      server: "demo",
+      tool: "stats",
+      arguments: { a: 1 },
+      callerUpstreams: ["demo"],
+      planId: null,
+    };
+    expect(extCallRequestSchema.parse(req)).toEqual(req);
+    const okOut = {
+      ok: true,
+      rendered: { kind: "text", text: "hi", truncated: false, notice: null, isError: false },
+    };
+    expect(extCallOutcomeSchema.parse(okOut)).toEqual(okOut);
+    const bad = { ok: false, code: "gateway.unavailable", message: "no" };
+    expect(extCallOutcomeSchema.parse(bad)).toEqual(bad);
+  });
+
+  it("refuses an unknown error code, surface or state", () => {
+    expect(extCallOutcomeSchema.safeParse({ ok: false, code: "nope", message: "x" }).success).toBe(
+      false,
+    );
+    expect(
+      extCallRequestSchema.safeParse({
+        actor: { kind: "system" },
+        surface: "ui",
+        server: "a",
+        tool: "b",
+        arguments: {},
+      }).success,
+    ).toBe(false);
   });
 });

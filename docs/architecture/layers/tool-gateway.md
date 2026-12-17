@@ -22,9 +22,26 @@ State: **Partial**.
 
 An MCP auth gateway with pass-through tools and an audit chain exists. It is closed by default and has a tool policy. It does not yet have bundles, tool search or rate limits.
 
+- **Package.** The gateway is the workspace package `packages/gateway` (`@infra-plane/gateway`): the
+  relay, the tool policy, the upstream registry, the tool-list cache, the pass-through catalog and
+  rendering, and its own ports (MCP upstream, caller auth, audit, store). It imports only
+  `@infra-plane/contracts`, `zod`, `node:` built-ins and its own files. `scripts/check-boundaries.mjs`
+  fails the build on anything else, and a self-test proves the rule fails on a forbidden import.
+- **Seam with the app.** The app reaches the gateway only through two ports it declares itself,
+  `ToolGatewayPort` (the catalog and one call) and `GatewayAdminPort` (the upstream list and its
+  edits), in `packages/core/src/ports/tool-gateway.ts`. The shapes both sides share are zod schemas
+  in `packages/contracts`.
+- **Role setting.** `IP_ROLE` is `all` (default: one process, the gateway in process), `app` or
+  `gateway`. With two containers, the app reaches the gateway through `packages/tool-gateway-http`
+  and the service token; see [Roles](../../deploy.md#roles). Both roles use one database and one
+  audit chain.
+- **Degraded mode.** When the gateway cannot be reached (`gateway.unavailable`), a chat turn runs
+  without `ext.*` tools and says so; an approved `ext.call` fails with the code and is not retried.
+  Readiness reports the gateway as degraded, never as not ready.
+
 Cards that change this layer:
 
-- TASK-201: the `packages/gateway` package.
+- TASK-201 (built): the `packages/gateway` package, `IP_ROLE` and the import rule.
 - TASK-204: bundles, tool search and rate limits.
 - TASK-200: the MCP 2026-07-28 revision, served beside the 2025 one.
 - TASK-215: the gateway container (`IP_ROLE=gateway`).

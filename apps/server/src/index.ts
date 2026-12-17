@@ -13,7 +13,6 @@ import {
   createInboxService,
   createKnowledgeService,
   createQaReview,
-  type GatewayService,
   type HypervisorPort,
   type Qa,
   type RecordRouting,
@@ -66,6 +65,9 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildEntityNames } from "./entity-names.js";
+import type { GatewayHolder } from "./env.js";
+import { createGatewayApp } from "./gateway-app.js";
+import { buildGateway } from "./gateway-wiring.js";
 import { startHistoryControl } from "./history-control.js";
 import { seedDemoStatusNote } from "./household-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
@@ -102,13 +104,46 @@ const createHypervisor = (config: Config): HypervisorPort => {
   });
 };
 
+/**
+ * Role `gateway` (spec 171 D6): the MCP gateway alone. It needs the database (upstream records,
+ * agent keys, audit) and the MCP upstream settings; it builds no UI, sign-in, hypervisor or
+ * scheduler, and serves only the gateway route, the internal routes, `/healthz` and `/readyz`.
+ */
+const mainGateway = async (config: Config): Promise<void> => {
+  const clock = () => new Date();
+  await migrate(config.databaseUrl);
+  const store = createPostgresStore({ connectionString: config.databaseUrl });
+  const audit = createAuditService(store, clock, { readWindowSec: config.auditReadWindowSec });
+  const mcpUpstreamFake =
+    config.mcpUpstreams?.source === "fake" ? createFakeMcpUpstream() : undefined;
+  const gateway = buildGateway(config, {
+    clock,
+    store,
+    audit,
+    agentKeys: createAgentKeyService(store, clock),
+    ...(mcpUpstreamFake ? { fake: mcpUpstreamFake } : {}),
+  });
+  const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token });
+  const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+    console.log(`infra-plane gateway listening on :${info.port}`);
+  });
+  const shutdown = () => {
+    server.close(() => {
+      void store.close().finally(() => process.exit(0));
+    });
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+};
+
 const main = async (): Promise<void> => {
   const config = loadConfig();
   // One line naming the non-secret variables the realm manifest replaces (spec 125 D1, D7).
   for (const warning of config.realm.warnings) console.warn(warning);
+  if (config.role === "gateway") return mainGateway(config);
   // The catalog is built after the gate; the network service resolves targets through this.
   const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
-  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
+  const gatewayHolder: GatewayHolder = { current: undefined };
   const clock = () => new Date();
 
   // Fail on the hypervisor setting before touching the database.
@@ -616,6 +651,7 @@ const main = async (): Promise<void> => {
       ...(detectors ? { detectors } : {}),
       // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
       ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
+      ...(gatewayHolder.admin ? { gatewayAdmin: gatewayHolder.admin } : {}),
       qaService,
       ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
       ...(qaPorts.wikis ? { wikis: qaPorts.wikis } : {}),

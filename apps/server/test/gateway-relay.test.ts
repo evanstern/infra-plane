@@ -2,18 +2,12 @@
 // method allow-list, error codes, and one hash-only audit entry per message.
 import { createHash } from "node:crypto";
 import type { McpUpstreamFileEntry, ToolPolicy } from "@infra-plane/contracts";
+import { type AuditEntry, createAgentKeyService, createAuditService } from "@infra-plane/core";
+import { createGateway, createGatewayUpstreams, type GatewayReply } from "@infra-plane/gateway";
+import { createStubMcpUpstream } from "@infra-plane/gateway/test/contract";
+import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
-import {
-  type AuditEntry,
-  createAgentKeyCallerAuth,
-  createAgentKeyService,
-  createAuditService,
-  createGateway,
-  createGatewayUpstreams,
-  type GatewayReply,
-} from "../src/index.js";
-import { createMiniStore } from "./support/mini-store.js";
-import { createStubMcpUpstream } from "./support/stub-mcp-upstream.js";
+import { createAgentKeyCallerAuth } from "../src/gateway-caller-auth.js";
 
 const operator = { kind: "operator", subject: "op-1", issuer: "https://idp.test" } as const;
 
@@ -23,7 +17,7 @@ const setup = async (
 ) => {
   let now = new Date("2026-12-12T12:00:00.000Z");
   const clock = () => now;
-  const store = createMiniStore();
+  const store = createMemoryStore();
   const audit = createAuditService(store, clock);
   const keys = createAgentKeyService(store, clock);
   const stub = createStubMcpUpstream([
