@@ -1,9 +1,10 @@
 ---
 id: TASK-213
 title: 'Retrospective: policy-hint miner'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T23:30:13Z'
+updated_date: '2026-12-17T17:16:59Z'
 labels:
   - agent-gateway
   - stage-2
@@ -26,3 +27,9 @@ Suggest policy changes from evidence: repeated denials of the same request (a mi
 - [ ] #1 Hints cite the decisions they came from
 - [ ] #2 Nothing is applied without an operator editing policy
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 184 (specs/184-retro-policy-hints), cut from TASK-211's branch (same retrospective files). Suggestions only; no policy write path. Dispatch sonnet-implementer. PR after 211.
+<!-- SECTION:PLAN:END -->
