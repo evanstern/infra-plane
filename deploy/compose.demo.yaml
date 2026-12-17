@@ -250,7 +250,13 @@ services:
       IP_WIKIS_FILE: /srv/demo/wikis.yaml
       # The audit span push with the fake exporter, so Settings > Audit export shows a cursor (spec 123).
       IP_AUDIT_EXPORT_FILE: /srv/demo/audit-export.yaml
+      # The memory wiki (spec 179, TASK-217): the git adapter over a named volume. The image ships
+      # git and makes this directory owned by the node user, so the volume starts writable. The
+      # e2e walk (e2e/memory.spec.ts) files a note and accepts it on the built image.
+      IP_MEMORY: git
+      IP_MEMORY_GIT_DIR: /var/lib/infra-plane/memory
     volumes:
+      - memory:/var/lib/infra-plane/memory
       - ./demo/audit-export.yaml:/srv/demo/audit-export.yaml:ro
       - ./demo/wikis.yaml:/srv/demo/wikis.yaml:ro
       - ./demo/wikis:/srv/demo/wikis:ro
@@ -259,3 +265,6 @@ services:
       - ./demo/drills.json:/srv/demo/drills.json:ro
       - ./demo/authz-bindings.json:/srv/demo/authz-bindings.json:ro
       - ./demo/llm.json:/srv/demo/llm.json:ro
+
+volumes:
+  memory:
