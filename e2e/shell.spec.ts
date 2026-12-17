@@ -266,7 +266,8 @@ test.describe("entity tabs", () => {
       "Backups",
       "Snapshots",
       "Changes",
-      "Health",
+      // A failing check puts a dot on Health (spec 160): its text is read as "needs attention".
+      /^Health(needs attention)?$/,
     ]);
     // Resources, Logs and Docs are under More (spec 156).
     await expect(tabs.getByRole("button", { name: "More" })).toBeVisible();

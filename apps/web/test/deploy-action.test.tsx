@@ -68,7 +68,7 @@ const planFetch = (status = 201, body: unknown = PLAN_JSON) =>
 describe("Deploy on the stack header", () => {
   it("is absent when no runner serves the stack, and the Overview names the config key", async () => {
     renderAt(BASE, withDeploys(NO_RUNNER) as never);
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.queryByRole("button", { name: /^Deploy/ })).toBeNull();
     expect(document.querySelector('[data-slot="deploy-hint"]')?.textContent).toContain(
       "IP_DEPLOY_FILE",
@@ -77,7 +77,7 @@ describe("Deploy on the stack header", () => {
 
   it("is absent, and says nothing, when the deploy read failed", async () => {
     renderAt(BASE, withDeploys(null) as never);
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.queryByRole("button", { name: /^Deploy/ })).toBeNull();
     expect(document.querySelector('[data-slot="deploy-hint"]')).toBeNull();
   });
@@ -106,7 +106,7 @@ describe("Deploy on the stack header", () => {
 
   it("says 'up to date' and offers no button when the declared revision already runs", async () => {
     renderAt(BASE, withDeploys(TWO_DEPLOYS) as never);
-    await screen.findByRole("table", { name: "Workloads" });
+    await screen.findByRole("list", { name: "Containers" });
     expect(screen.queryByRole("button", { name: /^Deploy/ })).toBeNull();
     expect(screen.getByText("Deploy: up to date")).toBeTruthy();
   });

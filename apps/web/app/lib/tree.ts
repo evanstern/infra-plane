@@ -38,6 +38,7 @@ export interface TreeFlag {
     | "Verification"
     | "Step"
     | "Check"
+    | "Drift"
     | "Coverage"
     | "Capacity"
     | "Engine"

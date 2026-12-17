@@ -11,6 +11,7 @@ import { PlanMark, useWorkloadPlanner, workloadActionList } from "~/components/w
 import type { DeploysResponse } from "~/lib/deploys";
 import { stackBrief } from "~/lib/entity-brief";
 import { type PillSpec, stackAddress } from "~/lib/runtime";
+import type { TreeFlag } from "~/lib/tree";
 
 /**
  * The stack's head (spec 142): the brief, Deploy as its one button (TASK-189 reworks it), and an
@@ -26,6 +27,7 @@ export function StackHead({
   deploys,
   needsYou,
   entityKey,
+  flags,
 }: {
   host: RuntimeHostState;
   detail: StackDetail;
@@ -35,6 +37,7 @@ export function StackHead({
   deploys: DeploysResponse | null;
   needsYou?: React.ReactNode;
   entityKey: string;
+  flags?: Readonly<Record<string, TreeFlag>>;
 }) {
   const menuRef = useRef<HTMLButtonElement>(null);
   // A single-workload stack gets its workload's actions in the head (spec 044, US3).
@@ -90,6 +93,7 @@ export function StackHead({
       facts={brief.facts}
       details={brief.details}
       needsYou={needsYou}
+      flags={flags}
       primary={<StackDeployAction host={host.name} stack={detail.name} deploys={deploys} />}
       menu={workloadActions.length > 0 || canExplain ? menu : undefined}
       menuRef={menuRef}

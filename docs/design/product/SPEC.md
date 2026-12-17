@@ -458,6 +458,13 @@ the rest, in the order of the table below.
   table to the danger or action hue. The dot has the title and screen-reader text "needs
   attention"; a More item with a dot puts a dot on the More button. No tab carries a pill.
 - Every tab keeps its address; a tab under More opens by deep link and Back returns to the tab before.
+- **VM Overview** (spec 160, TASK-187). The VM's Overview is "What runs here" (one line per stack on
+  the VM: state mark, name linking to the stack, the running count in words, its top flag; with none,
+  "Nothing is known to run on this VM.") and "Disk" (one line, "used of size", with the growth over
+  the disk history when there is enough; it opens to the capacity chart). The State card and the
+  "Check this VM" card are gone: the head's brief and Details hold every fact the State card showed.
+  The VM's Health tab takes a dot while one of its checks is down or flapping, and its Backups tab
+  while it has a backup flag in the action hue (no backup, restore failed, verification failed).
 
 | Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                                    | Card                               |
 | ------------ | ---- | --- | ----- | ------- | ----- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
@@ -480,6 +487,14 @@ the rest, in the order of the table below.
 - **"Explain this"** (TASK-46, A7) is not a panel of its own. It is the suggestion "Explain
   <name>" in the assistant panel on the entity's view. Until the panel exists, the Overview tab
   links to Ask with the entity as scope. (Spec.)
+- **The stack Overview** (spec 161, TASK-189, the declutter decision of 2026-12-16, round 2). A
+  container is one line (name, state, health, uptime) that opens in place to its image, restarts,
+  storage and its Restart and Stop buttons, each still a plan at the gate; it is the only kind of
+  row that opens to act on something. Volumes and networks are one line ("3 volumes, 2 networks")
+  that opens to the two lists. Reconcile is one line that says whether it is on and opens to its
+  explanation and switch. A known image update is an item in "Needs you" in the head. The Health
+  tab carries a dot when its checks need attention and Changes when drift is found. The node,
+  service and share Overviews are unchanged.
 - The service page's Overview was drawn for `photos`: state and placement, backup row, health
   checks, dependencies, secret names, linked documents, recent changes.
 
@@ -1320,7 +1335,7 @@ and far.
 | VM: Snapshots tab, safety snapshots apart; snapshot delete                                                                                                                              | TASK-64                     | m-4       |
 | VM: Resources tab; console action; disk expansion                                                                                                                                       | TASK-65                     | m-4       |
 | VM and node: hygiene section of the Health tab                                                                                                                                          | TASK-42                     | m-0       |
-| Stack page; containers, volumes and networks as rows; container actions                                                                                                                 | TASK-45                     | m-1       |
+| Stack page; containers as one-line rows, volumes and networks and Reconcile as one line each                                                                                            | TASK-45                     | m-1       |
 | Stack: Deploy action; deploy history with rollback on Changes                                                                                                                           | TASK-59                     | m-4       |
 | Stack: preview environment on Changes                                                                                                                                                   | TASK-82                     | m-7       |
 | Service page and its Overview; "Explain" suggestion                                                                                                                                     | TASK-46                     | m-1       |
