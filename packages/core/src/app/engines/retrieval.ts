@@ -111,7 +111,7 @@ const evaluationOf = async (
   for (const set of evals.sets) {
     const ids = new Set(
       set.cases
-        .filter((c) => c.kind === "answer" && c.mustCite.some((m) => m.startsWith(prefix)))
+        .filter((c) => c.kind !== "task" && c.mustCite.some((m) => m.startsWith(prefix)))
         .map((c) => c.id),
     );
     if (ids.size === 0) continue;

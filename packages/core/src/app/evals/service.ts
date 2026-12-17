@@ -14,15 +14,18 @@ import {
   type EvalRunSummary,
   type EvalRunView,
   type EvalSetSummary,
+  type EvalTranscriptRecord,
   type GoldenSet,
 } from "@infra-plane/contracts";
 import type { Actor } from "../../domain/audit.js";
 import { newId } from "../../domain/ids.js";
 import { GateError } from "../../domain/plan.js";
 import type { Page, PageResult, RecordStorePort } from "../../ports/record-store.js";
+import type { TaskWorldFactory } from "../../ports/task-world.js";
 import type { Qa } from "../qa.js";
 import { type EvalRunOptions, runGoldenSet } from "./runner.js";
 import { scoreTotals } from "./score.js";
+import { scoreTaskTotals } from "./task-score.js";
 
 export type { EvalRunRecord };
 
@@ -41,6 +44,8 @@ export interface EvalService {
   list(page?: Page, filter?: { readonly set?: string }): Promise<PageResult<EvalRunRecord>>;
   /** Throws GateError not-found. */
   get(id: string): Promise<EvalRunRecord>;
+  /** The transcript of one failed task trial (spec 170 D8). Throws GateError not-found. */
+  transcript(id: string): Promise<EvalTranscriptRecord>;
   /**
    * Stops a running run and returns its closed record. Operator only; not-found for no such run,
    * precheck-failed for a run that already ended.
@@ -56,7 +61,12 @@ export interface EvalServiceOptions {
   readonly clock: () => Date;
   readonly sets: readonly GoldenSet[];
   /** Overrides for the runner (concurrency, deadlines); tests shorten them. */
-  readonly runOptions?: Pick<EvalRunOptions, "concurrency" | "caseDeadlineMs">;
+  readonly runOptions?: Pick<EvalRunOptions, "concurrency" | "caseDeadlineMs" | "trialDeadlineMs">;
+  /**
+   * Builds the isolated world of a task trial (spec 170 D3). Absent: a set's task cases fail with
+   * `unsupported`; answer cases are unaffected.
+   */
+  readonly worlds?: TaskWorldFactory;
 }
 
 const PAGE = 100;
@@ -77,11 +87,14 @@ export const evalRunSummaryView = (r: EvalRunRecord): EvalRunSummary => ({
   finishedAt: r.finishedAt,
   caseCount: r.caseCount,
   totals: r.totals,
+  taskTotals: r.taskTotals ?? null,
 });
 
 export const evalRunView = (r: EvalRunRecord): EvalRunView => ({
   ...evalRunSummaryView(r),
   cases: r.cases,
+  // Records written before spec 170 have no task fields.
+  taskCases: r.taskCases ?? [],
 });
 
 export const evalRunListView = (page: PageResult<EvalRunRecord>): EvalRunList => ({
@@ -126,6 +139,7 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
         state: "failed",
         finishedAt: clock().toISOString(),
         totals: r.cases.length > 0 ? scoreTotals(r.cases) : null,
+        ...((r.taskCases ?? []).length > 0 ? { taskTotals: scoreTaskTotals(r.taskCases) } : {}),
       });
     } catch {
       // Another reader closed it first; read what it wrote.
@@ -161,22 +175,34 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
     // Case scores arrive from concurrent workers; the record is written one at a time.
     let chain: Promise<void> = Promise.resolve();
     try {
-      const result = await runGoldenSet({ qa, store, actor, clock }, set, {
-        ...opts.runOptions,
-        signal: controller.signal,
-        onCase: (score) => {
-          chain = chain.then(async () => {
-            current = await write(current, { cases: [...current.cases, score] });
-          });
-          chain.catch(() => undefined);
+      const result = await runGoldenSet(
+        { qa, store, actor, clock, worlds: opts.worlds ?? null, runId: first.id },
+        set,
+        {
+          ...opts.runOptions,
+          signal: controller.signal,
+          onCase: (score) => {
+            chain = chain.then(async () => {
+              current = await write(current, { cases: [...current.cases, score] });
+            });
+            chain.catch(() => undefined);
+          },
+          onTaskCase: (score) => {
+            chain = chain.then(async () => {
+              current = await write(current, { taskCases: [...(current.taskCases ?? []), score] });
+            });
+            chain.catch(() => undefined);
+          },
         },
-      });
+      );
       await chain.catch(() => undefined);
       await write(current, {
         state: result.state,
         finishedAt: result.finishedAt,
         cases: result.cases,
         totals: result.totals,
+        taskCases: result.taskCases,
+        taskTotals: result.taskCases.length > 0 ? result.taskTotals : null,
       });
     } catch {
       await chain.catch(() => undefined);
@@ -184,6 +210,9 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
         state: "failed",
         finishedAt: clock().toISOString(),
         totals: current.cases.length > 0 ? scoreTotals(current.cases) : null,
+        ...((current.taskCases ?? []).length > 0
+          ? { taskTotals: scoreTaskTotals(current.taskCases) }
+          : {}),
       }).catch(() => undefined);
     }
   };
@@ -213,6 +242,8 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
         caseCount: set.cases.length,
         cases: [],
         totals: null,
+        taskCases: [],
+        taskTotals: null,
       };
       // Registered before the first await, so a second start sees this one.
       const controller = new AbortController();
@@ -251,6 +282,12 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
 
     async get(id) {
       return reconcile(await load(id));
+    },
+
+    async transcript(id) {
+      const r = await store.get<EvalTranscriptRecord>("eval-transcript", id);
+      if (!r) throw new GateError("not-found", `no such eval transcript: ${id}`);
+      return r;
     },
 
     async cancel(actor, id) {

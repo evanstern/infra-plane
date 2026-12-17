@@ -1,5 +1,10 @@
 // Spec 068 T002: each of the five metrics on hand-built answer records, and micro-averaged totals.
-import type { GoldenCase, Level3Reason, Level3Verdict, Provenance } from "@infra-plane/contracts";
+import type {
+  GoldenAnswerCase,
+  Level3Reason,
+  Level3Verdict,
+  Provenance,
+} from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { checkThresholds, scoreCase, scoreTotals } from "../src/app/evals/score.js";
 import { ANSWER_SCHEMA_VERSION, type AnswerRecord } from "../src/domain/answer.js";
@@ -66,7 +71,7 @@ const answer = (cites: readonly Cite[], over: Partial<AnswerRecord> = {}): Answe
 const abstained = (): AnswerRecord =>
   answer([], { state: "abstained", abstainReason: "no-hits", retracted: false });
 
-const answerCase = (over: Partial<GoldenCase> = {}): GoldenCase => ({
+const answerCase = (over: Partial<GoldenAnswerCase> = {}): GoldenAnswerCase => ({
   id: "c1",
   question: "q",
   expect: "answer",
@@ -76,7 +81,7 @@ const answerCase = (over: Partial<GoldenCase> = {}): GoldenCase => ({
   tags: [],
   ...over,
 });
-const abstainCase = (over: Partial<GoldenCase> = {}): GoldenCase =>
+const abstainCase = (over: Partial<GoldenAnswerCase> = {}): GoldenAnswerCase =>
   answerCase({ id: "a1", expect: "abstain", ...over });
 
 describe("citation counts and precision", () => {
@@ -364,7 +369,7 @@ describe("provenance accuracy (spec 069 T008)", () => {
       sentences: a.sentences.map((s, i) => ({ ...s, provenance: values[i] ?? null })),
     };
   };
-  const declared = (map: Record<string, Provenance>): GoldenCase =>
+  const declared = (map: Record<string, Provenance>): GoldenAnswerCase =>
     answerCase({ mustCite: ["runbook"], expectProvenance: map });
 
   it("scores each declared phrase by the sentence that contains it", () => {

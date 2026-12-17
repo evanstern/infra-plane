@@ -71,6 +71,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "image-update": ["conditionalWrite"],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.
   "eval-run": ["conditionalWrite"],
+  // One record per failed task trial, written once (spec 170 D8).
+  "eval-transcript": [],
   // An open research item the operator asked for on an abstained answer (spec 072 D5).
   "research-item": ["conditionalWrite"],
   // A check is written into a ring slot over the oldest (spec 073), so compare-and-set is needed.

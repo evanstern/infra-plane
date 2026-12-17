@@ -59,7 +59,13 @@ export const goldenAnswerCaseSchema = z
       });
     }
   });
-export type GoldenAnswerCase = z.infer<typeof goldenAnswerCaseSchema>;
+/**
+ * An answer case as code writes it: `kind` may be left out (a parsed case always carries it), so
+ * every case literal written before spec 170 still type-checks.
+ */
+export type GoldenAnswerCase = Omit<z.infer<typeof goldenAnswerCaseSchema>, "kind"> & {
+  kind?: "answer";
+};
 
 // ---- Task cases (spec 170) ----
 
@@ -207,7 +213,9 @@ export const goldenSetSchema = z
       seen.add(c.id);
     });
   });
-export type GoldenSet = z.infer<typeof goldenSetSchema>;
+export type GoldenSet = Omit<z.infer<typeof goldenSetSchema>, "cases"> & {
+  cases: GoldenCase[];
+};
 
 /**
  * What a run must meet. Every field is optional: a metric with no threshold is reported, not
