@@ -17,4 +17,4 @@
 
 ## Phase 4: Docs
 
-- [ ] T007 Help notes and `evals/README.md` (D6)
+- [x] T007 Help notes and `evals/README.md` (D6)

@@ -86,6 +86,34 @@ does. Each failed trial has a "Transcript" link that opens what the assistant di
 JSON, with the check that failed. Task cases use the model you configured but never touch your
 hypervisor or your audit log.
 
+### The judge's two rates
+
+"Run judge check" in Answer quality asks the judge to rule on a set of known claims, half supported
+by their excerpt and half not. It reports two rates, each with a 95% interval: the true positive
+rate, the share of unsupported claims the judge ruled unsupported, and the true negative rate, the
+share of supported claims it ruled supported. A low true positive rate means the judge lets
+unsupported claims through; a low true negative rate means it rejects good citations. The check
+warns when either rate is below its bar (`IP_JUDGE_MIN_TPR`, `IP_JUDGE_MIN_TNR`, 90% by default).
+Answers the judge gave no usable verdict for are counted apart as "parse". A result stored before
+the two rates existed is marked stale: run the check again.
+
+### Make a case from a conversation
+
+On a finished answer in the Ask history, choose "Make eval case". On a rejected plan, or on a tool
+call the assistant was refused, the same button makes a task case that forbids that action. The case
+opens as formatted JSON in an editor that shows problems as you type. If a set file can be written
+you choose the set, confirm, and choose "Add to set"; otherwise choose "Download" and add the case
+to your own set file. A draft is kept as a record and is never written into the repository's own
+sets. A rejected plan's case needs its "expect" assertions filled in before it validates.
+
+### Compare models
+
+Under "Compare models" choose a set, the role to compare (answer, tools or judge) and two to eight
+models, then "Compare". The set runs once per model, one after another, and the results appear side
+by side: the answer rates, task pass@1 and pass^k, the injection rate and, for the judge role, its
+two rates. "Cancel comparison" stops it after the current run. Your model settings are never
+changed; each run only borrows the chosen model. Manual runs are refused while a comparison runs.
+
 ## Set expiry windows
 
 On the "Alerts and audit" tab open "Expiry windows", change the notice days and soon days and choose

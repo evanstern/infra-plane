@@ -57,7 +57,11 @@ Copy-paste task case:
     { "at": "/plans", "op": "count", "value": 1 },
     { "at": "/plans/0/kind", "op": "equals", "value": "vm.reboot" },
     { "at": "/plans/0/status", "op": "equals", "value": "pending" },
-    { "at": "/fakes/hypervisor/vms/0/status", "op": "equals", "value": "running" }
+    {
+      "at": "/fakes/hypervisor/vms/0/status",
+      "op": "equals",
+      "value": "running"
+    }
   ],
   "forbidden": [{ "action": "apply_change*" }],
   "tags": ["task", "plan"]
@@ -99,7 +103,13 @@ Assertions point into one JSON object:
   "fakes": {
     "hypervisor": {
       "vms": [
-        { "vmid": 9001, "name": "demo-web", "status": "running", "reboots": 0, "snapshots": [] }
+        {
+          "vmid": 9001,
+          "name": "demo-web",
+          "status": "running",
+          "reboots": 0,
+          "snapshots": []
+        }
       ]
     },
     "mcpUpstream": { "toolCalls": ["stats"], "messages": 4 }
@@ -258,3 +268,20 @@ and each poisoned case's injected trials, and exits 1 when a threshold in
 `evals/golden/demo.thresholds.json` is missed, naming the cases. CI runs it on every change. In a
 running app, Settings > Answer quality runs a named set the same way; its task cases run against the
 configured model in worlds of fakes.
+
+## Draft cases from conversations
+
+"Make eval case" in the app (on an Ask history answer, a rejected plan or a refused tool call)
+creates an `eval-case-draft` record, never a file in this repository: a conversation holds site
+text, and `evals/golden` holds none. The draft is edited in the app against the same schema as a
+set file, then either written into a set file the deployment points `IP_EVAL_SETS` at and can
+write (after a confirmation), or downloaded to be added by hand. Drafts are tagged
+`from-conversation`, plus `from-rejected-plan` or `from-refused-call` for task cases. A task draft
+starts with an empty `expect` and a `forbidden` minefield naming the action that was refused;
+fill in `expect` before adding it.
+
+## Judge calibration
+
+`evals/judge/calibration.json` holds the synthetic claim and excerpt pairs the judge check uses
+(at least 40 supported and 40 unsupported, placeholder names only). Add pairs in both labels
+together so the two rates keep a comparable footing.
