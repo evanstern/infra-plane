@@ -17,6 +17,7 @@ import {
   type Qa,
   type RecordRouting,
   recoverQa,
+  type SandboxReaper,
   seedCredentialsRetrySchedule,
   seedExpirySchedule,
   startTicker,
@@ -82,6 +83,7 @@ import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { assertSandboxHost } from "./sandbox-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
@@ -361,6 +363,7 @@ const main = async (): Promise<void> => {
   // Restore drills (spec 049): the pool must hold no VM that is not a drill target.
   await assertNoPoolConflicts(drills);
   await assertArchiveHost(config, hostPorts?.hostAccess ?? null);
+  await assertSandboxHost(config, hostPorts?.hostAccess ?? null);
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 
@@ -694,8 +697,10 @@ const main = async (): Promise<void> => {
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const retroHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
+  const sandboxHolder: { current: SandboxReaper | undefined } = { current: undefined };
   const app = createApp({
     retroHolder,
+    sandboxHolder,
     ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
     guard,
     config,
@@ -787,6 +792,18 @@ const main = async (): Promise<void> => {
     },
     onError: () => console.error("retrospective tick failed"),
   });
+  // The sandbox reaper (spec 181 D6): once now, then every 5 minutes; nothing is built, and this
+  // does nothing, while IP_SANDBOX is unset.
+  await sandboxHolder.current?.runNow().catch(() => console.error("sandbox reap failed"));
+  const stopSandbox = startTicker({
+    service: {
+      tick: async () => {
+        await sandboxHolder.current?.tick();
+        return [];
+      },
+    },
+    onError: () => console.error("sandbox reaper tick failed"),
+  });
   // The audit span push looks for settled rows every 30 seconds and sends them when its own
   // interval has passed (spec 123); it does nothing until an export is configured.
   const stopAuditExport = startTicker({
@@ -827,6 +844,7 @@ const main = async (): Promise<void> => {
     stopTicker();
     stopAuditExport();
     stopRetro();
+    stopSandbox();
     inventory.stop();
     backups.stop();
     runtime?.stop();

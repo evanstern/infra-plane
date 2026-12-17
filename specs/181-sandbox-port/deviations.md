@@ -27,3 +27,21 @@
 7. **The sandbox record holds the adapter's id as `ref`.** The record id is the app's; the list shows
    the record id. A leftover the reaper cannot close and has no record for gets a record
    (`purpose: "untracked leftover"`) so the Inbox item can name it.
+8. **Files are redacted before they go in.** "No credentials enter a sandbox" is enforced for check
+   files: secret-named assignments (`DB_PASSWORD: value`) lose their value (`redactSecretAssignments`)
+   before `putFile`. An interpolation such as `${DB_PASSWORD}` is a reference and stays.
+9. **The IaC family is wired but has no file source.** `IacGateOptions` takes `sandbox` and
+   `sandboxFiles` (the workspace's files at the plan's revision); no port in the app yields a
+   checkout's files, so the server wires none and an `iac` recipe adds no preview in a running app
+   until one exists. The gate path is tested with a stand-in. Stack plans read the declared files
+   from the desired-state source; proxy plans read the files the app rendered for the proxy
+   (`SyncBasis.rendered`); a DNS plan has no check.
+10. **Stack recipes see declared files as the rendered files.** The app does not render a stack's
+    files, so `files: rendered` and `files: declared` both give the source's files for a stack.
+11. **Plan id.** The check runs while the plan is being made, before it has an id, so the sandbox
+    record and audit rows of a check carry the recipe and the subject in the purpose, not a plan id.
+12. **Start-up.** `IP_SANDBOX=proxmox-lxc` needs `IP_HYPERVISOR=proxmox` and host access with a drill
+    account on `IP_SANDBOX_PROXMOX_HOST`; start-up refuses otherwise, naming
+    `docs/sandbox/proxmox-lxc.md`. The node's account must be allowed to run `pct`.
+13. **Closing needs no policy beyond the operator route.** `POST /api/sandboxes/:id/close` is an
+    ordinary `change` route (operator or owner); the service refuses agents.

@@ -47,6 +47,7 @@ import type {
   PlannedChange,
   TargetCounterRef,
 } from "./gate-family.js";
+import type { SandboxChecks } from "./sandbox/checks.js";
 
 /** What the family needs to write a deploy record as it runs; `createDeployService` implements it. */
 export interface DeployJournal {
@@ -91,6 +92,11 @@ export interface StackGateOptions {
   readonly journal: DeployJournal;
   /** How long previews may take in all. Default 60 s. */
   readonly previewTimeoutMs?: number;
+  /**
+   * The sandbox check (spec 181 D8): absent when IP_SANDBOX is unset, and then no preview is added.
+   * Each recipe that applies to a stack runs on the declared files as one `sandbox-check` preview.
+   */
+  readonly sandbox?: SandboxChecks;
 }
 
 type Runtimes = ReadonlyMap<
@@ -345,6 +351,29 @@ export const createStackFamily = (
       } else if (offered.has(kind)) {
         previews.push(await runnerPreview(runner, request, kind, deadline));
       }
+    }
+
+    const runnerKind = runner.describe().kind;
+    if (opts.sandbox?.applies("stack", runnerKind)) {
+      let files: readonly StackFile[] = [];
+      try {
+        files = await filesAt(declared.source, ref, target);
+      } catch {
+        // The files were readable a moment ago; if not, the check reports it has none.
+      }
+      const as = files.map((f) => ({ path: f.path, content: f.content }));
+      previews.push(
+        ...(await opts.sandbox.run(
+          {
+            family: "stack",
+            runner: runnerKind,
+            name: `${host}/${stack}`,
+            declared: as,
+            rendered: as,
+          },
+          opts.previewTimeoutMs ?? 60_000,
+        )),
+      );
     }
 
     const counter = await kit.ensureCounter(counterRef(host, stack));

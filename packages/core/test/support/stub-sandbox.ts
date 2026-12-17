@@ -8,6 +8,11 @@ export interface StubSandbox extends SandboxPort {
   answers: Record<string, Partial<SandboxExecResult>>;
   readonly files: Map<string, Uint8Array>;
   readonly execs: { argv: readonly string[]; cwd?: string; env?: Record<string, string> }[];
+  /** Decides an exec from the files put so far (by path); wins over `answers`. */
+  onExec?: (
+    argv: readonly string[],
+    files: ReadonlyMap<string, string>,
+  ) => Partial<SandboxExecResult> | undefined;
   failClose: boolean;
   failOpen: boolean;
   plant(): SandboxRef;
@@ -60,6 +65,12 @@ export const createStubSandbox = (): StubSandbox => {
         timedOut: false,
         truncated: false,
         ...stub.answers[argv[0] ?? ""],
+        ...stub.onExec?.(
+          argv,
+          new Map(
+            [...files].map(([k, v]) => [k.slice(k.indexOf(":") + 1), new TextDecoder().decode(v)]),
+          ),
+        ),
       };
     },
     async putFile(sb, path, bytes) {

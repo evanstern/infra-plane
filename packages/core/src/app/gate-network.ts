@@ -29,12 +29,17 @@ import type {
 } from "./gate-family.js";
 import { storeResultLine } from "./gate-family.js";
 import type { NetworkService, PlannedItem, SyncBasis } from "./network/service.js";
+import type { SandboxChecks } from "./sandbox/checks.js";
 
 /** What the family needs of the network service. */
 export type NetworkSyncs = Pick<NetworkService, "routeBasis" | "recordBasis" | "runSync">;
 
 export interface NetworkGateOptions {
   readonly network: NetworkSyncs;
+  /** The sandbox check of a proxy route change (spec 181 D8); absent: no preview is added. */
+  readonly sandbox?: SandboxChecks;
+  /** How long the check may take. Default 60 s. */
+  readonly previewTimeoutMs?: number;
 }
 
 const PREVIEW_MAX = 200_000;
@@ -112,6 +117,16 @@ export const createNetworkFamily = (
         error: null,
         truncated: b.previewText.length > PREVIEW_MAX,
       };
+      const previews: DeployPreview[] = [preview];
+      if (role === "proxy" && opts?.sandbox?.applies("proxy")) {
+        const files = (b.rendered ?? []).map((f) => ({ path: f.path, content: f.content }));
+        previews.push(
+          ...(await opts.sandbox.run(
+            { family: "proxy", name: instance, declared: files, rendered: files },
+            opts.previewTimeoutMs ?? 60_000,
+          )),
+        );
+      }
       const verbs = (op: PlannedItem["op"]) => b.planned.filter((p) => p.op === op).length;
       const counts = `${verbs("add")} to add, ${verbs("change")} to change, ${verbs("remove")} to remove`;
       return {
@@ -177,7 +192,7 @@ export const createNetworkFamily = (
             : `The managed DNS records of ${instance} are written to match the declarations (${counts}). ` +
               `Clients see a changed or removed name once their cache expires. Records infra-plane does not manage are not touched. ` +
               `The records are read back afterwards; the plan succeeds only if every one reads as declared.`,
-        previews: [preview],
+        previews,
         blastEntities: b.affectedServices.map((s) => `service:${s}`),
       };
     },

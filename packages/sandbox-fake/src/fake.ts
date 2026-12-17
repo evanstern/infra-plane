@@ -66,13 +66,12 @@ const cap = (text: string): { text: string; cut: boolean } => {
 
 /** A demo handler set: `docker compose config -q` and `terraform validate` stand-ins. */
 export const demoHandlers = (): Record<string, FakeExecHandler> => ({
-  docker: ({ argv, files, opts }) => {
-    const path = `${opts.cwd ?? "/work"}/compose.yaml`;
-    const bytes = files.get(path);
-    if (argv[1] !== "compose" || bytes === undefined) {
+  docker: ({ argv, files }) => {
+    const found = [...files].find(([path]) => /(^|\/)compose\.ya?ml$/.test(path));
+    if (argv[1] !== "compose" || found === undefined) {
       return { exitCode: 1, stderr: "no configuration file provided: not found" };
     }
-    const text = new TextDecoder().decode(bytes);
+    const text = new TextDecoder().decode(found[1]);
     return /^\s*image:\s*$/m.test(text) || /\t/.test(text)
       ? { exitCode: 1, stderr: "services.web.image must be a string" }
       : { exitCode: 0, stdout: "" };

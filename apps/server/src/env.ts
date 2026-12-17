@@ -230,6 +230,13 @@ export interface AppDeps {
    * in tests. Left undefined while no miner is enabled.
    */
   readonly retroHolder?: { current: (() => Promise<void>) | undefined };
+  /**
+   * Where createApp puts the sandbox reaper (spec 181 D6) for start-up to run once and then tick;
+   * left undefined while IP_SANDBOX is unset.
+   */
+  /** The built sandbox (spec 181); createApp builds it from the configuration when omitted. */
+  readonly sandboxBuilt?: import("./sandbox-wiring.js").BuiltSandbox | null;
+  readonly sandboxHolder?: { current: import("@infra-plane/core").SandboxReaper | undefined };
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */

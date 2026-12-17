@@ -61,6 +61,7 @@ import type {
   RetroService,
   RunbookService,
   RuntimeInventoryService,
+  SandboxService,
   SchedulerService,
   SecretsService,
   StatusNoteService,
@@ -147,6 +148,8 @@ export interface ApiServices {
   readonly gatewayAdmin?: GatewayAdminPort;
   /** The bundle registry (spec 178), served at /api/mcp-bundles. */
   readonly gatewayBundles?: GatewayBundleAdminPort;
+  /** The sandbox service (spec 181); absent when IP_SANDBOX is unset. */
+  readonly sandbox?: SandboxService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
