@@ -74,6 +74,11 @@ test.describe("runbooks walk", () => {
     await step(page, 3).getByRole("button", { name: "Approve only" }).click();
     await expect(step(page, 3)).toContainText("Approved. Nothing has run yet.");
     await expect(step(page, 3)).toHaveAttribute("data-state", "waiting-plan");
+    // The step links to the command's plan page once the plan exists; keep the link for after the run.
+    const planHref = await step(page, 3)
+      .getByRole("link", { name: "Open the plan page" })
+      .getAttribute("href");
+    expect(planHref).toMatch(/\/plans\/[^/]+$/);
     await step(page, 3).getByRole("button", { name: "Run now" }).click();
 
     // The run shows the exit code and the output in the step, and is finished.
@@ -87,6 +92,17 @@ test.describe("runbooks walk", () => {
     );
     await expect(step(page, 3).locator("[data-slot=output-stdout]")).toContainText("load average");
     await expect(page.locator("[data-slot=run-band]")).toContainText("Run finished");
+
+    // The command's plan page shows the same output with its step: stdout, stderr and the exit code.
+    const runUrl = page.url();
+    await page.goto(planHref as string);
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    await page.getByRole("button", { name: /Run the command on the host/ }).click();
+    const hostOutput = page.locator("[data-slot=host-output]");
+    await expect(hostOutput.locator("[data-slot=exit-code]")).toHaveText("exit code 0");
+    await expect(hostOutput.locator("[data-stream=stdout]")).toContainText("load average");
+    await expect(hostOutput.locator("[data-stream=stderr]")).toBeVisible();
+    await page.goto(runUrl);
 
     // The Timeline shows the run as one item.
     await page.goto("/timeline?kind=runbook.run");

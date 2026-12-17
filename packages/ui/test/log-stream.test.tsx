@@ -73,6 +73,12 @@ describe("LogStream", () => {
     expect(screen.getByText("5000 lines")).toBeTruthy();
   });
 
+  it("draws no bar with the tail indicator: it has no number behind it", () => {
+    render(<LogStream lines={many(3)} running />);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(document.querySelector("[data-slot=log-tail] .animate-pulse")).toBeNull();
+  });
+
   it("shows a tail indicator while running and an end marker when done", () => {
     const { rerender } = render(<LogStream lines={many(3)} running />);
     expect(screen.getByText("following tail")).toBeTruthy();

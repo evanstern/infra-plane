@@ -1,4 +1,8 @@
-import type { PlanDetailView as PlanDetail, PlanRawChange } from "@infra-plane/contracts";
+import type {
+  HostCommandRunView,
+  PlanDetailView as PlanDetail,
+  PlanRawChange,
+} from "@infra-plane/contracts";
 import { ChevronRight, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
@@ -11,10 +15,13 @@ import { ActorTag, toActorTag } from "./actor-tag";
 import { AuditRow } from "./audit-row";
 import { BlastRadiusList } from "./blast-radius-list";
 import { JsonBlock } from "./json-block";
+import type { LogLine } from "./log-stream";
 import { ApprovedBand, PlanActions } from "./plan-actions";
 import { PlanPreviews } from "./plan-previews";
+import { PlanProgress } from "./plan-progress";
 import { SectionTabs } from "./section-tabs";
 import { StatusBadge } from "./status-badge";
+import { HostCommandOutput, StepLogOutput } from "./step-output";
 
 export const ACTION_TEXT: Record<string, string> = {
   "vm.start": "Start the VM",
@@ -581,6 +588,10 @@ export interface PlanCardProps {
   onReject?: () => void;
   /** Rendered last inside the card, for example the Apply button. */
   actions?: React.ReactNode;
+  /** The task log so far, each line tagged with its step (spec 148). Drives the progress and each step's output. */
+  stepLogs?: readonly LogLine[];
+  /** What a `host.command` plan's command wrote (ADR-0075); the plan page loads it for the operator. */
+  hostRun?: HostCommandRunView | null;
   className?: string;
 }
 
@@ -887,8 +898,25 @@ function stepTimeOf(step: PlanDetail["steps"][number], format?: ReturnType<typeo
 }
 
 /** One step, one line: number, what it does in words, its state and its time. It opens in place. */
-function StepRow({ plan, step }: { plan: PlanDetail; step: PlanDetail["steps"][number] }) {
-  const [open, setOpen] = useState(false);
+function StepRow({
+  plan,
+  step,
+  lines,
+  hostRun,
+}: {
+  plan: PlanDetail;
+  step: PlanDetail["steps"][number];
+  lines: readonly LogLine[];
+  hostRun: HostCommandRunView | null;
+}) {
+  // The running step is open, so its output streams in view (spec 148); the reader can still close it.
+  const running = step.status === "running";
+  const [open, setOpen] = useState(running);
+  const [wasRunning, setWasRunning] = useState(running);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    if (running) setOpen(true);
+  }
   const timeFormat = useTimeFormat();
   const panelId = useId();
   const params = stepParamsOf(step);
@@ -910,8 +938,10 @@ function StepRow({ plan, step }: { plan: PlanDetail; step: PlanDetail["steps"][n
         <span className="mono w-4 text-fg-muted tabular-nums">{step.index + 1}</span>
         <span className="min-w-0 font-medium">
           {stepLabelOf(step.kind)}
-          {step.status === "failed" && message ? (
-            <span className="ml-2 font-normal text-fg-muted">{message}</span>
+          {message && step.status !== "running" && step.status !== "pending" ? (
+            <span data-slot="step-result" className="ml-2 font-normal text-fg-muted">
+              {message}
+            </span>
           ) : null}
         </span>
         <span className="flex items-center gap-2 max-nav:col-start-3">
@@ -927,7 +957,11 @@ function StepRow({ plan, step }: { plan: PlanDetail; step: PlanDetail["steps"][n
           ) : (
             <p className="m-0 text-fg-muted">This step takes no parameters.</p>
           )}
-          {message ? <p className="m-0">{message}</p> : null}
+          {hostRun ? (
+            <HostCommandOutput run={hostRun} />
+          ) : (
+            <StepLogOutput lines={lines} label={`Step ${step.index + 1} output`} />
+          )}
           <JsonBlock value={params} label={`Step ${step.index + 1} as sent`} />
         </div>
       ) : null}
@@ -935,14 +969,28 @@ function StepRow({ plan, step }: { plan: PlanDetail; step: PlanDetail["steps"][n
   );
 }
 
-function StepRows({ plan }: { plan: PlanDetail }) {
+function StepRows({
+  plan,
+  stepLogs,
+  hostRun,
+}: {
+  plan: PlanDetail;
+  stepLogs: readonly LogLine[];
+  hostRun: HostCommandRunView | null;
+}) {
   return (
     <ol
       aria-label="Steps"
       className="m-0 list-none divide-y divide-border rounded-md border border-border p-0"
     >
       {plan.steps.map((step) => (
-        <StepRow key={step.index} plan={plan} step={step} />
+        <StepRow
+          key={step.index}
+          plan={plan}
+          step={step}
+          lines={stepLogs.filter((l) => l.step === step.index)}
+          hostRun={step.kind === "host.command" ? hostRun : null}
+        />
       ))}
     </ol>
   );
@@ -1034,6 +1082,8 @@ export function PlanCard({
   runRefusal,
   onReject,
   actions,
+  stepLogs = [],
+  hostRun = null,
   className,
 }: PlanCardProps) {
   const timeFormat = useTimeFormat();
@@ -1080,7 +1130,7 @@ export function PlanCard({
     {
       id: "steps",
       label: "Steps",
-      content: <StepRows plan={plan} />,
+      content: <StepRows plan={plan} stepLogs={stepLogs} hostRun={hostRun} />,
     },
     {
       id: "checks",
@@ -1298,6 +1348,8 @@ export function PlanCard({
             {hasPreviews ? <PlanPreviews previews={plan.previews ?? []} /> : null}
           </>
         ) : null}
+
+        <PlanProgress plan={plan} nowMs={nowMs} lines={stepLogs} />
 
         {plan.status === "pending" && onApprove ? (
           <>

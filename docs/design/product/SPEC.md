@@ -814,6 +814,11 @@ Built; extended by TASK-86, TASK-47 and TASK-64. The plan card as built (`PlanCa
   A plan that is not destructive offers "Approve and run", which makes the two gate calls in
   order, and "Approve only"; an approved plan nothing has applied shows "Approved. Nothing has
   run yet." with Run now (ADR-0130).
+- **Progress and output** (TASK-161): a running plan reads "Step 3 of 5 · step · elapsed time". A
+  bar is drawn only when the running step's own log reports a percentage; no figure is invented.
+  A step opens to its output: the last 10 task-log lines with "Show all N lines", or, for a
+  `host.command` plan, stdout, stderr and the exit code from the operator-only
+  `GET /api/plans/:id/output` (ADR-0075 decision 7).
 
 ### 8.2 Approval in chat
 
