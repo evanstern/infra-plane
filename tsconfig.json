@@ -245,6 +245,9 @@
       "path": "packages/guard-heuristic"
     },
     {
+      "path": "packages/guard-http-classifier"
+    },
+    {
       "path": "packages/notifier-fake"
     },
     {
