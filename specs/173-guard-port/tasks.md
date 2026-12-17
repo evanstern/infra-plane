@@ -12,7 +12,7 @@ plan page, tool part; `evals/guard/` and `eval:guard`; docs.
 - [x] T002 `guard-fake` and `guard-heuristic` with rule file and tests (D2)
 - [x] T003 `guard-http-classifier` with injected fetch, thresholds, timeout (D2)
 - [x] T004 `llm-judge` with the `guard` model role (falls back to `judge`) (D2)
-- [ ] T005 Chain: order, worst verdict, chunking with span mapping, per-stage fail modes, timeouts; config `IP_GUARD*` zod-checked with doc-page errors (D3, D4)
+- [x] T005 Chain: order, worst verdict, chunking with span mapping, per-stage fail modes, timeouts; config `IP_GUARD*` zod-checked with doc-page errors (D3, D4)
 
 ## Phase 2: Screening and taint
 

@@ -397,6 +397,15 @@ importers:
       '@infra-plane/gateway':
         specifier: workspace:*
         version: link:../../packages/gateway
+      '@infra-plane/guard-fake':
+        specifier: workspace:*
+        version: link:../../packages/guard-fake
+      '@infra-plane/guard-heuristic':
+        specifier: workspace:*
+        version: link:../../packages/guard-heuristic
+      '@infra-plane/guard-http-classifier':
+        specifier: workspace:*
+        version: link:../../packages/guard-http-classifier
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake
