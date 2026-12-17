@@ -8,10 +8,10 @@ import { stepLabelOf } from "../../lib/step-labels";
 import { cn } from "../../lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ActorTag, toActorTag } from "./actor-tag";
-import { ApproveGuard } from "./approve-guard";
 import { AuditRow } from "./audit-row";
 import { BlastRadiusList } from "./blast-radius-list";
 import { JsonBlock } from "./json-block";
+import { ApprovedBand, PlanActions } from "./plan-actions";
 import { PlanPreviews } from "./plan-previews";
 import { SectionTabs } from "./section-tabs";
 import { StatusBadge } from "./status-badge";
@@ -572,6 +572,12 @@ export interface PlanCardProps {
   busy?: boolean;
   /** When set, a pending plan shows the approve guard. */
   onApprove?: (planVersion: number, overrideWarnings?: string[]) => void;
+  /** Approve, then apply (ADR-0130). Without it a pending plan offers only Approve. */
+  onApproveAndRun?: (planVersion: number, overrideWarnings?: string[]) => void;
+  /** Run an approved plan nothing has applied. Without it the band shows no button. */
+  onRun?: () => void;
+  /** Why the apply half of Approve and run was refused; the band shows it. */
+  runRefusal?: string | null;
   onReject?: () => void;
   /** Rendered last inside the card, for example the Apply button. */
   actions?: React.ReactNode;
@@ -1023,6 +1029,9 @@ export function PlanCard({
   nowMs,
   busy,
   onApprove,
+  onApproveAndRun,
+  onRun,
+  runRefusal,
   onReject,
   actions,
   className,
@@ -1302,7 +1311,7 @@ export function PlanCard({
                 </button>
               </p>
             ) : null}
-            <ApproveGuard
+            <PlanActions
               destructive={plan.destructive}
               target={targetLabel(plan)}
               lossSummary={loss.summary}
@@ -1315,10 +1324,26 @@ export function PlanCard({
               {...(unchecked.length > 0
                 ? { blockedReason: "Accept every warning to enable Approve." }
                 : {})}
+              {...(onApproveAndRun
+                ? {
+                    onApproveAndRun: (v: number) =>
+                      warnings.length > 0 ? onApproveAndRun(v, overridden) : onApproveAndRun(v),
+                  }
+                : {})}
               onApprove={(v) => (warnings.length > 0 ? onApprove(v, overridden) : onApprove(v))}
               onReject={onReject}
             />
           </>
+        ) : null}
+
+        {plan.status === "approved" ? (
+          <ApprovedBand
+            expiresAt={plan.expiresAt}
+            nowMs={nowMs}
+            busy={busy}
+            {...(onRun ? { onRun } : {})}
+            refusal={runRefusal ?? null}
+          />
         ) : null}
 
         {actions}

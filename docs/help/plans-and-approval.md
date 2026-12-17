@@ -11,7 +11,7 @@ related: [approve-a-plan, approve-a-destructive-plan, plan-page, assistant]
 # Plans and approval
 
 Every change infra-plane makes is a plan first. A plan states the target, the steps and any
-warnings. You approve it yourself, then you apply it. Approving and applying are separate steps.
+warnings. You approve it yourself, then you apply it. Approving and applying are separate checked steps; a plan that is not destructive can do both in one press, "Approve and run".
 
 - The assistant and agents may propose a plan; they never approve or apply one.
 - A destructive plan needs the loss acknowledged and is approved only on the plan page.

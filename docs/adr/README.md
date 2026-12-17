@@ -67,7 +67,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                                   | Accepted           |
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                                  | Accepted           |
 | [0075](0075-runbook-host-commands.md)                  | Runbook host commands, an operator-only exception to the no-arbitrary-command rule                    | Accepted           |
-| [0080](0080-chat-approval-without-raw-change.md)       | Chat approval of a non-destructive plan without opening the raw change                                | Accepted           |
+| [0080](0080-chat-approval-without-raw-change.md)       | Chat approval of a non-destructive plan without opening the raw change                                | Amended by 0130    |
 | [0081](0081-bundled-app-docs-source.md)                | Bundled app docs as a wiki the assistant reads through tools                                          | Accepted           |
 | [0085](0085-audit-repeated-reads-once-per-window.md)   | Audit repeated reads once per window                                                                  | Accepted           |
 | [0090](0090-hypervisor-as-metrics-source.md)           | The hypervisor is a health metrics source; history stays on the hypervisor port                       | Accepted           |
@@ -88,3 +88,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0125](0125-knowledge-graph-view.md)                   | The knowledge graph view is the dependency map with documents added, behind its own port              | Accepted           |
 | [0126](0126-household-status-page.md)                  | A household status page: a household role, four plain states, operator-written reasons                | Accepted           |
 | [0127](0127-agent-gateway-and-layer-map.md)            | An agent gateway beside the core, eleven layers mapped, three stages                                  | Proposed           |
+| [0130](0130-approve-and-run.md)                        | Approve and run as one press for a plan that is not destructive (amends 0080)                         | Accepted           |

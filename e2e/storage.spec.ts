@@ -202,9 +202,9 @@ test.describe("storage health walk", () => {
     ).toBeVisible();
     await page.getByRole("tab", { name: "Exactly what will run" }).click();
     await expect(page.getByText("storage.remount").first()).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
     await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
 
     await page.goto(MEDIA);

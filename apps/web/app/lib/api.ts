@@ -343,6 +343,12 @@ export class ApiError extends Error {
   }
 }
 
+/** A refused call as the reason a person reads: the envelope's own message, else the error's. */
+export function gateRefusalText(e: unknown): string {
+  if (e instanceof ApiError) return e.detail ?? e.message;
+  return e instanceof Error ? e.message : "Unexpected error";
+}
+
 /**
  * Reads the error envelope from a non-2xx response. A body that is not an envelope (not JSON, or
  * another shape) gives a null code and a null message; the status line is then all there is.

@@ -12,6 +12,7 @@ import {
   ApiError,
   applyPlan,
   decidePlan,
+  gateRefusalText,
   getPlan,
   isSignedOut,
   loadSignedIn,
@@ -57,6 +58,8 @@ function PlanView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Why the apply half of an Approve and run was refused; the approval stands (ADR-0130).
+  const [runRefusal, setRunRefusal] = useState<string | null>(null);
   const [applyRequested, setApplyRequested] = useState(false);
   const [nowMs, setNowMs] = useState(0);
   const [lines, setLines] = useState<LogLine[]>([]);
@@ -141,12 +144,19 @@ function PlanView({
     decision: "approve" | "reject",
     version: number,
     overrideWarnings?: string[],
+    thenRun = false,
   ) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setRunRefusal(null);
     try {
       await decidePlan(planId, decision, version, csrf, undefined, overrideWarnings);
+      if (thenRun) {
+        // The second of the two gate calls. A refusal leaves the plan approved, with the band.
+        await apply(true);
+        return;
+      }
       await reload();
     } catch (e) {
       if (e instanceof ApiError && (e.code === "stale-version" || e.status === 409)) {
@@ -165,15 +175,20 @@ function PlanView({
     }
   }
 
-  async function apply() {
+  async function apply(afterApprove = false) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setRunRefusal(null);
     setApplyRequested(true);
     try {
       await applyPlan(planId, csrf);
     } catch (e) {
-      if (e instanceof ApiError && (e.code === "drift" || e.code === "invalid")) {
+      if (afterApprove) {
+        // Approve and run: the approval stands, and the band says why nothing ran.
+        setApplyRequested(false);
+        setRunRefusal(gateRefusalText(e));
+      } else if (e instanceof ApiError && (e.code === "drift" || e.code === "invalid")) {
         setApplyRequested(false);
         setNotice(
           plan.target.kind === "stack"
@@ -243,16 +258,10 @@ function PlanView({
         nowMs={nowMs}
         busy={busy}
         onApprove={(version, overrides) => void decide("approve", version, overrides)}
+        onApproveAndRun={(version, overrides) => void decide("approve", version, overrides, true)}
+        onRun={() => void apply()}
+        runRefusal={runRefusal}
         onReject={() => void decide("reject", plan.version)}
-        actions={
-          plan.status === "approved" ? (
-            <div>
-              <Button type="button" disabled={busy} onClick={() => void apply()}>
-                Apply
-              </Button>
-            </div>
-          ) : null
-        }
       />
 
       {hasLog ? (

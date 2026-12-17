@@ -34,9 +34,9 @@ const itemTitle = (name: string) =>
 
 async function approveAndApply(page: Page): Promise<void> {
   await page.waitForURL(/\/plans\/[^/]+$/);
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("outcome: succeeded")).toBeVisible();
 }

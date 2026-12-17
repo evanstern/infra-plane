@@ -39,7 +39,15 @@ import { ViewMarker } from "~/components/assistant/now-looking-card";
 import { CaptureFlow } from "~/components/capture/capture-flow";
 import { TurnConfirmation } from "~/components/qa-confirmation";
 import { useCsrf } from "~/components/vm-actions";
-import { ApiError, decidePlan, getPlan, openResearchItem, type PlanDetail } from "~/lib/api";
+import {
+  ApiError,
+  applyPlan,
+  decidePlan,
+  gateRefusalText,
+  getPlan,
+  openResearchItem,
+  type PlanDetail,
+} from "~/lib/api";
 import { PROFILE_NAMES } from "~/lib/assist";
 import { renderInline } from "~/lib/inline-markdown";
 import { displaySourceName, engineAddress, useEngineNames } from "~/lib/personal-sources";
@@ -322,8 +330,8 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : "Unexp
 /**
  * The display blocks of a turn that holds a plan (spec 040). The plan block approves and rejects
  * through the plan endpoints with `via: chat`, sending the version it showed; each plan is read
- * again from the server so a reloaded answer shows the plan as it is now. Apply stays on the plan
- * page. Used only for a turn with a plan block, so other turns need no router context.
+ * again from the server so a reloaded answer shows the plan as it is now. Approve and run
+ * and Run now make the apply call here too (ADR-0130). Used only for a turn with a plan block, so other turns need no router context.
  */
 function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
   const csrf = useCsrf();
@@ -331,6 +339,8 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
   const [details, setDetails] = useState<Record<string, PlanDetail>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string | null>>({});
+  // Why the apply half of an Approve and run was refused; the approval stands (ADR-0130).
+  const [refusals, setRefusals] = useState<Record<string, string | null>>({});
   const ids = readablePlanIds(displays);
   const key = ids.join("|");
 
@@ -369,6 +379,52 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
     [csrf, read],
   );
 
+  /** Approve, then apply: the two gate calls, in order. A refused apply leaves the plan approved. */
+  const approveAndRun = useCallback(
+    async (id: string, version: number) => {
+      setBusy((p) => ({ ...p, [id]: true }));
+      setErrors((p) => ({ ...p, [id]: null }));
+      setRefusals((p) => ({ ...p, [id]: null }));
+      try {
+        await decidePlan(id, "approve", version, csrf, "chat");
+      } catch (e) {
+        if (e instanceof ApiError && (e.code === "stale-version" || e.status === 409)) {
+          await read(id);
+          setErrors((p) => ({ ...p, [id]: PLAN_MOVED }));
+        } else {
+          setErrors((p) => ({ ...p, [id]: message(e) }));
+        }
+        setBusy((p) => ({ ...p, [id]: false }));
+        return;
+      }
+      try {
+        await applyPlan(id, csrf);
+      } catch (e) {
+        setRefusals((p) => ({ ...p, [id]: gateRefusalText(e) }));
+      } finally {
+        await read(id);
+        setBusy((p) => ({ ...p, [id]: false }));
+      }
+    },
+    [csrf, read],
+  );
+
+  const run = useCallback(
+    async (id: string) => {
+      setBusy((p) => ({ ...p, [id]: true }));
+      setRefusals((p) => ({ ...p, [id]: null }));
+      try {
+        await applyPlan(id, csrf);
+      } catch (e) {
+        setRefusals((p) => ({ ...p, [id]: gateRefusalText(e) }));
+      } finally {
+        await read(id);
+        setBusy((p) => ({ ...p, [id]: false }));
+      }
+    },
+    [csrf, read],
+  );
+
   const versionOf = (id: string): number => {
     const d = details[id];
     if (d) return d.version;
@@ -389,6 +445,9 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
     busyOf: (id) => busy[id] === true,
     errorOf: (id) => errors[id] ?? null,
     onApprove: (id, version) => void decide(id, "approve", version),
+    onApproveAndRun: (id, version) => void approveAndRun(id, version),
+    onRun: (id) => void run(id),
+    refusalOf: (id) => refusals[id] ?? null,
     onReject: (id) => void decide(id, "reject", versionOf(id)),
     onOpenRow: (id) => void read(id),
     rowBody: (id) => {
@@ -406,6 +465,9 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
           busy={busy[id] === true}
           error={errors[id] ?? null}
           onApprove={(v) => void decide(id, "approve", v)}
+          onApproveAndRun={(v) => void approveAndRun(id, v)}
+          onRun={() => void run(id)}
+          runRefusal={refusals[id] ?? null}
           onReject={() => void decide(id, "reject", d.version)}
         />
       );

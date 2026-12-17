@@ -3,9 +3,9 @@ import { type ReactNode, useState } from "react";
 import { formatTime, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
-import { ApproveGuard } from "./approve-guard";
 import { BlastRadiusList } from "./blast-radius-list";
 import { BlockFrame } from "./block-frame";
+import { ApprovedBand, PlanActions } from "./plan-actions";
 import { formatRemaining, PlanBand, RawChangeSection } from "./plan-card";
 import { PlanPreviews } from "./plan-previews";
 import { StatusBadge } from "./status-badge";
@@ -55,14 +55,6 @@ function SettledLine({
         {approved ? "approved" : "rejected"} {planId} version {approval.planVersion} {where}, at{" "}
         {formatTime(approval.decidedAt, timeFormat)}.
       </span>
-      {approved && status === "approved" ? (
-        <span className="text-fg-muted">
-          Not applied yet.{" "}
-          <a href={planPath} className={planLink}>
-            Apply on the plan page
-          </a>
-        </span>
-      ) : null}
       {!approved ? <span className="text-fg-muted">Nothing ran.</span> : null}
     </p>
   );
@@ -82,8 +74,14 @@ export interface PlanBlockProps {
   busy?: boolean;
   /** A refusal from the last decision, as text. */
   error?: string | null;
-  /** Approve sends exactly the version the block showed. */
+  /** Approve only; it sends exactly the version the block showed. */
   onApprove: (planVersion: number) => void;
+  /** Approve, then apply (ADR-0130). Absent: the block offers Approve only. */
+  onApproveAndRun?: (planVersion: number) => void;
+  /** Run an approved plan nothing has applied. */
+  onRun?: () => void;
+  /** Why the apply half of Approve and run was refused; the band shows it. */
+  runRefusal?: string | null;
   onReject: () => void;
   className?: string;
 }
@@ -92,7 +90,8 @@ export interface PlanBlockProps {
  * The plan in chat (SPEC 8.2): the plan card's sections in one column, with the raw change
  * collapsed to its first lines. Approve is enabled without opening the raw change (ADR-0080); the
  * gate stays the enforcement point. A decided plan shows who decided which version, where and when.
- * Apply stays on the plan page.
+ * A plan that is not destructive can be approved and run here (ADR-0130); an approved one nothing
+ * has applied shows the band with Run now.
  */
 export function PlanBlock({
   plan,
@@ -101,6 +100,9 @@ export function PlanBlock({
   busy,
   error,
   onApprove,
+  onApproveAndRun,
+  onRun,
+  runRefusal,
   onReject,
   className,
 }: PlanBlockProps) {
@@ -160,7 +162,7 @@ export function PlanBlock({
         />
         {status === "pending" ? (
           <>
-            <ApproveGuard
+            <PlanActions
               destructive={false}
               target={plan.target.name}
               lossSummary=""
@@ -175,21 +177,33 @@ export function PlanBlock({
                     blockedReason: `This plan has a warning (${plan.warnings.map((w) => w.code).join(", ")}). Open the plan page to approve it.`,
                   }
                 : {})}
+              {...(onApproveAndRun ? { onApproveAndRun } : {})}
               onApprove={onApprove}
               onReject={onReject}
             />
             <p className="m-0 text-sm text-fg-muted">
-              Approving sends version {version}, the one shown. Apply is a second step, on the plan
-              page.
+              Approving sends version {version}, the one shown. Approve and run applies it right
+              after; Approve only leaves it to run later.
             </p>
           </>
         ) : (
-          <SettledLine
-            planId={plan.planId}
-            approval={current?.approval}
-            status={status}
-            planPath={plan.planPath}
-          />
+          <>
+            <SettledLine
+              planId={plan.planId}
+              approval={current?.approval}
+              status={status}
+              planPath={plan.planPath}
+            />
+            {status === "approved" ? (
+              <ApprovedBand
+                expiresAt={plan.expiresAt}
+                nowMs={nowMs}
+                busy={busy}
+                {...(onRun && !plan.destructive ? { onRun } : { runHref: plan.planPath })}
+                refusal={runRefusal ?? null}
+              />
+            ) : null}
+          </>
         )}
         {error ? (
           <p role="alert" data-slot="plan-error" className="m-0 text-sm text-destructive">

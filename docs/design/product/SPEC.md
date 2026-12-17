@@ -811,6 +811,9 @@ Built; extended by TASK-86, TASK-47 and TASK-64. The plan card as built (`PlanCa
   operator), and its expiry.
 - A destructive plan keeps the amber band, the loss list and the two-step guard, as built.
 - Apply is a second step after approve, with the task log streamed (TASK-37 types the stream).
+  A plan that is not destructive offers "Approve and run", which makes the two gate calls in
+  order, and "Approve only"; an approved plan nothing has applied shows "Approved. Nothing has
+  run yet." with Run now (ADR-0130).
 
 ### 8.2 Approval in chat
 
@@ -824,8 +827,10 @@ the plan page.
 - Approve and Reject are in the block. Approve is disabled, with the reason in text ("Open the
   raw change to enable Approve"), until the raw change section has been opened in this block.
 - Approving sends the plan version the block showed, as the plan page does. The settled line
-  names who approved which version, where and when. Apply stays a second step, on the plan
-  page.
+  names who approved which version, where and when. The block offers "Approve and run" and
+  "Approve only" for a plan that is not destructive; an approved plan nothing has applied shows
+  the "Approved. Nothing has run yet." band with Run now, in the block too (ADR-0130, which
+  replaces "Apply stays a second step, on the plan page").
 - A destructive plan's block shows the amber band and the sentence "Destructive. Review and
   approve on the plan page", with a link. It has no approve control.
 - The model can call `plan_change` and never `apply_change` (TASK-89). The assistant never says

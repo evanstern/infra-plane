@@ -89,9 +89,9 @@ async function pendingExtPlans(page: Page): Promise<PendingPlan[]> {
 }
 
 async function approveAndApply(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 }
 
@@ -148,7 +148,9 @@ test.describe("pass-through MCP tools", () => {
     await expect(block).toContainText("restart_thing");
     expect(await toolCalls("restart_thing")).toBe(0);
     // Approve is enabled without opening the raw change (ADR-0080); opening it shows labelled params.
-    await expect(block.getByRole("button", { name: "Approve" })).toBeEnabled();
+    await expect(
+      block.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }),
+    ).toBeEnabled();
     await block.getByText("The raw change", { exact: true }).click();
     await expect(block.locator("[data-slot=raw-params] dt").first()).toBeVisible();
 

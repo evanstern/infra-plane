@@ -124,17 +124,92 @@ describe("a plan block in an answer", () => {
     let t = newTurn("k", "Reboot demo-web");
     t = applyEvent(t, { type: "display", data: part(chatPlanFull) });
     inRouter(<TurnView turn={t} />);
-    const approve = (await screen.findByRole("button", { name: /^Approve/ })) as HTMLButtonElement;
+    const approve = (await screen.findByRole("button", {
+      name: "Approve only",
+    })) as HTMLButtonElement;
     expect(approve.disabled).toBe(false);
     expect(screen.queryByText(/Open the raw change to enable Approve/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+    await userEvent.click(approve);
     await screen.findByText(/approved plan-demo-0041 version 1 in chat/);
     const post = calls.find((c) => c.method === "POST");
     expect(post?.url).toBe("/api/plans/plan-demo-0041/approve");
     expect(post?.body).toEqual({ planVersion: 1, via: "chat" });
-    // Apply stays on the plan page.
-    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Apply on the plan page" })).toBeTruthy();
+    // Approved, nothing applied: the band says so, with Run now (ADR-0130).
+    expect(screen.getByText("Approved. Nothing has run yet.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Run now" })).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  const approvalOf = () =>
+    ({
+      id: "approval-1",
+      version: 1,
+      createdAt: "2026-12-09T12:04:00Z",
+      planId: "plan-demo-0041",
+      decision: "approve",
+      operator: { subject: "s", issuer: "i", displayName: "demo-operator" },
+      planVersion: 1,
+      decidedAt: "2026-12-09T12:04:00Z",
+      via: "chat",
+    }) as never;
+
+  it("Approve and run makes the approve call, then the apply call, in order", async () => {
+    let status: "pending" | "approved" | "applying" = "pending";
+    const calls = stubFetch({
+      "GET /api/plans/plan-demo-0041": () =>
+        json(detail({ status, approval: status === "pending" ? null : approvalOf() })),
+      "POST /api/plans/plan-demo-0041/approve": () => {
+        status = "approved";
+        return json({ ...detail(), status });
+      },
+      "POST /api/plans/plan-demo-0041/apply": () => {
+        status = "applying";
+        return json({ ...detail(), status });
+      },
+    });
+    let t = newTurn("k", "Reboot demo-web");
+    t = applyEvent(t, { type: "display", data: part(chatPlanFull) });
+    inRouter(<TurnView turn={t} />);
+    await userEvent.click(await screen.findByRole("button", { name: /^Approve and run/ }));
+    await screen.findByText(/approved plan-demo-0041 version 1 in chat/);
+    const posts = calls.filter((c) => c.method === "POST");
+    expect(posts.map((c) => c.url)).toEqual([
+      "/api/plans/plan-demo-0041/approve",
+      "/api/plans/plan-demo-0041/apply",
+    ]);
+    expect(posts[0]?.body).toEqual({ planVersion: 1, via: "chat" });
+  });
+
+  it("a refused apply leaves the plan approved, with the band and the reason, and Run now retries", async () => {
+    let status: "pending" | "approved" | "applying" = "pending";
+    let applyAnswer: Response | null = null;
+    const calls = stubFetch({
+      "GET /api/plans/plan-demo-0041": () =>
+        json(detail({ status, approval: status === "pending" ? null : approvalOf() })),
+      "POST /api/plans/plan-demo-0041/approve": () => {
+        status = "approved";
+        return json({ ...detail(), status });
+      },
+      "POST /api/plans/plan-demo-0041/apply": () => {
+        if (applyAnswer === null) {
+          applyAnswer = json({ error: { code: "drift", message: "The VM changed." } }, 409);
+          return applyAnswer;
+        }
+        status = "applying";
+        return json({ ...detail(), status });
+      },
+    });
+    let t = newTurn("k", "Reboot demo-web");
+    t = applyEvent(t, { type: "display", data: part(chatPlanFull) });
+    inRouter(<TurnView turn={t} />);
+    await userEvent.click(await screen.findByRole("button", { name: /^Approve and run/ }));
+    await screen.findByText("Approved. Nothing has run yet.");
+    await screen.findByText(/It was not run: The VM changed\./);
+    await userEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.endsWith("/apply") && c.method === "POST")).toHaveLength(2),
+    );
+    await waitFor(() => expect(screen.queryByText(/It was not run/)).toBeNull());
   });
 
   it("reject goes through the same endpoint family with via chat", async () => {
@@ -162,7 +237,7 @@ describe("a plan block in an answer", () => {
     let t = newTurn("k", "Q");
     t = applyEvent(t, { type: "display", data: part(chatPlanFull) });
     inRouter(<TurnView turn={t} />);
-    await userEvent.click(await screen.findByRole("button", { name: /^Approve/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve only" }));
     await screen.findByText(/This plan changed while you were reviewing it/);
   });
 
@@ -180,18 +255,18 @@ describe("a plan block in an answer", () => {
       "GET /api/plans/plan-demo-0042": () => json(detail({ id: "plan-demo-0042" })),
     });
     const { container } = inRouter(<TurnView turn={t} />);
-    await screen.findByRole("button", { name: /^Approve/ });
+    await screen.findByRole("button", { name: "Approve only" });
     expect(container.querySelectorAll("[data-slot=plan-row]")).toHaveLength(1);
     expect(container.querySelectorAll("[data-slot=plan-block-compact]")).toHaveLength(1);
     // The compact block holds no decision: only the full block has an approve control.
-    expect(screen.getAllByRole("button", { name: /^Approve/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Approve only" })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: /^Open plan-demo-0042/ }));
     await waitFor(() =>
       expect(
         container.querySelector("[data-slot=plan-row-body] [data-slot=plan-block]"),
       ).toBeTruthy(),
     );
-    expect(screen.getAllByRole("button", { name: /^Approve/ })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Approve only" })).toHaveLength(2);
   });
 
   it("on reload, the block shows the plan as it is now, from the stored payload", async () => {

@@ -17,9 +17,9 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
 
 /** Approves the plan on the page, applies it, and waits for it to be final. */
 async function approveAndApply(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 }
 
