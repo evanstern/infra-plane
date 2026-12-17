@@ -355,7 +355,7 @@ const buildWorld = async (
       return (await plansInOrder()).map((p) => ({
         id: p.id,
         kind: p.action,
-        target: p.target,
+        target: { ...p.target } as Record<string, unknown>,
         status: p.status,
       }));
     },
