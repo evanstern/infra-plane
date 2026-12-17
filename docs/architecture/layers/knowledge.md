@@ -27,7 +27,10 @@ lesson capture review, and the operator's confirmation there writes it
 ([lessons](../../retrospective/lessons.md)). Its runbook-drafts miner (spec 183) proposes a draft
 runbook for a sequence an operator repeats by hand; accepting only opens the Runbook change review,
 and the operator's confirmation there opens the draft pull request
-([runbook drafts](../../retrospective/runbook-drafts.md)).
+([runbook drafts](../../retrospective/runbook-drafts.md)). Its policy-hints miner (spec 184) suggests
+a Cedar permit for a request denied again and again, or notes a plan approved unchanged every time;
+accepting only marks the hint noted and never writes a policy
+([policy hints](../../retrospective/policy-hints.md)).
 
 The Akashic source carries Akashic's page locator (`akashic:<entry id>#page=<n>`) into citations when Akashic has parsed a stored document into passages (enabled on the Akashic side with `AKASHIC_DOCPARSE`); entry hits and their citations are unchanged.
 
