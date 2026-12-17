@@ -17,5 +17,5 @@
 
 ## Phase 4: Docs and checks
 
-- [ ] T007 Docs: `docs/mcp-gateway.md` sections, adapter pages under `docs/gateway/`, layer page, help note `docs/help/tool-bundles.md` (+ INDEX wikilink only), placeholders only (D7)
+- [x] T007 Docs: `docs/mcp-gateway.md` sections, adapter pages under `docs/gateway/`, layer page, help note `docs/help/tool-bundles.md` (+ INDEX wikilink only), placeholders only (D7)
 - [ ] T008 Boundaries check green, gallery count updated if a state entry was added, full gate (D6, SC5)

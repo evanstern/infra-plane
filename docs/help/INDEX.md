@@ -50,4 +50,5 @@ Start at [[overview]].
 - [[citations-and-sources]] — what an answer's citations are and how they are checked.
 - [[effect-classes]] — the marks next to the assistant's tools: what a tool may do.
 - [[schedules-vs-agents]] — how a schedule, an agent run and a runbook differ.
+- [[tool-bundles]] — serve an agent a short named list of tools, find tools by asking, and read the call limits.
 - [[command-bar]] — the Ctrl or Cmd+K bar: go to, run or ask.
