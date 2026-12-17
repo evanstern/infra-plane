@@ -1,9 +1,10 @@
 ---
 id: TASK-211
 title: 'Retrospective: runbook-draft miner'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16T23:30:06Z'
+updated_date: '2026-12-17T16:37:12Z'
 labels:
   - agent-gateway
   - stage-2
@@ -25,3 +26,9 @@ Detect the same sequence of operations run by hand repeatedly and propose a draf
 - [ ] #1 A repeated-sequence detector finds sequences above a configurable count
 - [ ] #2 A proposal opens a draft runbook with the sequence as cells
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 183 (specs/183-retro-runbook-drafts), cut from TASK-210's branch (same retrospective files). Dispatch sonnet-implementer. PR after 210.
+<!-- SECTION:PLAN:END -->
