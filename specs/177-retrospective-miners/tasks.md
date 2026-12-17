@@ -9,7 +9,7 @@
 
 ## Phase 2: Miners
 
-- [ ] T005 Knowledge-gap miner; accept opens a research item (D7, SC2)
+- [x] T005 Knowledge-gap miner; accept opens a research item (D7, SC2)
 - [ ] T006 Eval-case miner; accept creates an `eval-case-draft` (D8, SC2, SC3)
 
 ## Phase 3: Docs
