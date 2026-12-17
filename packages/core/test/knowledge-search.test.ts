@@ -102,6 +102,20 @@ describe("the knowledge service", () => {
     expect(only.failed).toEqual([]);
   });
 
+  it("asks an opt-in source only when asked to, or when the caller says it is the assistant (spec 179 D3)", async () => {
+    const memory = createStubSource({
+      name: "memory",
+      optIn: true,
+      items: [{ id: "m1", content: "pool note" }],
+      hitIds: ["m1"],
+    });
+    const k = service([notes(), memory]);
+    expect(k.names()).toEqual(["notes", "memory"]);
+    expect((await k.search("pool")).searched).toEqual(["notes"]);
+    expect((await k.search("pool", { includeOptIn: true })).searched).toEqual(["notes", "memory"]);
+    expect((await k.search("pool", { sources: ["memory"] })).searched).toEqual(["memory"]);
+  });
+
   it("fetches through the source and its cache; an unknown source is null", async () => {
     const src = notes();
     const k = service([src]);
@@ -144,6 +158,29 @@ describe("knowledge_search and knowledge_fetch", () => {
       hits: { untrusted: true, source: "knowledge" },
     });
     expect(entries.map((e) => e.kind)).toEqual(["read", "read"]);
+  });
+
+  it("knowledge_search includes opt-in sources for an operator's assistant and leaves them out for an agent", async () => {
+    const memory = createStubSource({
+      name: "memory",
+      optIn: true,
+      items: [{ id: "m1", content: "pool note" }],
+      hitIds: ["m1"],
+    });
+    const { services } = makeServices(service([notes(), memory]));
+    const asOperator = await invoke(services, "knowledge_search", { query: "pool" });
+    const asAgent = await invokeOperation(
+      operationRegistry,
+      "knowledge_search",
+      { query: "pool" },
+      {
+        services,
+        actor: { kind: "agent", keyId: "k1", keyName: "k" } as never,
+        surface: "mcp",
+      },
+    );
+    expect(asOperator.kind === "ok" && asOperator.value.searched).toEqual(["notes", "memory"]);
+    expect(asAgent.kind === "ok" && asAgent.value.searched).toEqual(["notes"]);
   });
 
   it("refuses an unknown source and an unknown item as not-found", async () => {

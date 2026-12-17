@@ -67,6 +67,7 @@ export const knowledgeSearch = defineOperation({
     const found = await knowledge.search(args.query, {
       ...(args.sources ? { sources: args.sources } : {}),
       ...(args.limit !== undefined ? { limit: args.limit } : {}),
+      includeOptIn: ctx.actor.kind === "operator",
     });
     return {
       query: args.query,
