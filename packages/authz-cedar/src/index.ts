@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import cedar from "@cedar-policy/cedar-wasm/nodejs";
 import {
+  AUTHZ_ACTIONS,
   type AuthorizationPort,
   type AuthzBinding,
   type AuthzDecision,
@@ -56,6 +57,9 @@ interface Loaded {
   readonly errors: { policyId: string; message: string }[];
 }
 
+/** The page that explains tool actions and `in` (spec 172 D2, D10). */
+export const POLICY_HELP_PAGE = "docs/help/write-a-policy.md";
+
 const ENTITY = (type: string, id: string) => ({ type, id });
 const ESTATE = "estate";
 /** The resource of the household status page (ADR-0126); the household role reads it and nothing else. */
@@ -83,6 +87,19 @@ const load = (sources: readonly PolicySource[]): Loaded => {
         }
         const ann = json.json.annotations ?? {};
         const id = ann.id ?? `${src.name}#${template ? "t" : "p"}${i}`;
+        // ADR-0133 decision 2: `action ==` a coarse action no longer matches the tool calls inside it.
+        const scope = json.json.action as { op?: string; entity?: { type?: string; id?: string } };
+        if (
+          scope.op === "==" &&
+          scope.entity?.type === "Action" &&
+          (AUTHZ_ACTIONS as readonly string[]).includes(scope.entity.id ?? "")
+        ) {
+          out.errors.push({
+            policyId: id,
+            message: `compares action == Action::"${scope.entity.id}", which no longer matches the tool calls inside that action; write action in Action::"${scope.entity.id}" (see ${POLICY_HELP_PAGE})`,
+          });
+          return;
+        }
         const taken = id in out.staticPolicies || id in out.templates;
         if (taken) {
           out.errors.push({ policyId: id, message: `policy id "${id}" is used twice` });
