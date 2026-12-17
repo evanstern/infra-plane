@@ -14,8 +14,8 @@ import {
   type EvalRunSummary,
   type EvalRunView,
   type EvalSetSummary,
-  type EvalTranscriptView,
   type EvalTranscriptRecord,
+  type EvalTranscriptView,
   type GoldenSet,
 } from "@infra-plane/contracts";
 import type { Actor } from "../../domain/audit.js";

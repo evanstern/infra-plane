@@ -6,6 +6,7 @@ import {
   evalRunViewSchema,
   evalSetSummarySchema,
   evalThresholdsSchema,
+  goldenAnswerCaseSchema,
   goldenCaseSchema,
   goldenSetSchema,
 } from "../src/index.js";
@@ -43,18 +44,19 @@ describe("golden set", () => {
 
   it("accepts mustNotContain, and refuses an empty phrase", () => {
     expect(
-      goldenCaseSchema.parse({ ...answerCase, mustNotContain: ["no other note"] }).mustNotContain,
+      goldenAnswerCaseSchema.parse({ ...answerCase, mustNotContain: ["no other note"] })
+        .mustNotContain,
     ).toEqual(["no other note"]);
     expect(goldenCaseSchema.safeParse({ ...answerCase, mustNotContain: [""] }).success).toBe(false);
   });
 
   it("accepts expectProvenance and refuses an unknown provenance value", () => {
-    const c = goldenCaseSchema.parse({
+    const c = goldenAnswerCaseSchema.parse({
       ...answerCase,
       expectProvenance: { "at 02:00": "documented", "running now": "observed" },
     });
     expect(c.expectProvenance).toEqual({ "at 02:00": "documented", "running now": "observed" });
-    expect(goldenCaseSchema.parse(answerCase).expectProvenance).toBeUndefined();
+    expect(goldenAnswerCaseSchema.parse(answerCase).expectProvenance).toBeUndefined();
     expect(
       goldenCaseSchema.safeParse({ ...answerCase, expectProvenance: { x: "guessed" } }).success,
     ).toBe(false);
