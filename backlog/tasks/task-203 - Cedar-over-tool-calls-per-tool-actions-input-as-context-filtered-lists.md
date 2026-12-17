@@ -1,9 +1,11 @@
 ---
 id: TASK-203
 title: 'Cedar over tool calls: per-tool actions, input as context, filtered lists'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T23:29:37Z'
+updated_date: '2026-12-17T05:15:49Z'
 labels:
   - agent-gateway
   - stage-2
@@ -27,3 +29,9 @@ Generate one Cedar action per tool from the operation registry, pass the validat
 - [ ] #3 A policy in log-only mode records would-deny decisions without blocking
 - [ ] #4 Decisions name the deciding policy ids in audit and spans
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+ADR-0133 (Proposed, operator to accept) + spec 172 (specs/172-cedar-tool-calls). Dispatch sonnet-implementer. Gate, PR, merge on green once ADR-0133 is accepted.
+<!-- SECTION:PLAN:END -->
