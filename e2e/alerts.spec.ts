@@ -95,13 +95,10 @@ test.describe("alerts and detectors walk", () => {
     await expect.poll(() => pushesSent(page)).toBe(before + 1);
 
     await signIn(page, "/estate/reports/health");
-    const checks = page.getByRole("region", { name: "Checks", exact: true });
-    const row = checks.getByRole("row", { name: /demo-heartbeat detectors/ });
+    // The report opens on Needs you (spec 159): the lapsed detector is a row that says it is down.
+    const row = page.locator('[data-slot="report-row"]', { hasText: /demo-heartbeat/ });
     await expect(row).toBeVisible();
-    await expect(row.locator('[data-slot="status-badge"][data-family="Check"]')).toHaveAttribute(
-      "data-state",
-      "down",
-    );
+    await expect(row).toContainText("Down for");
 
     await signIn(page, "/inbox");
     await expect(item(page, "demo-heartbeat")).toBeVisible();

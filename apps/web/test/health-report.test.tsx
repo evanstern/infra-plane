@@ -1,18 +1,18 @@
 // Spec 045 T015: the Health report page. api is not touched: the route's loaderData is handed in.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { SIGNED_OUT } from "../app/lib/api";
 import HealthReport from "../app/routes/estate.reports.health";
-import { check, DOWN, EMPTY_REPORT, report, SILENT, UP_VM } from "./health-fixtures";
+import { DOWN, EMPTY_REPORT, report, SILENT, UP_VM } from "./health-fixtures";
 
 afterEach(cleanup);
 
 type Loose = (props: { loaderData: unknown }) => React.ReactNode;
 const Page = HealthReport as unknown as Loose;
 
-function renderPage(loaderData: unknown) {
+function renderPage(loaderData: unknown, entry = "/estate/reports/health") {
   const router = createMemoryRouter(
     [
       {
@@ -22,73 +22,72 @@ function renderPage(loaderData: unknown) {
         children: [{ path: "estate/reports/health", element: <Page loaderData={loaderData} /> }],
       },
     ],
-    { initialEntries: ["/estate/reports/health"] },
+    { initialEntries: [entry] },
   );
   return render(<RouterProvider router={router} />);
 }
 
 describe("Health report", () => {
-  it("shows the Checks section by entity, with the Check family pills and the worst first", async () => {
+  it("opens on Needs you with the sentence, and says what is wrong with each check in words", async () => {
     renderPage(report());
     await screen.findByRole("heading", { name: "Health", level: 1 });
-    const checks = screen.getByRole("region", { name: "Checks" });
-    const pills = Array.from(checks.querySelectorAll('[data-slot="status-badge"]'));
-    expect(pills.every((p) => p.getAttribute("data-family") === "Check")).toBe(true);
-    expect(pills.map((p) => p.getAttribute("data-state"))).toEqual([
-      "down",
-      "flapping",
-      "silent",
-      "up",
-      "up",
-    ]);
-    // Entity headings link where the entity has a page.
-    expect(within(checks).getByRole("link", { name: "VM 9001" }).getAttribute("href")).toBe(
-      "/estate/vms/9001",
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "2 of 5 checks are up. 4 need you.",
     );
-    expect(within(checks).getByText("Cannot be placed")).toBeTruthy();
-    // A check's row carries its name, source and last message.
-    const row = within(checks).getByRole("row", { name: /cache/ });
-    expect(row.textContent).toContain("demo-checks");
-    expect(row.textContent).toContain("connection refused");
-    expect(row.textContent).toContain("ago");
+    expect(screen.getByRole("tab", { name: /Needs you/ }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    const row = document.querySelector(`[data-subject="${DOWN.id}"]`) as HTMLElement;
+    expect(row.textContent).toContain("cache");
+    expect(row.textContent).toMatch(/Down for .+\. connection refused\./);
+    // A row opens the entity's Health tab.
+    expect(row.getAttribute("href")).toBe("/estate/stacks/docker-example-01%2Fcache/health");
   });
 
-  it("anchors each check by its id so the Inbox can open it", async () => {
+  it("joins a finding about a check to that check's row and lists the others as rows", async () => {
     renderPage(report());
     await screen.findByRole("heading", { name: "Health", level: 1 });
-    expect(document.getElementById(SILENT.id)).toBeTruthy();
+    const silent = document.querySelector(`[data-subject="${SILENT.id}"]`) as HTMLElement;
+    expect(silent.textContent).toContain("No result for");
+    expect(silent.textContent).toContain("Never runs: No result since 11:15.");
+    const disk = document.querySelector(
+      '[data-subject="disk-pressure:demo-metrics:demo-web"]',
+    ) as HTMLElement;
+    expect(disk.textContent).toContain("Disk pressure: Disk use is 91% on demo-web.");
+    expect(disk.getAttribute("href")).toBe("/estate/vms/9001/health");
   });
 
-  it("lists findings under 'Checks that need attention', one sentence each", async () => {
-    renderPage(report());
-    const section = await screen.findByRole("region", { name: "Checks that need attention" });
-    expect(within(section).getByText("Disk use is 91% on demo-web.")).toBeTruthy();
-    expect(within(section).getByText("No result since 11:15.")).toBeTruthy();
-    expect(within(section).getByText("Critical")).toBeTruthy();
-    expect(within(section).getByText("Disk pressure")).toBeTruthy();
-    // A finding about a check links to it in the report.
-    expect(
-      within(section)
-        .getAllByRole("link")
-        .some((a) => a.getAttribute("href") === "/estate/reports/health#demo-checks%3Ascratch"),
-    ).toBe(true);
-  });
-
-  it("filters the checks by state and by source", async () => {
+  it("lists every check under All, each with its state, anchored by its id", async () => {
     const user = userEvent.setup();
-    const other = check({ id: "other:x", source: "other", name: "xcheck", entity: "vm:9002" });
-    renderPage(report({ checks: [DOWN, UP_VM, other] }));
-    const checks = await screen.findByRole("region", { name: "Checks" });
-    await user.selectOptions(screen.getByLabelText("State"), "down");
-    expect(within(checks).queryByText("ssh")).toBeNull();
-    expect(within(checks).getByText("cache")).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("State"), "");
-    await user.selectOptions(screen.getByLabelText("Source"), "other");
-    expect(within(checks).getByText("xcheck")).toBeTruthy();
-    expect(within(checks).queryByText("cache")).toBeNull();
+    renderPage(report());
+    await screen.findByRole("heading", { name: "Health", level: 1 });
+    await user.click(screen.getByRole("tab", { name: /All/ }));
+    // The All tab renders after the ?tab= navigation settles.
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-slot="report-row"]').length).toBe(5),
+    );
+    expect(document.getElementById(SILENT.id)).toBeTruthy();
+    const row = document.querySelector(`[data-subject="${UP_VM.id}"]`) as HTMLElement;
+    expect(row.getAttribute("href")).toBe("/estate/vms/9001/health");
+    expect(row.querySelector('[data-slot="status-badge"]')?.getAttribute("data-state")).toBe("up");
+    // The host metrics sit under All.
+    const metrics = screen.getByRole("region", { name: "Hosts" });
+    expect(within(metrics).getByText("demo-web")).toBeTruthy();
+    expect(within(metrics).getByText("91%")).toBeTruthy();
   });
 
-  it("names the sources with their read times and flags an unreachable one", async () => {
+  it("opens on All, and says nothing needs you, when every check is up", async () => {
+    renderPage(report({ checks: [UP_VM], findings: [] }));
+    await screen.findByRole("heading", { name: "Health", level: 1 });
+    expect(screen.getByTestId("report-sentence").textContent).toBe(
+      "1 of 1 check is up. Nothing needs you.",
+    );
+    expect(screen.getByRole("tab", { name: /All/ }).getAttribute("aria-selected")).toBe("true");
+    await userEvent.click(screen.getByRole("tab", { name: /Needs you/ }));
+    expect(screen.getByText("Nothing needs you.")).toBeTruthy();
+  });
+
+  it("folds the sources to one line and flags an unreachable one", async () => {
     renderPage(
       report({
         sources: [
@@ -110,34 +109,24 @@ describe("Health report", () => {
       }),
     );
     const line = await screen.findByTestId("health-sources");
+    expect(line.textContent).toContain("from 2 sources");
+    // The per-source detail is in the folded part of the line.
     expect(line.textContent).toContain("demo-checks");
     expect(line.textContent).toContain("demo-metrics");
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("demo-metrics");
-    expect(alert.textContent).toContain("last good read");
+    expect(alert.textContent).toContain("last read");
   });
 
   it("says nothing is monitored when there are no sources", async () => {
     renderPage(EMPTY_REPORT);
     await screen.findByRole("heading", { name: "Health", level: 1 });
-    expect(screen.getByText(/Nothing is monitored/)).toBeTruthy();
-  });
-
-  it("says when there is nothing to attend to", async () => {
-    renderPage(report({ findings: [], checks: [UP_VM] }));
-    const section = await screen.findByRole("region", { name: "Checks that need attention" });
-    expect(within(section).getByText(/Nothing needs attention/)).toBeTruthy();
+    expect(screen.getByTestId("report-sentence").textContent).toBe("Nothing is monitored.");
+    expect(screen.getByText(/Nothing is monitored. Add a health source/)).toBeTruthy();
   });
 
   it("shows the sign-in card when signed out", async () => {
     renderPage(SIGNED_OUT);
     await screen.findByRole("link", { name: /sign in/i });
-  });
-
-  it("shows a host's metrics as numbers", async () => {
-    renderPage(report());
-    const metrics = await screen.findByRole("region", { name: "Hosts" });
-    expect(within(metrics).getByText("demo-web")).toBeTruthy();
-    expect(within(metrics).getByText("91%")).toBeTruthy();
   });
 });
