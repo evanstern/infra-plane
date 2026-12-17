@@ -16,7 +16,7 @@ asks). Every other decision of ADR-0100 stands. Implements the policy layer of A
 
 ADR-0100 gives Cedar eight coarse actions (`read`, `record`, `change`, the plan actions,
 `settings.manage`). A policy can say "operators may change things under node A" but not "nobody may
-reboot vm-104 from chat", "agents may read logs but not this tool", or "no write while the turn is
+reboot vm-900 from chat", "agents may read logs but not this tool", or "no write while the turn is
 tainted". It cannot see a tool's arguments, and tool lists show tools a caller will then be refused.
 New policies go live at once, so a mistake blocks work before anyone sees what it would deny.
 

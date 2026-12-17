@@ -11,16 +11,16 @@ const operator: AuthzBinding = {
   createdAt: "",
 };
 
-const POLICY = `@id("no-vm-104-reboot")
-@reason("vm 104 is never rebooted by an agent key")
+const POLICY = `@id("no-vm-900-reboot")
+@reason("vm 900 is never rebooted by an agent key")
 forbid (principal is AgentKey, action == Action::"tool:plan_change", resource)
-when { context has input && context.input.action == "vm.reboot" && context.input has vmid && context.input.vmid == 104 };`;
+when { context has input && context.input.action == "vm.reboot" && context.input has vmid && context.input.vmid == 900 };`;
 
 const request = (over: Partial<AuthzRequest> & Pick<AuthzRequest, "context">): AuthzRequest => ({
   principal: { kind: "agent", id: "key-1", tier: "destructive" },
   action: "tool:plan_change",
   group: "plan.propose",
-  resource: { key: "vm:104", ancestors: [] },
+  resource: { key: "vm:900", ancestors: [] },
   bindings: [operator],
   ...over,
 });
@@ -34,11 +34,11 @@ describe("tool actions in Cedar", () => {
 
   it("an argument policy denies exactly the calls it names", () => {
     const denied = port.decide(
-      request({ context: { effect: "change", input: { action: "vm.reboot", vmid: 104 } } }),
+      request({ context: { effect: "change", input: { action: "vm.reboot", vmid: 900 } } }),
     );
     expect(denied.decision).toBe("deny");
-    expect(denied.policyIds).toEqual(["no-vm-104-reboot"]);
-    expect(denied.reason).toBe("vm 104 is never rebooted by an agent key");
+    expect(denied.policyIds).toEqual(["no-vm-900-reboot"]);
+    expect(denied.reason).toBe("vm 900 is never rebooted by an agent key");
 
     const otherVm = port.decide(
       request({
@@ -48,7 +48,7 @@ describe("tool actions in Cedar", () => {
     );
     expect(otherVm.decision).toBe("allow");
     const otherAction = port.decide(
-      request({ context: { effect: "change", input: { action: "vm.start", vmid: 104 } } }),
+      request({ context: { effect: "change", input: { action: "vm.start", vmid: 900 } } }),
     );
     expect(otherAction.decision).toBe("allow");
   });

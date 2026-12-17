@@ -47,14 +47,14 @@ The arguments a tool accepted are in `context.input`. Test that they are present
 because a tool list is filtered without them:
 
 ```cedar
-// No agent key reboots vm 104.
-@id("no-reboot-vm-104")
-@reason("vm 104 is never rebooted by an agent key")
+// No agent key reboots vm 900.
+@id("no-reboot-vm-900")
+@reason("vm 900 is never rebooted by an agent key")
 forbid (principal is AgentKey, action == Action::"tool:plan_change", resource)
 when {
   context has input &&
   context.input.action == "vm.reboot" &&
-  context.input has vmid && context.input.vmid == 104
+  context.input has vmid && context.input.vmid == 900
 };
 ```
 
