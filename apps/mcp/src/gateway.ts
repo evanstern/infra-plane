@@ -22,6 +22,10 @@ export interface GatewayHttpHandler {
     readonly bodyInvalid?: boolean;
     readonly sessionId?: string;
     readonly protocolVersion?: string;
+    readonly mcpMethod?: string;
+    readonly mcpName?: string;
+    readonly traceparent?: string;
+    readonly tracestate?: string;
   }): Promise<{
     readonly status: number;
     readonly headers: Readonly<Record<string, string>>;
@@ -56,6 +60,10 @@ export const createGatewayHandler =
 
     const sessionId = c.req.header("mcp-session-id");
     const protocolVersion = c.req.header("mcp-protocol-version");
+    const mcpMethod = c.req.header("mcp-method");
+    const mcpName = c.req.header("mcp-name");
+    const traceparent = c.req.header("traceparent");
+    const tracestate = c.req.header("tracestate");
     const reply = await gateway.handle({
       httpMethod: c.req.method,
       authorization: c.req.header("authorization"),
@@ -65,6 +73,10 @@ export const createGatewayHandler =
       bodyInvalid,
       ...(sessionId ? { sessionId } : {}),
       ...(protocolVersion ? { protocolVersion } : {}),
+      ...(mcpMethod !== undefined ? { mcpMethod } : {}),
+      ...(mcpName !== undefined ? { mcpName } : {}),
+      ...(traceparent ? { traceparent } : {}),
+      ...(tracestate ? { tracestate } : {}),
     });
     const headers = new Headers(reply.headers);
     if (reply.body === null) return new Response(null, { status: reply.status, headers });

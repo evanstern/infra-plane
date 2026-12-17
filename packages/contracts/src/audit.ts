@@ -2,7 +2,18 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 
-export const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
+/**
+ * `input_required` is an MCP multi round-trip hop (spec 175 D5): the upstream asked the caller for
+ * more input and the call is not finished; the caller's retry is a separate row.
+ */
+export const AUDIT_OUTCOMES = [
+  "allowed",
+  "refused",
+  "succeeded",
+  "failed",
+  "unknown",
+  "input_required",
+] as const;
 export const AUDIT_SURFACES = ["ui", "mcp", "system", "gateway"] as const;
 /** What a call acted on behalf of; "assistant" is the chat tool loop (ADR-0023). */
 export const AUDIT_VIA = ["assistant"] as const;

@@ -26,13 +26,15 @@ import {
   listAllTools,
   type UpstreamEnvReader,
 } from "./client.js";
+import { probeUpstreamEra, type UpstreamEraInfo } from "./era.js";
 import { GatewayError } from "./errors.js";
 import { extStateOf } from "./ext.js";
-import { toolDecision } from "./policy.js";
+import { toolDecision, type UpstreamTool } from "./policy.js";
 import {
   isMcpUpstreamError,
   type JsonRpcMessage,
   type McpUpstreamPort,
+  type McpUpstreamTarget,
 } from "./ports/mcp-upstream.js";
 import { type GatewayStoredRecord, type GatewayStorePort, isStoreError } from "./ports/store.js";
 import { actorKeyOf } from "./util/actor-key.js";
@@ -69,6 +71,17 @@ export interface GatewayUpstreamService {
   ): Promise<{ removed: McpUpstreamFields; upstream: McpUpstreamView | null }>;
   /** `initialize` then `tools/list`, shown with the policy's verdict on each tool. Stores nothing. */
   check(name: string): Promise<McpUpstreamCheckResult>;
+  /**
+   * The protocol era of an upstream (spec 175 D9): `server/discover` once per address, cached
+   * until the URL or transport changes. `refresh` probes again (the operator's Check). Throws
+   * `McpUpstreamError` when the upstream cannot be reached; nothing is cached then.
+   */
+  protocolEra(
+    up: EffectiveUpstream,
+    port: McpUpstreamPort,
+    target: McpUpstreamTarget,
+    options?: { readonly refresh?: boolean },
+  ): Promise<UpstreamEraInfo>;
   /** Remembers how many tools the upstream last listed (a relayed `tools/list` or a Check). */
   noteToolCount(name: string, count: number): void;
 }
@@ -97,7 +110,11 @@ const present = (f: McpUpstreamFields): boolean => Object.keys(f).length > 0;
 interface Memory {
   toolCount: number | null;
   lastCheck: McpUpstreamView["lastCheck"];
+  /** What the era probe found, for the address it probed (a changed address drops it). */
+  era?: { readonly key: string; readonly info: UpstreamEraInfo } | null;
 }
+
+const eraKeyOf = (url: string | null, transport: string): string => `${transport}|${url ?? ""}`;
 
 /** Merges one upstream. Pure: header status and memory are added by the caller. */
 export const mergeUpstream = (
@@ -169,6 +186,14 @@ export const mergeUpstream = (
     status,
     toolCount: memory.toolCount,
     lastCheck: memory.lastCheck,
+    protocolEra:
+      memory.era && memory.era.key === eraKeyOf(url.v, transport.v)
+        ? {
+            era: memory.era.info.era,
+            checkedAt: memory.era.info.checkedAt,
+            tasks: memory.era.info.tasks,
+          }
+        : null,
     overrides: app,
   };
   const effective: EffectiveUpstream | null =
@@ -320,6 +345,41 @@ export const createGatewayUpstreams = (
     return view;
   };
 
+  const protocolEra: GatewayUpstreamService["protocolEra"] = async (
+    up,
+    port,
+    target,
+    options = {},
+  ) => {
+    const key = eraKeyOf(up.url, up.transport);
+    const known = mem(up.name).era;
+    if (!options.refresh && known && known.key === key) return known.info;
+    const info = await probeUpstreamEra(port, target, opts.clock());
+    memory.set(up.name, { ...mem(up.name), era: { key, info } });
+    return info;
+  };
+
+  /** The Check result's tool part: each tool with the policy's verdict and the operator's offer. */
+  const checkedTools = (
+    up: EffectiveUpstream,
+    tools: readonly UpstreamTool[],
+  ): Partial<McpUpstreamCheckResult> => ({
+    missingOffered: up.offered.map((o) => o.tool).filter((n) => !tools.some((t) => t.name === n)),
+    tools: tools.map((t) => {
+      const d = toolDecision(up.policy, up.allowTools, t.name, t);
+      const o = up.offered.find((x) => x.tool === t.name);
+      return {
+        offer: o ? { effect: o.effect, state: extStateOf(up, t).state } : null,
+        name: t.name,
+        description: t.description,
+        readOnlyHint: t.readOnlyHint,
+        annotations: { ...t.annotations },
+        allowed: d.allowed,
+        reason: d.reason,
+      };
+    }),
+  });
+
   const detailOf = (err: unknown): string =>
     (isMcpUpstreamError(err) ? err.message : "the call failed").slice(0, SAFE_DETAIL_MAX);
 
@@ -410,6 +470,8 @@ export const createGatewayUpstreams = (
       memory.set(name, { ...mem(name), toolCount: count });
     },
 
+    protocolEra,
+
     async check(name) {
       const at = opts.clock().toISOString();
       const got = await one(name);
@@ -421,7 +483,7 @@ export const createGatewayUpstreams = (
         extra: Partial<McpUpstreamCheckResult> = {},
       ): McpUpstreamCheckResult => {
         const toolCount = extra.tools ? extra.tools.length : mem(name).toolCount;
-        memory.set(name, { toolCount, lastCheck: { result, at, detail } });
+        memory.set(name, { ...mem(name), toolCount, lastCheck: { result, at, detail } });
         return {
           name,
           result,
@@ -443,6 +505,13 @@ export const createGatewayUpstreams = (
       }
       try {
         const port = adapterFor(opts.adapters, up.transport);
+        // One `server/discover` says which era the server speaks (spec 175 D9); a 2026-era server
+        // has no handshake, so its tools are listed statelessly.
+        const found = await protocolEra(up, port, built.target, { refresh: true });
+        if (found.era === "2026") {
+          const tools = await listAllTools(port, built.target, {}, true);
+          return finish("ok", null, checkedTools(up, tools));
+        }
         const init: JsonRpcMessage = {
           jsonrpc: "2.0",
           id: "gateway-check-init",
@@ -464,24 +533,7 @@ export const createGatewayUpstreams = (
           session,
         );
         const tools = await listAllTools(port, built.target, session);
-        return finish("ok", null, {
-          missingOffered: up.offered
-            .map((o) => o.tool)
-            .filter((n) => !tools.some((t) => t.name === n)),
-          tools: tools.map((t) => {
-            const d = toolDecision(up.policy, up.allowTools, t.name, t);
-            const o = up.offered.find((x) => x.tool === t.name);
-            return {
-              offer: o ? { effect: o.effect, state: extStateOf(up, t).state } : null,
-              name: t.name,
-              description: t.description,
-              readOnlyHint: t.readOnlyHint,
-              annotations: { ...t.annotations },
-              allowed: d.allowed,
-              reason: d.reason,
-            };
-          }),
-        });
+        return finish("ok", null, checkedTools(up, tools));
       } catch (err) {
         const code = isMcpUpstreamError(err) ? err.code : "error";
         return finish(code, detailOf(err));

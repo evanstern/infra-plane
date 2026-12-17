@@ -10,7 +10,7 @@
 
 ## Phase 3: Gateway
 
-- [ ] T003 Header check for 2026 POSTs (D3, SC2)
+- [x] T003 Header check for 2026 POSTs (D3, SC2)
 - [ ] T004 Method allow-list per era (D4)
 - [ ] T005 MRTR relay with guard hook and audit (D5, SC3)
 - [ ] T006 Task handles bound to the caller (D6, SC4)

@@ -10,7 +10,9 @@ import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
 import {
   createGateway,
   createGatewayUpstreams,
+  createTaskBindings,
   type GatewayAuditPort,
+  type GatewayGuardPort,
   type GatewayPolicyPort,
   type GatewayService,
   type McpUpstreamPort,
@@ -31,6 +33,8 @@ export interface GatewayWiringOptions {
   readonly agentKeys: AgentKeyService;
   /** Decides pass-through calls and filters lists for HTTP callers (spec 172); absent: allow. */
   readonly policy?: GatewayPolicyPort;
+  /** Checks the text of an upstream's input requests (spec 175 D5); absent until a guard is wired. */
+  readonly guard?: GatewayGuardPort;
   /** A demo upstream built by start-up (so its control port and the app share one); else built here. */
   readonly fake?: FakeMcpUpstream;
   /** Where header variables are read from. Default: process.env. */
@@ -83,6 +87,8 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     adapters,
     audit: options.audit,
     ...(options.policy ? { policy: options.policy } : {}),
+    ...(options.guard ? { guard: options.guard } : {}),
+    tasks: createTaskBindings(options.store, options.clock),
     clock: options.clock,
     readEnv,
     mode,

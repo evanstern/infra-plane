@@ -43,6 +43,7 @@ export type RecordType =
   | "expiry-reading"
   | "expiry-windows"
   | "mcp-upstream"
+  | "gateway-task"
   | "vm-proposal"
   | "iac-apply"
   | "engine-call"

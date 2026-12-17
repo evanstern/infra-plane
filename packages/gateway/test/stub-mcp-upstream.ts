@@ -22,6 +22,16 @@ export interface StubMcpUpstream extends McpUpstreamPort {
   /** Reply to every request with this JSON-RPC error. */
   rpcError: { code: number; message: string } | null;
   sessionId: string | null;
+  /** Which protocol era the stub speaks; a 2025 stub answers `server/discover` method-not-found. */
+  era: "2025" | "2026";
+  /** A 2026 stub advertises the Tasks extension in `server/discover`. */
+  tasks: boolean;
+  /** Overrides the reply to a message (`undefined` falls through to the stub's own answer). */
+  script:
+    | ((
+        message: JsonRpcMessage,
+      ) => { result: unknown } | { error: NonNullable<JsonRpcMessage["error"]> } | undefined)
+    | null;
   readonly received: {
     target: McpUpstreamTarget;
     message: JsonRpcMessage;
@@ -38,6 +48,9 @@ export const createStubMcpUpstream = (tools: StubTool[] = []): StubMcpUpstream =
     failWith: null,
     rpcError: null,
     sessionId: null,
+    era: "2025",
+    tasks: false,
+    script: null,
     received,
     methods: () => received.map((r) => r.message.method ?? ""),
     async send(target, message, options = {}): Promise<McpSendResult> {
@@ -50,12 +63,39 @@ export const createStubMcpUpstream = (tools: StubTool[] = []): StubMcpUpstream =
         message: { jsonrpc: "2.0", id, result },
         ...(stub.sessionId ? { sessionId: stub.sessionId } : {}),
       });
+      const scripted = stub.script?.(message);
+      if (scripted !== undefined) {
+        return "error" in scripted
+          ? { kind: "response", message: { jsonrpc: "2.0", id, error: scripted.error } }
+          : reply(scripted.result);
+      }
+      if (message.method === "server/discover") {
+        if (stub.era !== "2026") {
+          return {
+            kind: "response",
+            message: { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } },
+          };
+        }
+        return reply({
+          resultType: "complete",
+          supportedVersions: ["2026-07-28"],
+          capabilities: {
+            tools: {},
+            ...(stub.tasks ? { extensions: { "io.modelcontextprotocol/tasks": {} } } : {}),
+          },
+          ttlMs: 0,
+          cacheScope: "public",
+        });
+      }
       if (stub.rpcError) {
         return { kind: "response", message: { jsonrpc: "2.0", id, error: stub.rpcError } };
       }
       switch (message.method) {
         case "tools/list":
           return reply({
+            ...(stub.era === "2026"
+              ? { resultType: "complete", ttlMs: 300_000, cacheScope: "public" }
+              : {}),
             tools: stub.tools.map((t) => ({
               name: t.name,
               description: `${t.name} tool`,
@@ -66,7 +106,10 @@ export const createStubMcpUpstream = (tools: StubTool[] = []): StubMcpUpstream =
             })),
           });
         case "tools/call":
-          return reply({ content: [{ type: "text", text: "ok" }] });
+          return reply({
+            ...(stub.era === "2026" ? { resultType: "complete" } : {}),
+            content: [{ type: "text", text: "ok" }],
+          });
         default:
           return reply({});
       }

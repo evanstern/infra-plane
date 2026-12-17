@@ -46,7 +46,8 @@ const rootSpanIdOf = (key: string): string => sha(`root:${key}`).slice(0, 16);
 const rowSpanIdOf = (e: AuditEntry): string => e.hash.slice(0, 16);
 
 const statusOf = (outcome: AuditEntry["outcome"]): { code: AuditSpanStatusCode } => {
-  if (outcome === "allowed" || outcome === "succeeded") return { code: "ok" };
+  if (outcome === "allowed" || outcome === "succeeded" || outcome === "input_required")
+    return { code: "ok" };
   if (outcome === "refused" || outcome === "failed") return { code: "error" };
   return { code: "unset" };
 };

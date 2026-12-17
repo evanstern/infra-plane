@@ -95,6 +95,11 @@ export const mcpTaskHandleSchema = z
   .passthrough();
 export type McpTaskHandle = z.infer<typeof mcpTaskHandleSchema>;
 
+/** The era an upstream was found to speak: 2026-07-28, or the 2025 handshake (spec 175 D9). */
+export const MCP_UPSTREAM_ERAS = ["2026", "2025"] as const;
+export const mcpUpstreamEraSchema = z.enum(MCP_UPSTREAM_ERAS);
+export type McpUpstreamEra = z.infer<typeof mcpUpstreamEraSchema>;
+
 export type McpEra =
   /** A 2026-era request (per-request `_meta`, or `server/discover`). */
   | { readonly era: "modern"; readonly version: string }
