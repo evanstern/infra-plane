@@ -23,7 +23,7 @@ log.
 
 ## What it proposes
 
-Three kinds of proposal ship today.
+Several kinds of proposal ship today.
 
 - **Add knowledge about a topic.** Several questions on one topic were not answered from the
   sources. Accepting opens a research item in the Inbox that holds the questions and the sources
@@ -42,6 +42,12 @@ Three kinds of proposal ship today.
 - **Policy hint.** A request was denied again and again, or a reversible plan was approved
   unchanged every time. Accepting only marks the hint as noted; no policy is written. The page shows
   a Cedar snippet to copy into your own policy file (see [[write-a-policy]]).
+
+- **Remember a fact.** The audit log shows a stable pattern: the input you usually give an
+  operation, an operation you keep declining, or when routine work happens. The proposal is a
+  pending memory note that cites the audit rows. Accept and Dismiss are the note's Accept and Drop:
+  you confirm the exact note once and can undo for 15 minutes. Nothing is remembered until you
+  accept.
 
 Each proposal lists the audit rows it rests on by number and short hash. Choose a row to see it on
 the Audit page.

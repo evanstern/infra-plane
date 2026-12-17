@@ -4,7 +4,7 @@ title: 'Retrospective: memory miner'
 status: In Progress
 assignee: []
 created_date: '2026-12-16T23:30:09Z'
-updated_date: '2026-12-17T20:44:21Z'
+updated_date: '2026-12-17T21:08:14Z'
 labels:
   - agent-gateway
   - stage-2
@@ -24,8 +24,8 @@ Propose stable facts about the estate and the operator's preferences as pending 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Memory proposals land as pending notes with audit citations
-- [ ] #2 Tainted sources are marked and always wait for confirmation
+- [x] #1 Memory proposals land as pending notes with audit citations
+- [x] #2 Tainted sources are marked and always wait for confirmation
 <!-- AC:END -->
 
 ## Implementation Plan
