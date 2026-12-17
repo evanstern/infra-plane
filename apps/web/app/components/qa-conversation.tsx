@@ -341,6 +341,9 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   // Why the apply half of an Approve and run was refused; the approval stands (ADR-0130).
   const [refusals, setRefusals] = useState<Record<string, string | null>>({});
+  // Plans a run was asked for from here: read again every 2 s until they settle, so the block shows
+  // its steps as they go (the apply call returns only when the run ends).
+  const [running, setRunning] = useState<Record<string, boolean>>({});
   const ids = readablePlanIds(displays);
   const key = ids.join("|");
 
@@ -357,6 +360,17 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
   useEffect(() => {
     for (const id of key.split("|").filter(Boolean)) void read(id);
   }, [key, read]);
+
+  const runningKey = ids
+    .filter((id) => running[id] === true || details[id]?.status === "applying")
+    .join("|");
+  useEffect(() => {
+    if (!runningKey) return;
+    const timer = setInterval(() => {
+      for (const id of runningKey.split("|")) void read(id);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [runningKey, read]);
 
   const decide = useCallback(
     async (id: string, decision: "approve" | "reject", version: number) => {
@@ -397,11 +411,13 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
         setBusy((p) => ({ ...p, [id]: false }));
         return;
       }
+      setRunning((p) => ({ ...p, [id]: true }));
       try {
         await applyPlan(id, csrf);
       } catch (e) {
         setRefusals((p) => ({ ...p, [id]: gateRefusalText(e) }));
       } finally {
+        setRunning((p) => ({ ...p, [id]: false }));
         await read(id);
         setBusy((p) => ({ ...p, [id]: false }));
       }
@@ -413,11 +429,13 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
     async (id: string) => {
       setBusy((p) => ({ ...p, [id]: true }));
       setRefusals((p) => ({ ...p, [id]: null }));
+      setRunning((p) => ({ ...p, [id]: true }));
       try {
         await applyPlan(id, csrf);
       } catch (e) {
         setRefusals((p) => ({ ...p, [id]: gateRefusalText(e) }));
       } finally {
+        setRunning((p) => ({ ...p, [id]: false }));
         await read(id);
         setBusy((p) => ({ ...p, [id]: false }));
       }

@@ -55,6 +55,7 @@ export function BlockFrame({
   capUnit = "rows",
   href,
   source,
+  aside,
   className,
 }: {
   kind: string;
@@ -65,6 +66,8 @@ export function BlockFrame({
   /** An app path to the page that shows the same data. */
   href?: string | null;
   source?: CitationChipProps;
+  /** Something that sits at the end of the head, such as a state pill. */
+  aside?: ReactNode;
   className?: string;
 }) {
   return (
@@ -87,6 +90,7 @@ export function BlockFrame({
         <span data-slot="block-caption" className="min-w-0 font-semibold [overflow-wrap:anywhere]">
           {caption}
         </span>
+        {aside ? <span className="ml-auto shrink-0 self-center">{aside}</span> : null}
       </div>
       <div data-slot="block-body" className="min-w-0">
         {children}

@@ -27,7 +27,12 @@ import { type DiffHunk, DiffView } from "@infra-plane/ui/components/ds/diff-view
 import { DisplayBlock } from "@infra-plane/ui/components/ds/display-blocks";
 import { EffectMark } from "@infra-plane/ui/components/ds/effect-mark";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
-import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
+import {
+  PlanBlock,
+  PlanBlockCompact,
+  type PlanBlockCurrent,
+  PlanRow,
+} from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { ProvenanceMark, SourcesDisagreeMark } from "@infra-plane/ui/components/ds/provenance";
@@ -59,7 +64,9 @@ import {
   blastRadiusNone,
   blastRadiusSix,
   chatAnswered,
+  chatDrillSteps,
   chatPlanCompact,
+  chatPlanDrill,
   chatPlanFull,
   chatPlanRow,
   chatQuestion,
@@ -806,34 +813,56 @@ const DISPLAY_DEMOS: DisplayPart[] = [
 const GALLERY_ACTOR = { kind: "operator", name: "demo-operator" } as const;
 
 function PlanInChatDemo() {
+  const noop = () => undefined;
+  const drill = chatPlanDrill;
+  const approval = {
+    id: "approval-demo-1",
+    version: 1,
+    createdAt: "2026-12-09T12:04:00Z",
+    planId: drill.planId,
+    decision: "approve",
+    operator: {
+      subject: "demo-operator",
+      issuer: "https://idp.example.internal",
+      displayName: "demo-operator",
+    },
+    planVersion: 1,
+    decidedAt: "2026-12-09T12:04:00Z",
+    via: "chat",
+  } as const;
+  const props = { nowMs: NOW, onApprove: noop, onReject: noop };
+  const at = (current: PlanBlockCurrent) => ({ ...props, plan: drill, current });
+  const base = { version: 1, approval: null } as const;
   return (
-    <div className="grid max-w-xl gap-4">
+    <div className="grid max-w-xl gap-4" data-slot="plan-block-states">
+      <PlanBlock {...props} plan={drill} onApproveAndRun={noop} />
+      <PlanBlock {...at({ ...base, status: "pending" })} plan={chatPlanFull} />
       <PlanBlock
-        plan={chatPlanFull}
-        nowMs={NOW}
-        onApprove={() => undefined}
-        onReject={() => undefined}
+        {...at({ ...base, status: "approved", approval, steps: chatDrillSteps(0) })}
+        onRun={noop}
       />
       <PlanBlock
-        plan={{
-          ...chatPlanFull,
-          planId: "plan-demo-0043",
-          rawChange: {
-            action: "snapshot.create",
-            params: { name: "before-change", keepMemory: false, note: null },
-            steps: [
-              {
-                index: 0,
-                kind: "snapshot.create",
-                params: { name: "before-change", disks: ["scsi0", "scsi1"] },
-              },
-            ],
-          },
-        }}
-        nowMs={NOW}
-        onApprove={() => undefined}
-        onReject={() => undefined}
+        {...at({ ...base, status: "applying", approval, steps: chatDrillSteps(2, true) })}
       />
+      <PlanBlock
+        {...at({
+          ...base,
+          status: "applied",
+          approval,
+          outcome: "succeeded",
+          outcomeMessage: "The backup restores and boots.",
+          steps: chatDrillSteps(5).map((s, i) => ({
+            ...s,
+            startedAt: i === 0 ? "2026-12-09T12:00:00Z" : s.startedAt,
+            endedAt: i === 4 ? "2026-12-09T12:11:42Z" : s.endedAt,
+          })),
+        })}
+      />
+      <PlanBlock
+        {...at({ ...base, status: "rejected", approval: { ...approval, decision: "reject" } })}
+      />
+      <PlanBlock {...at({ ...base, status: "expired" })} />
+      <PlanBlock {...at({ ...base, status: "invalid" })} />
       <PlanRow plan={chatPlanRow} />
       <PlanBlockCompact plan={chatPlanCompact} />
     </div>
