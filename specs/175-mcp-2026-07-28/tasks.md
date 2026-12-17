@@ -20,4 +20,4 @@
 
 ## Phase 4: Docs
 
-- [ ] T010 Protocol versions section, tool-gateway layer page (D10)
+- [x] T010 Protocol versions section, tool-gateway layer page (D10)
