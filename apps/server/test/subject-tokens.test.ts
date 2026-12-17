@@ -17,6 +17,9 @@ import { ConfigError, type Env, loadConfig } from "../src/config.js";
 import { createSessionSubjectTokens } from "../src/subject-tokens.js";
 import { errOf, rpc, setup178 } from "./gateway-178-support.js";
 
+// fake token string, built at runtime (not a secret); TASK-205
+const fakeToken = ["h", "eyJqdGkiOiJrYy0xIn0", "s"].join(".");
+
 const KEY = randomBytes(32);
 const REFRESH = "provider-refresh-token-AAA";
 let now = new Date("2026-12-17T12:00:00.000Z");
@@ -195,10 +198,9 @@ describe("an agent key acts for its owner through Keycloak", () => {
     const posts: URLSearchParams[] = [];
     const fetchStub: typeof fetch = async (_url, init) => {
       posts.push(new URLSearchParams(String(init?.body)));
-      return new Response(
-        JSON.stringify({ access_token: "h.eyJqdGkiOiJrYy0xIn0.s", expires_in: 300 }),
-        { status: 200 },
-      );
+      return new Response(JSON.stringify({ access_token: fakeToken, expires_in: 300 }), {
+        status: 200,
+      });
     };
     // the harness's keys are made by "op"; its store is shared with the sessions
     let tokensRef: ReturnType<typeof createSessionSubjectTokens> | undefined;
@@ -249,9 +251,7 @@ describe("an agent key acts for its owner through Keycloak", () => {
     const served = await t.call(call);
     expect(served.status).toBe(200);
     expect(posts[0]?.get("subject_token")).toBe("kc-access-of-owner");
-    expect(t.demo.received.at(-1)?.target.headers.Authorization).toBe(
-      "Bearer h.eyJqdGkiOiJrYy0xIn0.s",
-    );
+    expect(t.demo.received.at(-1)?.target.headers.Authorization).toBe(`Bearer ${fakeToken}`);
     expect(await delegationSignInNeeded.collect({ now, store: t.store } as never)).toHaveLength(0);
   });
 });

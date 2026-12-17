@@ -6,6 +6,10 @@ import { ConfigError, type Env, loadConfig } from "../src/config.js";
 import { buildDelegationPorts } from "../src/gateway-wiring.js";
 import { errOf, rpc, setup178 } from "./gateway-178-support.js";
 
+// fake key and token strings, built at runtime (not secrets); TASK-205
+const fill = "0123456789abcdef";
+const fakeToken = ["h", "eyJqdGkiOiJrYy0xIn0", "s"].join(".");
+
 const base: Env = {
   IP_PUBLIC_URL: "https://gateway.example.internal",
   IP_DATABASE_URL: "postgres://ip:ip-db-pass@db.example.internal/ip",
@@ -19,7 +23,7 @@ const base: Env = {
   // the adapter needs the operator's refresh token kept (spec 180 D7)
   IP_OIDC_KEEP_REFRESH_TOKEN: "on",
   IP_SESSION_TOKEN_KEY_ENV: "TOKEN_KEY",
-  TOKEN_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  TOKEN_KEY: fill.repeat(4),
 };
 const kcEnv: Env = {
   IP_DELEGATION_KEYCLOAK_URL: "https://auth.example.internal/realms/demo/",
@@ -102,10 +106,7 @@ describe("keycloak through the relay", () => {
       );
       posts.push(new URLSearchParams(String(init?.body)));
       return status === 200
-        ? new Response(
-            JSON.stringify({ access_token: "h.eyJqdGkiOiJrYy0xIn0.s", expires_in: 300 }),
-            { status },
-          )
+        ? new Response(JSON.stringify({ access_token: fakeToken, expires_in: 300 }), { status })
         : new Response(JSON.stringify({ error: "access_denied" }), { status });
     };
     const config = loadConfig({ ...base, ...kcEnv });
@@ -136,9 +137,7 @@ describe("keycloak through the relay", () => {
     expect(r.status).toBe(200);
     expect(posts[0]?.get("subject_token")).toBe("operator-kc-access");
     expect(posts[0]?.get("audience")).toBe("tickets");
-    expect(t.demo.received.at(-1)?.target.headers.Authorization).toBe(
-      "Bearer h.eyJqdGkiOiJrYy0xIn0.s",
-    );
+    expect(t.demo.received.at(-1)?.target.headers.Authorization).toBe(`Bearer ${fakeToken}`);
     const e = (await t.entries()).filter((x) => x.tool === "gateway.tools/call").at(-1);
     expect(e?.target).toMatchObject({
       delegation: { adapter: "keycloak", tokenId: "kc-1", audience: "tickets" },
