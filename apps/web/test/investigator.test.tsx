@@ -247,12 +247,18 @@ describe("Investigate", () => {
 });
 
 describe("run page of an investigation", () => {
-  it("shows the kind, the subject link, hypotheses with pills and evidence, and the runbook line", async () => {
+  it("shows the kind, the subject link, hypotheses with marks and evidence, and the runbook line", async () => {
+    const user = userEvent.setup();
     mountRoutes("/agents/runs/run-inv", fakeFetch([RUN]));
-    await screen.findByRole("heading", { name: "Agent run", level: 1 });
+    await screen.findByRole("heading", { level: 1, name: RUN.task });
+    await user.click(screen.getByRole("tab", { name: "About this run" }));
     expect(document.querySelector("[data-slot=run-kind]")?.textContent).toBe("Investigation");
     const subject = document.querySelector("[data-slot=run-subject] a");
     expect(subject?.getAttribute("href")).toBe("/inbox/check.down%3Avm-example-01");
+    const loaded = document.querySelector("[data-slot=runbook-loaded]");
+    expect(loaded?.textContent).toContain("Runbook loaded:");
+    expect(loaded?.textContent).toContain("Runbook: a VM is down");
+    await user.click(screen.getByRole("tab", { name: /What it thinks/ }));
     const list = screen.getByRole("list", { name: "Hypotheses" });
     const items = list.querySelectorAll("[data-slot=hypothesis]");
     expect(items).toHaveLength(2);
@@ -263,9 +269,6 @@ describe("run page of an investigation", () => {
         .getByText(`${SUBJECT}#1`)
         .closest("a"),
     ).not.toBeNull();
-    const loaded = document.querySelector("[data-slot=runbook-loaded]");
-    expect(loaded?.textContent).toContain("Runbook loaded:");
-    expect(loaded?.textContent).toContain("Runbook: a VM is down");
   });
 
   it("shows untrusted tool text as plain text under an outside-source label", async () => {
@@ -280,8 +283,10 @@ describe("run page of an investigation", () => {
 
   it("a check run has no Hypotheses section and says Check", async () => {
     mountRoutes("/agents/runs/run-chk", fakeFetch([CHECK_RUN]));
-    await screen.findByRole("heading", { name: "Agent run", level: 1 });
-    expect(screen.queryByRole("heading", { name: "Hypotheses" })).toBeNull();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: CHECK_RUN.task });
+    expect(screen.queryByRole("tab", { name: /What it thinks/ })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "About this run" }));
     expect(document.querySelector("[data-slot=run-kind]")?.textContent).toBe("Check");
   });
 });

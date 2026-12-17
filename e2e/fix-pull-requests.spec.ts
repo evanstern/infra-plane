@@ -54,8 +54,9 @@ test.describe("agent fix pull requests", () => {
     await page.getByRole("menuitem", { name: /Check this VM/ }).click();
     await page.waitForURL(/\/agents\/runs\/[^/]+$/);
     const runId = decodeURIComponent(page.url().split("/agents/runs/")[1] ?? "");
-    await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Pull requests" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /^Check VM /, level: 1 })).toBeVisible();
+    await page.getByRole("tab", { name: "About this run" }).click();
+    await expect(page.getByRole("list", { name: "Pull requests" })).toHaveCount(0);
 
     // A key limited to the demo repository.
     await page.goto("/agent-keys");
@@ -99,6 +100,7 @@ test.describe("agent fix pull requests", () => {
 
     // The run page lists it.
     await page.goto(`/agents/runs/${encodeURIComponent(runId)}`);
+    await page.getByRole("tab", { name: "About this run" }).click();
     const list = page.getByRole("list", { name: "Pull requests" });
     await expect(list).toContainText(title);
     await expect(list).toContainText(REPO);

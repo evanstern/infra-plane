@@ -1031,6 +1031,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       registry: operationRegistry,
       services: () => services,
       clock: deps.clock,
+      approvalWindowMinutes: deps.config.planTtlMinutes,
     }),
     scheduler:
       deps.scheduler ??

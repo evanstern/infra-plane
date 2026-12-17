@@ -49,13 +49,37 @@ Open one to see what the agent did. To start a run, open a VM, open its "Actions
 ([[vm-page]]), or choose "Investigate" on an Inbox item ([[investigate-an-inbox-item]]). If the
 page says no agent runtime is configured, use "Add one in Settings".
 
+### The run page
+
+The run page is a brief. The title is what was asked, with the run's state beside it, one sentence on where the run
+stands and three facts. While the run waits on a plan, the sentence says so and the facts are the agent, when it started
+and what it found. When the run has finished, the sentence is the agent's result, in its own words (the page says so), and
+the facts are the agent, how long it took and what it changed.
+
+When the run waits on a plan, the plan itself is shown under the brief, headed "It proposes this plan", with its buttons.
+A plan that is not destructive can be approved there: "Approve and run" approves it and runs it, "Approve only" approves it,
+"Reject" rejects it. A destructive plan has no approve button on the run page; it shows a link to its plan page, where you
+review and approve it ([[approve-a-plan]]). An agent can propose a plan and cannot approve it; only you do. Under the plan
+sit the run's own actions, "Cancel run".
+
+Three tabs hold the rest. "What it did" lists each tool call as one line, in words, with its number and time; choose a line
+to see the tool's name, what the agent asked with and the answer, as formatted JSON. "What it thinks" appears for an
+investigation and lists its hypotheses, with a mark for the leading one and for those ruled out. "About this run" holds the
+agent and its runtime, the kind of run, who asked and when, what it is about, the runbook it loaded, what its key allows,
+its plans, any pull requests it opened, and the run id.
+
 ## Run a runbook
 
 The "Runbooks" tab lists runbooks and says in words whether each can be run from here ("Can be run from here", "Read only,
 no steps run from here", or how many steps cannot run), with its last run. Open one to see its brief: the title, one line
 saying how many steps read and how many run a command, and one main button, "Start the run". Steps
 that only read run on their own; the run stops at each command and waits for you ("Step 2 of 4 is
-waiting for you"). Open that step, review what it will do and confirm it. The tabs below the brief
+waiting for you"). That step shows its plan: the exact command, where it runs and as whom. Press "Approve and run" to
+approve and run it right there, or "Approve only" to run it later with "Run now"; its output shows in the step. A plan that
+deletes or replaces something is approved on its plan page instead (the step links to it). A runbook with two or more
+commands offers "Show me both commands now and approve once" at the start: you see every command in full, approve them
+together, and press "Run the approved commands"; each command is still its own plan, and a failed command ends the
+approval so the next ones ask you again. The tabs below the brief
 are Steps (one line each; open a step to see its command and output), About this runbook, and
 Earlier runs. If a run of the runbook is already open, "Start the run" asks whether to continue it
 first.
