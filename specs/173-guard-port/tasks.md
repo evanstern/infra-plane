@@ -25,4 +25,4 @@ plan page, tool part; `evals/guard/` and `eval:guard`; docs.
 
 - [x] T010 `evals/guard` corpus, `eval:guard` with Wilson intervals, CI thresholds, Settings row (D9, SC4)
 - [x] T011 UI: Flagged mark on tool parts, reasons on the plan page, guard-off note in Settings (D7, D8, SC5)
-- [ ] T012 Docs: help page, adapter pages, layer page (D10)
+- [x] T012 Docs: help page, adapter pages, layer page (D10)

@@ -5,7 +5,7 @@ title: Approve a plan
 description: How to read a plan, approve and run it in one press or approve it only, or reject it, on the plan page.
 kind: task
 page: /plans/:id
-related: [plan-page, plans-and-approval, approve-a-destructive-plan]
+related: [plan-page, plans-and-approval, approve-a-destructive-plan, guard]
 ---
 
 # Approve a plan
@@ -35,6 +35,13 @@ buttons: it links to the plan page.
 Approving and running are still two checked steps, each recorded on its own. If the state of the
 target changed since the plan was made, the run is refused, the approval stands, and the band
 says why; plan again.
+
+## A plan the guard flagged
+
+A plan the assistant proposed in a turn where the [[guard]] flagged something needs a full review.
+Its chat block has no approve buttons, only "Open to review", and "Approve and run" and a runbook's
+one-approval batch do not cover it. On its plan page the guard's reasons sit above the approve
+control; read them, then approve there.
 
 ## A destructive plan
 

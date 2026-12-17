@@ -13,17 +13,26 @@ Core.
 LLM provider (ADR-0006); new guard port, also called by the gateway
 
 - LLM provider port with roles and local-only mode ([ADR-0006](../../adr/0006-llm-provider-port.md)).
-- New **guard** port, planned. The gateway calls it too.
+- **Guard** port ([spec 173](../../../specs/173-guard-port/spec.md)). The gateway calls it too, through a structural copy of the same shape.
 
 ## Built today and planned
 
 State: **Partial**.
 
-The provider port has several adapters, roles, and a local-only mode. There is no guard.
+The provider port has several adapters, roles, and a local-only mode. The guard port screens user
+input, tool results, model output and proposed memory, and returns pass, flag or block. It has four
+adapters ([heuristic](../../guard/heuristic.md), [http-classifier](../../guard/http-classifier.md),
+[llm-judge](../../guard/llm-judge.md) and [fake](../../guard/fake.md)), a chain with a failure mode
+per stage, and an eval with a labelled corpus. It is off unless `IP_GUARD` is set. How an operator
+uses it: [the guard](../../help/guard.md).
+
+What a verdict does: a flag or block taints the turn. Taint shows on the tool part, the audit rows,
+the plan and in policy as `context.taint`, and a tainted plan needs a full approval on its plan
+page. The relay in the gateway screens relayed tool results the same way.
 
 Cards that change this layer:
 
-- TASK-202: the guard port. It screens user input, tool results, model output and proposed memory or knowledge, and returns pass, flag or block.
+- TASK-202: the guard port (done).
 
 ## Reference pattern
 
