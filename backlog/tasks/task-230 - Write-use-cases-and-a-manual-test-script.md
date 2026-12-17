@@ -1,0 +1,26 @@
+---
+id: TASK-230
+title: Write use cases and a manual test script
+status: To Do
+assignee: []
+created_date: '2026-12-17T23:45:08Z'
+labels:
+  - docs
+  - testing
+dependencies: []
+ordinal: 196000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Evan 2026-12-17 23:43Z: write complete use cases for infra-plane using actors and scenes, then turn them into a repeatable manual testing script. Evan walks the script with an AI session and adds notes; later the script becomes an e2e suite (Playwright). Live tests 54-64 run separately.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Actors catalogue covers every human, agent and system actor
+- [ ] #2 Use cases cover every route and operator task in the help wiki, written as actors and scenes
+- [ ] #3 Manual test script: one test per use case scene, repeatable on the demo stack, with setup, steps, expected results and a notes slot
+- [ ] #4 Traceability: every test names its use case, help note and existing e2e spec
+<!-- AC:END -->
