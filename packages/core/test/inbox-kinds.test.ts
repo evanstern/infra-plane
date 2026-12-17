@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { INBOX_KINDS } from "../src/app/inbox/kinds.js";
 import type { InboxItem } from "../src/domain/inbox.js";
+import type { PlanRecord } from "../src/domain/plan.js";
 import {
   ago,
   backup,
@@ -21,10 +22,11 @@ const collect = async (ctx = ctxOf()): Promise<InboxItem[]> =>
 const ofKind = (items: InboxItem[], kind: string) => items.filter((i) => i.kind === kind);
 
 describe("the kind registry", () => {
-  it("has the twenty-nine kinds (device.unknown of spec 129, incident.open of spec 066, six of D2, deploy.failed of spec 058, drill.leftover of spec 049, schedule.failed, the two check kinds of spec 045, hygiene.attention of spec 048, run.waiting of spec 052, alert.group of spec 059, drift.detected of spec 056, iac.drifted of spec 073, storage.will-fill of spec 060, network.out-of-sync of spec 074, image.update of spec 075, research.open of spec 072, secret.rotation-overdue of spec 057, the four expiry kinds of spec 065, vm.proposal of spec 076, and engine.unreachable of spec 085) with unique ids", () => {
+  it("has the thirty kinds (plan.approved-not-run of spec 149, device.unknown of spec 129, incident.open of spec 066, six of D2, deploy.failed of spec 058, drill.leftover of spec 049, schedule.failed, the two check kinds of spec 045, hygiene.attention of spec 048, run.waiting of spec 052, alert.group of spec 059, drift.detected of spec 056, iac.drifted of spec 073, storage.will-fill of spec 060, network.out-of-sync of spec 074, image.update of spec 075, research.open of spec 072, secret.rotation-overdue of spec 057, the four expiry kinds of spec 065, vm.proposal of spec 076, and engine.unreachable of spec 085) with unique ids", () => {
     expect(INBOX_KINDS.map((k) => k.id)).toEqual([
       "incident.open",
       "plan.pending",
+      "plan.approved-not-run",
       "drill.leftover",
       "deploy.failed",
       "backup.verification-failed",
@@ -113,6 +115,46 @@ describe("plan.pending", () => {
       await collect(ctxOf({ pendingPlans: [pendingPlan("p1", { status: "approved" })] }))
     )[0];
     expect(a?.fingerprint).not.toBe(b?.fingerprint);
+  });
+});
+
+describe("plan.approved-not-run", () => {
+  const approved = (id: string, over: Partial<PlanRecord> = {}): PlanRecord =>
+    pendingPlan(id, {
+      status: "approved",
+      updatedAt: ago(HOUR).toISOString(),
+      ...over,
+    });
+  const briefed = (id: string): PlanRecord =>
+    approved(id, { brief: { title: "Restore drill: web-01" } as NonNullable<PlanRecord["brief"]> });
+  const items = async (plans: PlanRecord[]) =>
+    ofKind(await collect(ctxOf({ approvedPlans: plans })), "plan.approved-not-run");
+
+  it("is Cannot wait, titled from the brief, and runs from the plan page", async () => {
+    const [item] = await items([briefed("urn:infra-plane:plan:p1")]);
+    expect(item?.id).toBe("plan.approved-not-run:urn:infra-plane:plan:p1");
+    expect(item?.group).toBe("cannot-wait");
+    expect(item?.pill).toEqual({ family: "Plan", state: "approved" });
+    expect(item?.title).toBe("Approved, not run: Restore drill: web-01");
+    expect(item?.action).toEqual({
+      label: "Run it",
+      href: "/plans/urn%3Ainfra-plane%3Aplan%3Ap1",
+    });
+    expect(item?.since?.toISOString()).toBe(ago(HOUR).toISOString());
+    expect(item?.deadline?.toISOString()).toBe("2026-12-11T14:20:00.000Z");
+  });
+
+  it("falls back to the action and target when the plan has no brief", async () => {
+    const [item] = await items([approved("p1")]);
+    expect(item?.title).toBe("Approved, not run: vm.backup on web-01");
+  });
+
+  it("is not an item once the plan has lapsed, whatever the read said", async () => {
+    expect(await items([approved("p1", { expiresAt: ago(HOUR).toISOString() })])).toEqual([]);
+  });
+
+  it("collects nothing when no approved plans were read", async () => {
+    expect(ofKind(await collect(ctxOf()), "plan.approved-not-run")).toEqual([]);
   });
 });
 

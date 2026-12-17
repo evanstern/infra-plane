@@ -52,6 +52,13 @@ export const hostCommandRunSchema = z
   .strict();
 export type HostCommandRunView = z.infer<typeof hostCommandRunSchema>;
 
+/**
+ * What `GET /api/plans/:id/output` serves: the stored run of a `host.command` plan for the operator's
+ * plan page, or null before the command ran and for every other action. Never on the plan itself.
+ */
+export const planOutputViewSchema = z.object({ run: hostCommandRunSchema.nullable() }).strict();
+export type PlanOutputView = z.infer<typeof planOutputViewSchema>;
+
 /** `params` of a `host.command` plan: the exact text and timeout, and which run step asked. */
 export const hostCommandParamsSchema = z
   .object({

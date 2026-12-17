@@ -6,6 +6,8 @@ export interface SectionTab {
   label: ReactNode;
   /** Shown only when something in the tab needs the operator; omit (or 0) for no count. */
   count?: number;
+  /** The count in words for a screen reader ("7 tool calls"); default "N need you". */
+  countLabel?: string;
   /** The tab's panel. */
   content: ReactNode;
 }
@@ -121,7 +123,7 @@ export function SectionTabs({
                   >
                     {t.count}
                   </span>
-                  <span className="sr-only">{`${t.count} need you`}</span>
+                  <span className="sr-only">{t.countLabel ?? `${t.count} need you`}</span>
                 </>
               ) : null}
             </button>

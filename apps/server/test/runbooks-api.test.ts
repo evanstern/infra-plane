@@ -2,6 +2,7 @@
 // demo runbook on the stopped VM 9004 (a snapshot, which leaves the VM as it was, then one host
 // command through the fake adapter, each through a plan).
 import {
+  planOutputViewSchema,
   runbookListSchema,
   runbookRunSchema,
   runbookRunsSchema,
@@ -196,6 +197,29 @@ describe("runbook routes", () => {
     });
     expect(finished.steps[3]?.stdout).toContain("load average");
     expect(finished.state).toBe("finished");
+    // The plan page reads the command's output from its own route (spec 148): stdout, stderr and
+    // the exit code, for the operator only. The plan view itself never holds it.
+    const outRes = await call(op, "GET", `/api/plans/${enc(cmdPlanId)}/output`);
+    expect(outRes.status).toBe(200);
+    const output = planOutputViewSchema.parse(await outRes.json());
+    expect(output.run).toMatchObject({ planId: cmdPlanId, exitCode: 0, account: "ip-runbook" });
+    expect(output.run?.stdout).toContain("load average");
+    expect(output.run?.stderr).toBe("");
+    const planAfter = JSON.stringify(
+      await (await call(op, "GET", `/api/plans/${enc(cmdPlanId)}`)).json(),
+    );
+    expect(planAfter).not.toContain("load average");
+    // An agent key reads no output; a plan of another action has none; the read audit holds none.
+    expect((await h.app.request(`/api/plans/${enc(cmdPlanId)}/output`)).status).toBe(401);
+    const snapshotPlan = planId;
+    expect(
+      planOutputViewSchema.parse(
+        await (await call(op, "GET", `/api/plans/${enc(snapshotPlan)}/output`)).json(),
+      ).run,
+    ).toBeNull();
+    expect(
+      JSON.stringify((await h.audits()).filter((e) => e.tool === "get_plan_output")),
+    ).not.toContain("load average");
     // The audit entry of the apply names the host and carries no output.
     const applyEntries = (await h.audits()).filter((e) => e.planId === cmdPlanId);
     expect(applyEntries.map((e) => e.tool)).toContain("apply_change.intent");
@@ -279,5 +303,73 @@ describe("runbook routes", () => {
       state: "skipped",
       skipReason: "not needed",
     });
+  });
+
+  // ADR-0131, spec 154 over HTTP: one approval for a run's two commands.
+  it("approves a run's two commands once and runs both, each through its own plan", async () => {
+    const op = await signInOperator();
+    const start = await call(op, "POST", "/api/runbooks/runs", {
+      runbookId: "docs:runbook-check-disk",
+      params: { entity: "vm:9004" },
+    });
+    expect(start.status).toBe(201);
+    const run = runbookRunSchema.parse(await start.json());
+    const base = `/api/runbooks/runs/${enc(run.id)}`;
+    const shown = run.steps.map((s) => ({
+      step: s.index,
+      commandSha256: s.command?.commandSha256 ?? "",
+      host: s.command?.host ?? "",
+      account: s.command?.account ?? "",
+    }));
+    expect(shown.map((f) => f.host)).toEqual(["vm:9004", "vm:9004"]);
+
+    // What is not what was shown is refused; an agent key never reaches the route.
+    const wrong = shown.map((f, i) => (i === 0 ? { ...f, commandSha256: "0".repeat(64) } : f));
+    expect((await call(op, "POST", `${base}/approval`, { fingerprints: wrong })).status).toBe(422);
+    const agentRes = await h.app.request(`${base}/approval`, {
+      method: "POST",
+      headers: { authorization: "Bearer ip_agent_nope", "content-type": "application/json" },
+      body: JSON.stringify({ fingerprints: shown }),
+    });
+    expect(agentRes.status).toBe(401);
+
+    const ok = await call(op, "POST", `${base}/approval`, { fingerprints: shown });
+    expect(ok.status).toBe(200);
+    const approved = runbookRunSchema.parse(await ok.json());
+    expect(approved.approval).toMatchObject({ state: "live" });
+    expect(approved.approval?.covers).toHaveLength(2);
+
+    // Without the operator's press a covered step only previews; with it both run.
+    const ran = runbookStepResultSchema.parse(
+      await (
+        await call(op, "POST", `${base}/step`, { toNextWrite: true, useRunApproval: true })
+      ).json(),
+    );
+    expect(ran.run.state).toBe("finished");
+    expect(ran.run.steps.map((s) => [s.state, s.exitCode])).toEqual([
+      ["succeeded", 0],
+      ["succeeded", 0],
+    ]);
+    expect(ran.run.steps.every((s) => s.approvedWithRun !== null)).toBe(true);
+    const planId = ran.run.steps[0]?.planId ?? "";
+    const plan = (await (await call(op, "GET", `/api/plans/${enc(planId)}`)).json()) as {
+      approval: { via?: string; runApprovalId?: string } | null;
+    };
+    expect(plan.approval).toMatchObject({
+      via: "runbook-run",
+      runApprovalId: approved.approval?.id,
+    });
+    const tools = (await h.audits()).map((a) => a.tool);
+    expect(tools).toContain("runbook.run.approved");
+    expect(tools).toContain("runbook.run.approve");
+  });
+
+  it("a client cannot name the runbook-run approval itself on a plan", async () => {
+    const op = await signInOperator();
+    const res = await call(op, "POST", "/api/plans/urn:infra-plane:plan:x/approve", {
+      planVersion: 1,
+      via: "runbook-run",
+    });
+    expect(res.status).toBe(400);
   });
 });

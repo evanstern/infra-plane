@@ -14,9 +14,9 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
 
 /** Approves the plan on the page, applies it, and waits for it to be final. */
 async function approveAndApply(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
 }
 
@@ -59,6 +59,7 @@ test.describe
       await plan.click();
       await page.waitForURL(/\/plans\/[^/]+$/);
       await expect(page.getByLabel("Plan status: pending")).toBeVisible();
+      await page.getByRole("tab", { name: "Exactly what will run" }).click();
       const diff = page.getByRole("region", { name: "Route diff", exact: true });
       await expect(diff).toContainText("fake-wiki.yml");
       await expect(diff).toContainText("fake-legacy.yml");
@@ -93,6 +94,7 @@ test.describe
       await signIn(page, "/estate/services/dns/dns-records");
       await page.getByRole("button", { name: "Plan sync of lan" }).click();
       await page.waitForURL(/\/plans\/[^/]+$/);
+      await page.getByRole("tab", { name: "Exactly what will run" }).click();
       const table = page.getByRole("region", { name: "DNS records", exact: true });
       await expect(table).toContainText("wiki.example.internal");
       await expect(table).not.toContainText("printer.example.internal");

@@ -69,8 +69,14 @@ test.describe("service pages and the coverage matrix", () => {
     const tabs = page.getByRole("navigation", { name: "Tabs" });
     await expect(tabs.getByRole("link", { name: "Overview" })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Changes" })).toBeVisible();
-    // The scratch tool lists no documents: no Docs tab.
+    // The scratch tool lists no documents: no Docs tab, so Docs is not under More either.
     await expect(tabs.getByRole("link", { name: "Docs" })).toHaveCount(0);
+    const more = tabs.getByRole("button", { name: /^More/ });
+    if ((await more.count()) > 0) {
+      await more.click();
+      await expect(page.getByRole("menuitem", { name: "Docs", exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
     await expect(page.getByText("A throwaway tool run by hand")).toBeVisible();
   });
 

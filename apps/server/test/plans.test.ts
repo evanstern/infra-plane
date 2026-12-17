@@ -157,6 +157,21 @@ describe("UI: plan → approve → apply", () => {
     expect(await h.verifyAudit()).toEqual({ intact: true });
   });
 
+  it("Approve and run is two gate calls: one approval entry, then the apply entries (ADR-0130)", async () => {
+    const op = await signInOperator();
+    const p = await plan(op, "vm.reboot", 9001);
+    expect((await approve(op, p.body)).status).toBe(200);
+    expect((await apply(op, p.body.id)).status).toBe(200);
+    const tools = (await h.audits()).filter((e) => e.planId === p.body.id).map((e) => e.tool);
+    const approvals = tools.filter((t) => t.startsWith("approve"));
+    expect(approvals).toHaveLength(1);
+    expect(tools.indexOf(approvals[0] as string)).toBeLessThan(
+      tools.indexOf("apply_change.intent"),
+    );
+    expect(tools).toContain("apply_change.outcome");
+    expect(await h.verifyAudit()).toEqual({ intact: true });
+  });
+
   it("streams the task log and ends when the plan is final", async () => {
     const op = await signInOperator();
     const p = await plan(op, "vm.reboot", 9002);

@@ -440,32 +440,61 @@ The frame is built by TASK-97; service pages by TASK-46; each tab's content by t
 the entity's top pills, and its actions. An action that changes something is marked "makes a
 plan" and opens the plan; an action is never a write on click.
 
-**Tabs.** A tab appears only when the entity has something to show on it. The order is fixed. A
-tab can carry a compact flag pill. No entity shows more than eight tabs; a ninth concern becomes
-a section of an existing tab. (Spec: the cap answers option C's risk that entity pages accrete
-tabs.)
+**Tabs.** A tab appears only when the entity has something to show on it. The order is fixed. No
+entity shows more than eight tabs; a ninth concern becomes a section of an existing tab. (Spec: the
+cap answers option C's risk that entity pages accrete tabs.) Amended by spec 156 (TASK-186, the
+declutter decision of 2026-12-16): the row shows the kind's most used tabs and a **More** menu holds
+the rest, in the order of the table below.
 
-| Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
-| ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                              | TASK-97, TASK-46                   |
-| Backups      |      | yes |       | yes     |       | The built subject page: backups, verification, size trend, proofs, the proof form                                | Built; TASK-40                     |
-| Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                           | Built; TASK-64                     |
-| Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity | TASK-66, TASK-41, TASK-42, TASK-43 |
-| Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                     | TASK-65; TASK-85                   |
-| Changes      | yes  | yes | yes   | yes     | yes   | The timeline filtered to the entity; on a stack also deploy history with rollback and the three-way drift view   | TASK-69, TASK-59, TASK-48          |
-| Dependencies |      |     | yes   | yes     | yes   | What it needs and what needs it, each with its relation                                                          | TASK-47                            |
-| Logs         | yes  | yes | yes   | yes     |       | The entity's log lines with search and follow; traces later                                                      | TASK-45, TASK-67; TASK-83          |
-| Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                       | TASK-46, TASK-48, TASK-77          |
-| Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                               | TASK-44                            |
+- Primary tabs: a VM shows Overview, Backups, Snapshots, Changes, Health (More: Resources, Logs,
+  Docs); a stack Overview, Changes, Health, Logs (More: Dependencies, Secrets); a service
+  Overview, Backups, Health, Changes, Logs (More: Dependencies, Secrets, Routes, DNS records,
+  Docs). A node, share, engine or device has five tabs or fewer and no More.
+- A hidden primary tab is not replaced from More. With nothing under More, no More control shows.
+- When the current tab is under More, the button reads "More: <tab>", carries the active underline
+  and `aria-current="page"`. Roving focus (arrows, Home, End) covers the tab links and the More
+  button.
+- **Attention dot.** A tab carries a small dot, not a pill, only when its flag resolves in the state
+  table to the danger or action hue. The dot has the title and screen-reader text "needs
+  attention"; a More item with a dot puts a dot on the More button. No tab carries a pill.
+- Every tab keeps its address; a tab under More opens by deep link and Back returns to the tab before.
+- **VM Overview** (spec 160, TASK-187). The VM's Overview is "What runs here" (one line per stack on
+  the VM: state mark, name linking to the stack, the running count in words, its top flag; with none,
+  "Nothing is known to run on this VM.") and "Disk" (one line, "used of size", with the growth over
+  the disk history when there is enough; it opens to the capacity chart). The State card and the
+  "Check this VM" card are gone: the head's brief and Details hold every fact the State card showed.
+  The VM's Health tab takes a dot while one of its checks is down or flapping, and its Backups tab
+  while it has a backup flag in the action hue (no backup, restore failed, verification failed).
+
+| Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                                    | Card                               |
+| ------------ | ---- | --- | ----- | ------- | ----- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                                      | TASK-97, TASK-46                   |
+| Backups      |      | yes |       | yes     |       | One sentence and two buttons; one list of backups with each restore proof inside it; a footer of closed items (spec 157) | Built; TASK-40                     |
+| Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                                   | Built; TASK-64                     |
+| Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity         | TASK-66, TASK-41, TASK-42, TASK-43 |
+| Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                             | TASK-65; TASK-85                   |
+| Changes      | yes  | yes | yes   | yes     | yes   | The timeline filtered to the entity; on a stack also deploy history with rollback and the three-way drift view           | TASK-69, TASK-59, TASK-48          |
+| Dependencies |      |     | yes   | yes     | yes   | What it needs and what needs it, each with its relation                                                                  | TASK-47                            |
+| Logs         | yes  | yes | yes   | yes     |       | The entity's log lines with search and follow; traces later                                                              | TASK-45, TASK-67; TASK-83          |
+| Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                               | TASK-46, TASK-48, TASK-77          |
+| Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                                       | TASK-44                            |
 
 - A context engine is an entity with its own tab set (Overview, Corpus, Retrieval, Health,
   Changes, Settings), given in §7.4. The cap and the fixed order hold for it too.
 - The VM console (TASK-65) is a header action that opens the console at full size, not a tab.
 - **Narrow.** Tabs become a menu button that shows the current tab ("Section: Backups"); the
-  menu lists every tab with its flag.
+  menu lists the primary tabs, a separator, then the More tabs, each with its dot.
 - **"Explain this"** (TASK-46, A7) is not a panel of its own. It is the suggestion "Explain
   <name>" in the assistant panel on the entity's view. Until the panel exists, the Overview tab
   links to Ask with the entity as scope. (Spec.)
+- **The stack Overview** (spec 161, TASK-189, the declutter decision of 2026-12-16, round 2). A
+  container is one line (name, state, health, uptime) that opens in place to its image, restarts,
+  storage and its Restart and Stop buttons, each still a plan at the gate; it is the only kind of
+  row that opens to act on something. Volumes and networks are one line ("3 volumes, 2 networks")
+  that opens to the two lists. Reconcile is one line that says whether it is on and opens to its
+  explanation and switch. A known image update is an item in "Needs you" in the head. The Health
+  tab carries a dot when its checks need attention and Changes when drift is found. The node,
+  service and share Overviews are unchanged.
 - The service page's Overview was drawn for `photos`: state and placement, backup row, health
   checks, dependencies, secret names, linked documents, recent changes.
 
@@ -484,10 +513,49 @@ ways: its column heading, the command bar under "Reports", and its line in the Q
 | Hygiene | Two sections. Service hygiene: documented (as **Documented by**, services against context engines, §7.1), log-capped. Host hygiene: patches, reboot flags, accounts and keys | TASK-46, TASK-42; CE-9  | (Spec.)                                                                                                      |
 | Logs    | A log query across the estate                                                                                                                                                | TASK-67                 | Not a matrix column. Reached from the command bar, the Timeline and "Open full size" on a log block. (Spec.) |
 
+**The subject Backups page (spec 157).** The Backups tab of a VM or service, and the standalone
+report page of one subject, show one view. On top, one sentence built from the loaded data says
+whether the subject is backed up and how often, when the last backup was and its size, and when a
+restore was last proved; missing parts are said plainly and the flags that need attention are said
+in words. Beside it are "Run a restore drill" (the main button where drills are configured; it
+opens a plan at the gate) and "Back up now" (the main and only button where they are not). Then
+one list of backups, newest first: a row is the backup's time and size with a "restore proved" mark
+when a proof matches it, and opens in place to where it is stored, its file name, the store's check
+and its restore proof with its checks. The newest 10 show; "Show older backups" reveals the rest.
+There is no separate restore proofs table: a proof that matches no listed backup shows as a line
+under the list. A short footer holds "What a drill checks", "The schedule" and "Record a restore
+you did by hand", closed by default; `#restore-proof` and `#drills` open their item. Drills not
+configured show as one muted line. (Spec 157; decision task-158 Q3, Q4.)
+
 **Subjects and services.** The built Backups page lists subjects (every VM and every declared
 service), so it has more rows than the matrix has services. Opened from the matrix's column
 heading, the report is filtered to services, with "All subjects" one click away; opened from
 anywhere else it shows all subjects. (Spec; this answers a round-2 finding.)
+
+**The shape of a report.** Decided in TASK-158, phase 5
+([record](../../decisions/task-158-declutter-reports.md)); built for Backups by TASK-190 and
+shared by the other reports through one frame. A report is one sentence with the count that
+matters ("6 of 9 subjects are backed up with a restore proved. 3 need you."), the sources line
+folded to "Read 2m ago from 2 sources" with the per-source detail one click away, and two tabs,
+**Needs you** and **All**. The page opens on Needs you; with nothing to act on it opens on All and
+Needs you says "Nothing needs you." The tab is kept in `?tab=all`. A source that is down is an
+alert above the sentence. A row says what is wrong in words, built from the subject's flags, and
+opens the subject's own page. A Backups row is the kind as an icon, the subject, its last backup
+with its size, and its restore proof; the store's check and the schedule are on the subject's
+Backups tab. The coverage matrix is unchanged. (Operator.)
+
+The other five reports take the same shape (TASK-191, spec 159). Each opens with its sentence:
+Health "2 of 5 checks are up. 4 need you.", Storage "N of T stores have room.", Drift "N of T
+stacks match what is declared.", Hygiene "N of T hosts are tidy.", Expiry "N of T items are not
+due soon." Needs you holds what the report's own data names as wrong: Health, checks that are down,
+flapping or silent and the findings about checks; Storage, stores that are full, will fill (with
+the date) or are read from an instance that is down; Drift, stacks whose declaration, host files or
+running state differ, or whose config check found changes or failed; Hygiene, hosts with security
+updates, a reboot needed or no good collection; Expiry, items inside their notice window or
+expired, and tunnels that are not up. A row is one line and opens the subject's own page (a stack
+opens its Changes tab, a host or entity its Health tab); the detail columns of the old tables
+leave the report. Hygiene's SSH keys table, Drift's Infrastructure section and Health's host
+metrics sit under All. (Operator.)
 
 ### 7.4 Context engines
 
@@ -729,37 +797,61 @@ Built; extended by TASK-86, TASK-47 and TASK-64. The plan card as built (`PlanCa
 
 - **Blast radius**: the affected entities, each with its relation and what happens to it
   (TASK-47).
-- **The raw change**: the diff, the exact command and the raw action, always in view
-  (TASK-86, I7).
+- **The raw change**: the diff, the exact command and the raw action as formatted JSON
+  (TASK-86, I7). On a plan that is not destructive it is the tab "Exactly what will run"; on a
+  destructive plan it stays open in view above the tabs. Every approval reaches it in one click
+  (principle 4; TASK-158 Q1, TASK-160).
+- **The page order**: the brief (title, state, who proposed it, expiry, one sentence, key facts),
+  the buttons of the plan's state, then tabs: Steps, Checks, Exactly what will run, What it
+  touches, History. A tab with nothing behind it is hidden; the selected tab is in the URL hash.
+  Steps are one line each, in words; only a step opens in place (TASK-160).
 - **The snapshot guard**: a risky plan states that its first step is a safety snapshot
   (TASK-64).
 - Who proposed it (an actor tag; "via assistant" when the assistant drafted it for the
   operator), and its expiry.
 - A destructive plan keeps the amber band, the loss list and the two-step guard, as built.
 - Apply is a second step after approve, with the task log streamed (TASK-37 types the stream).
+  A plan that is not destructive offers "Approve and run", which makes the two gate calls in
+  order, and "Approve only"; an approved plan nothing has applied shows "Approved. Nothing has
+  run yet." with Run now (ADR-0130).
+- **Progress and output** (TASK-161): a running plan reads "Step 3 of 5 · step · elapsed time". A
+  bar is drawn only when the running step's own log reports a percentage; no figure is invented.
+  A step opens to its output: the last 10 task-log lines with "Show all N lines", or, for a
+  `host.command` plan, stdout, stderr and the exit code from the operator-only
+  `GET /api/plans/:id/output` (ADR-0075 decision 7).
 
 ### 8.2 Approval in chat
 
-**Operator (decision 6).** A non-destructive plan can be approved in the plan block in the
-conversation once its raw change has been opened. A destructive plan can be approved only on
-the plan page.
+**Operator (decision 6; ADR-0080, ADR-0130; spec 147).** A plan that is not destructive can be
+approved, and run, in the plan block in the conversation. A destructive plan can be approved and
+run only on the plan page. The block is the plan's brief (§8.1) cut to fit one column, with the
+buttons of its state. The same block is what the Inbox's evidence pane, the run page and the
+incident page embed.
 
-- The plan block is the plan card in one column: summary, target, the snapshot step, blast
-  radius, the raw change in a collapsed section that shows its first lines, and "Open full
-  size".
-- Approve and Reject are in the block. Approve is disabled, with the reason in text ("Open the
-  raw change to enable Approve"), until the raw change section has been opened in this block.
-- Approving sends the plan version the block showed, as the plan page does. The settled line
-  names who approved which version, where and when. Apply stays a second step, on the plan
-  page.
-- A destructive plan's block shows the amber band and the sentence "Destructive. Review and
-  approve on the plan page", with a link. It has no approve control.
+- **The block**: the brief's plain title and the state pill in its head; the brief's sentence; the
+  first three facts, the rest behind "N more facts", which opens in place; the buttons of the
+  state; a foot of links into the plan page's tabs ("N steps", "Exactly what will run", "What it
+  touches", and "History" once decided) and "Open the plan". A plan made before briefs existed
+  shows its target and expected result in the brief's place.
+- **Pending**: "Approve and run" (the two gate calls in order), "Approve only" and "Reject",
+  with when the plan lapses. Approving sends the plan version the block showed, as the plan page
+  does. A plan with an unaccepted warning offers no approval here and says to open the plan page.
+- **Approved, not run**: "Approved. Nothing has run yet.", when the approval lapses and Run now.
+  Run now runs the plan from the block (Q1 of the phase 2 decision, ADR-0130). If the apply is
+  refused, the plan stays approved and the band says why.
+- **Running**: "Step n of m: what it is doing" with a bar of the steps done, read again every two
+  seconds until the run settles. It keeps running if the page is left.
+- **Finished**: the outcome in words, from the plan's outcome message ("Done. The backup restores
+  and boots."), and how long it took. A failed run says so and gives the message.
+- **Rejected**: who rejected it and when, and that nothing ran. **Expired** reads "Lapsed." and
+  **invalid** "No longer valid.", each with its reason and a link to the plan page.
+- **Destructive**: the amber band, the sentence "Destructive. Review and approve on the plan
+  page", and a link. No approve or run control in any state.
+- The raw change is not drawn in the block. "Exactly what will run" opens it on the plan page, one
+  click away, and approving does not wait on it; the gate, not the screen, is the enforcement
+  point (ADR-0080 decision 3). Blast radius and previews are on the plan page's tabs likewise.
 - The model can call `plan_change` and never `apply_change` (TASK-89). The assistant never says
   a plan is safe to approve; the plan view's profile says so in its preamble.
-- The guard proves the section was opened, not that it was read. That limit is accepted: it is
-  still more than nothing, and the gate, not the guard, is the enforcement point.
-- The raw change section must exist on the plan card before in-chat approval ships. That is the
-  I7 half of TASK-86; TASK-93 builds on it or builds it. (Spec.)
 
 ### 8.3 The plans list
 
@@ -1070,7 +1162,7 @@ result was cut.
 | `table`    | Rows with typed columns; states as pills                                       | 200 rows                                                                 | 1     | TASK-92 |
 | `entity`   | One VM, service, share or disk; two make a comparison                          | One entity a block                                                       | 1     | TASK-92 |
 | `log`      | Timestamped lines in a scrolling well                                          | 500 lines                                                                | 1     | TASK-92 |
-| `plan`     | The plan card in one column, with the guard (§8.2)                             | One plan a block                                                         | 1     | TASK-93 |
+| `plan`     | The plan's brief in one column, with the buttons of its state (§8.2)           | One plan a block                                                         | 1     | TASK-93 |
 | `steps`    | The tool calls of a turn                                                       | Eight calls a turn                                                       | 1     | TASK-92 |
 | `chart`    | A time series or a comparison                                                  | Two series and a threshold; the data also as a table behind a disclosure | 2     | TASK-95 |
 | `diff`     | A unified diff, in the Diff view                                               | Folded past a screen; "Open full size"                                   | 2     | TASK-95 |
@@ -1248,7 +1340,7 @@ and far.
 | VM: Snapshots tab, safety snapshots apart; snapshot delete                                                                                                                              | TASK-64                     | m-4       |
 | VM: Resources tab; console action; disk expansion                                                                                                                                       | TASK-65                     | m-4       |
 | VM and node: hygiene section of the Health tab                                                                                                                                          | TASK-42                     | m-0       |
-| Stack page; containers, volumes and networks as rows; container actions                                                                                                                 | TASK-45                     | m-1       |
+| Stack page; containers as one-line rows, volumes and networks and Reconcile as one line each                                                                                            | TASK-45                     | m-1       |
 | Stack: Deploy action; deploy history with rollback on Changes                                                                                                                           | TASK-59                     | m-4       |
 | Stack: preview environment on Changes                                                                                                                                                   | TASK-82                     | m-7       |
 | Service page and its Overview; "Explain" suggestion                                                                                                                                     | TASK-46                     | m-1       |
@@ -1289,7 +1381,7 @@ and far.
 | Screen or part                                               | Cards            | Milestone |
 | ------------------------------------------------------------ | ---------------- | --------- |
 | Plans list (built)                                           | TASK-97 (frame)  | m-1       |
-| Plan page: raw change always in view                         | TASK-86          | m-6       |
+| Plan page: raw change (a tab; in view if destructive)        | TASK-86          | m-6       |
 | Plan page: blast radius                                      | TASK-47          | m-1       |
 | Plan page: snapshot guard                                    | TASK-64          | m-4       |
 | Plan page: typed task-log stream                             | TASK-37          | none      |

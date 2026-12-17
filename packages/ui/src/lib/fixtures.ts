@@ -7,8 +7,10 @@ import type {
   BackupView,
   BlastRadiusView,
   ConfirmationView,
+  PlanBrief,
   PlanDetailView as PlanDetail,
   PlanPayload,
+  PlanStepView,
   SentenceView,
   SubjectStateView,
 } from "@infra-plane/contracts";
@@ -727,6 +729,57 @@ export const chatPlanFull: Variant<"full"> = {
     steps: [{ index: 0, kind: "vm.reboot", params: {} }],
     command: "qm reboot 9001",
   },
+};
+
+/** A drill plan's brief: five facts, so the block shows three and "2 more facts". */
+export const chatDrillBrief: PlanBrief = {
+  title: "Restore drill: demo-web",
+  sentence:
+    "Restores last night's backup into a temporary VM, checks that it boots, then removes it.",
+  facts: [
+    { label: "Backup", value: "Tue 15 Dec, 11:18 PM · 38 GB", detail: "vzdump-qemu-9001.vma.zst" },
+    { label: "Into", value: "Temporary VM 9901 · network off" },
+    { label: "Touches", value: "Nothing on demo-web" },
+    { label: "Takes", value: "About 12 min" },
+    { label: "Leaves", value: "A restore proof; the temporary VM is removed at the end" },
+  ],
+};
+
+const DRILL_KINDS = [
+  "drill.restore",
+  "drill.start",
+  "drill.check",
+  "drill.record",
+  "drill.teardown",
+] as const;
+
+/** The five steps of a drill, the first `done` succeeded and the next one running (when `running`). */
+export const chatDrillSteps = (done: number, running = false): PlanStepView[] =>
+  DRILL_KINDS.map((kind, index) => ({
+    index,
+    kind,
+    params: {},
+    status: index < done ? "succeeded" : index === done && running ? "running" : "pending",
+    taskRef: null,
+    startedAt: index < done || (index === done && running) ? `2026-12-09T12:0${index}:00Z` : null,
+    endedAt: index < done ? `2026-12-09T12:0${index}:50Z` : null,
+    message: null,
+  }));
+
+/** A drill plan as the block's first plan of a turn, with its brief. */
+export const chatPlanDrill: Variant<"full"> = {
+  ...chatPlanFull,
+  planId: "plan-demo-0051",
+  action: "drill.run",
+  title: "Restore drill of demo-web",
+  expectedResult: "The backup restores and boots.",
+  steps: DRILL_KINDS.map((kind, index) => ({ index, kind })),
+  rawChange: {
+    action: "drill.run",
+    params: {},
+    steps: DRILL_KINDS.map((kind, index) => ({ index, kind, params: {} })),
+  },
+  brief: chatDrillBrief,
 };
 
 /** A further plan of the same turn, folded to a row. */

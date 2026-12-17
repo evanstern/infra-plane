@@ -211,6 +211,7 @@ import {
   type ProvisioningProfileView,
   patternReportSchema,
   planDetailSchema,
+  planOutputViewSchema,
   planPageSchema,
   planSchema,
   pluginCheckSchema,
@@ -341,6 +342,12 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+/** A refused call as the reason a person reads: the envelope's own message, else the error's. */
+export function gateRefusalText(e: unknown): string {
+  if (e instanceof ApiError) return e.detail ?? e.message;
+  return e instanceof Error ? e.message : "Unexpected error";
 }
 
 /**
@@ -648,6 +655,11 @@ export function getPlan(id: string): Promise<PlanDetail> {
   return request(`/api/plans/${encodeURIComponent(id)}`, null, planDetailSchema);
 }
 
+/** What a host.command plan's command wrote, for the operator's plan page; `run` is null until it ran. */
+export function getPlanOutput(id: string) {
+  return request(`/api/plans/${encodeURIComponent(id)}/output`, null, planOutputViewSchema);
+}
+
 export function decidePlan(
   id: string,
   decision: "approve" | "reject",
@@ -854,6 +866,8 @@ export interface TimelineFilter {
   kind?: string[];
   actor?: string;
   q?: string;
+  /** `plan`: one entry per plan (spec 145). */
+  group?: "plan";
   limit?: number;
   cursor?: string | null;
 }

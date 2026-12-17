@@ -10,12 +10,12 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function approve(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
 }
 
 async function applyInBrowser(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText("outcome: succeeded")).toBeVisible();
 }
@@ -63,8 +63,16 @@ test.describe("snapshot delete and the safety step", () => {
     await page.getByRole("button", { name: `Roll back to ${snap}` }).click();
     await page.waitForURL(/\/plans\/[^/]+$/);
     const steps = page.getByRole("list", { name: "Steps" });
-    await expect(steps.getByText(/^Step 1:/)).toBeVisible();
-    await expect(steps.getByText(/ip-safety-[0-9a-f]{8}/).first()).toBeVisible();
-    await expect(steps.getByText(/^Step 2:/)).toBeVisible();
+    const rows = steps.getByRole("listitem");
+    await expect(rows.nth(0)).toContainText("Take a snapshot");
+    await expect(rows.nth(1)).toContainText("Roll the VM back to the snapshot");
+    // A step opens in place to its parameters.
+    await rows.nth(0).getByRole("button").click();
+    await expect(
+      rows
+        .nth(0)
+        .getByText(/ip-safety-[0-9a-f]{8}/)
+        .first(),
+    ).toBeVisible();
   });
 });

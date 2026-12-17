@@ -3,7 +3,7 @@
 number: 0080
 title: Chat approval of a non-destructive plan without opening the raw change
 date: 2026-12-12
-status: Accepted
+status: Accepted (decision 5, "Apply stays a separate step", superseded by 0130)
 tags: [architecture, assistant, approval, ui]
 ---
 

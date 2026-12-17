@@ -3,6 +3,7 @@
 // the next command; a step that writes shows its preview first, as before. The run is a record;
 // the page only asks the API to run a step.
 import type {
+  PlanDetailView,
   RunbookCellView,
   RunbookRunView,
   RunbookStepPreview,
@@ -12,15 +13,23 @@ import type {
 import { StateIcon } from "@infra-plane/ui/components/ds/icons";
 import { SectionTabs } from "@infra-plane/ui/components/ds/section-tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
-import { formatTime } from "~/lib/api";
+import { ApiError, applyPlan, decidePlan, formatTime, gateRefusalText, getPlan } from "~/lib/api";
 import {
+  approveRunbookRun,
   briefLine,
+  commandCount,
+  commandsToApprove,
+  fingerprintsOf,
   getRunbookRun,
   getRunbookRuns,
+  isCoveredStep,
+  isWriteCell,
   openRunOf,
+  planMatchesPreview,
   proseBlocks,
+  runApproved,
   runbookPath,
   runLine,
   runReadsOn,
@@ -32,6 +41,7 @@ import {
 import { OpenRunDialog } from "./open-run-dialog";
 import { Prose } from "./prose";
 import { RunDialog } from "./run-dialog";
+import { CommandsOffer } from "./runbook-approval";
 import { RunBand, StartBlock } from "./runbook-bands";
 import { StepRow } from "./runbook-step-row";
 
@@ -51,6 +61,9 @@ export function RunbookPage({
 }) {
   const csrf = useCsrf();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // ADR-0131: the way to approve the commands, chosen at the start and carried to the run's page.
+  const [approveOnce, setApproveOnce] = useState(false);
   const [runs, setRuns] = useState(initialRuns);
   const [selected, setSelected] = useState<string | null>(
     selectedRunId ?? openRunOf(initialRuns)?.id ?? null,
@@ -62,11 +75,24 @@ export function RunbookPage({
   const [guard, setGuard] = useState<RunbookRunView | null>(null);
   const [skipping, setSkipping] = useState<{ step: number; reason: string } | null>(null);
   const [justRan, setJustRan] = useState<number | null>(null);
+  // Spec 153: the plans of waiting steps, by plan id, and what the in-step press found.
+  const [plans, setPlans] = useState<Record<string, PlanDetailView>>({});
+  const [differs, setDiffers] = useState<Record<string, boolean>>({});
+  const [refusals, setRefusals] = useState<Record<string, string>>({});
+  const [previewError, setPreviewError] = useState<{ step: number; message: string } | null>(null);
+  const [nowMs, setNowMs] = useState(0);
+  const previewTried = useRef(new Set<string>());
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     setRuns(initialRuns);
     setSelected(selectedRunId ?? openRunOf(initialRuns)?.id ?? null);
     setPreview(null);
+    previewTried.current.clear();
   }, [initialRuns, selectedRunId]);
 
   const cells = runbook.segments.flatMap((s) => (s.kind === "cell" ? [s.cell] : []));
@@ -111,6 +137,40 @@ export function RunbookPage({
     return () => clearInterval(id);
   }, [run, waiting, replace, readsOn]);
 
+  const loadPlan = useCallback(async (id: string): Promise<PlanDetailView> => {
+    const p = await getPlan(id);
+    setPlans((all) => ({ ...all, [id]: p }));
+    return p;
+  }, []);
+
+  // A step waiting on a plan shows that plan in place; read it again whenever the run is.
+  useEffect(() => {
+    for (const s of run?.steps ?? []) {
+      if (s.state === "waiting-plan" && s.planId) void loadPlan(s.planId).catch(() => undefined);
+    }
+  }, [run, loadPlan]);
+
+  // The waiting step that writes shows its preview without a press (fetching one changes nothing).
+  useEffect(() => {
+    if (!run || run.state !== "open" || run.nextStep === null) return;
+    const idx = run.nextStep;
+    const s = run.steps[idx];
+    if (!s || s.state !== "pending" || s.invalid || !isWriteCell(s)) return;
+    // A command the run's approval covers runs on the operator's press, not through a preview.
+    if (isCoveredStep(run, idx)) return;
+    if (preview?.step === idx) return;
+    const key = `${run.id}:${idx}`;
+    if (previewTried.current.has(key)) return;
+    previewTried.current.add(key);
+    void stepRunbookRun(run.id, { step: idx }, csrf)
+      .then((out) => {
+        replace(out.run);
+        if (out.preview) setPreview({ step: idx, value: out.preview });
+        setPreviewError(null);
+      })
+      .catch((e: unknown) => setPreviewError({ step: idx, message: gateRefusalText(e) }));
+  }, [run, preview, csrf, replace]);
+
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -134,6 +194,107 @@ export function RunbookPage({
       if (!out.preview) replace(await readsOn(out.run));
     });
 
+  /** ADR-0131: record the one approval of the commands exactly as they were shown. */
+  const approveCommands = () =>
+    run &&
+    act(async () => {
+      const shown = fingerprintsOf(commandsToApprove(run));
+      if (shown === null) return;
+      replace(await approveRunbookRun(run.id, shown, csrf));
+      dropOffer();
+    });
+
+  /** ADR-0131: the operator's press runs the covered commands, and the reads between them. */
+  const runApprovedCommands = () =>
+    run &&
+    act(async () => {
+      const out = await runApproved(run.id, csrf);
+      replace(out.run);
+      setPreview(null);
+      if (!out.preview) replace(await readsOn(out.run));
+    });
+
+  const dropOffer = () => {
+    navigate(runbookPath(runbook.id, run?.id), { replace: true });
+  };
+
+  /** Reload the run after a plan was decided or applied, and run the reads that follow. */
+  const refreshAfter = async (runId: string) => {
+    const next = await getRunbookRun(runId);
+    replace(next);
+    if (
+      next.steps.some(
+        (s) => s.state === "succeeded" && runRef.current?.steps[s.index]?.state !== "succeeded",
+      )
+    ) {
+      replace(await readsOn(next));
+    }
+  };
+
+  /**
+   * ADR-0132 decision 2: confirm the step (which proposes the plan), approve the plan only if it
+   * is the one shown, then apply it. Each call is the existing API and is checked on its own.
+   */
+  const approveStep = (index: number, andRun: boolean) =>
+    run &&
+    act(async () => {
+      const before = run.steps[index] as RunbookStepView;
+      let plan: PlanDetailView;
+      if (before.state === "waiting-plan" && before.planId) {
+        // The plan is already on screen with its own text; the operator decides on that.
+        plan = await loadPlan(before.planId);
+      } else {
+        const shown = preview?.step === index ? preview.value : null;
+        const out = await stepRunbookRun(run.id, { step: index, confirm: true }, csrf);
+        replace(out.run);
+        setPreview(null);
+        const after = out.run.steps[index];
+        if (!after?.planId) return;
+        plan = await loadPlan(after.planId);
+        if (plan.destructive) return;
+        if (shown === null || !planMatchesPreview(shown, before, plan)) {
+          setDiffers((d) => ({ ...d, [plan.id]: true }));
+          return;
+        }
+      }
+      if (plan.destructive || (plan.warnings?.length ?? 0) > 0) return;
+      setRefusals((r) => ({ ...r, [plan.id]: "" }));
+      try {
+        await decidePlan(plan.id, "approve", plan.version, csrf);
+      } catch (e) {
+        await loadPlan(plan.id).catch(() => undefined);
+        if (e instanceof ApiError && (e.code === "stale-version" || e.status === 409)) {
+          setDiffers((d) => ({ ...d, [plan.id]: true }));
+          return;
+        }
+        throw e;
+      }
+      if (andRun) {
+        try {
+          await applyPlan(plan.id, csrf);
+        } catch (e) {
+          setRefusals((r) => ({ ...r, [plan.id]: gateRefusalText(e) }));
+        }
+      }
+      await loadPlan(plan.id).catch(() => undefined);
+      await refreshAfter(run.id);
+    });
+
+  const runNow = (index: number) =>
+    run &&
+    act(async () => {
+      const planId = (run.steps[index] as RunbookStepView).planId;
+      if (!planId) return;
+      setRefusals((r) => ({ ...r, [planId]: "" }));
+      try {
+        await applyPlan(planId, csrf);
+      } catch (e) {
+        setRefusals((r) => ({ ...r, [planId]: gateRefusalText(e) }));
+      }
+      await loadPlan(planId).catch(() => undefined);
+      await refreshAfter(run.id);
+    });
+
   const skip = () =>
     run &&
     skipping &&
@@ -155,7 +316,7 @@ export function RunbookPage({
     setDialog(false);
     setGuard(null);
     await refreshRuns();
-    navigate(runbookPath(runbook.id, started.id));
+    navigate(runbookPath(runbook.id, started.id, approveOnce && commandCount(cells) >= 2));
   };
   const startNew = () => {
     setGuard(null);
@@ -168,6 +329,14 @@ export function RunbookPage({
       if (open) setGuard(open);
       else startNew();
     });
+
+  const toApprove = run ? commandsToApprove(run) : [];
+  const offering =
+    run !== null &&
+    run.state === "open" &&
+    run.approval === null &&
+    searchParams.get("approve") === "once" &&
+    toApprove.length > 0;
 
   const entity =
     run?.params.entity ?? runbook.params.find((p) => p.name === "entity")?.default ?? null;
@@ -190,6 +359,20 @@ export function RunbookPage({
     : [];
   const lastRun = runs[0] ?? null;
 
+  const planIdAt = (i: number) => run?.steps.find((s) => s.index === i)?.planId ?? null;
+  const planOf = (i: number) => {
+    const id = planIdAt(i);
+    return id ? (plans[id] ?? null) : null;
+  };
+  const differsOf = (i: number) => {
+    const id = planIdAt(i);
+    return id ? differs[id] === true : false;
+  };
+  const refusalOf = (i: number) => {
+    const id = planIdAt(i);
+    return id ? refusals[id] || null : null;
+  };
+
   const stepList = (
     <ol aria-label="Steps" className="m-0 list-none space-y-2 p-0">
       {cells.map((cell) => (
@@ -202,6 +385,14 @@ export function RunbookPage({
           waiting={waitAt === cell.index}
           justRan={justRan === cell.index}
           preview={preview?.step === cell.index ? preview.value : null}
+          plan={planOf(cell.index)}
+          differs={differsOf(cell.index)}
+          refusal={refusalOf(cell.index)}
+          previewError={previewError?.step === cell.index ? previewError.message : null}
+          nowMs={nowMs}
+          onApproveAndRun={() => void approveStep(cell.index, true)}
+          onApproveOnly={() => void approveStep(cell.index, false)}
+          onRunNow={() => void runNow(cell.index)}
           busy={busy}
           skipping={skipping?.step === cell.index ? skipping.reason : null}
           onRun={() => void runStep({ step: cell.index })}
@@ -211,6 +402,7 @@ export function RunbookPage({
           onSkipReason={(reason) => setSkipping({ step: cell.index, reason })}
           onSkipCancel={() => setSkipping(null)}
           onSkip={() => void skip()}
+          covered={isCoveredStep(run, cell.index)}
         />
       ))}
     </ol>
@@ -312,6 +504,7 @@ export function RunbookPage({
           busy={busy}
           onStartAnother={() => void press()}
           skipped={skippedNames}
+          onRunApproved={() => void runApprovedCommands()}
         />
       ) : runbook.runnableSteps > 0 ? (
         <StartBlock
@@ -320,9 +513,26 @@ export function RunbookPage({
           hostCommands={runbook.hostCommands}
           busy={busy}
           onStart={() => void press()}
+          approveOnce={approveOnce}
+          onApproveOnce={setApproveOnce}
         />
       ) : intro ? (
         <p className="m-0 text-sm">{intro}</p>
+      ) : null}
+
+      {offering ? (
+        <CommandsOffer
+          steps={toApprove}
+          busy={busy}
+          labelOf={(s) =>
+            stepLabel(
+              cells.find((c) => c.index === s.index),
+              s,
+            )
+          }
+          onApprove={() => void approveCommands()}
+          onAskEach={dropOffer}
+        />
       ) : null}
 
       {error ? (

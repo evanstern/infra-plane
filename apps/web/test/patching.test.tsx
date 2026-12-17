@@ -227,6 +227,7 @@ describe("the plan page of a host.patch plan", () => {
 
   it("shows the package list while the plan is pending, and no result card", async () => {
     renderPlan(planPatch as unknown as PlanDetail);
+    await userEvent.click(await screen.findByRole("tab", { name: "What it touches" }));
     expect(await screen.findByRole("table", { name: "Packages to update" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Patch result" })).toBeNull();
   });

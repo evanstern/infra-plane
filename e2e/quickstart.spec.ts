@@ -45,12 +45,12 @@ async function planFromInventory(page: Page, button: string): Promise<string> {
 }
 
 async function approve(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ }).click();
   await expect(page.getByLabel("Plan status: approved")).toBeVisible();
 }
 
 async function applyInBrowser(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Apply" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
   await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText("outcome: succeeded")).toBeVisible();
 }
@@ -98,15 +98,17 @@ test.describe("quickstart walk", () => {
   test("reboot: plan, approve, apply from the browser", async ({ page }) => {
     await signIn(page);
     await planFromInventory(page, "Reboot demo-web");
-    await expect(page.getByRole("heading", { name: "Plan: Reboot the VM" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Restart demo-web", level: 1 })).toBeVisible();
     await expect(page.getByLabel("Plan status: pending")).toBeVisible();
+    await expect(page.getByText("Asks the guest of demo-web to restart.")).toBeVisible();
+    await page.getByRole("tab", { name: "What it touches" }).click();
     await expect(page.getByText("Expected result:").first()).toBeVisible();
     await approve(page);
     await applyInBrowser(page);
     const taskLog = page.getByRole("log", { name: "Task log" });
     await expect(taskLog).toBeVisible();
     await expect(taskLog.locator('[data-slot="log-time"]').first()).toHaveText(/\d/);
-    await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Run now" })).toHaveCount(0);
   });
 
   test("snapshot, then destructive rollback with a safety snapshot", async ({ page }) => {
@@ -131,8 +133,11 @@ test.describe("quickstart walk", () => {
     await expect(page.getByRole("heading", { name: "Destructive action" })).toBeVisible();
     await expect(page.getByText("Raw action:")).toBeVisible();
     await expect(page.getByRole("term").filter({ hasText: "name" }).first()).toBeVisible();
-    await expect(page.getByRole("list", { name: "Steps" }).getByText(/^Step 2:/)).toBeVisible();
-    const approveButton = page.getByRole("button", { name: "Approve" });
+    // The raw change is open in view on a destructive plan; the steps are one line each, in words.
+    await expect(
+      page.getByRole("list", { name: "Steps" }).getByText("Roll the VM back to the snapshot"),
+    ).toBeVisible();
+    const approveButton = page.getByRole("button", { name: /^Approve( only| rollback| delete)$/ });
     await expect(approveButton).toBeDisabled();
     await page
       .getByRole("checkbox", {
@@ -152,7 +157,7 @@ test.describe("quickstart walk", () => {
     await planFromInventory(page, "Shut down demo-ci");
     await approve(page);
     await control("stop", "demo-ci");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Run now" }).click();
     await expect(
       page.getByText(
         "The VM changed after this plan was made, so the plan is invalidated. Plan the change again.",

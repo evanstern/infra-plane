@@ -1,7 +1,7 @@
-// The Hygiene report (spec 048 D6), host section: one row per host with its state, the counts and
-// when it was collected; under it the key table across hosts. A service section is added here by
+// The Hygiene report (spec 048 D6, spec 159), host section: one row per host saying in words what is
+// pending and when it was collected; under All, the key table across hosts. A service section is added here by
 // the card that builds it (TASK-46 follow-on).
-import type { HygieneKeyRow, HygieneReportView } from "@infra-plane/contracts";
+import type { HygieneKeyRow, HygieneReportView, HygieneRow } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import {
   Table,
@@ -12,11 +12,16 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { formatAgo } from "@infra-plane/ui/lib/format";
+import { Server } from "lucide-react";
 import { Link } from "react-router";
+import { ReportFrame, ReportRows } from "~/components/reports/report-frame";
+import { ReportRow } from "~/components/reports/report-row";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getHygieneReport, isSignedOut, loadSignedIn } from "~/lib/api";
 import { hostHref, hygienePill } from "~/lib/hygiene";
+import { hygieneNeeds, hygieneSentence, hygieneWords } from "~/lib/hygiene-words";
+import { latestRead } from "~/lib/report-shape";
 import { useNowMs } from "~/lib/use-now";
 import { hygieneReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.hygiene";
@@ -48,78 +53,68 @@ export default function HygieneReportPage({ loaderData }: Route.ComponentProps) 
 
 function HygieneReport({ report }: { report: HygieneReportView }) {
   const nowMs = useNowMs() || Date.now();
-  return (
-    <section className="space-y-6">
-      <TreeButton />
-      <h1 className="text-2xl font-semibold">Hygiene</h1>
-      {report.configured ? (
-        <>
-          <HostsSection report={report} nowMs={nowMs} />
-          <KeysSection keys={report.keys} />
-        </>
-      ) : (
+  if (!report.configured) {
+    return (
+      <section className="space-y-4">
+        <TreeButton />
+        <h1 className="text-2xl font-semibold">Hygiene</h1>
         <p className="text-sm text-muted-foreground">
           Host hygiene is not configured (see docs/host-hygiene.md).
         </p>
-      )}
-    </section>
+      </section>
+    );
+  }
+  const needs = hygieneNeeds(report.rows);
+  const readAt = latestRead(report.rows.map((r) => r.collectedAt));
+  const list = (rows: readonly HygieneRow[]) => (
+    <ReportRows>
+      {rows.map((r) => {
+        const why = hygieneWords(r, nowMs);
+        return (
+          <ReportRow
+            key={r.entity}
+            subject={r.entity}
+            href={`${hostHref(r.entity)}/health`}
+            icon={Server}
+            iconLabel="Host"
+            name={r.name ?? r.entity}
+            why={why || undefined}
+            flagged={needs.includes(r)}
+            trailing={
+              <span className="inline-flex items-center gap-2">
+                <StatusBadge {...hygienePill(r.state)} />
+                {r.collectedAt ? `Collected ${formatAgo(r.collectedAt, nowMs)}` : "Never collected"}
+              </span>
+            }
+          />
+        );
+      })}
+    </ReportRows>
   );
-}
-
-function HostsSection({ report, nowMs }: { report: HygieneReportView; nowMs: number }) {
   return (
-    <section aria-label="Hosts" className="space-y-2">
-      <h2 className="text-lg font-semibold">Hosts</h2>
-      {report.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No hosts are set up for hygiene.</p>
-      ) : (
-        <Table aria-label="Hosts">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Host</TableHead>
-              <TableHead>State</TableHead>
-              <TableHead>Updates</TableHead>
-              <TableHead>Security</TableHead>
-              <TableHead>Reboot</TableHead>
-              <TableHead>Accounts</TableHead>
-              <TableHead>Keys</TableHead>
-              <TableHead>Last collected</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {report.rows.map((r) => (
-              <TableRow key={r.entity}>
-                <TableCell className="font-medium">
-                  <Link
-                    to={`${hostHref(r.entity)}/health`}
-                    className="underline-offset-2 hover:underline"
-                  >
-                    {r.name ?? r.entity}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <StatusBadge {...hygienePill(r.state)} />
-                </TableCell>
-                <TableCell>{r.updates ? r.updates.pending : "-"}</TableCell>
-                <TableCell>{r.updates ? r.updates.security : "-"}</TableCell>
-                <TableCell>{r.reboot ? (r.reboot.required ? "yes" : "no") : "-"}</TableCell>
-                <TableCell>{r.accounts ?? "-"}</TableCell>
-                <TableCell>{r.keys ?? "-"}</TableCell>
-                <TableCell>
-                  {r.collectedAt ? formatAgo(r.collectedAt, nowMs) : "never"}
-                  {r.lastAttempt?.error ? (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · last try: {r.lastAttempt.error}
-                    </span>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </section>
+    <ReportFrame
+      title="Hygiene"
+      sentence={hygieneSentence(report.rows, needs.length)}
+      readAt={readAt}
+      sources={[]}
+      noSourcesText={
+        readAt
+          ? `Newest collection ${formatAgo(readAt, nowMs)}, from ${report.rows.length} ${report.rows.length === 1 ? "host" : "hosts"}`
+          : "Nothing collected yet"
+      }
+      sourcesTestId="hygiene-sources"
+      nowMs={nowMs}
+      needsCount={needs.length}
+      allCount={report.rows.length}
+      needs={list(needs)}
+      all={
+        <div className="space-y-6">
+          {list(report.rows)}
+          <KeysSection keys={report.keys} />
+        </div>
+      }
+      emptyAll="No hosts are set up for hygiene."
+    />
   );
 }
 

@@ -1,0 +1,9 @@
+# Tasks: the five reports
+
+- [x] T001 Health: words (tests first), route on the frame, tests and help note
+- [x] T002 Storage: same
+- [x] T003 Drift: same
+- [x] T004 Hygiene: same, SSH keys list under All
+- [x] T005 Expiry: same
+- [x] T006 e2e walks, SPEC.md, coverage matrix untouched; screenshots at 1440 and 390, light and dark
+- [x] T007 `pnpm check` green

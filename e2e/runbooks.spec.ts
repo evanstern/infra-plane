@@ -3,10 +3,11 @@
 // From the Docs tab of the stopped VM demo-off (9004) it runs the demo runbook "Runbook: snapshot a
 // VM": two read steps, one write step that proposes a plan (a snapshot, which leaves the VM
 // stopped and on node-b), one host command ("uptime" on the VM, through the fake host command
-// adapter) that is previewed, proposed as a plan, approved and applied like any write (spec 119),
+// adapter) whose plan shows in the step and is approved and run there (spec 153, ADR-0132),
 // and one block that cannot run. The snapshot name is unique per run, so a
 // second walk on the same stack does not collide. CI only; not run locally.
 import { expect, type Page, test } from "@playwright/test";
+import { clickMoreTab } from "./entity-more";
 
 const TITLE = "Runbook: snapshot a VM";
 const SNAPSHOT = `e2e-rb-${Date.now().toString(36)}`;
@@ -29,10 +30,7 @@ test.describe("runbooks walk", () => {
     await signIn(page, "/estate/vms/9004");
 
     // The Docs tab lists the runbook with a Run action.
-    await page
-      .getByRole("navigation", { name: "Tabs" })
-      .getByRole("link", { name: "Docs", exact: true })
-      .click();
+    await clickMoreTab(page, "Docs");
     const list = page.getByRole("list", { name: "Runbooks" });
     await expect(list.getByRole("link", { name: TITLE })).toBeVisible();
 
@@ -62,52 +60,49 @@ test.describe("runbooks walk", () => {
     await expect(step(page, 2)).toHaveAttribute("data-state", "pending");
     await expect(page.getByRole("button", { name: /^Run step|Run to next write/ })).toHaveCount(0);
 
-    // The write previews first; confirming proposes the plan and the step waits for it.
-    await step(page, 2).getByRole("button", { name: "Review this step" }).click();
-    await expect(step(page, 2).locator("[data-slot=step-preview]")).toContainText(
-      "snapshot.create",
-    );
+    // The write's plan shows in the step without a press. Approve and run proposes, approves and
+    // applies it in place, with no visit to the plan page.
+    await expect(step(page, 2).locator("[data-slot=step-plan]")).toContainText("snapshot.create");
     await expect(step(page, 2)).toHaveAttribute("data-state", "pending");
-    await step(page, 2).getByRole("button", { name: "Confirm and propose the plan" }).click();
-    await expect(step(page, 2)).toHaveAttribute("data-state", "waiting-plan");
-    const runUrl = page.url();
+    await step(page, 2).getByRole("button", { name: "Approve and run" }).click();
+    await expect(step(page, 2)).toHaveAttribute("data-state", "succeeded", { timeout: 40_000 });
 
-    // The plan is approved and applied on its own page, as any plan is.
-    await step(page, 2).getByRole("link", { name: "Open the plan to approve it" }).click();
-    await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
-
-    // Back on the run, the step records the plan's final state.
-    await page.goto(runUrl);
-    await expect(step(page, 2)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
-
-    // The host command previews its host, account and exact text; confirming proposes a plan.
-    await step(page, 3).getByRole("button", { name: "Review this step" }).click();
-    const preview = step(page, 3).locator("[data-slot=command-preview]");
-    await expect(preview).toContainText("uptime");
-    await expect(preview).toContainText("vm:9004");
-    await step(page, 3).getByRole("button", { name: "Confirm and propose the plan" }).click();
+    // The host command shows its host, account and exact text; Approve only stops after approval.
+    const plan = step(page, 3).locator("[data-slot=step-plan]");
+    await expect(plan).toContainText("uptime");
+    await expect(plan).toContainText("vm:9004");
+    await step(page, 3).getByRole("button", { name: "Approve only" }).click();
+    await expect(step(page, 3)).toContainText("Approved. Nothing has run yet.");
     await expect(step(page, 3)).toHaveAttribute("data-state", "waiting-plan");
-    await step(page, 3).getByRole("link", { name: "Open the plan to approve it" }).click();
-    await page.waitForURL(/\/plans\/[^/]+$/);
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
-    await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
+    // The step links to the command's plan page once the plan exists; keep the link for after the run.
+    const planHref = await step(page, 3)
+      .getByRole("link", { name: "Open the plan page" })
+      .getAttribute("href");
+    expect(planHref).toMatch(/\/plans\/[^/]+$/);
+    await step(page, 3).getByRole("button", { name: "Run now" }).click();
 
-    // The run shows the exit code and the output, and is finished.
-    await page.goto(runUrl);
-    await expect(step(page, 3)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
+    // The run shows the exit code and the output in the step, and is finished.
+    await expect(step(page, 3)).toHaveAttribute("data-state", "succeeded", { timeout: 40_000 });
     await openStep(page, 3);
     await expect(step(page, 3).locator("[data-slot=exit-code]")).toContainText("0");
-    await step(page, 3)
-      .getByRole("button", { name: /Output/ })
-      .click();
+    // The output opens in the step by itself once the command has run.
+    await expect(step(page, 3).getByRole("button", { name: /Output/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await expect(step(page, 3).locator("[data-slot=output-stdout]")).toContainText("load average");
     await expect(page.locator("[data-slot=run-band]")).toContainText("Run finished");
+
+    // The command's plan page shows the same output with its step: stdout, stderr and the exit code.
+    const runUrl = page.url();
+    await page.goto(planHref as string);
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    await page.getByRole("button", { name: /Run the command on the host/ }).click();
+    const hostOutput = page.locator("[data-slot=host-output]");
+    await expect(hostOutput.locator("[data-slot=exit-code]")).toHaveText("exit code 0");
+    await expect(hostOutput.locator("[data-stream=stdout]")).toContainText("load average");
+    await expect(hostOutput.locator("[data-stream=stderr]")).toBeVisible();
+    await page.goto(runUrl);
 
     // The Timeline shows the run as one item.
     await page.goto("/timeline?kind=runbook.run");
@@ -119,5 +114,45 @@ test.describe("runbooks walk", () => {
     await page.goto("/agents#runbooks");
     const rows = page.getByRole("list", { name: "Runbooks" });
     await expect(rows.getByRole("listitem").filter({ hasText: TITLE })).not.toContainText("never");
+  });
+
+  // Spec 154, ADR-0131: the start offers to approve both commands at once.
+  test("approve a run's two commands once, then run them to the end", async ({ page }) => {
+    test.setTimeout(180_000);
+    await signIn(page, "/agents#runbooks");
+    await page.goto(`/agents/runbooks/${encodeURIComponent("docs:runbook-check-disk")}`);
+    await expect(
+      page.getByRole("heading", { name: "Runbook: check a VM's disk and uptime", level: 1 }),
+    ).toBeVisible();
+
+    // Two commands offer the choice at the start; the first is chosen.
+    const choice = page.getByRole("group", { name: "How to approve the commands" });
+    await expect(choice.getByRole("radio", { name: "Ask me at each command" })).toBeChecked();
+    await choice.getByRole("radio", { name: "Show me both commands now and approve once" }).check();
+    await page.getByRole("button", { name: "Start the run" }).click();
+    const form = page.getByRole("form", { name: "Run runbook" });
+    await form.getByLabel("entity").fill("vm:9004");
+    await form.getByRole("button", { name: "Start run" }).click();
+
+    // Both commands show in full before anything runs.
+    const offer = page.getByRole("region", { name: "Approve the commands" });
+    await expect(offer).toContainText("df -h");
+    await expect(offer).toContainText("uptime");
+    await expect(offer).toContainText("vm:9004");
+    await expect(step(page, 0)).toHaveAttribute("data-state", "pending");
+    await offer.getByRole("button", { name: "Approve these 2 commands" }).click();
+    await expect(page.locator("[data-slot=run-band]")).toContainText(
+      "You approved the 2 commands at",
+    );
+    await expect(step(page, 0)).toHaveAttribute("data-state", "pending");
+
+    // One press runs both, each through its own plan, with no further approval.
+    await page.getByRole("button", { name: "Run the approved commands" }).click();
+    await expect(step(page, 0)).toHaveAttribute("data-state", "succeeded", { timeout: 60_000 });
+    await expect(step(page, 1)).toHaveAttribute("data-state", "succeeded", { timeout: 60_000 });
+    await expect(page.locator("[data-slot=run-band]")).toContainText("Run finished");
+    await openStep(page, 1);
+    await expect(step(page, 1)).toContainText("Approved with the run");
+    await expect(step(page, 1).locator("[data-slot=output-stdout]")).toContainText("load average");
   });
 });

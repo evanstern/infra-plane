@@ -5,6 +5,7 @@
 // payment-gateway errors, a connection-refused pattern that is new today, and a slow-query pattern
 // that rose sixteenfold. The demo model drafts a query from a question without any real model.
 import { expect, type Page, test } from "@playwright/test";
+import { clickMoreTab } from "./entity-more";
 
 const SHOP = "stack:docker-example-01/shop";
 
@@ -71,9 +72,12 @@ test.describe("log store walk", () => {
     page,
   }) => {
     await signIn(page, "/estate/vms/9001");
-    const tabs = page.getByRole("navigation", { name: "Tabs" });
-    await tabs.getByRole("link", { name: "Logs", exact: true }).click();
+    // Logs is a VM tab under More (spec 156): the More button then reads "More: Logs".
+    await clickMoreTab(page, "Logs");
     await expect(page).toHaveURL(/\/estate\/vms\/9001\/logs$/);
+    await expect(
+      page.getByRole("navigation", { name: "Tabs" }).getByRole("button", { name: "More: Logs" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("log", { name: "Logs of vm:9001" })).toBeVisible();
 
     await page.goto(`/estate/stacks/${encodeURIComponent("docker-example-01/shop")}/logs`);
