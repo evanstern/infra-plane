@@ -11,7 +11,9 @@ import { createOpenAiEmbed } from "@infra-plane/embed-openai";
 import {
   bundleLimitStatus,
   createBuiltInHooks,
+  createDelegationBroker,
   createEmbeddingsSearch,
+  createFakeDelegation,
   createFakeSearch,
   createGateway,
   createGatewayBundles,
@@ -19,6 +21,7 @@ import {
   createLexicalSearch,
   createRateLimiter,
   createTaskBindings,
+  type DelegationPort,
   type GatewayAuditPort,
   type GatewayGuardPort,
   type GatewayHookPort,
@@ -111,6 +114,18 @@ export const buildToolSearch = (
   return createLexicalSearch();
 };
 
+/** The delegation adapters the config turned on (spec 180 D3); none unless named. */
+export const buildDelegationPorts = (
+  config: Config,
+  options: { readonly clock: () => Date },
+): DelegationPort[] => {
+  const ports: DelegationPort[] = [];
+  for (const name of config.delegation.adapters) {
+    if (name === "fake") ports.push(createFakeDelegation({ clock: options.clock }));
+  }
+  return ports;
+};
+
 export const buildGateway = (config: Config, options: GatewayWiringOptions): GatewayService => {
   const cfg = config.mcpUpstreams;
   const env = options.env ?? process.env;
@@ -137,7 +152,13 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     perCaller: limitFromRate(config.gatewayLimits.perCaller),
     perUpstream: limitFromRate(config.gatewayLimits.perUpstream),
   };
+  const delegationPorts = buildDelegationPorts(config, { clock: options.clock });
+  const delegation =
+    delegationPorts.length > 0
+      ? createDelegationBroker({ ports: delegationPorts, clock: options.clock })
+      : undefined;
   const upstreams = createGatewayUpstreams({
+    delegationAdapters: config.delegation.adapters,
     limitStatus: (name, own) => upstreamLimitStatus(limiter, name, own, limitDefaults),
     store: options.store,
     clock: options.clock,
@@ -163,6 +184,12 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
       ...(options.oauthFetch ? { fetch: options.oauthFetch } : {}),
     }),
     ...(resources ? { resources } : {}),
+    ...(delegation ? { delegation } : {}),
+    // An agent key acts for the operator who made it (spec 180 D7).
+    subjectOf: async (actor) =>
+      actor.kind === "agent"
+        ? (await options.agentKeys.list()).find((k) => k.id === actor.keyId)?.createdBy
+        : undefined,
     upstreams,
     bundles,
     adapters,

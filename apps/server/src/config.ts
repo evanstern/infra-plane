@@ -16,8 +16,11 @@ import {
   type CertRenewalEntry,
   certRenewalFileSchema,
   DEFAULT_JUDGE_MIN_AGREEMENT,
+  DELEGATION_ADAPTERS,
   DEPENDENCY_SOURCES,
+  type DelegationAdapterName,
   type DiscoveryFile,
+  delegationAdapterSchema,
   discoveryFileSchema,
   ENGINE_NAME_RESERVED,
   type ExpiryConfigFile,
@@ -535,6 +538,13 @@ const ROLES_DOC = "docs/deploy.md#roles";
 const SEARCH_DOC = "docs/mcp-gateway.md#tool-search";
 const RATE_DOC = "docs/mcp-gateway.md#rate-limits";
 const OAUTH_DOC = "docs/identity/oauth-callers.md";
+const DELEGATION_DOC = "docs/identity/delegation-fake.md";
+const delegationDoc = (adapter: string): string => `docs/identity/delegation-${adapter}.md`;
+
+/** Delegated credentials (spec 180): the adapters the operator turned on; none by default. */
+export interface DelegationConfig {
+  readonly adapters: readonly DelegationAdapterName[];
+}
 
 /** OAuth callers on the gateway (spec 180 D1): off, or the issuer the tokens must come from. */
 export interface GatewayOAuthConfig {
@@ -590,6 +600,8 @@ export interface Config {
   readonly gatewayLimits: GatewayLimitsConfig;
   /** OAuth callers beside agent keys (spec 180 D1); off unless asked. */
   readonly gatewayOAuth: GatewayOAuthConfig;
+  /** Delegation adapters (spec 180 D3); an upstream's `delegation` must name one of them. */
+  readonly delegation: DelegationConfig;
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
   readonly publicUrl: string;
@@ -1303,6 +1315,8 @@ const schema = z.object({
   IP_GATEWAY_OAUTH_JWKS_URL: optional,
   IP_GATEWAY_OAUTH_UPSTREAMS_CLAIM: optional,
   IP_GATEWAY_OAUTH_SCOPES: optional,
+  // Delegated credentials (spec 180): nothing is on by assumption; a comma list names the adapters.
+  IP_DELEGATION_ADAPTERS: optional,
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
   IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
@@ -4922,6 +4936,31 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     const parsedFile = readMcpUpstreamsFile(mcpUpstreamsFile, read, problems);
     if (parsedFile) mcpUpstreams = { source: "file", file: mcpUpstreamsFile, ...parsedFile };
   }
+  // Delegation (spec 180 D3, D4): the adapters named here are the ones an upstream may use; an
+  // upstream that names another is a start-up problem, with the adapter's docs page.
+  const delegationAdapters: DelegationAdapterName[] = [];
+  for (const name of (e.IP_DELEGATION_ADAPTERS ?? "").split(/[\s,]+/).filter((n) => n !== "")) {
+    const known = delegationAdapterSchema.safeParse(name);
+    if (!known.success) {
+      problems.push(
+        `IP_DELEGATION_ADAPTERS: unknown adapter "${name}"; use a comma list of ${DELEGATION_ADAPTERS.join(", ")} (see ${DELEGATION_DOC})`,
+      );
+    } else if (known.data === "fake" && e.NODE_ENV === "production") {
+      problems.push(
+        `IP_DELEGATION_ADAPTERS: fake is not allowed when NODE_ENV=production (see ${delegationDoc("fake")})`,
+      );
+    } else if (!delegationAdapters.includes(known.data)) delegationAdapters.push(known.data);
+  }
+  if (mcpUpstreams?.source === "file") {
+    for (const entry of mcpUpstreams.entries) {
+      const d = entry.delegation;
+      if (d && !delegationAdapters.includes(d.adapter)) {
+        problems.push(
+          `IP_MCP_UPSTREAMS_FILE: ${mcpUpstreams.file}: "${entry.name}": delegation.adapter ${d.adapter} is not turned on; add it to IP_DELEGATION_ADAPTERS (see ${delegationDoc(d.adapter)})`,
+        );
+      }
+    }
+  }
   let storage: StorageConfig | null = null;
   const storageFile = e.IP_STORAGE_FILE;
   if (e.IP_STORAGE !== undefined && storageFile !== undefined) {
@@ -5443,6 +5482,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       perUpstream: e.IP_GATEWAY_RATE_PER_UPSTREAM ?? null,
     },
     gatewayOAuth,
+    delegation: { adapters: delegationAdapters },
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
     databaseUrl: e.IP_DATABASE_URL,

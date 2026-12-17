@@ -43,7 +43,9 @@ import {
   listAllTools,
   type UpstreamEnvReader,
 } from "./client.js";
+import type { DelegationBroker, DelegationCaller, IssuedDelegation } from "./delegation.js";
 import { withMeta } from "./era.js";
+import { GatewayError } from "./errors.js";
 import { extStateOf, renderExtResult, usableInputSchema } from "./ext.js";
 import { inputRequestKinds, inputRequestTexts } from "./mrtr.js";
 import {
@@ -159,6 +161,13 @@ export interface GatewayOptions {
    * audience a token may name, and a 401 carries `resource_metadata`. Absent: a bare challenge.
    */
   readonly resources?: GatewayResourceUrls;
+  /**
+   * Issues delegated credentials for upstreams that set `delegation` (spec 180 D3). Absent: such
+   * an upstream refuses every call, never falling back to its configured header (D9).
+   */
+  readonly delegation?: DelegationBroker;
+  /** The operator an agent key acts for, when the caller did not carry one (spec 180 D7). */
+  readonly subjectOf?: (actor: Actor) => Promise<string | undefined>;
   readonly clock: () => Date;
   readonly readEnv?: UpstreamEnvReader;
   readonly mode?: "http" | "fake";
@@ -364,6 +373,72 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
   const cache = createToolCache(opts.clock);
   const cacheKey = (up: EffectiveUpstream) => `${up.transport}|${up.url}`;
 
+  /** Who a call acts for and through (spec 180 D3): the operator, and the agent when there is one. */
+  const delegateOf = async (actor: Actor, known?: string): Promise<DelegationCaller> => {
+    if (actor.kind === "operator") {
+      return { subject: actor.subject, actor: { kind: "operator", id: actor.subject } };
+    }
+    if (actor.kind === "agent") {
+      const subject = known ?? (await opts.subjectOf?.(actor));
+      return { subject, actor: { kind: "agent", id: actor.keyId } };
+    }
+    return { subject: undefined, actor: { kind: "agent", id: "anonymous" } };
+  };
+
+  /**
+   * The target of a call to `up`: its configured headers, or for an upstream that sets `delegation`
+   * the same headers without `Authorization` plus a delegated bearer token (spec 180 D3). Without a
+   * caller to act for, or when the exchange fails, the answer is a refusal: an upstream configured
+   * for delegation never gets its shared credential (D9).
+   */
+  type TargetResult =
+    | (Extract<ReturnType<typeof buildTarget>, { ok: true }> & {
+        readonly delegated?: IssuedDelegation;
+        readonly refused?: undefined;
+      })
+    | { readonly ok: false; readonly missing: readonly string[]; readonly refused?: undefined }
+    | { readonly ok: false; readonly refused: GatewayError; readonly missing?: undefined };
+  const targetFor = async (
+    up: EffectiveUpstream,
+    caller: DelegationCaller | undefined,
+  ): Promise<TargetResult> => {
+    if (!up.delegation) return buildTarget(up, readEnv);
+    if (!opts.delegation || !caller) {
+      return {
+        ok: false,
+        refused: new GatewayError(
+          "delegation.unavailable",
+          "This server uses delegated credentials and the call has no one to act for.",
+        ),
+      };
+    }
+    let issued: IssuedDelegation;
+    try {
+      issued = await opts.delegation.tokenFor(up.delegation, caller);
+    } catch (err) {
+      return {
+        ok: false,
+        refused:
+          err instanceof GatewayError
+            ? err
+            : new GatewayError("delegation.unavailable", "A delegated credential failed."),
+      };
+    }
+    const built = buildTarget(
+      { ...up, headers: up.headers.filter((h) => h.name.toLowerCase() !== "authorization") },
+      readEnv,
+    );
+    if (!built.ok) return built;
+    return {
+      ok: true,
+      target: {
+        ...built.target,
+        headers: { ...built.target.headers, Authorization: `Bearer ${issued.token}` },
+      },
+      delegated: issued,
+    };
+  };
+
   /** The tools of an upstream for a policy decision: cached 60 s, fetched when stale. */
   const toolsFor = async (
     up: EffectiveUpstream,
@@ -421,6 +496,8 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     readonly upstream: string;
     /** Set on a bundle endpoint: the bundle's name (spec 178). */
     readonly bundle?: string;
+    /** The operator the caller acts for (an agent key's owner, an OAuth `sub`); spec 180 D3. */
+    readonly subject?: string;
     /** The caller's headers were already checked against the body (an inner call of a bundle). */
     readonly headersChecked?: boolean;
     readonly body: unknown;
@@ -681,8 +758,36 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       }
     }
 
-    // 5. The upstream, its header values, and the tool policy for a call.
-    const built = buildTarget(up, readEnv);
+    // 5. The upstream, its header values, and the tool policy for a call. An upstream configured
+    //    for delegation gets a delegated token for this caller, or the call is refused (D9).
+    const built = await targetFor(
+      up,
+      up.delegation ? await delegateOf(actor, req.subject) : undefined,
+    );
+    if (built.refused) {
+      const code = built.refused.code;
+      const refusedByIdp = code === "delegation.refused";
+      return finish(
+        refusedByIdp ? "refused" : "failed",
+        code,
+        isNotification
+          ? envelopeReply(code)
+          : rpcRefusal(
+              rpc.id,
+              refusedByIdp ? GATEWAY_RPC_CODES.denied : GATEWAY_RPC_CODES.upstream,
+              code,
+            ),
+      );
+    }
+    if (built.ok && built.delegated) {
+      // Ids and times only: never the token (spec 180 D9).
+      hop.delegation = {
+        adapter: built.delegated.adapter,
+        tokenId: built.delegated.tokenId,
+        audience: built.delegated.audience,
+        expiresAt: built.delegated.expiresAt,
+      };
+    }
     let port: McpUpstreamPort;
     try {
       if (!built.ok) {
@@ -804,6 +909,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
               const d = await opts.policy.decide(actor, actionOf(up, t.name), {
                 server: up.name,
                 tool: t.name,
+                delegated: up.delegation !== undefined,
               });
               if (!d.allowed) continue;
             }
@@ -831,7 +937,11 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         // server and tool names as context.
         if (opts.policy && req.decide === true) {
           const action = actionOf(up, name);
-          const d = await opts.policy.decide(actor, action, { server: up.name, tool: name });
+          const d = await opts.policy.decide(actor, action, {
+            server: up.name,
+            tool: name,
+            delegated: up.delegation !== undefined,
+          });
           if (d.enforcing) {
             authzMark = {
               decision: d.allowed ? "allow" : "deny",
@@ -870,9 +980,15 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
             })
           : eff;
       // Headers a hook adds go on this one call; their values are in no audit entry.
+      // A hook may add headers but not replace the delegated credential (spec 180 D9).
+      const hookHeaders = built.delegated
+        ? Object.fromEntries(
+            Object.entries(extraHeaders).filter(([k]) => k.toLowerCase() !== "authorization"),
+          )
+        : extraHeaders;
       const target =
-        Object.keys(extraHeaders).length > 0
-          ? { ...built.target, headers: { ...built.target.headers, ...extraHeaders } }
+        Object.keys(hookHeaders).length > 0
+          ? { ...built.target, headers: { ...built.target.headers, ...hookHeaders } }
           : built.target;
       const res = await port.send(target, forward, options);
       if (res.kind === "accepted") return finish("succeeded", null, ACCEPTED);
@@ -1183,10 +1299,13 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
   };
 
   /** The tools of an upstream for a bundle's list: cached 60 s, fetched in the upstream's own era. */
-  const listForBundle = async (up: EffectiveUpstream): Promise<readonly UpstreamTool[]> => {
+  const listForBundle = async (
+    up: EffectiveUpstream,
+    caller?: DelegationCaller,
+  ): Promise<readonly UpstreamTool[]> => {
     const hit = cache.get(up.name, cacheKey(up));
     if (hit) return hit;
-    const built = buildTarget(up, readEnv);
+    const built = await targetFor(up, caller);
     if (!built.ok) throw new McpUpstreamError("error", "header variable not set");
     const port = adapterFor(opts.adapters, up.transport);
     const era = await opts.upstreams.protocolEra(up, port, built.target);
@@ -1312,7 +1431,10 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       if (!up || !up.enabled) continue;
       let listed: readonly UpstreamTool[];
       try {
-        listed = await listForBundle(up);
+        listed = await listForBundle(
+          up,
+          up.delegation ? await delegateOf(req.actor, req.subject) : undefined,
+        );
       } catch {
         continue; // an upstream that cannot be reached contributes no tools
       }
@@ -1323,6 +1445,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           const d = await opts.policy.decide(req.actor, actionOf(up, t.name), {
             server: up.name,
             tool: t.name,
+            delegated: up.delegation !== undefined,
           });
           if (!d.allowed) continue;
         }
@@ -1436,7 +1559,10 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         let session: McpSendOptions = {};
         if (!modern && target?.enabled) {
           try {
-            const built = buildTarget(target, readEnv);
+            const built = await targetFor(
+              target,
+              target.delegation ? await delegateOf(req.actor, req.subject) : undefined,
+            );
             if (built.ok)
               session = await openSession(
                 adapterFor(opts.adapters, target.transport),
@@ -1456,6 +1582,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           actor: req.actor,
           reaches: req.reaches,
           upstream: split.upstream,
+          ...(req.subject !== undefined ? { subject: req.subject } : {}),
           viaBundle: bundle.name,
           body: { ...rpc, params: { ...params, name: split.tool } },
           ...(session.sessionId ? { sessionId: session.sessionId } : {}),
@@ -1493,14 +1620,18 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     for (const raw of result.tools) {
       const name = isObject(raw) && typeof raw.name === "string" ? raw.name : null;
       if (name === null) continue;
-      const d = await policy.decide(actor, actionOf(up, name), { server: up.name, tool: name });
+      const d = await policy.decide(actor, actionOf(up, name), {
+        server: up.name,
+        tool: name,
+        delegated: up.delegation !== undefined,
+      });
       if (d.allowed) kept.push(raw);
     }
     return { ...message, result: { ...result, tools: kept } };
   };
 
   /** The catalog of offers: each upstream's tools are read once (cached) and judged (D2, D7). */
-  const extCatalog = async (): Promise<ExtCatalog> => {
+  const extCatalog = async (caller?: DelegationCaller): Promise<ExtCatalog> => {
     const entries: ExtToolEntry[] = [];
     for (const view of (await opts.upstreams.list()).upstreams) {
       if (view.offered.length === 0) continue;
@@ -1509,8 +1640,19 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       let tools: readonly UpstreamTool[] | null = null;
       let reason = "The server could not be reached.";
       if (up.enabled) {
-        const built = buildTarget(up, readEnv);
-        if (!built.ok) reason = `Header variable not set: ${built.missing.join(", ")}`;
+        // An upstream that uses delegated credentials is listed with a caller's token, or from the
+        // list a caller's call already cached; with neither it is unreachable (spec 180 D9).
+        const cached = up.delegation && !caller ? cache.get(up.name, cacheKey(up)) : null;
+        const built = cached
+          ? ({
+              ok: true,
+              target: { name: up.name, url: up.url, headers: {}, timeoutMs: up.timeoutMs },
+            } as const)
+          : await targetFor(up, caller);
+        if (built.refused) {
+          reason =
+            "This server uses delegated credentials; its tools are listed when a call is made for an operator.";
+        } else if (!built.ok) reason = `Header variable not set: ${built.missing.join(", ")}`;
         else {
           try {
             tools = await toolsFor(up, adapterFor(opts.adapters, up.transport), built.target, {});
@@ -1548,7 +1690,8 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       req.callerUpstreams === undefined ||
       req.callerUpstreams.includes("*") ||
       req.callerUpstreams.includes(name);
-    const entry = (await extCatalog()).entries.find(
+    const caller = await delegateOf(req.actor);
+    const entry = (await extCatalog(caller)).entries.find(
       (e) => e.server === req.server && e.tool === req.tool,
     );
     if (!entry || entry.state !== "offered" || !reaches(req.server)) {
@@ -1600,7 +1743,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     };
   };
 
-  const ext = { extCatalog, callExt };
+  const ext = { extCatalog: () => extCatalog(), callExt };
 
   return {
     mode: opts.mode ?? "http",
@@ -1671,6 +1814,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       return dispatch({
         actor: { kind: "agent", keyId: caller.id },
         reaches: (name) => callerReaches(caller, name),
+        ...(caller.subject !== undefined ? { subject: caller.subject } : {}),
         upstream: req.bundle !== undefined ? "" : req.upstream,
         ...(req.bundle !== undefined
           ? { bundle: req.bundle, auditExtra: { bundle: req.bundle } }

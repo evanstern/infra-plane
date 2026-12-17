@@ -248,6 +248,11 @@ export interface GatewayUpstreamServiceOptions {
   readonly readEnv?: UpstreamEnvReader;
   /** Limits in force for an upstream with the bucket's fill (spec 178 D4); default: none. */
   readonly limitStatus?: (name: string, own: GatewayLimits | undefined) => LimitStatus;
+  /**
+   * The delegation adapters turned on (spec 180 D4). When given, an app record that names another
+   * adapter is refused (422) so it cannot fail every call later; absent: not checked.
+   */
+  readonly delegationAdapters?: readonly string[];
   /** Called when an upstream's settings change, so the relay drops what it cached for it. */
   readonly onChanged?: (name: string) => void;
 }
@@ -471,6 +476,10 @@ export const createGatewayUpstreams = (
       const bad: string[] = [];
       if (trial?.view.url == null) bad.push("url");
       if (trial && opts.adapters[trial.view.transport] === undefined) bad.push("transport");
+      const wanted = trial?.view.delegation?.adapter;
+      if (wanted && opts.delegationAdapters && !opts.delegationAdapters.includes(wanted)) {
+        bad.push("delegation.adapter");
+      }
       if (bad.length > 0) throw invalid(bad);
       const view = await write(actor, name, next, record, expectedVersion);
       if (!view) throw notFound();
@@ -520,6 +529,14 @@ export const createGatewayUpstreams = (
       };
       if (!up) return finish("error", "The server has no URL.");
       if (!up.enabled) return finish("disabled", null);
+      // Check acts for no caller, so it has no one to get a delegated credential for, and it never
+      // sends the configured header instead (spec 180 D9).
+      if (up.delegation) {
+        return finish(
+          "error",
+          "This server uses delegated credentials; Check cannot send one. Call a tool to test it.",
+        );
+      }
       const built = buildTarget(up, readEnv);
       if (!built.ok) {
         return finish("header-missing", `header variable not set: ${built.missing.join(", ")}`, {

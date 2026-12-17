@@ -22,7 +22,13 @@ export const createAgentKeyCallerAuth = (
     if (!key) return { ok: false, reason: "invalid" };
     return {
       ok: true,
-      caller: { id: key.id, name: key.name, upstreams: [...(key.upstreams ?? [])] },
+      caller: {
+        id: key.id,
+        name: key.name,
+        upstreams: [...(key.upstreams ?? [])],
+        // The key acts for the operator who made it (spec 180 D7); `via` stays the default.
+        subject: key.createdBy,
+      },
     };
   },
 });
