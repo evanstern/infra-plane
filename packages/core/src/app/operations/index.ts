@@ -63,6 +63,7 @@ import {
 import { getKnowledgeGraph } from "./knowledge-graph.js";
 import { knowledgeOperations } from "./knowledge-search.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
+import { memoryOperations } from "./memory.js";
 import {
   modelList,
   modelLocalOnlySet,
@@ -135,6 +136,7 @@ import { wikiOperations } from "./wikis.js";
 export * from "./audit-export.js";
 
 export * from "./knowledge-search.js";
+export * from "./memory.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
@@ -278,4 +280,5 @@ export const operationRegistry = createRegistry([
   ...wikiOperations,
   ...auditExportOperations,
   ...knowledgeOperations,
+  ...memoryOperations,
 ]);

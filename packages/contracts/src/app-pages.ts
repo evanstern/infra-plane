@@ -54,6 +54,7 @@ export const APP_PAGE_PATTERNS: readonly string[] = [
   "/incidents/:id",
   "/audit",
   "/agent-keys",
+  "/memory",
   "/design",
   "/status",
 ];

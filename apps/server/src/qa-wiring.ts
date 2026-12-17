@@ -20,6 +20,7 @@ import type {
   HealthService,
   HypervisorPort,
   LlmProviderPort,
+  MemoryPort,
   ModelService,
   RuntimeInventoryService,
   StorageService,
@@ -39,6 +40,7 @@ import {
 } from "@infra-plane/source-fake";
 import { createHealthSource } from "@infra-plane/source-health";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
+import { createMemorySource } from "@infra-plane/source-memory";
 import { createRuntimeSource } from "@infra-plane/source-runtime";
 import { createStorageSource } from "@infra-plane/source-storage";
 import { createWikiFolder, type WikiFolder } from "@infra-plane/wiki-folder";
@@ -115,6 +117,8 @@ export interface QaAdapterFactories {
     alerts: AlertService,
     options: { readonly uiBaseUrl: string; readonly detectors?: DetectorViewsSource },
   ) => SourceAdapter;
+  /** The memory wiki's accepted notes (spec 179 D3); absent: the real source. */
+  sourceMemory?: (memory: MemoryPort, options: { readonly uiBaseUrl: string }) => SourceAdapter;
 }
 
 /** The real adapters, selected by configuration. */
@@ -156,6 +160,8 @@ export const realQaFactories: QaAdapterFactories = {
       uiBaseUrl: o.uiBaseUrl,
       ...(o.detectors ? { detectors: o.detectors } : {}),
     }),
+  sourceMemory: (memory, o) =>
+    createMemorySource(memory, { name: MEMORY_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
 };
 
 /** Readiness probes of the real adapters in use; a key is absent when that dependency is not real. */
@@ -212,6 +218,7 @@ export const HEALTH_SOURCE_NAME = "health";
 export const STORAGE_SOURCE_NAME = "storage";
 export const ALERTS_SOURCE_NAME = "alerts";
 export const HISTORY_SOURCE_NAME = "history";
+export const MEMORY_SOURCE_NAME = "memory";
 
 export const buildQaPorts = (
   config: Config,
@@ -233,6 +240,8 @@ export const buildQaPorts = (
    * is used directly (a caller without a record store).
    */
   modelsOptions?: ModelsWiringOptions,
+  /** The memory wiki (spec 179); when absent (IP_MEMORY unset) no memory source is registered. */
+  memory?: MemoryPort,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
   let gateway: Probe | undefined;
@@ -312,6 +321,13 @@ export const buildQaPorts = (
         ...(alerts.detectors ? { detectors: alerts.detectors } : {}),
       }),
     );
+  }
+
+  // The memory wiki's accepted notes (spec 179 D3); the source exists only when memory is on. It
+  // reads accepted notes only, so a pending note never reaches a prompt.
+  if (memory) {
+    const make = factories.sourceMemory ?? realQaFactories.sourceMemory;
+    if (make) sources.push(make(memory, { uiBaseUrl: config.publicUrl }));
   }
 
   // The app's own docs wiki (spec 096, ADR-0081): read through the docs tools, on unless

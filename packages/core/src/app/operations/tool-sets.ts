@@ -114,6 +114,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     // Searches the knowledge sources with the assistant's own query (spec 120).
     "knowledge_search",
     "knowledge_fetch",
+    // Files a pending note for an operator to accept; offered only with memory configured (spec 179).
+    "memory_propose",
   ],
 };
 
@@ -259,6 +261,8 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     // The knowledge sources, searched with the assistant's own query (spec 120).
     "knowledge_search",
     "knowledge_fetch",
+    // Offered only with memory configured (spec 179); the operator accepts or drops each note.
+    "memory_propose",
   ],
 };
 
@@ -310,6 +314,7 @@ export const portFeatures = (
         | "wikiConfig"
         | "auditExport"
         | "knowledge"
+        | "memory"
       >
     >,
 ): PortFeatures => ({
@@ -400,6 +405,8 @@ export const portFeatures = (
   ...(services.knowledge && services.knowledge.names().length > 0
     ? { knowledge: { configured: true } }
     : {}),
+  // The memory service exists when IP_MEMORY names an adapter (spec 179).
+  ...(services.memory ? { memory: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

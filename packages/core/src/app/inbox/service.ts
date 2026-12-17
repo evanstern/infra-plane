@@ -45,6 +45,7 @@ import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { MemoryService } from "../memory/service.js";
 import type { NetworkService } from "../network/service.js";
 import type { ProvisioningService } from "../provisioning/service.js";
 import type { SecretsService } from "../secrets.js";
@@ -187,6 +188,8 @@ export interface InboxServiceOptions {
   readonly imageUpdates?: Pick<ImageUpdatesService, "active" | "absorbedBy">;
   /** The context engines (spec 085); without them `engine.unreachable` collects nothing. */
   readonly engines?: Pick<ContextEngineService, "unreachable">;
+  /** The memory wiki (spec 179); without it no memory item exists. */
+  readonly memory?: Pick<MemoryService, "pending" | "expiring">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -300,12 +303,19 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
           }
         : {}),
       ...(opts.engines ? { engines: await opts.engines.unreachable().catch(() => []) } : {}),
+      ...(opts.memory ? { memory: await memoryFacts(opts.memory) } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));
     const all = await withIncidentBodies(collected.flat(), store);
     return { now, ctx, items: rank(all) };
   };
+
+  // A memory repository that cannot be read leaves its items out; it never takes the Inbox down.
+  const memoryFacts = async (m: NonNullable<InboxServiceOptions["memory"]>) => ({
+    pending: await m.pending().catch(() => []),
+    expiring: await m.expiring().catch(() => []),
+  });
 
   // An unreadable expiry report leaves its kinds quiet; it never takes the Inbox down.
   const expiryFacts = async (e: Pick<ExpiryService, "report">) => {

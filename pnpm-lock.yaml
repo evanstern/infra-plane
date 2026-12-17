@@ -496,6 +496,12 @@ importers:
       '@infra-plane/media-fake':
         specifier: workspace:*
         version: link:../../packages/media-fake
+      '@infra-plane/memory-fake':
+        specifier: workspace:*
+        version: link:../../packages/memory-fake
+      '@infra-plane/memory-git':
+        specifier: workspace:*
+        version: link:../../packages/memory-git
       '@infra-plane/metrics-beszel':
         specifier: workspace:*
         version: link:../../packages/metrics-beszel
@@ -562,6 +568,9 @@ importers:
       '@infra-plane/source-mcp':
         specifier: workspace:*
         version: link:../../packages/source-mcp
+      '@infra-plane/source-memory':
+        specifier: workspace:*
+        version: link:../../packages/source-memory
       '@infra-plane/source-runtime':
         specifier: workspace:*
         version: link:../../packages/source-runtime
@@ -1516,6 +1525,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/memory-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/memory-git:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/metrics-beszel:
     dependencies:
       '@infra-plane/core':
@@ -1786,6 +1815,19 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+
+  packages/source-memory:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/memory-fake':
+        specifier: workspace:*
+        version: link:../memory-fake
 
   packages/source-runtime:
     dependencies:

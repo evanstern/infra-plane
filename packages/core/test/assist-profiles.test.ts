@@ -159,6 +159,9 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
     expect(all.filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id))).toEqual([
       "report_hypothesis",
       "forge_open_fix_pr",
+      // memory_propose (spec 179) files a pending note: the default agent set and the assistant's
+      // base set offer it, and only with memory configured.
+      "memory_propose",
     ]);
     const records = all.filter((id) => OPERATOR_ONLY_OPERATIONS.includes(id));
     expect(records.sort()).toEqual(

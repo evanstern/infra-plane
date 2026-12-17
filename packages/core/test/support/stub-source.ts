@@ -34,6 +34,8 @@ export const createStubSource = (opts: {
   hitIds?: readonly string[];
   /** Marks the source personal (spec 071): searched only when the operator opts in. */
   personal?: boolean;
+  /** Marks the source opt-in (spec 179): agents and schedules must name it. */
+  optIn?: boolean;
 }): StubSource => {
   const kind = opts.kind ?? "document";
   const calls = { search: 0, fetch: 0 };
@@ -49,6 +51,7 @@ export const createStubSource = (opts: {
       versionBasis: kind === "live" ? "live" : "exact",
       kind,
       ...(opts.personal ? { personal: true } : {}),
+      ...(opts.optIn ? { optIn: true } : {}),
     }),
     async search(query): Promise<SourceHit[]> {
       calls.search++;

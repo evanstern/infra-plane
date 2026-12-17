@@ -78,6 +78,7 @@ import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
+import { buildMemoryPort } from "./memory-wiring.js";
 import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -403,6 +404,12 @@ const main = async (): Promise<void> => {
     );
   }
 
+  // The memory wiki (spec 179): the adapter IP_MEMORY names, started here so a git directory or a
+  // missing git binary stops the start-up with the doc page, not the first proposal.
+  const memoryPort = buildMemoryPort(config.memory);
+  if (memoryPort && "init" in memoryPort && typeof memoryPort.init === "function") {
+    await memoryPort.init();
+  }
   // Demo only: the scripted document source has its own control port (pnpm demo:qa).
   const qaPortsBase = buildQaPorts(
     config,
@@ -414,6 +421,7 @@ const main = async (): Promise<void> => {
     storage ?? undefined,
     alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     { store, clock },
+    memoryPort ?? undefined,
   );
   // Model providers and roles (spec 122): read the app's records, refuse local-only with a
   // provider that is not on a private address, then probe tool calling without holding start-up.
@@ -725,8 +733,11 @@ const main = async (): Promise<void> => {
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const retroHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
+  const memoryHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
   const app = createApp({
     retroHolder,
+    memoryHolder,
+    memoryPort,
     ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
     guard,
     config,
@@ -809,6 +820,17 @@ const main = async (): Promise<void> => {
   });
   // The weekly retrospective runs its own slot (IP_RETRO_SCHEDULE); nothing is built, and this
   // does nothing, until a miner is enabled (spec 177).
+  // Accepted memory notes past their expiry move to expired once a day (spec 179 D6); nothing is
+  // built, and this does nothing, while IP_MEMORY is unset.
+  const stopMemory = startTicker({
+    service: {
+      tick: async () => {
+        await memoryHolder.current?.();
+        return [];
+      },
+    },
+    onError: () => console.error("memory tick failed"),
+  });
   const stopRetro = startTicker({
     service: {
       tick: async () => {
@@ -858,6 +880,7 @@ const main = async (): Promise<void> => {
     stopTicker();
     stopAuditExport();
     stopRetro();
+    stopMemory();
     inventory.stop();
     backups.stop();
     runtime?.stop();

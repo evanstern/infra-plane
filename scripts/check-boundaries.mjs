@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|wiki-folder|health-fake|health-gatus|metrics-beszel|metrics-hypervisor|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|embed-openai|hook-http|caller-auth-oauth|delegation-self-issued|delegation-keycloak|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|agent-runtime-paperclip|agent-runtime-openclaw|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|discovery-fake|discovery-pihole|discovery-nmap|sot-netbox|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry|drill-archive-ssh|drill-archive-fake|broker-proxmox|broker-github-app|audit-export-otlp|audit-export-fake)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|wiki-folder|health-fake|health-gatus|metrics-beszel|metrics-hypervisor|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|embed-openai|hook-http|caller-auth-oauth|delegation-self-issued|delegation-keycloak|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|agent-runtime-paperclip|agent-runtime-openclaw|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|discovery-fake|discovery-pihole|discovery-nmap|sot-netbox|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry|drill-archive-ssh|drill-archive-fake|broker-proxmox|broker-github-app|audit-export-otlp|audit-export-fake|memory-fake|memory-git|source-memory)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -133,6 +133,10 @@ const PURE_ADAPTERS = [
   { dir: "packages/guard-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/guard-heuristic", testOnly: new Set(["vitest"]) },
   { dir: "packages/guard-http-classifier", testOnly: new Set(["vitest"]) },
+  // Spec 179 (ADR-0134): the memory adapters and the memory context source import the core only.
+  { dir: "packages/memory-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/memory-git", testOnly: new Set(["vitest"]) },
+  { dir: "packages/source-memory", testOnly: new Set(["vitest", "@infra-plane/memory-fake"]) },
   // Spec 062 (ADR-0034): the media-server adapters import the core port and nothing else.
   { dir: "packages/media-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/media-emby", testOnly: new Set(["vitest"]) },

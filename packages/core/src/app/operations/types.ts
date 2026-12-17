@@ -59,6 +59,7 @@ import type { InventoryService } from "../inventory.js";
 import type { KnowledgeService } from "../knowledge.js";
 import type { KnowledgeGraphService } from "../knowledge-graph/service.js";
 import type { LogService } from "../logs/service.js";
+import type { MemoryService } from "../memory/service.js";
 import type { ModelService } from "../models/service.js";
 import type { NetworkService } from "../network/service.js";
 import type { ProvisioningService } from "../provisioning/service.js";
@@ -174,6 +175,8 @@ export interface OperationServices {
   readonly auditExport?: AuditExportService;
   /** Search and fetch over the knowledge sources (spec 120); absent or empty: the tools are off. */
   readonly knowledge?: KnowledgeService;
+  /** The memory wiki (spec 179); absent while IP_MEMORY is unset: the tool and the page are off. */
+  readonly memory?: MemoryService;
   /** The forge write side for agent fix pull requests; absent: the operation refuses (spec 117 D2). */
   readonly agentPr?: AgentPrConfig;
 }
@@ -218,6 +221,11 @@ export interface OperationAudit<I, O> {
   readonly resultTarget?: (result: O) => Readonly<Record<string, unknown>> | null;
   /** Audit `planId` for a call. */
   readonly planId?: (input: I) => string | null;
+  /**
+   * What the audit rows keep of the input, when the input itself must not be kept (a note's body,
+   * spec 179). Absent: the whole input.
+   */
+  readonly args?: (input: I) => unknown;
 }
 
 /** The authenticated key behind a call, when the surface has one. */
@@ -368,6 +376,9 @@ export interface OperationContext {
   readonly displays?: DisplayHost;
   /** The turn's guard (spec 173): its taint reaches plans, and a flagged relay result raises it. */
   readonly turn?: TurnGuard;
+  /** The conversation and turn of a chat call (spec 179: a proposed note cites them). */
+  readonly conversationId?: string;
+  readonly turnId?: string;
 }
 
 /**
@@ -447,6 +458,11 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly effect: EffectClass;
   /** `record` operations that start an agent run say so (spec 053 D3); absent for the rest. */
   readonly mark?: OperationMark;
+  /**
+   * `record` operations only: the write is itself a proposal an operator decides later (spec 179:
+   * a pending memory note), so the chat runs it at once instead of asking for a confirmation first.
+   */
+  readonly direct?: boolean;
   /** Port features this operation needs; all must hold for it to be offered (see resolveToolSet). */
   readonly requires?: Requirement | readonly Requirement[];
   /** How the output becomes a display block by handle (spec 039); unset: cannot be shown. */

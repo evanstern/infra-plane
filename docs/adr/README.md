@@ -92,4 +92,5 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0131](0131-one-approval-for-a-runbook-runs-commands.md) | One approval for a runbook run's commands, offered at the start and bounded (amends 0075)                | Accepted              |
 | [0132](0132-a-runbook-step-shows-its-plan.md)            | A runbook step shows its plan and is approved and run in place (amends 0075, 0130)                       | Accepted              |
 | [0133](0133-cedar-over-tool-calls.md)                    | Cedar decides each tool call, with its arguments, taint and a log-only mode (amends 0100)                | Accepted              |
+| [0134](0134-memory-wiki.md)                              | Memory is a wiki in its own git repository, with pending and accepted notes, always confirmed            | Accepted              |
 | [0135](0135-delegation.md)                               | Delegated credentials through an opt-in delegation port; Keycloak sign-in for its adapter (settles 0127) | Accepted              |

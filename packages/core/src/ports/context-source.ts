@@ -52,6 +52,11 @@ export interface SourceCapabilities {
    * when the operator opts in for the question; agents, schedules and evals never do. Absent: false.
    */
   readonly personal?: boolean;
+  /**
+   * True for a source that Q&A and the assistant search by default but that agents, schedules and
+   * evals use only when their call names it (spec 179 D3: the memory wiki). Absent: false.
+   */
+  readonly optIn?: boolean;
 }
 
 export interface ContextSourcePort {
