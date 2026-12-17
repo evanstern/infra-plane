@@ -1,4 +1,5 @@
 ---
+
 name: delegation
 title: Delegated credentials
 description: What it means for an upstream to receive a token for the calling operator and agent, how to set it in Settings, and what the Inbox item "needs to sign in again" asks of you.
