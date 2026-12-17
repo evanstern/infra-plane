@@ -19,6 +19,7 @@ import { NotificationsSection } from "~/components/settings/notifications-sectio
 import { PeopleAccessSection } from "~/components/settings/people-access-section";
 import { PluginsSection } from "~/components/settings/plugins-section";
 import { RealmSection } from "~/components/settings/realm-section";
+import { RetrospectiveSection } from "~/components/settings/retrospective-section";
 import { SettingsShell, useReportSettingsSection } from "~/components/settings/settings-shell";
 import { WikisSection } from "~/components/settings/wikis-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
@@ -211,6 +212,7 @@ function SettingsForOwners({
         storage: <StorageSettings />,
         models: <ModelsSection csrf={csrf} />,
         "answer-quality": <AnswerQualitySection />,
+        retrospective: <RetrospectiveSection csrf={csrf} />,
         notifications: <NotificationsSection csrf={csrf} />,
         "expiry-windows": <ExpiryWindowsSection csrf={csrf} />,
         "audit-export": <AuditExportSection csrf={csrf} />,

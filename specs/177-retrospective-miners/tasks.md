@@ -15,3 +15,7 @@
 ## Phase 3: Docs
 
 - [x] T007 Help note, per-miner docs pages, layer pages (D10)
+
+## Phase 4: Web pages
+
+- [x] T008 Review page `/retrospective/:id` (proposals, evidence links, Accept and Dismiss, tainted proposals need the preview opened) and Settings "Run now" (D5, D6, SC4)

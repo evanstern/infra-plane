@@ -38,6 +38,14 @@ missed while the app was down is not caught up. The job is also offered to Sched
    block marks the proposal "Needs your review".
 5. One run record and one Inbox item are written, and a `retrospective.run` audit row with the counts.
 
+## Pages
+
+- The review page, `/retrospective/<run id>`, is where the Inbox item's action goes. Each proposal
+  shows its wording, its kind and links to the audit rows it cites (`/audit?seq=<n>`), with Accept
+  and Dismiss. A proposal marked "Needs your review" has no one-click Accept: open its preview
+  first, then accept.
+- Settings > Assistant > Weekly retrospective has "Run now", which links to the review page.
+
 ## API
 
 All calls are operator-only and each writes one audit row.

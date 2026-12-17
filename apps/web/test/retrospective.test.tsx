@@ -1,0 +1,238 @@
+// Spec 177 T008: the weekly retrospective review page and the Settings "Run now". Over a stateful
+// fake of /api/retrospective so the real client parses contract-shaped responses.
+import type { RetroProposalView, RetroRunView } from "@infra-plane/contracts";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider, useLoaderData } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RetrospectiveSection } from "../app/components/settings/retrospective-section";
+import * as RetroRoute from "../app/routes/retrospective.$id";
+import { renderSection } from "./settings-harness";
+
+afterEach(cleanup);
+beforeEach(() => vi.unstubAllGlobals());
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const proposal = (over: Partial<RetroProposalView>): RetroProposalView => ({
+  id: "p1",
+  key: "gap:backups",
+  minerId: "knowledge-gap",
+  kind: "knowledge-gap",
+  title: "Backups were asked about four times",
+  body: "Four questions about backup windows went unanswered.",
+  wording: "template",
+  tainted: false,
+  taintReasons: [],
+  evidence: [
+    { seq: 12, hash: "aa" },
+    { seq: 15, hash: "bb" },
+  ],
+  facts: { questions: 4 },
+  action: { kind: "research-item" },
+  state: "open",
+  decidedAt: null,
+  decidedBy: null,
+  evidenceAtDecision: null,
+  resultId: null,
+  ...over,
+});
+
+const RUN: RetroRunView = {
+  id: "retro-1",
+  trigger: "manual",
+  miners: ["knowledge-gap"],
+  state: "complete",
+  reason: null,
+  windowFrom: "2026-12-10T00:00:00.000Z",
+  windowTo: "2026-12-17T00:00:00.000Z",
+  rowsRead: 120,
+  found: 2,
+  deduped: 0,
+  capped: 0,
+  proposals: [
+    proposal({}),
+    proposal({
+      id: "p2",
+      key: "eval:x",
+      kind: "eval-case",
+      title: "A failed answer about DNS",
+      body: "The answer cited a stale page.",
+      tainted: true,
+      taintReasons: ["an evidence row was in a tainted turn"],
+      action: { kind: "eval-case-draft" },
+      evidence: [{ seq: 30, hash: "cc" }],
+    }),
+  ],
+};
+
+interface Call {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+function fakeApi(over: { run?: RetroRunView; runNow?: Response } = {}) {
+  let run = over.run ?? RUN;
+  const calls: Call[] = [];
+  const f = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    calls.push({ method, path, body });
+    if (path === "/api/retrospective/runs/retro-1" && method === "GET") return json(run);
+    if (path === "/api/retrospective/run" && method === "POST") {
+      return over.runNow ?? json({ state: "complete", run }, 201);
+    }
+    const d = /^\/api\/retrospective\/runs\/retro-1\/proposals\/(p\d)\/(accept|dismiss)$/.exec(
+      path,
+    );
+    if (d && method === "POST") {
+      const found = run.proposals.find((p) => p.id === d[1]);
+      if (!found) return json({ error: { code: "not-found", message: "no" } }, 404);
+      if (d[2] === "accept" && found.tainted && body?.opened !== true) {
+        return json(
+          { error: { code: "retro.needs_review", message: "This proposal needs your review." } },
+          409,
+        );
+      }
+      const next = { ...found, state: d[2] === "accept" ? "accepted" : "dismissed" } as const;
+      run = { ...run, proposals: run.proposals.map((p) => (p.id === found.id ? next : p)) };
+      return json({ run, proposal: next });
+    }
+    return new Response("no", { status: 404 });
+  });
+  return { calls, fetch: f as unknown as typeof fetch };
+}
+
+function withLoaderData(Page: unknown): React.ComponentType {
+  const Component = Page as React.ComponentType<{ loaderData: unknown }>;
+  return function Wrapped() {
+    return <Component loaderData={useLoaderData()} />;
+  };
+}
+
+function mount(api: ReturnType<typeof fakeApi>) {
+  vi.stubGlobal("fetch", api.fetch);
+  const router = createMemoryRouter(
+    [
+      {
+        id: "root",
+        path: "/",
+        loader: () => ({ csrf: "tok-1" }),
+        children: [
+          {
+            path: "retrospective/:id",
+            Component: withLoaderData(RetroRoute.default),
+            loader: RetroRoute.clientLoader as never,
+          },
+          { path: "audit", element: <p>Audit page</p> },
+        ],
+      },
+    ],
+    { initialEntries: ["/retrospective/retro-1"] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+const card = async (title: string) => {
+  const h = await screen.findByRole("heading", { level: 2, name: title });
+  return h.closest("article") as HTMLElement;
+};
+
+describe("the review page", () => {
+  it("lists each proposal with its kind, wording and evidence links", async () => {
+    mount(fakeApi());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Weekly retrospective" }),
+    ).toBeTruthy();
+    expect(
+      (await screen.findByText(/Read 120 audit rows; 2 proposals, 2 still open/)).textContent,
+    ).toBeTruthy();
+    const c = await card("Backups were asked about four times");
+    expect(within(c).getByText("Knowledge gap")).toBeTruthy();
+    expect(within(c).getByText(/Four questions about backup windows/)).toBeTruthy();
+    expect(within(c).getByRole("link", { name: "#12" }).getAttribute("href")).toBe("/audit?seq=12");
+    expect(within(c).getByRole("link", { name: "#15" }).getAttribute("href")).toBe("/audit?seq=15");
+    expect(within(c).queryByText("Needs your review")).toBeNull();
+  });
+
+  it("accepts an untainted proposal in one click, without the opened flag", async () => {
+    const api = fakeApi();
+    mount(api);
+    const c = await card("Backups were asked about four times");
+    await userEvent.click(within(c).getByRole("button", { name: "Accept" }));
+    expect(await within(c).findByText("Accepted")).toBeTruthy();
+    const post = api.calls.find((x) => x.path.endsWith("/p1/accept"));
+    expect(post?.body).toEqual({ opened: false });
+    expect(within(c).queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("dismisses a proposal", async () => {
+    const api = fakeApi();
+    mount(api);
+    const c = await card("Backups were asked about four times");
+    await userEvent.click(within(c).getByRole("button", { name: "Dismiss" }));
+    expect(await within(c).findByText("Dismissed")).toBeTruthy();
+    expect(api.calls.some((x) => x.path.endsWith("/p1/dismiss"))).toBe(true);
+  });
+
+  it("hides one-click Accept and the wording of a tainted proposal until the preview is opened (SC4)", async () => {
+    const api = fakeApi();
+    mount(api);
+    const c = await card("A failed answer about DNS");
+    expect(within(c).getByText("Needs your review")).toBeTruthy();
+    expect(within(c).queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(within(c).queryByText(/stale page/)).toBeNull();
+    await userEvent.click(within(c).getByRole("button", { name: "Open preview" }));
+    expect(await within(c).findByText(/stale page/)).toBeTruthy();
+    await userEvent.click(await within(c).findByRole("button", { name: "Accept" }));
+    expect(await within(c).findByText("Accepted")).toBeTruthy();
+    const post = api.calls.find((x) => x.path.endsWith("/p2/accept"));
+    expect(post?.body).toEqual({ opened: true });
+  });
+
+  it("says why a stopped run proposed nothing", async () => {
+    mount(
+      fakeApi({
+        run: {
+          ...RUN,
+          state: "stopped",
+          reason: "The audit chain broke at row 40.",
+          proposals: [],
+        },
+      }),
+    );
+    expect(await screen.findByText("The audit chain broke at row 40.")).toBeTruthy();
+  });
+});
+
+describe("Settings > Weekly retrospective", () => {
+  it("runs now and links to the review page", async () => {
+    const api = fakeApi();
+    vi.stubGlobal("fetch", api.fetch);
+    await renderSection("retrospective", <RetrospectiveSection csrf="tok-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Run now" }));
+    const link = await screen.findByRole("link", { name: "Open the review" });
+    expect(link.getAttribute("href")).toBe("/retrospective/retro-1");
+    expect(await screen.findByText(/Done: 2 proposals/)).toBeTruthy();
+    expect(api.calls.find((c) => c.path === "/api/retrospective/run")?.method).toBe("POST");
+  });
+
+  it("shows the refusal when the retrospective is off", async () => {
+    const api = fakeApi({
+      runNow: json(
+        { error: { code: "unsupported", message: "the weekly retrospective is off" } },
+        400,
+      ),
+    });
+    vi.stubGlobal("fetch", api.fetch);
+    await renderSection("retrospective", <RetrospectiveSection csrf="tok-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Run now" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "the weekly retrospective is off",
+    );
+  });
+});

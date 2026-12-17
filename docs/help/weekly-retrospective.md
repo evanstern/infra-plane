@@ -47,6 +47,12 @@ A proposal marked "Needs your review" has a source row from a conversation turn 
 untrusted, or its wording was flagged. For these there is no one-click accept: open the full preview
 first, then accept.
 
+## Reviewing
+
+The Inbox item opens the review page. Each proposal shows what it noticed, with the audit rows it
+rests on one click away, and Accept or Dismiss. To look right away instead of waiting for the week,
+open Settings, Assistant, Weekly retrospective, and choose "Run now".
+
 ## Dismissing
 
 A proposal you accept or dismiss is not proposed again for 90 days, unless the log now holds at least

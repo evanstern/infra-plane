@@ -27,8 +27,12 @@
    rows itself only for scheduled runs (and for everything when no route does).
 9. **Audit page link.** Evidence links are `/audit?seq=<n>`; the Audit page does not yet scroll to
    that row.
-10. **Not built: the web pages.** There is no retrospective review page and no "Run now" button in
-    Settings yet. The API (`/api/retrospective`) exists and is tested, and the Inbox item's action
-    links to `/retrospective/<run id>`, which has no page. No e2e walk changed.
+10. **Web pages (built in T008).** The review page is `/retrospective/:id` (route
+    `retrospective.$id.tsx`): it reads `GET /api/retrospective/runs/:run`, lists each proposal with
+    its miner kind, wording and links to `/audit?seq=<n>`, and calls the accept and dismiss routes.
+    A tainted proposal shows "Needs your review", hides Accept and its wording until "Open preview"
+    is chosen, and then sends `opened: true`. "Run now" is a new Settings section, "Weekly
+    retrospective" in the Assistant tab (which makes 21 sections). Wire schemas are in
+    `packages/contracts/src/retrospective.ts`. Unit tests only; no e2e walk changed.
 11. **New record type and error codes.** `retro-run` (conditional write), and `retro.conflict`,
     `retro.not_open`, `retro.needs_review`.
