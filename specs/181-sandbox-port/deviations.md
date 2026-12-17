@@ -45,3 +45,4 @@
     `docs/sandbox/proxmox-lxc.md`. The node's account must be allowed to run `pct`.
 13. **Closing needs no policy beyond the operator route.** `POST /api/sandboxes/:id/close` is an
     ordinary `change` route (operator or owner); the service refuses agents.
+14. The Settings Sandbox section sits in the Access tab (after Agent runtimes), not beside drills: drills have no Settings section of their own, and the sandbox needs host access, which is in Access. Registry count is now 22 sections.

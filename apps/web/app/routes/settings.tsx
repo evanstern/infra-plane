@@ -20,6 +20,7 @@ import { PeopleAccessSection } from "~/components/settings/people-access-section
 import { PluginsSection } from "~/components/settings/plugins-section";
 import { RealmSection } from "~/components/settings/realm-section";
 import { RetrospectiveSection } from "~/components/settings/retrospective-section";
+import { SandboxSection } from "~/components/settings/sandbox-section";
 import { SettingsShell, useReportSettingsSection } from "~/components/settings/settings-shell";
 import { WikisSection } from "~/components/settings/wikis-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
@@ -202,6 +203,7 @@ function SettingsForOwners({
         credentials: <CredentialsSection />,
         "agent-keys": <AgentKeysSection />,
         "agent-runtimes": <AgentRuntimesSettings />,
+        sandbox: <SandboxSection csrf={csrf} />,
         "source-of-truth": <DiscoverySection csrf={csrf} />,
         "skipped-disks": <BackupSkipSection csrf={csrf} />,
         wikis: <WikisSection csrf={csrf} />,
