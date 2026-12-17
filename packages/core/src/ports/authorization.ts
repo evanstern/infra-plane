@@ -11,7 +11,14 @@ export type AuthzAction = (typeof AUTHZ_ACTIONS)[number];
  * The action of one tool call (ADR-0133): `tool:<operation id>` for a core operation, `ext.read` or
  * `ext.change` for a pass-through tool. Each is a member of a coarse action group (`AuthzAction`).
  */
-export type AuthzToolAction = `tool:${string}` | "ext.read" | "ext.change";
+export type AuthzToolAction =
+  | `tool:${string}`
+  | "ext.read"
+  | "ext.change"
+  // The sandbox (ADR-0136, spec 181): `sandbox.open` is in the `change` group; `sandbox.open.elevated`
+  // is in no group, so only a policy a deployment writes can allow it (agents, limits over the defaults).
+  | "sandbox.open"
+  | "sandbox.open.elevated";
 /** What a request names: a coarse action, or one tool's own action. */
 export type AuthzRequestAction = AuthzAction | AuthzToolAction;
 /** Agent tiers (ADR-0100 decision 5): what an agent key may do, whatever tools it lists. */
@@ -58,6 +65,15 @@ export interface AuthzContext {
   /** A pass-through tool's server and tool name (`ext.read`, `ext.change`). */
   readonly server?: string;
   readonly tool?: string;
+  /** What a sandbox open asks for (`sandbox.open`, `sandbox.open.elevated`). */
+  readonly sandbox?: {
+    readonly image: string;
+    readonly cpu: number;
+    readonly memoryMb: number;
+    readonly diskMb: number;
+    readonly network: string;
+    readonly purpose: string;
+  };
 }
 
 export interface AuthzBindingPrincipal {

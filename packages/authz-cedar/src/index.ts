@@ -275,6 +275,10 @@ export const createCedarAuthorization = (
         ...(request.action === "ext.read" || request.action === "ext.change"
           ? { server: context.server ?? "", tool: context.tool ?? "" }
           : {}),
+        ...((request.action === "sandbox.open" || request.action === "sandbox.open.elevated") &&
+        context.sandbox !== undefined
+          ? context.sandbox
+          : {}),
       };
       const evaluate = (set: typeof policySet, templateLinks: typeof links) =>
         cedar.isAuthorized({

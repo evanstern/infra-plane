@@ -8,7 +8,7 @@
 
 ## Phase 2: Service, policy, reaper
 
-- [ ] T004 Sandbox service: Cedar `sandbox.open` with limits as context (base policy: operators and `system` within defaults, agents denied), records, audit, guard screening of exec output, excerpt cap (D5, SC4); regenerate the generated Cedar schema
+- [x] T004 Sandbox service: Cedar `sandbox.open` with limits as context (base policy: operators and `system` within defaults, agents denied), records, audit, guard screening of exec output, excerpt cap (D5, SC4); regenerate the generated Cedar schema
 - [ ] T005 Reaper tick (idle and untracked leftovers, `sandbox.reaped` audit, `sandbox.leftover` Inbox item on error) (D6, SC3)
 
 ## Phase 3: Plans, UI, docs
