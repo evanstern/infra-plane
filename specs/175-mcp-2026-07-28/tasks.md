@@ -2,7 +2,7 @@
 
 ## Phase 1: Shared
 
-- [ ] T001 Contracts: 2026 `_meta` keys, `resultType`, `server/discover` result, error codes (`gateway.header_mismatch`, `gateway.task_not_yours`, `-32020`, `-32022`); era detection helper with tests (D1)
+- [x] T001 Contracts: 2026 `_meta` keys, `resultType`, `server/discover` result, error codes (`gateway.header_mismatch`, `gateway.task_not_yours`, `-32020`, `-32022`); era detection helper with tests (D1)
 
 ## Phase 2: Infra-plane's own server
 
