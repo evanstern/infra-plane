@@ -397,6 +397,15 @@ importers:
       '@infra-plane/gateway':
         specifier: workspace:*
         version: link:../../packages/gateway
+      '@infra-plane/guard-fake':
+        specifier: workspace:*
+        version: link:../../packages/guard-fake
+      '@infra-plane/guard-heuristic':
+        specifier: workspace:*
+        version: link:../../packages/guard-heuristic
+      '@infra-plane/guard-http-classifier':
+        specifier: workspace:*
+        version: link:../../packages/guard-http-classifier
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake
@@ -1107,6 +1116,36 @@ importers:
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../contracts
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/guard-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/guard-heuristic:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/guard-http-classifier:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*

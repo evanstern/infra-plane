@@ -321,6 +321,10 @@ export const createModelService = (opts: ModelServiceOptions): ModelService => {
     if (over) return { setting: over, source: "app" as const, version: null, fallback: false };
     const own = snap.roles.get(role);
     if (own) return { ...own, fallback: false };
+    // The guard role falls back to the judge, then to the answer role (spec 173 D2).
+    const via =
+      role === "guard" ? (snap.roles.get("judge") ?? snap.roles.get("answer")) : undefined;
+    if (via) return { ...via, fallback: true };
     const answer = role === "answer" ? undefined : snap.roles.get("answer");
     return answer ? { ...answer, fallback: true } : null;
   };

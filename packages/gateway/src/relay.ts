@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import {
   type Actor,
+  type AuditGuard,
   type ErrorCode,
   type ExtCallOutcome,
   type ExtCallRequest,
@@ -14,9 +15,19 @@ import {
   errorEnvelope,
   extOperationId,
   GATEWAY_RPC_CODES,
+  GUARD_META_KEY,
+  type GuardNote,
   isGatewayMethod,
+  isGatewayModernMethod,
+  MCP_LEGACY_VERSIONS,
+  MCP_META,
+  MCP_MODERN_VERSIONS,
+  MCP_RPC_CODES,
   MCP_UPSTREAM_NAME_PATTERN,
+  mcpEraOf,
   statusOf,
+  TOOL_CACHE_TTL_MS,
+  traceContextOf,
 } from "@infra-plane/contracts";
 import {
   adapterFor,
@@ -25,7 +36,9 @@ import {
   listAllTools,
   type UpstreamEnvReader,
 } from "./client.js";
+import { withMeta } from "./era.js";
 import { extStateOf, renderExtResult, usableInputSchema } from "./ext.js";
+import { inputRequestKinds, inputRequestTexts } from "./mrtr.js";
 import {
   filterToolsReply,
   policyNeedsTools,
@@ -35,15 +48,19 @@ import {
 } from "./policy.js";
 import type { GatewayAuditPort } from "./ports/audit.js";
 import { callerReaches, type GatewayCallerAuthPort } from "./ports/gateway-caller-auth.js";
+import type { GatewayGuardPort } from "./ports/guard.js";
 import {
   isMcpUpstreamError,
   type JsonRpcMessage,
   type McpSendOptions,
+  McpUpstreamError,
   type McpUpstreamPort,
 } from "./ports/mcp-upstream.js";
 import type { ExtAction, GatewayPolicyPort } from "./ports/policy.js";
+import type { TaskBindings } from "./tasks.js";
 import { createToolCache } from "./tool-cache.js";
 import type { GatewayUpstreamService } from "./upstreams.js";
+import { actorKeyOf } from "./util/actor-key.js";
 import { canonicalJson } from "./util/canonical-json.js";
 
 /** One HTTP request to `/mcp/gateway/:upstream`, as the surface hands it over. */
@@ -60,6 +77,13 @@ export interface GatewayRequest {
   readonly bodyInvalid?: boolean;
   readonly sessionId?: string;
   readonly protocolVersion?: string;
+  /** `Mcp-Method` (2026-07-28 POSTs): checked against the body (spec 175 D3). */
+  readonly mcpMethod?: string;
+  /** `Mcp-Name`, as sent (may be base64 sentinel encoded). */
+  readonly mcpName?: string;
+  /** W3C trace context headers, when the caller sent them (D8). */
+  readonly traceparent?: string;
+  readonly tracestate?: string;
 }
 
 export interface GatewayReply {
@@ -86,6 +110,13 @@ export interface GatewayOptions {
   readonly audit: GatewayAuditPort;
   /** Decides each `tools/call` and filters `tools/list` for HTTP callers (ADR-0133); absent: allow. */
   readonly policy?: GatewayPolicyPort;
+  /**
+   * Screens each relayed `tools/call` result (spec 173 D6) and the text of an upstream's input
+   * requests (spec 175 D5), both at stage `tool_result`; absent: nothing is screened.
+   */
+  readonly guard?: GatewayGuardPort;
+  /** Binds task handles to the caller they were given to (D6); absent: tasks are not relayed. */
+  readonly tasks?: TaskBindings;
   readonly clock: () => Date;
   readonly readEnv?: UpstreamEnvReader;
   readonly mode?: "http" | "fake";
@@ -125,7 +156,115 @@ const rpcRefusal = (
 
 const ACCEPTED: GatewayReply = { status: 202, headers: HEADERS, body: null };
 
-type Outcome = "allowed" | "succeeded" | "refused" | "failed";
+type Outcome = "allowed" | "succeeded" | "refused" | "failed" | "input_required";
+
+/** A JSON-RPC error with its own HTTP status and `data` (the 2026-07-28 refusals, spec 175). */
+const rpcStatusRefusal = (
+  id: JsonRpcMessage["id"],
+  status: number,
+  rpcCode: number,
+  message: string,
+  data: unknown,
+): GatewayReply => ({
+  status,
+  headers: HEADERS,
+  body: { jsonrpc: "2.0", id: id ?? null, error: { code: rpcCode, message, data } },
+});
+
+/** A header value, with the `=?base64?...?=` sentinel of the revision decoded. */
+const decodeHeaderValue = (value: string): string => {
+  const m = /^=\?base64\?(.*)\?=$/.exec(value);
+  if (!m) return value;
+  try {
+    return Buffer.from(m[1] ?? "", "base64").toString("utf8");
+  } catch {
+    return value;
+  }
+};
+
+/** The body field `Mcp-Name` mirrors, by method (streamable-http, standard request headers). */
+const nameSourceOf = (method: string, params: Record<string, unknown>): string | undefined => {
+  if (method === "tools/call" || method === "prompts/get") {
+    return typeof params.name === "string" ? params.name : undefined;
+  }
+  if (method === "resources/read") return typeof params.uri === "string" ? params.uri : undefined;
+  return undefined;
+};
+
+const hasModernVersion = (v: string | undefined): boolean =>
+  v !== undefined && MCP_MODERN_VERSIONS.includes(v);
+
+/** The text of a `tools/call` result the guard reads: its text blocks and its structured content. */
+const textOfToolResult = (result: unknown): string => {
+  const r = isObject(result) ? result : {};
+  const parts: string[] = [];
+  if (Array.isArray(r.content)) {
+    for (const b of r.content) {
+      if (isObject(b) && typeof b.text === "string") parts.push(b.text);
+    }
+  }
+  if (r.structuredContent !== undefined) {
+    try {
+      parts.push(JSON.stringify(r.structuredContent));
+    } catch {
+      // Not serialisable: nothing to read.
+    }
+  }
+  return parts.join("\n");
+};
+
+interface Screened {
+  readonly decision: "pass" | "flag" | "block";
+  readonly reasons: readonly GuardNote["reasons"][number][];
+  readonly mark: AuditGuard;
+}
+
+/**
+ * Asks the guard about one relayed result. A guard that throws counts as the `tool_result` stage's
+ * default, closed: a flag with `guard-unavailable`, never a block (spec 173 D4). A pass is marked
+ * only when it carries reasons (an audit note).
+ */
+const screenResult = async (
+  guard: GatewayGuardPort,
+  server: string,
+  tool: string,
+  result: unknown,
+): Promise<Screened> => {
+  const id = extOperationId(server, tool);
+  let decision: Screened["decision"];
+  let reasons: GuardNote["reasons"];
+  let adapter: string;
+  try {
+    const v = await guard.check({
+      stage: "tool_result",
+      text: textOfToolResult(result),
+      origin: { kind: "tool", id },
+      tool: id,
+    });
+    decision = v.decision;
+    reasons = [...v.reasons];
+    adapter = v.adapter;
+  } catch {
+    decision = "flag";
+    reasons = [{ code: "guard-unavailable", message: "The guard could not screen this result." }];
+    adapter = "guard";
+  }
+  return {
+    decision,
+    reasons,
+    mark: {
+      taint: decision === "pass" ? "clean" : "tainted",
+      verdicts: [{ stage: "tool_result", decision, reasons, adapter }],
+    },
+  };
+};
+
+/** The reply with the guard's note in `result._meta` (spec 173 D6). */
+const withGuardMeta = (message: JsonRpcMessage, note: GuardNote): JsonRpcMessage => {
+  const result = isObject(message.result) ? message.result : {};
+  const meta = isObject(result._meta) ? result._meta : {};
+  return { ...message, result: { ...result, _meta: { ...meta, [GUARD_META_KEY]: note } } };
+};
 
 export const createGateway = (opts: GatewayOptions): GatewayService => {
   const readEnv: UpstreamEnvReader = opts.readEnv ?? ((n) => process.env[n]);
@@ -138,10 +277,11 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     port: McpUpstreamPort,
     target: Parameters<typeof listAllTools>[1],
     options: McpSendOptions,
+    modern = false,
   ): Promise<readonly UpstreamTool[]> => {
     const hit = cache.get(up.name, cacheKey(up));
     if (hit) return hit;
-    const tools = await listAllTools(port, target, options);
+    const tools = await listAllTools(port, target, options, modern);
     cache.set(up.name, cacheKey(up), tools);
     opts.upstreams.noteToolCount(up.name, tools.length);
     return tools;
@@ -156,6 +296,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     reason: string | null,
     planId: string | null = null,
     authz?: { decision: "allow" | "deny"; policyIds: string[] },
+    guard?: AuditGuard,
   ): Promise<boolean> => {
     try {
       await opts.audit.record({
@@ -169,6 +310,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         reason,
         ...(planId === null ? {} : { planId }),
         ...(authz === undefined ? {} : { authz }),
+        ...(guard === undefined ? {} : { guard }),
       });
       return true;
     } catch {
@@ -193,6 +335,13 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     readonly planId?: string | null;
     /** True for a caller over HTTP: the policy port decides its calls and filters its lists. */
     readonly decide?: boolean;
+    /** The HTTP headers the 2026-07-28 revision mirrors from the body; present for HTTP callers. */
+    readonly headers?: {
+      readonly mcpMethod?: string;
+      readonly mcpName?: string;
+      readonly traceparent?: string;
+      readonly tracestate?: string;
+    };
   }
 
   /** The action of a tool by its offer; a tool that is not offered counts as a change. */
@@ -219,6 +368,18 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     const toolName = `gateway.${method}`;
     const started = opts.clock().getTime();
     let authzMark: { decision: "allow" | "deny"; policyIds: string[] } | undefined;
+    // What this message adds to its audit target: the trace it belongs to (D8), and for a multi
+    // round-trip hop the kinds of request (never their text, D5).
+    const hop: Record<string, unknown> = {};
+    const trace = traceContextOf(rpc, {
+      traceparent: req.headers?.traceparent,
+      tracestate: req.headers?.tracestate,
+    });
+    if (trace) {
+      hop.traceparent = trace.traceparent;
+      if (trace.tracestate) hop.tracestate = trace.tracestate.slice(0, 512);
+    }
+    let guardMark: AuditGuard | undefined;
     const finish = async (
       outcome: Outcome,
       reason: string | null,
@@ -230,6 +391,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         {
           upstream: req.upstream,
           ...subject,
+          ...hop,
           ...(req.auditExtra ?? {}),
           durationMs: Math.max(0, opts.clock().getTime() - started),
         },
@@ -238,6 +400,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         reason,
         req.planId ?? null,
         authzMark,
+        guardMark,
       );
       return ok ? reply : auditDown();
     };
@@ -288,8 +451,75 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         isNotification ? envelopeReply(code) : rpcRefusal(rpc.id, rpcCode, code, message),
       );
 
-    // 4. Method allow-list (D6).
-    if (!isGatewayMethod(rpc.method)) {
+    // 3b. Which era is this request (spec 175 D1)? A request names its own protocol version; a
+    //     version this build does not serve is answered -32022 with the versions it does.
+    const era = mcpEraOf(rpc);
+    if (era.era === "unsupported") {
+      return finish(
+        "refused",
+        "unsupported_protocol_version",
+        isNotification
+          ? envelopeReply("bad-input")
+          : rpcStatusRefusal(
+              rpc.id,
+              400,
+              MCP_RPC_CODES.unsupportedProtocolVersion,
+              "Unsupported protocol version",
+              {
+                supported: [...MCP_MODERN_VERSIONS, ...MCP_LEGACY_VERSIONS],
+                requested: era.requested,
+              },
+            ),
+      );
+    }
+    const modern = era.era === "modern";
+    const refuseModern = (status: number, rpcCode: number, code: ErrorCode, message?: string) =>
+      finish(
+        "refused",
+        code,
+        isNotification
+          ? envelopeReply(code)
+          : rpcStatusRefusal(
+              rpc.id,
+              status,
+              rpcCode,
+              errorEnvelope(code, message).error.message,
+              errorEnvelope(code, message),
+            ),
+      );
+
+    // 3c. The headers the revision mirrors from the body must say what the body says (D3): the
+    //     protocol version, `Mcp-Method`, and `Mcp-Name` for calls and reads. A different or
+    //     missing one is -32020, whichever source a load balancer in front of us believed.
+    if (req.headers !== undefined && !isNotification) {
+      const h = req.headers;
+      const bodyMismatch = modern
+        ? req.protocolVersion !== era.version ||
+          h.mcpMethod !== rpc.method ||
+          (() => {
+            const want = nameSourceOf(rpc.method, params);
+            return (
+              want !== undefined &&
+              (h.mcpName === undefined || decodeHeaderValue(h.mcpName) !== want)
+            );
+          })()
+        : // A header naming 2026-07-28 over a body with no 2026 envelope is the same disagreement.
+          hasModernVersion(req.protocolVersion);
+      if (bodyMismatch) {
+        return refuseModern(
+          400,
+          MCP_RPC_CODES.headerMismatch,
+          "gateway.header_mismatch",
+          "The MCP request headers do not match the request body.",
+        );
+      }
+    }
+
+    // 4. Method allow-list (D6, D4): one list per era.
+    if (modern ? !isGatewayModernMethod(rpc.method) : !isGatewayMethod(rpc.method)) {
+      if (modern) {
+        return refuseModern(404, MCP_RPC_CODES.methodNotFound, "gateway.method_not_allowed");
+      }
       return refuseRpc(GATEWAY_RPC_CODES.methodNotFound, "gateway.method_not_allowed");
     }
 
@@ -316,10 +546,12 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     } catch {
       return finish("failed", "gateway.upstream_error", envelopeReply("gateway.upstream_error"));
     }
+    // A 2026-07-28 request has no session: any `Mcp-Session-Id` is dropped, not relayed.
     const options: McpSendOptions = {
-      ...(req.sessionId ? { sessionId: req.sessionId } : {}),
+      ...(req.sessionId && !modern ? { sessionId: req.sessionId } : {}),
       ...(req.protocolVersion ? { protocolVersion: req.protocolVersion } : {}),
     };
+    const callerKey = actorKeyOf(actor);
     const failure = (err: unknown): Promise<GatewayReply> => {
       const code: ErrorCode = !isMcpUpstreamError(err)
         ? "gateway.upstream_error"
@@ -336,11 +568,44 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     };
 
     try {
+      // 5b. A 2026-era request needs a 2026-era upstream (D9): one `server/discover`, cached per
+      //     address. A 2025 upstream cannot serve it, so the caller is told which versions to use.
+      let upstreamTasks = false;
+      if (modern) {
+        const found = await opts.upstreams.protocolEra(up, port, built.target);
+        upstreamTasks = found.tasks;
+        if (found.era !== "2026") {
+          return finish(
+            "refused",
+            "unsupported_protocol_version",
+            isNotification
+              ? envelopeReply("bad-input")
+              : rpcStatusRefusal(
+                  rpc.id,
+                  400,
+                  MCP_RPC_CODES.unsupportedProtocolVersion,
+                  "Unsupported protocol version",
+                  { supported: [...MCP_LEGACY_VERSIONS], requested: era.version },
+                ),
+          );
+        }
+      }
+      // Task methods: only when the upstream advertises the extension, and only for a handle this
+      // caller was given (D6). A handle nobody here was given is not ours: it is refused alike.
+      if (rpc.method === "tasks/get" || rpc.method === "tasks/update") {
+        if (!upstreamTasks || !opts.tasks) {
+          return refuseModern(404, MCP_RPC_CODES.methodNotFound, "gateway.method_not_allowed");
+        }
+        const handle = typeof params.taskId === "string" ? params.taskId : "";
+        if (handle === "" || !(await opts.tasks.owns(up.name, callerKey, handle))) {
+          return refuseRpc(GATEWAY_RPC_CODES.denied, "gateway.task_not_yours");
+        }
+      }
       if (isTools) {
         const name = typeof params.name === "string" ? params.name : "";
         let tool: UpstreamTool | undefined;
         if (policyNeedsTools(up.policy, up.allowTools, name)) {
-          const tools = await toolsFor(up, port, built.target, options);
+          const tools = await toolsFor(up, port, built.target, options, modern);
           tool = tools.find((t) => t.name === name);
         }
         if (!toolDecision(up.policy, up.allowTools, name, tool).allowed) {
@@ -380,12 +645,40 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         }
       }
 
-      const res = await port.send(built.target, rpc, options);
+      // The caller's trace context goes on to a 2026-07-28 upstream in `_meta` (D8).
+      const forward: JsonRpcMessage =
+        modern && trace
+          ? withMeta(rpc, {
+              [MCP_META.traceparent]: trace.traceparent,
+              ...(trace.tracestate ? { [MCP_META.tracestate]: trace.tracestate } : {}),
+            })
+          : rpc;
+      const res = await port.send(built.target, forward, options);
       if (res.kind === "accepted") return finish("succeeded", null, ACCEPTED);
-      const sessionHeader: Record<string, string> = res.sessionId
-        ? { "mcp-session-id": res.sessionId }
-        : {};
+      const sessionHeader: Record<string, string> =
+        res.sessionId && !modern ? { "mcp-session-id": res.sessionId } : {};
       let reply = res.message;
+      // The guard screens a relayed tool result before it leaves the gateway (spec 173 D6): a
+      // block refuses it with `guard.blocked`; a flag lets it pass, marked in `_meta`. An
+      // `input_required` result carries no tool output: its input requests are screened below (D5).
+      const isInputRequired =
+        modern && isObject(reply.result) && reply.result.resultType === "input_required";
+      if (isTools && opts.guard && !reply.error && !isInputRequired) {
+        const toolName = typeof params.name === "string" ? params.name : "";
+        const screened = await screenResult(opts.guard, up.name, toolName, reply.result);
+        guardMark = screened.mark;
+        if (screened.decision === "block") {
+          const why = screened.reasons[0]?.code ?? "guard";
+          return refuseRpc(
+            GATEWAY_RPC_CODES.denied,
+            "guard.blocked",
+            `The guard held that result back (${why}).`,
+          );
+        }
+        if (screened.decision === "flag") {
+          reply = withGuardMeta(reply, { decision: "flag", reasons: [...screened.reasons] });
+        }
+      }
       if (rpc.method === "tools/list" && !reply.error) {
         const listed = toolsOfReply(reply);
         if (listed) {
@@ -400,6 +693,86 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           }
         }
       }
+      let outcome: Outcome = "succeeded";
+      const result = modern && !reply.error && isObject(reply.result) ? reply.result : null;
+      if (result) {
+        // D7: a list is filtered per caller, so it is private to them, and no result is fresh for
+        // longer than the gateway itself trusts the tool list.
+        if (rpc.method === "tools/list" || rpc.method === "server/discover") {
+          const ttl = typeof result.ttlMs === "number" && result.ttlMs >= 0 ? result.ttlMs : 0;
+          reply = {
+            ...reply,
+            result: {
+              ...result,
+              ttlMs: Math.min(Math.floor(ttl), TOOL_CACHE_TTL_MS),
+              cacheScope: "private",
+            },
+          };
+        }
+        // D6: a task handle belongs to the caller it was given to.
+        if (rpc.method === "tools/call" && result.resultType === "task") {
+          const handle = typeof result.taskId === "string" ? result.taskId : "";
+          const ttlMs = typeof result.ttlMs === "number" ? result.ttlMs : null;
+          let bound = false;
+          if (handle !== "" && opts.tasks) {
+            try {
+              await opts.tasks.bind(up.name, callerKey, handle, ttlMs);
+              bound = true;
+            } catch {
+              return finish("failed", "store-unavailable", auditDown());
+            }
+          }
+          // A handle that cannot be bound is not handed on: anyone holding it could poll it.
+          if (!bound) return failure(new McpUpstreamError("error", "task handle not bound"));
+          hop.resultType = "task";
+        }
+        // D5: an upstream asking the caller for more input. The text passes the guard; the hop is
+        // audited with the kinds of request and no text; the caller's retry is its own call.
+        if (
+          result.inputRequests !== undefined &&
+          (result.resultType === "input_required" || rpc.method === "tasks/get")
+        ) {
+          const kinds = inputRequestKinds(result.inputRequests);
+          if (result.resultType === "input_required") {
+            hop.resultType = "input_required";
+            hop.inputKinds = kinds.join(",");
+            outcome = "input_required";
+          }
+          let flagged = false;
+          if (opts.guard) {
+            const guardId =
+              isTools && typeof params.name === "string"
+                ? extOperationId(up.name, params.name)
+                : `ext.${up.name}`;
+            for (const text of inputRequestTexts(result.inputRequests)) {
+              let verdict: "pass" | "flag" | "block";
+              try {
+                verdict = (
+                  await opts.guard.check({
+                    stage: "tool_result",
+                    text,
+                    origin: { kind: "tool", id: guardId },
+                    tool: guardId,
+                  })
+                ).decision;
+              } catch {
+                verdict = "block"; // a guard that cannot answer fails closed
+              }
+              if (verdict === "block") {
+                return refuseRpc(GATEWAY_RPC_CODES.denied, "guard.blocked");
+              }
+              if (verdict === "flag") flagged = true;
+            }
+          }
+          if (flagged) {
+            return finish(outcome, "guard flagged an input request", {
+              status: 200,
+              headers: { ...HEADERS, ...sessionHeader },
+              body: reply,
+            });
+          }
+        }
+      }
       const out: GatewayReply = {
         status: 200,
         headers: { ...HEADERS, ...sessionHeader },
@@ -407,7 +780,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       };
       return reply.error
         ? finish("failed", "gateway.upstream_error", out)
-        : finish("succeeded", null, out);
+        : finish(outcome, null, out);
     } catch (err) {
       return failure(err);
     }
@@ -520,7 +893,17 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     if (reply.status !== 200) {
       return { ok: false, code: "gateway.upstream_error", message: "The call failed." };
     }
-    return { ok: true, rendered: renderExtResult(body.result) };
+    const meta = isObject(body.result) && isObject(body.result._meta) ? body.result._meta : null;
+    const note = meta?.[GUARD_META_KEY];
+    const flagged =
+      isObject(note) && note.decision === "flag" && Array.isArray(note.reasons)
+        ? ({ decision: "flag", reasons: note.reasons } as GuardNote)
+        : undefined;
+    return {
+      ok: true,
+      rendered: renderExtResult(body.result),
+      ...(flagged ? { guard: flagged } : {}),
+    };
   };
 
   const ext = { extCatalog, callExt };
@@ -581,6 +964,12 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         upstream: req.upstream,
         body: req.body,
         decide: true,
+        headers: {
+          ...(req.mcpMethod !== undefined ? { mcpMethod: req.mcpMethod } : {}),
+          ...(req.mcpName !== undefined ? { mcpName: req.mcpName } : {}),
+          ...(req.traceparent !== undefined ? { traceparent: req.traceparent } : {}),
+          ...(req.tracestate !== undefined ? { tracestate: req.tracestate } : {}),
+        },
         ...(req.bodyInvalid ? { bodyInvalid: true } : {}),
         ...(req.sessionId ? { sessionId: req.sessionId } : {}),
         ...(req.protocolVersion ? { protocolVersion: req.protocolVersion } : {}),

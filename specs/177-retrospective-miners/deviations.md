@@ -14,11 +14,13 @@
    carries its `turnId` (written by the assistant's tool calls). An abstained turn that made no tool
    call has no row to cite and is not mined. `MinerContext.records` offers only `get`.
 5. **Operator thumbs-down is not mined.** Nothing records it yet.
-6. **Taint comes from `ctx.turnTainted`, and `screenProposal` is not wired.** The guard port
-   (TASK-202, spec 173) is not on this branch, so `turnTainted` and `screenProposal` are optional
-   and the server passes neither. The runner and wording take them; wiring is a one-line change when
-   the guard merges. The guard stage `memory` is the wiring's choice: `screenProposal(text, origin)`
-   is called with origin `retrospective:<finding kind>`.
+6. **Taint comes from `ctx.turnTainted`; the guard is wired.** `turnTainted` and `screenProposal`
+   stay optional on the runner and wording, and the server (`retrospective-wiring.ts`) passes both
+   when a guard chain is enabled (spec 173). `screenProposal` is the memory stage's function that
+   knowledge capture also uses, called with origin `retrospective:<finding kind>`; a flag or block
+   taints the proposal. `turnTainted(turnId)` reads the turn's audit rows and is true when any
+   carries `guard.taint = "tainted"`. With no guard configured neither is passed and behaviour is
+   as before. Covered by `apps/server/test/retrospective-guard.test.ts`.
 7. **Research item shape.** `ResearchItemRecord` gains an optional `questions` list (and
    `inbox.openResearch` an optional `questions` input); `question` is the first, so older readers
    still work.

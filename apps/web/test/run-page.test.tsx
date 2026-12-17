@@ -339,11 +339,11 @@ describe("the plan in place (SC2)", () => {
     const section = (await screen.findByRole("heading", { name: "It proposes this plan" })).closest(
       "section",
     ) as HTMLElement;
-    expect(within(section).getByText(BRIEF.sentence)).toBeTruthy();
-    expect(within(section).getByRole("button", { name: /^Approve and run/ })).toBeTruthy();
-    expect(within(section).getByRole("button", { name: "Approve only" })).toBeTruthy();
-    expect(within(section).getByRole("button", { name: "Reject" })).toBeTruthy();
-    expect(within(section).getByRole("button", { name: "Cancel run" })).toBeTruthy();
+    expect(await within(section).findByText(BRIEF.sentence)).toBeTruthy();
+    expect(await within(section).findByRole("button", { name: /^Approve and run/ })).toBeTruthy();
+    expect(await within(section).findByRole("button", { name: "Approve only" })).toBeTruthy();
+    expect(await within(section).findByRole("button", { name: "Reject" })).toBeTruthy();
+    expect(await within(section).findByRole("button", { name: "Cancel run" })).toBeTruthy();
   });
 
   it("Approve and run makes the approve call, then the apply call, and the run settles", async () => {

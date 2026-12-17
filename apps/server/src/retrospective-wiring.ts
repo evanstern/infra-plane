@@ -2,12 +2,15 @@
 // an operator may schedule, and the tick that runs IP_RETRO_SCHEDULE. Built only when at least one
 // miner is enabled (IP_RETRO_MINERS); with none, nothing is built and nothing runs.
 //
-// `screenProposal` is not passed yet: it waits for the guard port (spec 173, TASK-202). Until then
-// the wording is not screened and a finding is tainted only through `turnTainted`, which is absent
-// for the same reason.
+// The guard (spec 173) is wired through two seams. `screenProposal` is the guard's memory stage
+// (the same `screenProposal` knowledge capture uses), with origin `retrospective:<finding kind>`;
+// a flag or block taints the proposal. `turnTainted` reads the audit rows of a turn: a finding
+// resting on a tainted turn is tainted. With no guard configured neither is passed, and nothing is
+// screened or tainted by its turn.
 
 import type { RecordStorePort } from "@infra-plane/core";
 import {
+  type AuditEntry,
   type AuditService,
   createRetroRunner,
   createRetroService,
@@ -15,11 +18,13 @@ import {
   createRetroTick,
   createWording,
   type EvalDraftService,
+  type GuardPort,
   type InboxService,
   type JobKind,
   type LlmProviderPort,
   RETRO_MINERS,
   type RetroService,
+  screenProposal,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
 
@@ -38,15 +43,39 @@ export const buildRetrospective = (d: {
   readonly inbox: Pick<InboxService, "openResearch">;
   readonly evalDrafts: Pick<EvalDraftService, "create">;
   readonly llm: LlmProviderPort | null;
+  /** The guard chain when one is enabled; absent leaves wording unscreened and turns untainted. */
+  readonly guard?: GuardPort | null;
 }): BuiltRetrospective | null => {
   if (d.config.retro.miners.length === 0) return null;
   let service: RetroService | undefined;
+  const guard = d.guard ?? null;
+  const screen = guard
+    ? async (text: string, origin: string) => {
+        const v = await screenProposal(guard, text, { kind: "memory-proposal", id: origin });
+        return { decision: v.decision, reasons: v.reasons };
+      }
+    : undefined;
+  const turnTainted = guard
+    ? async (turnId: string): Promise<boolean> => {
+        const page = await d.store.query<AuditEntry>(
+          "audit",
+          { where: { turnId } },
+          { limit: 200 },
+        );
+        return page.items.some((row) => row.guard?.taint === "tainted");
+      }
+    : undefined;
   const runner = createRetroRunner({
     store: d.store,
     clock: d.clock,
     miners: RETRO_MINERS,
     config: d.config.retro,
-    wording: createWording({ ...(d.llm ? { llm: d.llm } : {}), clock: d.clock }),
+    ...(turnTainted ? { turnTainted } : {}),
+    wording: createWording({
+      ...(d.llm ? { llm: d.llm } : {}),
+      ...(screen ? { screenProposal: screen } : {}),
+      clock: d.clock,
+    }),
     onRun: (run, actor) => (service as RetroService).auditRun(run, actor),
   });
   service = createRetroService({

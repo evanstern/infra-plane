@@ -24,6 +24,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "host-access": ["conditionalWrite"],
   "backup-skip": ["conditionalWrite"],
   "mcp-upstream": ["conditionalWrite"],
+  "gateway-task": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
   "capacity-sample": ["conditionalWrite"],
@@ -77,6 +78,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "eval-case-draft": ["conditionalWrite"],
   // A model comparison is updated in place as its runs start and end (spec 176 D4).
   "eval-matrix": ["conditionalWrite"],
+  // The newest guard eval report, one record edited in place (spec 173 D9).
+  "guard-eval": ["conditionalWrite"],
   // An open research item the operator asked for on an abstained answer (spec 072 D5).
   "research-item": ["conditionalWrite"],
   // One record per retrospective run; a proposal on it is decided in place (spec 177).

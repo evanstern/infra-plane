@@ -31,6 +31,7 @@ import type {
   ExpiryService,
   Gate,
   GatewayAdminPort,
+  GuardService,
   HealthService,
   HostAccessService,
   HouseholdStatusService,
@@ -211,6 +212,8 @@ export interface ApiServices {
   readonly evalMatrix?: EvalMatrixService;
   /** The weekly retrospective (spec 177); absent while no miner is enabled. */
   readonly retro?: RetroService;
+  /** The guard: status for Settings and the corpus eval (spec 173 D9). */
+  readonly guardService: GuardService;
 }
 
 export interface ApiEnv {

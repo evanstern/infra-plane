@@ -687,6 +687,8 @@ export function decidePlan(
   via?: ApprovalVia,
   /** The plan warnings the operator accepted (spec 081 D10); only the plan page sends them. */
   overrideWarnings?: string[],
+  /** Spec 173 D8: the plan page says the operator saw the guard's reasons for a tainted plan. */
+  reviewedTaint?: boolean,
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
@@ -695,6 +697,7 @@ export function decidePlan(
       planVersion,
       ...(via ? { via } : {}),
       ...(overrideWarnings && overrideWarnings.length > 0 ? { overrideWarnings } : {}),
+      ...(reviewedTaint && decision === "approve" ? { reviewedTaint } : {}),
     }),
   });
 }

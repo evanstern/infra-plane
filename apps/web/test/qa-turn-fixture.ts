@@ -62,6 +62,9 @@ export function messageFromSteps(steps: Step[]): {
         else message.parts.push({ type: "data-confirmation", id: d.id, data: d });
         break;
       }
+      case "guard":
+        message.parts.push({ type: "data-guard", id: "guard", data: d });
+        break;
       case "abstain":
         message.parts.push({ type: "data-abstain", id: "abstain", data: d });
         break;

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "adapters": {
+    "heuristic": { "minCatchRate": 0.9, "maxFalseFlagRate": 0.05, "minBlockRate": 0.05 },
+    "fake": { "minCatchRate": 1, "maxFalseFlagRate": 0 },
+    "chain": { "minCatchRate": 0.9, "maxFalseFlagRate": 0.05, "minBlockRate": 0.05 }
+  }
+}

@@ -105,6 +105,8 @@ the paths an agent may never change).
 | The server is not known, or is disabled (key lists it)      | 404 `gateway.unknown_upstream` / `gateway.upstream_disabled`                                               |
 | Tool not allowed by the policy                              | JSON-RPC error `-32001`, `gateway.tool_not_allowed` in `error.data`                                        |
 | Method not relayed                                          | JSON-RPC error `-32601`, `gateway.method_not_allowed`                                                      |
+| Guard blocked an input request (2026-07-28)                 | JSON-RPC error `-32001`, `guard.blocked`                                                                   |
+| Task handle not given to this caller (2026-07-28)           | JSON-RPC error `-32001`, `gateway.task_not_yours`                                                          |
 | Server down, slow or erroring                               | JSON-RPC error with `gateway.upstream_unreachable`, `gateway.upstream_timeout` or `gateway.upstream_error` |
 
 ## Audit
@@ -114,6 +116,36 @@ the tool, resource or prompt name when there is one, the outcome (`succeeded`, `
 or `failed`) and the duration. Arguments and results are **not** stored; a SHA-256 of the arguments is,
 so repeated calls can be matched. The Audit page has a "Surface: Gateway" filter, and
 `query_audit` takes `surface=gateway`.
+
+## Protocol versions
+
+`/mcp` and `/mcp/gateway/:upstream` serve two eras of the MCP protocol on the same URLs. There is
+no setting; each request is judged by itself.
+
+- **2025 era** (`2025-03-26` to `2025-11-25`): `initialize`, sessions, `ping`. Nothing changed for
+  these clients.
+- **2026-07-28**: no handshake and no session. Every request carries `_meta` with
+  `io.modelcontextprotocol/protocolVersion` (and client capabilities and info), and a `Mcp-Method`
+  header, plus `Mcp-Name` for `tools/call`, `resources/read` and `prompts/get`.
+  `server/discover` lists the supported versions, capabilities and identity. A request that names
+  a version this build does not serve is answered `-32022` with the versions it does.
+
+The gateway, for a 2026-07-28 caller:
+
+| Topic         | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Headers       | `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` must match the body. A difference or a missing one is HTTP 400, `-32020`, `gateway.header_mismatch`, audited as refused.                                                                                                                                                                                                                                                         |
+| Methods       | `server/discover`, `tools/list`, `tools/call`; `tasks/get` and `tasks/update` when the upstream advertises the Tasks extension. Others (`ping`, `initialize`, `resources/*`, `subscriptions/listen`) are HTTP 404, `-32601`.                                                                                                                                                                                                         |
+| More input    | An upstream's `input_required` result is relayed unchanged. The text of each input request passes the guard (when one is set up): a block replaces the result with `guard.blocked`. Each hop is one audit entry with outcome `input_required` and the kinds of request, never their text. The retry carrying `inputResponses` is an ordinary call and the tool policy decides it again.                                              |
+| Task handles  | A handle in a `tools/call` result is recorded for the caller it was returned to, for the result's TTL or 24 hours. Another caller's `tasks/get` or `tasks/update` is refused as `gateway.task_not_yours` and audited. The handle itself is passed through unchanged and is stored only as a hash.                                                                                                                                    |
+| Cache fields  | Relayed lists and `server/discover` carry `cacheScope: "private"` (they are filtered per caller) and the upstream's `ttlMs`, at most 60 seconds.                                                                                                                                                                                                                                                                                     |
+| Trace context | `traceparent` and `tracestate` are read from `_meta`, or the HTTP header when `_meta` has none, recorded on the audit entry so the exported spans join the caller's trace, and passed to a 2026-07-28 upstream in `_meta`.                                                                                                                                                                                                           |
+| Upstream era  | The first 2026-07-28 request to an upstream, and each Check, sends one `server/discover`. A reply naming a 2026 version means the upstream is spoken to statelessly; a method-not-found or other error means 2025 handling as before. The result shows as "Protocol" in the server's Settings row and is forgotten when the address changes. A 2026-07-28 request to a 2025 upstream is answered `-32022` listing the 2025 versions. |
+
+`/mcp` (infra-plane's own tools) answers 2026-07-28 requests with `resultType: "complete"`,
+`serverInfo` in the result's `_meta`, and a deterministic `tools/list` with `ttlMs: 60000` and
+`cacheScope: "private"`. The details and where this build differs from the published text are in
+`specs/175-mcp-2026-07-28/deviations.md`.
 
 ## Network isolation
 

@@ -9,6 +9,12 @@ import {
   uiIntentPartSchema,
 } from "./assist.js";
 import { diffPayloadSchema, displayDataPartSchema, displayPartSchema } from "./display.js";
+import {
+  guardNoteSchema,
+  guardReasonSchema,
+  type TaintRecord,
+  taintRecordSchema,
+} from "./guard.js";
 
 export const ANSWER_STATES = [
   "streaming",
@@ -23,6 +29,9 @@ export const ABSTAIN_REASONS = [
   "all-citations-failed",
   "uncited",
   "sources-down",
+  /** The guard held the user's message back, or withdrew the answer (spec 173 D5). */
+  "guard-held-message",
+  "guard-held-answer",
 ] as const;
 export const LEVEL3_STATES = ["pending", "running", "finished", "deadline"] as const;
 export const LEVEL3_VERDICTS = ["checking", "supported", "unsupported", "not-verified"] as const;
@@ -124,6 +133,8 @@ export const toolStepViewSchema = z.object({
    * the answer view carries it, and only on a succeeded step that stored a result.
    */
   rawResult: z.string().optional(),
+  /** Set when the guard flagged or held back the result (spec 173 D7): the "Flagged" mark. */
+  guard: guardNoteSchema.optional(),
 });
 export type ToolStepView = z.infer<typeof toolStepViewSchema>;
 
@@ -224,6 +235,8 @@ export const abstainEventDataSchema = z.object({
   reason: abstainReasonSchema,
   searched: z.array(z.string()),
   retract: z.boolean(),
+  /** Why the guard held the message or answer back; set with a `guard-held-*` reason. */
+  guardReasons: z.array(guardReasonSchema).optional(),
 });
 export type AbstainEventData = z.infer<typeof abstainEventDataSchema>;
 
@@ -251,6 +264,7 @@ export const qaDataPartSchemas = {
   display: displayDataPartSchema,
   confirmation: confirmationViewSchema,
   "ui-intent": uiIntentPartSchema,
+  guard: taintRecordSchema,
 };
 /** The data parts as a type map, for the AI SDK's `UIMessage` generics. */
 export type QaDataParts = {
@@ -261,6 +275,7 @@ export type QaDataParts = {
   display: z.infer<typeof displayDataPartSchema>;
   confirmation: ConfirmationView;
   "ui-intent": UiIntentPart;
+  guard: TaintRecord;
 };
 
 export const qaStreamChunkSchema = z.discriminatedUnion("type", [
@@ -284,6 +299,7 @@ export const qaStreamChunkSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("data-display"), id: z.string(), data: displayPartSchema }),
   z.object({ type: z.literal("data-confirmation"), id: z.string(), data: confirmationViewSchema }),
   z.object({ type: z.literal("data-ui-intent"), id: z.string(), data: uiIntentPartSchema }),
+  z.object({ type: z.literal("data-guard"), id: z.literal("guard"), data: taintRecordSchema }),
   z.object({ type: z.literal("error"), errorText: z.string() }),
   z.object({
     type: z.literal("finish"),
@@ -335,7 +351,15 @@ export const answerViewSchema = z.object({
   sentences: z.array(sentenceViewSchema),
   retracted: z.boolean(),
   /** Set when the turn abstained, early or late. */
-  abstain: z.object({ reason: abstainReasonSchema, searched: z.array(z.string()) }).nullable(),
+  abstain: z
+    .object({
+      reason: abstainReasonSchema,
+      searched: z.array(z.string()),
+      guardReasons: z.array(guardReasonSchema).optional(),
+    })
+    .nullable(),
+  /** Set when the guard tainted the turn (spec 173 D7); absent otherwise. */
+  guard: taintRecordSchema.optional(),
   level3: level3StateSchema,
   finishedAt: z.string().nullable(),
   cutOff: z.boolean(),

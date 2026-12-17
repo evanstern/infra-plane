@@ -5,7 +5,9 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { errorCodeSchema } from "./errors.js";
+import { guardNoteSchema } from "./guard.js";
 import { hostKeyNameSchema, hostKeyRefKindSchema } from "./host-access.js";
+import { mcpUpstreamEraSchema } from "./mcp-protocol.js";
 
 /** Lower case slug: the upstream's name, and the last segment of `/mcp/gateway/:upstream`. */
 export const MCP_UPSTREAM_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -46,6 +48,22 @@ export const GATEWAY_METHODS = [
 export type GatewayMethod = (typeof GATEWAY_METHODS)[number];
 export const isGatewayMethod = (m: unknown): m is GatewayMethod =>
   typeof m === "string" && (GATEWAY_METHODS as readonly string[]).includes(m);
+
+/**
+ * The methods relayed to a 2026-07-28 caller (spec 175 D4). `ping` and `initialize` are gone from
+ * that revision; `subscriptions/listen` is not relayed; the task methods need the upstream to
+ * advertise the Tasks extension.
+ */
+export const GATEWAY_MODERN_METHODS = [
+  "server/discover",
+  "tools/list",
+  "tools/call",
+  "tasks/get",
+  "tasks/update",
+] as const;
+export type GatewayModernMethod = (typeof GATEWAY_MODERN_METHODS)[number];
+export const isGatewayModernMethod = (m: unknown): m is GatewayModernMethod =>
+  typeof m === "string" && (GATEWAY_MODERN_METHODS as readonly string[]).includes(m);
 
 /** How long the gateway keeps an upstream's `tools/list` to decide on calls (D5). */
 export const TOOL_CACHE_TTL_MS = 60_000;
@@ -274,6 +292,12 @@ export const mcpUpstreamLastCheckSchema = z
   .object({ result: checkResultWordSchema, at: z.string(), detail: z.string().nullable() })
   .strict();
 
+/** The protocol era an upstream was last found to speak (spec 175 D9). */
+export const mcpUpstreamProtocolEraSchema = z
+  .object({ era: mcpUpstreamEraSchema, checkedAt: z.string(), tasks: z.boolean() })
+  .strict();
+export type McpUpstreamProtocolEra = z.infer<typeof mcpUpstreamProtocolEraSchema>;
+
 export const mcpUpstreamViewSchema = z
   .object({
     name: z.string(),
@@ -296,6 +320,8 @@ export const mcpUpstreamViewSchema = z
     /** Tools seen by the last Check or relayed `tools/list`; null before either. */
     toolCount: z.number().int().nullable(),
     lastCheck: mcpUpstreamLastCheckSchema.nullable(),
+    /** The era the last `server/discover` probe found; null before the first probe. */
+    protocolEra: mcpUpstreamProtocolEraSchema.nullable(),
     /** The fields the app record sets: what "reset" would drop. */
     overrides: mcpUpstreamFieldsSchema,
   })
@@ -424,7 +450,12 @@ export const extCallRequestSchema = z.object({
 export type ExtCallRequest = z.infer<typeof extCallRequestSchema>;
 
 export const extCallOutcomeSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), rendered: extRenderedSchema }),
+  z.object({
+    ok: z.literal(true),
+    rendered: extRenderedSchema,
+    /** Set when the guard flagged the result (spec 173 D6): the caller raises the turn's taint. */
+    guard: guardNoteSchema.optional(),
+  }),
   z.object({ ok: z.literal(false), code: errorCodeSchema, message: z.string() }),
 ]);
 export type ExtCallOutcome = z.infer<typeof extCallOutcomeSchema>;

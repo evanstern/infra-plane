@@ -3,8 +3,8 @@
 // structurally, so no adapter changes. Write conflicts surface as store errors carrying a `code`
 // (`Exists`, `VersionConflict`), recognised by `isStoreError`.
 
-/** The only record type the gateway keeps. */
-export type GatewayRecordType = "mcp-upstream";
+/** The record types the gateway keeps: its upstreams, and the task handles bound to callers. */
+export type GatewayRecordType = "mcp-upstream" | "gateway-task";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface GatewayStoredRecord {

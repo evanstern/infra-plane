@@ -19,3 +19,7 @@
 ## Phase 4: Web pages
 
 - [x] T008 Review page `/retrospective/:id` (proposals, evidence links, Accept and Dismiss, tainted proposals need the preview opened) and Settings "Run now" (D5, D6, SC4)
+
+## Phase 5: Guard wiring
+
+- [x] T009 Wire the guard (spec 173): `screenProposal` (memory stage, origin `retrospective:<kind>`) and `turnTainted` (audit row taint) passed by the server when a guard is enabled; tests for a tainted turn and a flagged wording (D5)

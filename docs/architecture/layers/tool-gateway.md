@@ -38,10 +38,17 @@ An MCP auth gateway with pass-through tools and an audit chain exists. It is clo
 - **Degraded mode.** When the gateway cannot be reached (`gateway.unavailable`), a chat turn runs
   without `ext.*` tools and says so; an approved `ext.call` fails with the code and is not retried.
   Readiness reports the gateway as degraded, never as not ready.
+- **Protocol versions.** `/mcp` and `/mcp/gateway/:upstream` serve 2025-era clients (`initialize`)
+  and MCP 2026-07-28 clients (stateless, `server/discover`, per-request `_meta`) on the same URLs.
+  The gateway checks the new request headers, relays multi round-trip requests through an optional
+  guard hook, binds task handles to the caller they were returned to, forces `private` cache
+  scope on lists, passes trace context, and probes each upstream's era. See
+  [Protocol versions](../../mcp-gateway.md#protocol-versions).
 
 Cards that change this layer:
 
 - TASK-201 (built): the `packages/gateway` package, `IP_ROLE` and the import rule.
+- TASK-200 (built): MCP 2026-07-28 on the server and the gateway (spec 175).
 - TASK-204: bundles, tool search and rate limits.
 - TASK-200: the MCP 2026-07-28 revision, served beside the 2025 one.
 - TASK-215: the gateway container (`IP_ROLE=gateway`).

@@ -66,6 +66,9 @@
     "@infra-plane/metrics-hypervisor": "workspace:*",
     "@infra-plane/mount-fake": "workspace:*",
     "@infra-plane/mount-ssh": "workspace:*",
+    "@infra-plane/guard-fake": "workspace:*",
+    "@infra-plane/guard-heuristic": "workspace:*",
+    "@infra-plane/guard-http-classifier": "workspace:*",
     "@infra-plane/notifier-fake": "workspace:*",
     "@infra-plane/notifier-gotify": "workspace:*",
     "@infra-plane/proxy-fake": "workspace:*",
@@ -107,6 +110,7 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "eval:demo": "node dist/eval-demo-cli.js",
+    "eval:guard": "node dist/eval-guard-cli.js",
     "lint": "biome check ."
   },
   "devDependencies": {

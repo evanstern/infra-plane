@@ -7,7 +7,9 @@ import { describe, expect, it } from "vitest";
 
 const roleOf = (file: string): string[] => {
   const src = readFileSync(fileURLToPath(new URL(`../src/app/${file}`, import.meta.url)), "utf8");
-  return [...src.matchAll(/\bpurpose: "(answer|judge|tools|draft)"/g)].map((m) => m[1] as string);
+  return [...src.matchAll(/\bpurpose: "(answer|judge|tools|draft|guard)"/g)].map(
+    (m) => m[1] as string,
+  );
 };
 
 describe("model call sites pass their role", () => {
@@ -19,6 +21,7 @@ describe("model call sites pass their role", () => {
     ["logs/draft.ts", "draft"],
     ["reports/summarize.ts", "draft"],
     ["image-updates/summaries.ts", "draft"],
+    ["guard/llm-judge.ts", "guard"],
   ])("%s asks as %s", (file, role) => {
     expect(roleOf(file)).toEqual([role]);
   });

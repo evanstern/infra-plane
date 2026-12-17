@@ -65,8 +65,12 @@ export const contextOfOperation = (op: Pick<AnyOperation, "effect" | "hints">): 
 const inputTypes = new WeakMap<object, CedarType | null>();
 
 /** The context of one call (ADR-0133 decisions 3 to 5): the operation's facts, its typed input, taint. */
-export const callContextOf = (op: AnyOperation, input: unknown): AuthzContext => {
-  const base: AuthzContext = { ...contextOfOperation(op), taint: "clean" };
+export const callContextOf = (
+  op: AnyOperation,
+  input: unknown,
+  taint: "clean" | "tainted" = "clean",
+): AuthzContext => {
+  const base: AuthzContext = { ...contextOfOperation(op), taint };
   if (op.ext !== undefined) return { ...base, server: op.ext.server, tool: op.ext.tool };
   let type = inputTypes.get(op);
   if (type === undefined) {
@@ -101,6 +105,8 @@ export const authorizeOperation = async (
   op: AnyOperation,
   input: unknown,
   surface: AuditSurface,
+  /** The turn's taint so far (spec 173 D7); `clean` outside a turn. */
+  taint: "clean" | "tainted" = "clean",
 ): Promise<OperationGuard> => {
   const authz = services.authz;
   if (!authz?.enforcing) return { allowed: true };
@@ -114,7 +120,7 @@ export const authorizeOperation = async (
       resource = ESTATE_RESOURCE;
     }
   }
-  const context = callContextOf(op, input);
+  const context = callContextOf(op, input, taint);
   const lists = action === "read" && resource === ESTATE_RESOURCE;
   if (lists && (op.scopeFilter !== undefined || ANY_BINDING_READS.has(op.id))) {
     if (await authz.mayList(actor)) {

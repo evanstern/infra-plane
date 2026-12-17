@@ -7,12 +7,13 @@ changes on top of it.
 
 ## Roles
 
-| Role     | What it does                                                          | Unset means         |
-| -------- | --------------------------------------------------------------------- | ------------------- |
-| `answer` | Writes the cited answers on the Ask page and in the assistant.        | No model.           |
-| `judge`  | Checks each citation against its source (level 3).                    | The `answer` model. |
-| `tools`  | Chooses tools in the assistant's tool phase.                          | The `answer` model. |
-| `draft`  | Drafts for captures, incidents, logs, reports and image-update notes. | The `answer` model. |
+| Role     | What it does                                                          | Unset means             |
+| -------- | --------------------------------------------------------------------- | ----------------------- |
+| `answer` | Writes the cited answers on the Ask page and in the assistant.        | No model.               |
+| `judge`  | Checks each citation against its source (level 3).                    | The `answer` model.     |
+| `tools`  | Chooses tools in the assistant's tool phase.                          | The `answer` model.     |
+| `draft`  | Drafts for captures, incidents, logs, reports and image-update notes. | The `answer` model.     |
+| `guard`  | Judges untrusted text for the guard's `llm-judge` adapter.            | `judge`, then `answer`. |
 
 A small local model suits `draft`. The `judge` needs the most care: run the judge check (below)
 before you trust a small model with it.

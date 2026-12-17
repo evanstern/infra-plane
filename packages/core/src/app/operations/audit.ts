@@ -3,7 +3,15 @@
 // the shared validator and is refused AND audited (a schema enum would reject it unaudited).
 
 import { z } from "zod";
-import { AUDIT_KINDS, AUDIT_OUTCOMES, AUDIT_SURFACES } from "../../domain/audit.js";
+import { AUDIT_KINDS, AUDIT_SURFACES } from "../../domain/audit.js";
+
+/**
+ * The outcomes the tool description names. The MCP tool list is pinned by golden files, and
+ * `input_required` (a gateway multi round-trip hop, spec 175) is filterable without being named
+ * here; naming it moves the golden and belongs to a change that does that on purpose.
+ */
+const DESCRIBED_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
+
 import { isGateError } from "../../domain/plan.js";
 import { filterAuditEntries } from "../authz/filters.js";
 import { parseAuditQuery, runAuditQuery } from "../surface-views.js";
@@ -17,7 +25,7 @@ export const queryAudit = defineOperation({
   description:
     "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor " +
     "(actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, " +
-    `outcome (${AUDIT_OUTCOMES.join(", ")}), planId, surface (${AUDIT_SURFACES.join(", ")}; "gateway" is the MCP gateway), ` +
+    `outcome (${DESCRIBED_OUTCOMES.join(", ")}), planId, surface (${AUDIT_SURFACES.join(", ")}; "gateway" is the MCP gateway), ` +
     `kind (${AUDIT_KINDS.join(", ")}; entries written before kind existed carry neither). Pass nextCursor back as cursor.`,
   input: z.object({
     from: z.string().optional(),

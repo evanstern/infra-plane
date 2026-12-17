@@ -2,7 +2,7 @@
 // the subset of the app's `AuditService.record` the relay uses, declared here so the gateway never
 // imports the app's audit code. The app's audit service satisfies it structurally. In stage 2 both
 // roles write to the one chain through this port; a separate chain is TASK-215.
-import type { Actor } from "@infra-plane/contracts";
+import type { Actor, AuditGuard } from "@infra-plane/contracts";
 
 /** What the relay records for one message: never arguments or results, only a hash (spec 077 D7). */
 export interface GatewayAuditEvent {
@@ -12,11 +12,13 @@ export interface GatewayAuditEvent {
   readonly tool: string;
   readonly target: Readonly<Record<string, unknown>> | null;
   readonly args: unknown;
-  readonly outcome: "allowed" | "succeeded" | "refused" | "failed";
+  readonly outcome: "allowed" | "succeeded" | "refused" | "failed" | "input_required";
   readonly reason: string | null;
   readonly planId?: string;
   /** The policy decision and the ids behind it (ADR-0133 decision 8); only when a policy decided. */
   readonly authz?: { readonly decision: "allow" | "deny"; readonly policyIds: string[] };
+  /** What the guard said about the relayed result (spec 173 D6); only when a guard screened it. */
+  readonly guard?: AuditGuard;
 }
 
 export interface GatewayAuditPort {

@@ -24,6 +24,7 @@ import { drillRoutes } from "./api/drills.js";
 import { enginesRoutes } from "./api/engines.js";
 import { evalRoutes } from "./api/evals.js";
 import { expiryRoutes } from "./api/expiry.js";
+import { guardRoutes } from "./api/guard.js";
 import { healthRoutes } from "./api/health.js";
 import { hostAccessRoutes } from "./api/host-access.js";
 import { householdRoutes } from "./api/household.js";
@@ -114,6 +115,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/drills", drillRoutes());
   app.route("/evals", evalRoutes());
   app.route("/retrospective", retrospectiveRoutes());
+  app.route("/guard", guardRoutes());
   app.route("/health", healthRoutes());
   app.route("/household", householdRoutes());
   app.route("/hygiene", hygieneRoutes());

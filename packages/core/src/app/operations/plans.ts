@@ -15,6 +15,7 @@ import {
 import { z } from "zod";
 import { isGateError, type PlanRecord } from "../../domain/plan.js";
 import { filterPlans } from "../authz/filters.js";
+import { taintOf } from "../guard/taint.js";
 import { planJson } from "../surface-views.js";
 import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
@@ -182,7 +183,7 @@ export const planChange = defineOperation({
                       ? `plan for stack ${a.host ?? ""}/${a.stack}`
                       : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
-  run: async ({ services, actor }, args) => {
+  run: async ({ services, actor, turn }, args) => {
     // `ext.call` plans come from the `ext.<server>.<tool>` tools, which check the key's reach (spec 078).
     if (isExtPlanAction(args.action)) {
       throw new OperationRefusal(
@@ -199,7 +200,7 @@ export const planChange = defineOperation({
     }
     const plan = await gated(() =>
       services.gate.planChange(
-        { actor, surface: "mcp" },
+        { actor, surface: "mcp", ...taintOf(turn) },
         {
           action: args.action,
           ...(args.vmid !== undefined ? { vmid: args.vmid } : {}),

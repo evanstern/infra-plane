@@ -4,8 +4,8 @@
 // named (an environment variable or a file path), never held: no field here can carry a key value.
 import { z } from "zod";
 
-/** The jobs a model does. An unset role falls back to `answer`. */
-export const MODEL_ROLES = ["answer", "judge", "tools", "draft"] as const;
+/** The jobs a model does. An unset role falls back to `answer`; an unset `guard` falls back to `judge` (spec 173). */
+export const MODEL_ROLES = ["answer", "judge", "tools", "draft", "guard"] as const;
 export const modelRoleNameSchema = z.enum(MODEL_ROLES);
 export type ModelRoleName = z.infer<typeof modelRoleNameSchema>;
 

@@ -23,6 +23,8 @@ Sources are queried in place. The core copies no knowledge. Citations are valida
 A weekly retrospective (spec 177) groups unanswered questions by topic and proposes a research item;
 the operator writes the knowledge ([the retrospective](../../retrospective.md)).
 
+The Akashic source carries Akashic's page locator (`akashic:<entry id>#page=<n>`) into citations when Akashic has parsed a stored document into passages (enabled on the Akashic side with `AKASHIC_DOCPARSE`); entry hits and their citations are unchanged.
+
 Cards that change this layer:
 
 - TASK-214: parsing and index work in a knowledge engine such as Akashic, not in the core.

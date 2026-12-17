@@ -133,6 +133,7 @@ describe("Settings: Offer to the assistant", () => {
           status: "ok",
           toolCount: 2,
           lastCheck: null,
+          protocolEra: null,
           overrides: { offered: [{ tool: "stats", effect: "read" }] },
         },
       ],
