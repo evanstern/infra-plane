@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-16T23:29:37Z'
-updated_date: '2026-12-17T06:29:12Z'
+updated_date: '2026-12-17T06:46:00Z'
 labels:
   - agent-gateway
   - stage-2
@@ -42,6 +42,9 @@ ADR-0133 (Proposed, operator to accept) + spec 172 (specs/172-cedar-tool-calls).
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (served= from the implementer's report; subagent transcripts are not readable on this host.)
 ADR-0133 accepted by Evan 2026-12-17 05:55Z (decision card). Deviations in specs/172-cedar-tool-calls/deviations.md; notably list filtering hides a tool only on a forbid or tier (probe grant), and under cedar tiers now also apply to raw gateway calls. Local gate after merging main: 394/395, only store-postgres (docker).
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+(deny-list fix: example VM id replaced with a placeholder; served= from the report.)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
