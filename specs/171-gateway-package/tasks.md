@@ -17,10 +17,10 @@
 - [x] T007 `IP_ROLE` in config with zod check and doc-page error (D6)
 - [x] T008 Internal routes and service token (D7)
 - [x] T009 `packages/tool-gateway-http` adapter with timeout and error mapping, unit tests with a fake fetch (D7, D8)
-- [ ] T010 Role-based mounting and wiring in `app.ts`, `index.ts`, `dev.ts`, readiness; role tests for all, app and gateway (SC2)
+- [x] T010 Role-based mounting and wiring in `app.ts`, `index.ts`, `dev.ts`, readiness; role tests for all, app and gateway (SC2)
 
 ## Phase 4: Degraded mode, rule, docs
 
-- [ ] T011 Chat turn without `ext.*` tools and with the notice when the catalog is unavailable; apply fails with `gateway.unavailable`, no retry (SC4)
+- [x] T011 Chat turn without `ext.*` tools and with the notice when the catalog is unavailable; apply fails with `gateway.unavailable`, no retry (SC4)
 - [ ] T012 Gateway import rule in `scripts/check-boundaries.mjs` with a fixture test (SC3, D9)
 - [ ] T013 Dockerfile and build graph include the new packages; `docs/deploy.md#roles`, `docs/architecture/layers/tool-gateway.md` (D10)

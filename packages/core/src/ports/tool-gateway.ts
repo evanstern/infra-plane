@@ -58,7 +58,8 @@ export class ToolGatewayError extends Error {
 }
 
 export const isToolGatewayUnavailable = (err: unknown): err is ToolGatewayError =>
-  err instanceof ToolGatewayError;
+  err instanceof ToolGatewayError ||
+  (err instanceof Error && (err as Error & { code?: unknown }).code === "gateway.unavailable");
 
 /**
  * A refusal the gateway package raised (its `GatewayError`): an error named `GatewayError` that
