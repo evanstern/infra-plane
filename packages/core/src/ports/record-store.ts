@@ -31,6 +31,7 @@ export type RecordType =
   | "eval-matrix"
   | "host-facts"
   | "research-item"
+  | "retro-run"
   | "deploy"
   | "drift-check"
   | "reconcile-setting"

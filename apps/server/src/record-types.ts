@@ -40,6 +40,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "eval-case-draft",
   "eval-matrix",
   "research-item",
+  "retro-run",
   "drift-check",
   "reconcile-setting",
   "incident",
