@@ -15,4 +15,4 @@
 
 - [x] T006 Check recipes file and the `sandbox-check` preview in stack deploy, IaC and proxy-route plans; evidence on the plan (D7, D8, SC2)
 - [x] T007 Plan page and chat plan block show the check; Settings Sandbox row and Sandboxes list with Close; web tests (findBy for loaded content) (D8, D9)
-- [ ] T008 Docs (D10), ADR-0136 README row, full gate
+- [x] T008 Docs (D10), ADR-0136 README row, full gate

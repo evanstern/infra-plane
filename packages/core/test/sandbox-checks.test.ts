@@ -177,6 +177,7 @@ describe("sandbox check on a stack plan", () => {
         id: "tf",
         applies: { family: "iac" },
         argv: ["terraform", "init", "-backend=false"],
+        // biome-ignore lint/suspicious/noThenProperty: a recipe key, never awaited
         then: [
           ["terraform", "validate"],
           ["terraform", "fmt", "-check"],

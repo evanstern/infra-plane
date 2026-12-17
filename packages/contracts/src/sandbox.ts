@@ -106,6 +106,7 @@ export const sandboxRecipeSchema = z.object({
   /** One command, as a list. A recipe with several commands lists several steps. */
   argv: z.array(z.string().min(1)).min(1),
   /** More commands to run after `argv`, each a list; the first non-passing one decides. */
+  // biome-ignore lint/suspicious/noThenProperty: a recipe key in the YAML file, never awaited (spec 181 D7)
   then: z
     .array(z.array(z.string().min(1)).min(1))
     .max(10)
