@@ -1009,6 +1009,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const services: AppServices = {
     ...deps,
     realm: deps.config.realm,
+    callerAuth: {
+      oauth: {
+        enabled: deps.config.gatewayOAuth.enabled,
+        issuer: deps.config.gatewayOAuth.issuer,
+        audience: deps.config.gatewayOAuth.audience,
+        upstreamsClaim: deps.config.gatewayOAuth.upstreamsClaim,
+      },
+      delegation: { adapters: [...deps.config.delegation.adapters] },
+    },
     ...(deps.config.plugins.length > 0
       ? { plugins: createPluginsService(deps.config, { clock: deps.clock }) }
       : {}),

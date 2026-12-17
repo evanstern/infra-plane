@@ -48,3 +48,26 @@ export type DelegationAudit = z.infer<typeof delegationAuditSchema>;
 
 /** The Inbox kind that tells an operator their agent's calls need a Keycloak sign-in (D7). */
 export const DELEGATION_SIGN_IN_NEEDED_KIND = "delegation.sign_in_needed";
+
+/**
+ * Settings status of the gateway's caller authentication and delegation (D1, D3). Read only: it
+ * comes from the deployment config and carries no key, secret or token, only whether each part is on.
+ */
+export const gatewayCallerAuthStatusSchema = z
+  .object({
+    oauth: z
+      .object({
+        enabled: z.boolean(),
+        issuer: z.string().nullable(),
+        audience: z.string().nullable(),
+        upstreamsClaim: z.string(),
+      })
+      .strict(),
+    delegation: z
+      .object({
+        adapters: z.array(delegationAdapterSchema),
+      })
+      .strict(),
+  })
+  .strict();
+export type GatewayCallerAuthStatus = z.infer<typeof gatewayCallerAuthStatusSchema>;

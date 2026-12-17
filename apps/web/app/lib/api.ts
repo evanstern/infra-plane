@@ -132,6 +132,8 @@ import {
   type ForecastDetail,
   factDisagreementSchema,
   forecastDetailSchema,
+  type GatewayCallerAuthStatus,
+  gatewayCallerAuthStatusSchema,
   type HealthReportView,
   type HostAccessFields,
   type HostAccessList,
@@ -1933,6 +1935,11 @@ export function mcpUpstreamConflictCurrent(error: unknown): McpUpstreamView | nu
 }
 
 const mcpBundlePath = (name: string) => `/api/mcp-bundles/${encodeURIComponent(name)}`;
+
+/** GET /api/gateway-callers: whether OAuth callers and delegation are on (spec 180). */
+export function getGatewayCallers(): Promise<GatewayCallerAuthStatus> {
+  return request("/api/gateway-callers", null, gatewayCallerAuthStatusSchema);
+}
 
 /** GET /api/mcp-bundles: the effective bundles, each field with its source and limit status. */
 export function getMcpBundles(): Promise<McpBundleList> {
