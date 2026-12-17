@@ -22,6 +22,7 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "host-command": "Host command",
   "cert-renewal": "Certificate renewal",
   "network-scan": "Network scan",
+  "sandbox-check": "Sandbox check",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -42,6 +43,8 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
     "The certificate, the host, the runbook account and the exact renew and reload commands. Nothing has run. The renewal counts as done only when the expiry watch then sees a later expiry.",
   "network-scan":
     "The subnet, the probes and the traffic they send. Nothing has been sent. Probing a network you do not own, or one whose owner has not agreed, can be a breach of policy or of law.",
+  "sandbox-check":
+    "The files were checked in a throwaway sandbox with no network and no credentials. A failed check is a warning: the plan can still be approved.",
 };
 
 export interface ParsedDiff {
@@ -217,7 +220,84 @@ function IacTable({ text }: { text: string }) {
   );
 }
 
+/**
+ * The result of one sandbox check (spec 181 D8): "Checked in a sandbox: passed" or "failed", with
+ * the guard-screened excerpt behind a disclosure. A failed check is a warning, never a block.
+ */
+export function SandboxCheckResult({
+  preview,
+  className,
+}: {
+  preview: DeployPreview;
+  className?: string;
+}) {
+  const ev = preview.sandbox;
+  if (!preview.ok || !ev) {
+    return (
+      <p
+        role="status"
+        data-slot="sandbox-check"
+        data-state="unavailable"
+        className={cn("m-0 text-sm", className)}
+      >
+        <span className="font-semibold">Not checked in a sandbox.</span>{" "}
+        {preview.error ?? "The check did not run."} The plan can still be approved.
+      </p>
+    );
+  }
+  return (
+    <div
+      data-slot="sandbox-check"
+      data-state={ev.passed ? "passed" : "failed"}
+      className={cn("flex flex-col gap-1 text-sm", className)}
+    >
+      <p role="status" className="m-0">
+        <span className="font-semibold">
+          Checked in a sandbox: {ev.passed ? "passed" : "failed"}
+        </span>{" "}
+        <span className="text-fg-muted">
+          ({ev.recipe}, {ev.sandboxKind}
+          {ev.exitCode === null ? ", timed out" : ev.passed ? "" : `, exit ${ev.exitCode}`})
+        </span>
+      </p>
+      {!ev.passed ? (
+        <p data-slot="sandbox-check-warning" className="m-0 text-fg-muted">
+          Warning: the configuration did not pass its check. The plan can still be approved.
+        </p>
+      ) : null}
+      {ev.excerpt !== "" ? (
+        <details data-slot="sandbox-check-excerpt">
+          <summary className="cursor-pointer text-fg-muted">Output</summary>
+          <pre className="m-0 mt-1 max-h-64 overflow-auto rounded-md bg-bg-sunken p-2 font-mono text-sm break-all whitespace-pre-wrap">
+            {ev.excerpt}
+          </pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+/** The sandbox checks among a plan's previews, as one result each; nothing when there are none. */
+export function SandboxCheckSummary({
+  previews,
+  className,
+}: {
+  previews: readonly DeployPreview[] | undefined;
+  className?: string;
+}) {
+  const checks = (previews ?? []).filter((p) => p.kind === "sandbox-check");
+  if (checks.length === 0) return null;
+  return (
+    <div data-slot="sandbox-checks" className={cn("flex flex-col gap-2", className)}>
+      {checks.map((p) => (
+        <SandboxCheckResult key={p.sandbox?.recipe ?? p.error ?? "check"} preview={p} />
+      ))}
+    </div>
+  );
+}
+
 function PreviewBody({ preview }: { preview: DeployPreview }) {
+  if (preview.kind === "sandbox-check") return <SandboxCheckResult preview={preview} />;
   if (!preview.ok) {
     return (
       <p
@@ -275,7 +355,7 @@ export function PlanPreviews({
       <h3 className="m-0 text-sm font-semibold text-fg-muted">Previews</h3>
       {previews.map((p) => (
         <section
-          key={p.kind}
+          key={`${p.kind}:${p.sandbox?.recipe ?? ""}`}
           data-slot="plan-preview"
           data-kind={p.kind}
           data-ok={p.ok ? "true" : "false"}

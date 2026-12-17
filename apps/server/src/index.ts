@@ -14,9 +14,11 @@ import {
   createKnowledgeService,
   createQaReview,
   type HypervisorPort,
+  parseTokenKey,
   type Qa,
   type RecordRouting,
   recoverQa,
+  type SandboxReaper,
   seedCredentialsRetrySchedule,
   seedExpirySchedule,
   startTicker,
@@ -83,9 +85,11 @@ import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { assertSandboxHost } from "./sandbox-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
+import { createSessionSubjectTokens } from "./subject-tokens.js";
 import { withWikis } from "./wikis-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
@@ -120,7 +124,35 @@ const mainGateway = async (config: Config): Promise<void> => {
     config.mcpUpstreams?.source === "fake" ? createFakeMcpUpstream() : undefined;
   // The gateway role has no model service, so the llm-judge adapter is left out (spec 173 D6).
   const guardChain = buildGuardChain(config.guard, { llm: () => null, withoutLlmJudge: true });
+  // The Keycloak delegation adapter reads the operator's token from the sessions the app role
+  // sealed (spec 180 D7): this role asks the provider to refresh it, so it needs the sign-in
+  // adapter (discovery only) and the sealing key. Without the adapter nothing of this is built.
+  const tokenKey = config.oidc.tokenKeyEnv
+    ? parseTokenKey(process.env[config.oidc.tokenKeyEnv] ?? "")
+    : null;
+  const subjectTokens =
+    config.delegation.adapters.includes("keycloak") && tokenKey
+      ? createSessionSubjectTokens({
+          store,
+          identity: await createOidcIdentity({
+            issuerUrl: config.oidc.issuer,
+            clientId: config.oidc.clientId,
+            clientSecret: config.oidc.clientSecret,
+            redirectUri: `${config.publicUrl}/auth/callback`,
+            groupsClaim: config.oidc.groupsClaim,
+            operatorSubjects: config.oidc.operatorSubjects,
+            allowInsecureHttp: config.oidc.allowInsecureHttp,
+            keepRefreshToken: true,
+            ...(config.oidc.operatorGroup !== undefined
+              ? { operatorGroup: config.oidc.operatorGroup }
+              : {}),
+          }),
+          key: tokenKey,
+          clock,
+        })
+      : undefined;
   const gateway = buildGateway(config, {
+    ...(subjectTokens ? { subjectTokens } : {}),
     clock,
     store,
     audit,
@@ -128,7 +160,7 @@ const mainGateway = async (config: Config): Promise<void> => {
     ...(guardChain.enabled ? { guard: guardChain } : {}),
     ...(mcpUpstreamFake ? { fake: mcpUpstreamFake } : {}),
   });
-  const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token });
+  const app = createGatewayApp({ store, gateway, clock, token: config.gateway.token, config });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane gateway listening on :${info.port}`);
   });
@@ -186,6 +218,7 @@ const main = async (): Promise<void> => {
     groupsClaim: config.oidc.groupsClaim,
     operatorSubjects: config.oidc.operatorSubjects,
     allowInsecureHttp: config.oidc.allowInsecureHttp,
+    keepRefreshToken: config.oidc.keepRefreshToken,
     ...(config.oidc.operatorGroup !== undefined
       ? { operatorGroup: config.oidc.operatorGroup }
       : {}),
@@ -362,6 +395,7 @@ const main = async (): Promise<void> => {
   // Restore drills (spec 049): the pool must hold no VM that is not a drill target.
   await assertNoPoolConflicts(drills);
   await assertArchiveHost(config, hostPorts?.hostAccess ?? null);
+  await assertSandboxHost(config, hostPorts?.hostAccess ?? null);
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 
@@ -702,9 +736,11 @@ const main = async (): Promise<void> => {
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const retroHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
+  const sandboxHolder: { current: SandboxReaper | undefined } = { current: undefined };
   const memoryHolder: { current: (() => Promise<void>) | undefined } = { current: undefined };
   const app = createApp({
     retroHolder,
+    sandboxHolder,
     memoryHolder,
     memoryPort,
     ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
@@ -809,6 +845,18 @@ const main = async (): Promise<void> => {
     },
     onError: () => console.error("retrospective tick failed"),
   });
+  // The sandbox reaper (spec 181 D6): once now, then every 5 minutes; nothing is built, and this
+  // does nothing, while IP_SANDBOX is unset.
+  await sandboxHolder.current?.runNow().catch(() => console.error("sandbox reap failed"));
+  const stopSandbox = startTicker({
+    service: {
+      tick: async () => {
+        await sandboxHolder.current?.tick();
+        return [];
+      },
+    },
+    onError: () => console.error("sandbox reaper tick failed"),
+  });
   // The audit span push looks for settled rows every 30 seconds and sends them when its own
   // interval has passed (spec 123); it does nothing until an export is configured.
   const stopAuditExport = startTicker({
@@ -849,6 +897,7 @@ const main = async (): Promise<void> => {
     stopTicker();
     stopAuditExport();
     stopRetro();
+    stopSandbox();
     stopMemory();
     inventory.stop();
     backups.stop();

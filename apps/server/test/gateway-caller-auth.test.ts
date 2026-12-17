@@ -16,7 +16,12 @@ gatewayCallerAuthContract("agent keys", async () => {
     port: createAgentKeyCallerAuth(keys),
     valid: {
       authorization: `Bearer ${secret}`,
-      caller: { id: key.id, name: "agent-one", upstreams: ["demo", "wiki"] },
+      caller: {
+        id: key.id,
+        name: "agent-one",
+        upstreams: ["demo", "wiki"],
+        subject: "op-1",
+      },
     },
     invalid: `Bearer ${revoked.secret}`,
     async cleanup() {},

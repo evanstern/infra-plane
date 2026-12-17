@@ -16,6 +16,7 @@ import {
   type OperatorView,
   type RecordStorePort,
   type StoredRecord,
+  sealToken,
 } from "@infra-plane/core";
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -39,6 +40,11 @@ export interface SessionRecord extends StoredRecord {
   readonly name?: string;
   /** Kept only as the id_token_hint for the provider's end-session URL. */
   readonly idToken: string;
+  /**
+   * The provider's refresh token sealed with AES-256-GCM (spec 180 D7); present only when the
+   * deployment keeps it. The plaintext is never stored, and sign-out removes this field.
+   */
+  readonly refreshTokenEnc?: string;
   readonly expiresAt: string;
   readonly lastSeenAt: string;
   readonly endedAt: string | null;
@@ -86,6 +92,8 @@ export const createSessionManager = (opts: {
   store: RecordStorePort;
   clock: () => Date;
   publicUrl: string;
+  /** The key refresh tokens are sealed with (spec 180 D7); absent: a refresh token is dropped. */
+  tokenKey?: Buffer;
 }): SessionManager => {
   const { store, clock } = opts;
   const secure = cookieIsSecure(opts.publicUrl);
@@ -93,10 +101,12 @@ export const createSessionManager = (opts: {
   const update = async (
     s: SessionRecord,
     patch: Partial<Pick<SessionRecord, "lastSeenAt" | "endedAt" | "expiresAt">>,
+    dropRefreshToken = false,
   ): Promise<boolean> => {
     try {
+      const { refreshTokenEnc: _drop, ...rest } = s;
       await store.compareAndSet<SessionRecord>("session", s.id, s.version, {
-        ...s,
+        ...(dropRefreshToken ? rest : s),
         ...patch,
         version: s.version + 1,
       });
@@ -111,8 +121,9 @@ export const createSessionManager = (opts: {
     async create(identity) {
       const now = clock();
       const token = randomBytes(32).toString("base64url");
+      const id = newId("session");
       const session: SessionRecord = {
-        id: newId("session"),
+        id,
         version: 1,
         createdAt: now,
         tokenHash: sha256(token),
@@ -122,6 +133,9 @@ export const createSessionManager = (opts: {
         displayName: identity.displayName,
         ...(identity.name === undefined ? {} : { name: identity.name }),
         idToken: identity.idToken,
+        ...(identity.refreshToken && opts.tokenKey
+          ? { refreshTokenEnc: sealToken(opts.tokenKey, identity.refreshToken, id) }
+          : {}),
         expiresAt: new Date(now.getTime() + SESSION_LIFETIME_MS).toISOString(),
         lastSeenAt: now.toISOString(),
         endedAt: null,
@@ -155,7 +169,8 @@ export const createSessionManager = (opts: {
       let s: SessionRecord | null = session;
       for (let i = 0; i < 5 && s && s.endedAt === null; i++) {
         const at = clock().toISOString();
-        if (await update(s, { endedAt: at, expiresAt: at })) return;
+        // Sign-out deletes the stored refresh token (spec 180 D7).
+        if (await update(s, { endedAt: at, expiresAt: at }, true)) return;
         s = await store.get<SessionRecord>("session", s.id);
       }
     },

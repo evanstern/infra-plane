@@ -65,3 +65,8 @@ when {
 @reason("the person who proposed a destructive plan cannot approve it while another owner or operator can")
 forbid (principal, action in Action::"plan.approve", resource)
 when { context.destructive && context.proposedBySelf && context.otherApprovers > 0 };
+
+// The sandbox (ADR-0136, spec 181): `sandbox.open` is a member of `change`, so the operator and owner
+// roles above allow it. `sandbox.open.elevated` (an agent key, or limits over the defaults) is in no
+// group: only the owner role and a policy a deployment writes allow it, so the default for an agent
+// is a refusal. docs/sandbox/README.md has an example.

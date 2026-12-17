@@ -175,7 +175,8 @@ describe("secret.rotation-overdue", () => {
         !k.id.startsWith("expiry.") &&
         k.id !== "tunnel.down" &&
         k.id !== "vm.proposal" &&
-        k.id !== "device.unknown",
+        k.id !== "device.unknown" &&
+        k.id !== "delegation.sign_in_needed",
     );
     expect(own.at(-1)?.id).toBe("secret.rotation-overdue");
   });

@@ -39,6 +39,31 @@ audit log.
 The directory is created and `git init` is run when it is empty. The app needs write access to it. A
 missing `git` program or an unwritable directory stops the start with a message that points here.
 
+## In a container
+
+The published image ships the `git` program, and the app runs as the `node` user (uid 1000). The
+directory must be a persistent volume that this user can write: without a volume the notes are lost
+when the container is replaced, and a directory the user cannot write stops the start with "the memory
+directory is not writable". The image creates `/var/lib/infra-plane/memory` owned by `node`, so a
+named volume mounted there starts out writable:
+
+```yaml
+services:
+  app:
+    environment:
+      IP_MEMORY: git
+      IP_MEMORY_GIT_DIR: /var/lib/infra-plane/memory
+    volumes:
+      - memory:/var/lib/infra-plane/memory
+volumes:
+  memory:
+```
+
+A bind mount keeps the owner of the host folder: `chown 1000:1000` it first. If the folder belongs to
+another user, git would refuse to run in it ("dubious ownership"); the adapter passes `safe.directory`
+for this one directory on every call, so only the write permission matters. No git identity or global
+git configuration is needed in the container: the adapter sets the author and committer on each commit.
+
 ## Verify
 
 1. Restart the app with the keys above. Settings > Assistant > Memory shows "git", the directory and

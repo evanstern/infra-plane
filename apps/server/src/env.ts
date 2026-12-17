@@ -233,6 +233,13 @@ export interface AppDeps {
    */
   readonly retroHolder?: { current: (() => Promise<void>) | undefined };
   /**
+   * Where createApp puts the sandbox reaper (spec 181 D6) for start-up to run once and then tick;
+   * left undefined while IP_SANDBOX is unset.
+   */
+  readonly sandboxHolder?: { current: import("@infra-plane/core").SandboxReaper | undefined };
+  /** The built sandbox (spec 181); createApp builds it from the configuration when omitted. */
+  readonly sandboxBuilt?: import("./sandbox-wiring.js").BuiltSandbox | null;
+  /**
    * The memory adapter (spec 179), started by the caller (the git adapter is initialised at
    * start-up); createApp builds one from `config.memory` when omitted.
    */
@@ -333,6 +340,8 @@ export interface AppServices extends AppDeps {
   readonly agentPr?: AgentPrConfig;
   /** The effective configuration with each part's source (spec 125); no secret value. */
   readonly realm?: import("@infra-plane/contracts").RealmView;
+  /** Whether OAuth callers and delegation are on (spec 180); no secret. */
+  readonly callerAuth?: import("@infra-plane/contracts").GatewayCallerAuthStatus;
   /** The context engines (spec 082); absent when none is configured. */
   readonly engines?: ContextEngineService;
   /** Search and fetch over the knowledge sources (spec 120). */

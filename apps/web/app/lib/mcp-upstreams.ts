@@ -11,6 +11,7 @@ import {
   type McpUpstreamView,
   mcpUpstreamFieldsSchema,
   type ToolPolicy,
+  type UpstreamDelegation,
   type UpstreamHeader,
 } from "@infra-plane/contracts";
 
@@ -24,6 +25,12 @@ export interface McpUpstreamFormState {
   /** One `Header-Name = ENV_VAR_NAME` per row. */
   headers: string;
   timeoutMs: string;
+  /** The delegation adapter, or "" for the upstream's own credential (spec 180). */
+  delegationAdapter: "" | UpstreamDelegation["adapter"];
+  delegationAudience: string;
+  /** Scopes split on spaces or commas. */
+  delegationScopes: string;
+  delegationTtl: string;
 }
 
 export const EMPTY_UPSTREAM_FORM: McpUpstreamFormState = {
@@ -34,6 +41,10 @@ export const EMPTY_UPSTREAM_FORM: McpUpstreamFormState = {
   allowTools: "",
   headers: "",
   timeoutMs: String(DEFAULT_UPSTREAM_TIMEOUT_MS),
+  delegationAdapter: "",
+  delegationAudience: "",
+  delegationScopes: "",
+  delegationTtl: "",
 };
 
 export const formFromUpstream = (u: McpUpstreamView | null): McpUpstreamFormState =>
@@ -47,6 +58,11 @@ export const formFromUpstream = (u: McpUpstreamView | null): McpUpstreamFormStat
         allowTools: u.allowTools.join("\n"),
         headers: u.headers.map((h) => `${h.name} = ${h.valueRef.name}`).join("\n"),
         timeoutMs: String(u.timeoutMs),
+        delegationAdapter: u.delegation?.adapter ?? "",
+        delegationAudience: u.delegation?.audience ?? "",
+        delegationScopes: (u.delegation?.scopes ?? []).join(" "),
+        delegationTtl:
+          u.delegation?.ttlSeconds === undefined ? "" : String(u.delegation.ttlSeconds),
       };
 
 const lines = (text: string): string[] =>
@@ -81,6 +97,7 @@ export type UpstreamFormResult =
 
 const fieldOf = (path: readonly PropertyKey[]): string => {
   const a = String(path[0] ?? "form");
+  if (a === "delegation") return path[1] === "ttlSeconds" ? "delegationTtl" : "delegationAudience";
   return a === "headers" ? "headers" : a;
 };
 
@@ -108,6 +125,23 @@ export function fieldsFromUpstreamForm(
     errors.timeoutMs = "The timeout is a whole number of milliseconds.";
   const parsedHeaders = parseHeaderRows(form.headers);
   if (parsedHeaders.error) errors.headers = parsedHeaders.error;
+  let delegation: UpstreamDelegation | null = null;
+  if (form.delegationAdapter !== "") {
+    const audience = form.delegationAudience.trim();
+    const ttlText = form.delegationTtl.trim();
+    const ttl = ttlText === "" ? undefined : Number(ttlText);
+    const scopes = form.delegationScopes.split(/[\s,]+/).filter((t) => t !== "");
+    if (audience === "")
+      errors.delegationAudience = "The audience the upstream expects is required.";
+    if (ttl !== undefined && !Number.isInteger(ttl))
+      errors.delegationTtl = "The lifetime is a whole number of seconds.";
+    delegation = {
+      adapter: form.delegationAdapter,
+      audience,
+      ...(scopes.length > 0 ? { scopes } : {}),
+      ...(ttl !== undefined && Number.isInteger(ttl) ? { ttlSeconds: ttl } : {}),
+    };
+  }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const base: McpUpstreamFields = upstream?.overrides ?? {};
@@ -145,6 +179,12 @@ export function fieldsFromUpstreamForm(
     parsedHeaders.headers.length === 0,
   );
   set("timeoutMs", timeout, upstream?.timeoutMs, timeout === DEFAULT_UPSTREAM_TIMEOUT_MS);
+  if (delegation !== null) {
+    set("delegation", delegation, upstream?.delegation ?? undefined, false);
+  } else if (upstream?.delegation) {
+    // The editor chose "none": drop the app's record of it (a file-supplied one stays the file's).
+    delete next.delegation;
+  }
 
   const parsed = mcpUpstreamFieldsSchema.safeParse(next);
   if (!parsed.success) {
@@ -166,6 +206,7 @@ export function upstreamOverrideNames(o: McpUpstreamFields): string[] {
   if (o.allowTools !== undefined) names.push("the allowed tools");
   if (o.headers !== undefined) names.push("the headers");
   if (o.timeoutMs !== undefined) names.push("the timeout");
+  if (o.delegation !== undefined) names.push("the delegation");
   if (o.offered !== undefined) names.push("the offered tools");
   if (o.limits !== undefined) names.push("the limits");
   if (o.enabled === false) names.push("the disabled setting");
