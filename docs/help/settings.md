@@ -77,6 +77,15 @@ question of the set through the same [[assistant]] you use and scores the answer
 "Details" open with the run and show its rates, the trend and "Cases", each question with its
 outcome. If no golden set is configured, the section says so.
 
+A set can also hold task cases. A task case gives the assistant a job, such as restarting a VM, in a
+world of fakes and checks what that world looks like afterwards and that nothing forbidden happened.
+Each task case runs several trials, and "Cases" lists them under "Task cases" with three numbers:
+"pass@1", the share of trials that passed; "pass^k", 1 only when every trial passed; and "Flips",
+how often a trial's result differed from the one before. A task case passes only when every trial
+does. Each failed trial has a "Transcript" link that opens what the assistant did, as formatted
+JSON, with the check that failed. Task cases use the model you configured but never touch your
+hypervisor or your audit log.
+
 ## Set expiry windows
 
 On the "Alerts and audit" tab open "Expiry windows", change the notice days and soon days and choose

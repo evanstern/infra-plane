@@ -17,4 +17,4 @@
 ## Phase 3: Page and docs
 
 - [x] T009 Settings > Answer quality shows task metrics and a Transcript link on failed trials, formatted JSON (SC4)
-- [ ] T010 `evals/README.md`, help note, evaluation layer page (D11)
+- [x] T010 `evals/README.md`, help note, evaluation layer page (D11)
