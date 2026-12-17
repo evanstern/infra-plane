@@ -66,7 +66,8 @@ describe("knowledge-gap miner", () => {
       sourcesSearched: ["docs"],
       abstainReason: "no-hits",
     });
-    expect((f?.proposal.action as { questions: string[] }).questions).toHaveLength(3);
+    const action = f?.proposal.action as { questions?: string[] } | undefined;
+    expect(action?.questions).toHaveLength(3);
     expect(f?.tainted).toBe(false);
   });
 

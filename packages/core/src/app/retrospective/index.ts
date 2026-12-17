@@ -15,3 +15,4 @@ import type { RetrospectiveMiner } from "./types.js";
 
 /** The miners this build ships, by id. Later miners (lessons, runbook drafts, memory, policy hints) add one line. */
 export const RETRO_MINERS: readonly RetrospectiveMiner[] = [knowledgeGapMiner, evalCaseMiner];
+export * from "./schedule.js";

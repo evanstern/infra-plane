@@ -13,6 +13,15 @@ import type { InboxService } from "../inbox/service.js";
 import type { RetroProposal, RetroRunRecord } from "./record.js";
 import { listRetroRuns, type RetroRunner, type RetroRunOutcome } from "./runner.js";
 
+/** The audit arguments of a decision: the finding key, the miner and the audit rows it cites. */
+export const decisionAuditArgs = (p: RetroProposal): Readonly<Record<string, unknown>> => ({
+  findingKey: p.key,
+  miner: p.minerId,
+  evidenceSeqs: p.evidence.map((e) => e.seq),
+  tainted: p.tainted,
+  ...(p.resultId ? { resultId: p.resultId } : {}),
+});
+
 export interface RetroService {
   /** Every run, newest first. Operator only. */
   list(actor: Actor): Promise<RetroRunRecord[]>;
@@ -45,6 +54,12 @@ export interface RetroServiceOptions {
   readonly audit: Pick<AuditService, "record">;
   readonly inbox: Pick<InboxService, "openResearch">;
   readonly evalDrafts: Pick<EvalDraftService, "create">;
+  /**
+   * True when the caller (an API route) writes the audit row of a manual run, an accept and a
+   * dismiss itself, with one row per call (spec 101); the service then writes only the rows of
+   * scheduled runs. Default false: the service audits everything.
+   */
+  readonly auditedByCaller?: boolean;
 }
 
 export const createRetroService = (opts: RetroServiceOptions): RetroService => {
@@ -97,6 +112,7 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
     p: RetroProposal,
     resultId: string | null,
   ): Promise<void> => {
+    if (opts.auditedByCaller) return;
     await audit.record({
       actor,
       surface: "ui",
@@ -186,6 +202,7 @@ export const createRetroService = (opts: RetroServiceOptions): RetroService => {
     },
 
     async auditRun(run, actor) {
+      if (opts.auditedByCaller && run.trigger === "manual") return;
       await audit.record({
         actor,
         surface: actor.kind === "system" ? "system" : "ui",

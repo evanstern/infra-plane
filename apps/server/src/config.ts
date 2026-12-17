@@ -57,6 +57,9 @@ import {
   type DrillExecCheck,
   isValidTimeZone,
   LOCAL_HTTP_HOSTS,
+  parseRetroConfig,
+  RETRO_MINERS,
+  type RetroConfig,
   type SubjectsConfig,
 } from "@infra-plane/core";
 import { compilePattern } from "@infra-plane/desired-iac-dir";
@@ -682,6 +685,11 @@ export interface Config {
    * writes, when the file is writable. The demo set has none.
    */
   readonly evalSetFiles: Readonly<Record<string, string>>;
+  /**
+   * The weekly retrospective (spec 177 D2, docs/retrospective.md): which miners run, when, and how
+   * much they read and propose. `miners` empty (the default) means nothing runs.
+   */
+  readonly retro: RetroConfig;
   /**
    * Incidents (spec 066): how long a critical alert group stays open before it offers "Declare
    * incident" (D3), and which knowledge store postmortems are filed in (D10). `store` null: the one
@@ -4358,6 +4366,11 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     e.IP_EVAL_SETS === undefined
       ? []
       : readEvalSets(e.IP_EVAL_SETS, read, fakeSource !== null, problems, evalSetFiles);
+  const retroParsed = parseRetroConfig(
+    values,
+    RETRO_MINERS.map((m) => m.id),
+  );
+  problems.push(...retroParsed.problems);
   let subjectsConfig: SubjectsConfig = {
     defaults: { intervalHours: 24, graceRatio: 0.5 },
     services: [],
@@ -5138,6 +5151,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
     mcpSources,
     evalSets,
     evalSetFiles,
+    retro: retroParsed.config,
     runtime,
     agentRuntime,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,

@@ -44,6 +44,7 @@ import { pluginRoutes } from "./api/plugins.js";
 import { hypervisorRoutes, provisioningRoutes, vmProposalRoutes } from "./api/provisioning.js";
 import { qaRoutes } from "./api/qa.js";
 import { realmRoutes } from "./api/realm.js";
+import { retrospectiveRoutes } from "./api/retrospective.js";
 import { runbookRoutes } from "./api/runbooks.js";
 import { runtimeRoutes } from "./api/runtime.js";
 import { scheduleRoutes } from "./api/schedules.js";
@@ -112,6 +113,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/", knowledgeGraphRoutes());
   app.route("/drills", drillRoutes());
   app.route("/evals", evalRoutes());
+  app.route("/retrospective", retrospectiveRoutes());
   app.route("/health", healthRoutes());
   app.route("/household", householdRoutes());
   app.route("/hygiene", hygieneRoutes());

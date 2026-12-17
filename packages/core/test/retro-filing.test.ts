@@ -225,3 +225,72 @@ describe("retro filing", () => {
     expect(rows[0]?.outcome).toBe("failed");
   });
 });
+
+describe("retro schedule", () => {
+  it("runs at the configured slot once, and not before or with no miner", async () => {
+    const { createRetroTick } = await import("../src/app/retrospective/schedule.js");
+    const calls: string[] = [];
+    let now = new Date("2026-12-13T12:00:00.000Z"); // a Sunday
+    const runner = {
+      run: async (_a: unknown, t: string) => {
+        calls.push(t);
+        return { state: "disabled" } as const;
+      },
+    };
+    const { config } = parseRetroConfig({ IP_RETRO_MINERS: "fake" }, ["fake"]);
+    const tick = createRetroTick({ runner, config, timeZone: "UTC", clock: () => now });
+    await tick.tick(); // arms the next slot: Monday 06:00
+    now = new Date("2026-12-14T05:59:00.000Z");
+    await tick.tick();
+    expect(calls).toEqual([]);
+    now = new Date("2026-12-14T06:00:30.000Z");
+    await tick.tick();
+    await tick.tick();
+    expect(calls).toEqual(["schedule"]);
+    now = new Date("2026-12-21T06:00:30.000Z");
+    await tick.tick();
+    expect(calls).toEqual(["schedule", "schedule"]);
+
+    const off = parseRetroConfig({}, ["fake"]).config;
+    const idle = createRetroTick({ runner, config: off, timeZone: "UTC", clock: () => now });
+    await idle.tick();
+    await idle.tick();
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("retro service with a caller that audits", () => {
+  it("writes no row for a manual run, accept or dismiss, only for a scheduled run", async () => {
+    const rig = createRig();
+    const { config } = parseRetroConfig({ IP_RETRO_MINERS: "fake" }, ["fake"]);
+    let service: ReturnType<typeof createRetroService>;
+    const runner = createRetroRunner({
+      store: rig.store,
+      clock: rig.clock,
+      miners: [miner],
+      config,
+      onRun: (r, a) => service.auditRun(r, a),
+    });
+    service = createRetroService({
+      store: rig.store,
+      clock: rig.clock,
+      runner,
+      audit: rig.audit,
+      inbox: { openResearch: async () => ({ item: { id: "research.open:x" } }) as never },
+      evalDrafts: { create: async () => ({ id: "d" }) as never },
+      auditedByCaller: true,
+    });
+    for (let i = 0; i < 4; i++) await rig.row();
+    rig.advance(1000);
+    const out = await service.runNow(operator);
+    if (out.state !== "complete") throw new Error(out.state);
+    await service.dismiss(operator, out.run.id, "p1");
+    const rows = (await rig.store.query<AuditEntry>("audit", {}, { limit: 100 })).items;
+    expect(rows.filter((r) => r.tool.startsWith("retrospective."))).toEqual([]);
+    await rig.row();
+    rig.advance(1000);
+    await runner.run({ kind: "system" }, "schedule");
+    const after = (await rig.store.query<AuditEntry>("audit", {}, { limit: 100 })).items;
+    expect(after.filter((r) => r.tool === "retrospective.run")).toHaveLength(1);
+  });
+});

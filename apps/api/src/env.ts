@@ -56,6 +56,7 @@ import type {
   Reconciler,
   RecordStorePort,
   ReportService,
+  RetroService,
   RunbookService,
   RuntimeInventoryService,
   SchedulerService,
@@ -208,6 +209,8 @@ export interface ApiServices {
   readonly evalDrafts: EvalDraftService;
   /** Model comparisons over a set (spec 176 D4); absent without a model service. */
   readonly evalMatrix?: EvalMatrixService;
+  /** The weekly retrospective (spec 177); absent while no miner is enabled. */
+  readonly retro?: RetroService;
 }
 
 export interface ApiEnv {
