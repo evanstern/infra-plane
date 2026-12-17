@@ -1,10 +1,10 @@
 ---
 id: TASK-208
 title: 'Sandbox: container adapter with gVisor'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-16T23:29:55Z'
-updated_date: '2026-12-17T19:35:40Z'
+updated_date: '2026-12-17T21:32:54Z'
 labels:
   - agent-gateway
   - stage-2
@@ -37,4 +37,12 @@ Spec 186 (specs/186-sandbox-container-gvisor). Dispatch sonnet-implementer. 209 
 
 <!-- SECTION:NOTES:BEGIN -->
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Main (210, 211, 213) merged in cleanly. Gate: 448/448 turbo tasks (store-postgres left to CI). Deviations in specs/186-sandbox-container-gvisor/deviations.md. Not run against a real container runtime; first real verify is a live check.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Adds the container sandbox adapter (spec 186): IP_SANDBOX=container runs each sandbox as a locked-down Podman or Docker container under gVisor (runsc), on the app's host or a host-access entity over SSH. No network, read-only root, all caps dropped, unprivileged user, size-capped /work tmpfs, allowed images only (sandbox.image_not_allowed). runc is refused unless IP_SANDBOX_CONTAINER_ALLOW_UNSANDBOXED=on. Start-up checks the runtime and, by default, opens a probe that must show the gVisor banner in dmesg. SandboxHostRunner moved to core, with a new local argv-only runner.
+<!-- SECTION:FINAL_SUMMARY:END -->
