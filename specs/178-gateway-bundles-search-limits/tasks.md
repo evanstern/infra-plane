@@ -7,7 +7,7 @@
 
 ## Phase 2: Tool search
 
-- [ ] T003 `ToolSearchPort` + contract tests; `lexical` (BM25) and `fake` adapters; `gateway__search_tools` on every endpoint when on; `searchOnly` bundles (D2)
+- [x] T003 `ToolSearchPort` + contract tests; `lexical` (BM25) and `fake` adapters; `gateway__search_tools` on every endpoint when on; `searchOnly` bundles (D2)
 - [ ] T004 `GatewayEmbedPort` + `packages/embed-openai` adapter (OpenAI-compatible `/v1/embeddings`, key by env-var name, vector cache by hash, lexical fallback audited `search.fallback`); config keys zod-checked with doc-page errors (D2, SC2)
 
 ## Phase 3: Hooks and limits

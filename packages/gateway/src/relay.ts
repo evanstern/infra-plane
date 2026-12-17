@@ -27,6 +27,9 @@ import {
   MCP_UPSTREAM_NAME_PATTERN,
   mcpEraOf,
   qualifiedToolName,
+  SEARCH_LIMIT_MAX,
+  SEARCH_QUERY_MAX,
+  SEARCH_TOOL_NAME,
   splitQualifiedToolName,
   statusOf,
   TOOL_CACHE_TTL_MS,
@@ -61,6 +64,7 @@ import {
   type McpUpstreamPort,
 } from "./ports/mcp-upstream.js";
 import type { ExtAction, GatewayPolicyPort } from "./ports/policy.js";
+import type { SearchableTool, ToolSearchProvider, ToolSearchResult } from "./ports/tool-search.js";
 import type { TaskBindings } from "./tasks.js";
 import { createToolCache } from "./tool-cache.js";
 import type { GatewayUpstreamService } from "./upstreams.js";
@@ -125,6 +129,11 @@ export interface GatewayOptions {
    * requests (spec 175 D5), both at stage `tool_result`; absent: nothing is screened.
    */
   readonly guard?: GatewayGuardPort;
+  /**
+   * Ranks the tools a caller may call for `gateway__search_tools` (spec 178 D2). Absent: tool
+   * search is off, no endpoint lists the search tool, and the name is an ordinary unknown tool.
+   */
+  readonly toolSearch?: ToolSearchProvider;
   /** Binds task handles to the caller they were given to (D6); absent: tasks are not relayed. */
   readonly tasks?: TaskBindings;
   readonly clock: () => Date;
@@ -173,6 +182,36 @@ const BUNDLE_METHODS: readonly string[] = [
   "tools/call",
 ];
 const BUNDLE_MODERN_METHODS: readonly string[] = ["server/discover", "tools/list", "tools/call"];
+
+/** The one extra tool every endpoint offers when tool search is on (spec 178 D2). */
+const SEARCH_TOOL_DEF = {
+  name: SEARCH_TOOL_NAME,
+  description:
+    "Find the tools you may call by describing what you want to do. Returns the best matches " +
+    "with their input schemas; call a match by its name.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      query: { type: "string", maxLength: SEARCH_QUERY_MAX },
+      limit: { type: "integer", minimum: 1, maximum: SEARCH_LIMIT_MAX },
+    },
+    required: ["query"],
+  },
+  annotations: { readOnlyHint: true },
+} as const;
+
+/** The search call's arguments, or null when they are not a query and an optional limit of 1 to 10. */
+const parseSearchArgs = (raw: unknown): { query: string; limit: number } | null => {
+  if (!isObject(raw)) return null;
+  const q = raw.query;
+  if (typeof q !== "string" || q.trim() === "" || q.length > SEARCH_QUERY_MAX) return null;
+  const l = raw.limit;
+  if (l === undefined) return { query: q, limit: SEARCH_LIMIT_MAX };
+  if (typeof l !== "number" || !Number.isInteger(l) || l < 1 || l > SEARCH_LIMIT_MAX) return null;
+  return { query: q, limit: l };
+};
+
+const SEARCH_BAD_ARGS = `Send a query (1 to ${SEARCH_QUERY_MAX} characters) and, optionally, a limit of 1 to ${SEARCH_LIMIT_MAX}.`;
 
 const ACCEPTED: GatewayReply = { status: 202, headers: HEADERS, body: null };
 
@@ -588,6 +627,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         refuseRpc,
         refuseModern,
         trace,
+        hop,
       });
     }
     const up = upResolved as EffectiveUpstream;
@@ -672,6 +712,36 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       }
       if (isTools) {
         const name = typeof params.name === "string" ? params.name : "";
+        if (opts.toolSearch && name === SEARCH_TOOL_NAME) {
+          const args = parseSearchArgs(params.arguments);
+          if (!args) {
+            return modern && !isNotification
+              ? refuseModern(400, GATEWAY_RPC_CODES.invalidParams, "bad-input", SEARCH_BAD_ARGS)
+              : refuseRpc(GATEWAY_RPC_CODES.invalidParams, "bad-input", SEARCH_BAD_ARGS);
+          }
+          const listed = await toolsFor(up, port, built.target, options, modern);
+          const visible: SearchableTool[] = [];
+          for (const t of listed) {
+            if (!toolDecision(up.policy, up.allowTools, t.name, t).allowed) continue;
+            if (opts.policy && req.decide === true) {
+              const d = await opts.policy.decide(actor, actionOf(up, t.name), {
+                server: up.name,
+                tool: t.name,
+              });
+              if (!d.allowed) continue;
+            }
+            visible.push({
+              name: t.name,
+              description: t.description ?? "",
+              inputSchema: isObject(t.raw) ? usableInputSchema(t.raw.inputSchema) : null,
+            });
+          }
+          return runSearch(
+            { actor, id: rpc.id, modern, scope: up.name, hop, finish },
+            visible,
+            args,
+          );
+        }
         let tool: UpstreamTool | undefined;
         if (policyNeedsTools(up.policy, up.allowTools, name)) {
           const tools = await toolsFor(up, port, built.target, options, modern);
@@ -759,6 +829,12 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           reply = filterToolsReply(reply, up.policy, up.allowTools);
           if (opts.policy && req.decide === true) {
             reply = await filterByPolicy(reply, up, actor, opts.policy);
+          }
+          if (opts.toolSearch && isObject(reply.result) && Array.isArray(reply.result.tools)) {
+            reply = {
+              ...reply,
+              result: { ...reply.result, tools: [...reply.result.tools, SEARCH_TOOL_DEF] },
+            };
           }
         }
       }
@@ -920,6 +996,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
       message?: string,
     ) => Promise<GatewayReply>;
     readonly trace: ReturnType<typeof traceContextOf>;
+    readonly hop: Record<string, unknown>;
   }
 
   /** A bundle endpoint's own answer to one JSON-RPC request. */
@@ -928,6 +1005,67 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     headers: HEADERS,
     body: { jsonrpc: "2.0", id: id ?? null, result },
   });
+
+  interface SearchCtx {
+    readonly actor: Actor;
+    readonly id: JsonRpcMessage["id"];
+    readonly modern: boolean;
+    /** What the audit target names for a fallback row: the upstream or `bundle/<name>`. */
+    readonly scope: string;
+    readonly hop: Record<string, unknown>;
+    readonly finish: BundleFlowInput["finish"];
+  }
+
+  /** Ranks `visible` (already filtered by policy) for one search call and answers it locally. */
+  const runSearch = async (
+    c: SearchCtx,
+    visible: readonly SearchableTool[],
+    args: { query: string; limit: number },
+  ): Promise<GatewayReply> => {
+    const provider = opts.toolSearch as ToolSearchProvider;
+    const searcher = provider.create();
+    let found: ToolSearchResult;
+    try {
+      await searcher.index(visible);
+      found = await searcher.search(args.query, args.limit);
+    } catch {
+      found = { hits: [], adapter: provider.adapter, fallback: false };
+    }
+    // The query text is untrusted and never stored: only its length and the adapter.
+    c.hop.searchAdapter = found.adapter;
+    c.hop.searchQueryLength = args.query.length;
+    if (found.fallback) {
+      const ok = await record(
+        c.actor,
+        "gateway.search.fallback",
+        { upstream: c.scope, searchAdapter: provider.adapter },
+        { argsSha256: sha256(null) },
+        "allowed",
+        "the search adapter failed; the lexical ranking was used",
+      );
+      if (!ok) return auditDown();
+    }
+    const byName = new Map(visible.map((t) => [t.name, t]));
+    const results = found.hits.slice(0, args.limit).flatMap((h) => {
+      const t = byName.get(h.name);
+      return t
+        ? [
+            {
+              name: t.name,
+              description: t.description,
+              score: Math.round(h.score * 1000) / 1000,
+              inputSchema: t.inputSchema,
+            },
+          ]
+        : [];
+    });
+    const result = {
+      content: [{ type: "text", text: JSON.stringify(results) }],
+      structuredContent: { results },
+      ...(c.modern ? { resultType: "complete" } : {}),
+    };
+    return c.finish("succeeded", null, localReply(c.id, result));
+  };
 
   /** The tools of a bundle this caller may call, qualified, in the order of the file. */
   const bundleTools = async (
@@ -970,7 +1108,18 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
   };
 
   const bundleFlow = async (f: BundleFlowInput): Promise<GatewayReply> => {
-    const { bundle, req, rpc, params, modern, isNotification, finish, refuseRpc, refuseModern } = f;
+    const {
+      bundle,
+      req,
+      rpc,
+      params,
+      modern,
+      isNotification,
+      finish,
+      refuseRpc,
+      refuseModern,
+      hop,
+    } = f;
     const id = rpc.id;
     switch (rpc.method) {
       case "notifications/initialized":
@@ -1005,7 +1154,10 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
           }),
         );
       case "tools/list": {
-        const tools = (await bundleTools(bundle, req)).map((t) => t.raw);
+        const searchOn = opts.toolSearch !== undefined;
+        const tools: unknown[] =
+          searchOn && bundle.searchOnly ? [] : (await bundleTools(bundle, req)).map((t) => t.raw);
+        if (searchOn) tools.push(SEARCH_TOOL_DEF);
         const result: Record<string, unknown> = { tools };
         if (modern)
           Object.assign(result, { resultType: "complete", ttlMs: 0, cacheScope: "private" });
@@ -1015,6 +1167,26 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         // tools/call: the name is `<upstream>__<tool>`, it must be in the bundle, and the call
         // then goes through the very relay an upstream endpoint uses (policy, guard, audit).
         const name = typeof params.name === "string" ? params.name : "";
+        if (opts.toolSearch && name === SEARCH_TOOL_NAME) {
+          const args = parseSearchArgs(params.arguments);
+          if (!args) {
+            return modern && !isNotification
+              ? refuseModern(400, GATEWAY_RPC_CODES.invalidParams, "bad-input", SEARCH_BAD_ARGS)
+              : refuseRpc(GATEWAY_RPC_CODES.invalidParams, "bad-input", SEARCH_BAD_ARGS);
+          }
+          const visible = (await bundleTools(bundle, req)).map(
+            (t): SearchableTool => ({
+              name: t.name,
+              description: typeof t.raw.description === "string" ? t.raw.description : "",
+              inputSchema: usableInputSchema(t.raw.inputSchema),
+            }),
+          );
+          return runSearch(
+            { actor: req.actor, id, modern, scope: `bundle/${bundle.name}`, hop, finish },
+            visible,
+            args,
+          );
+        }
         const split = splitQualifiedToolName(name);
         if (!split || !bundleMatches(bundle.tools, split.upstream, split.tool)) {
           return modern && !isNotification

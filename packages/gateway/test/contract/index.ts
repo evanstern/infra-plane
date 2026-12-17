@@ -1,4 +1,5 @@
 export { CANONICAL_INPUTS } from "../canonical-fixtures.js";
+export { SEARCH_EXPECTATIONS, SEARCH_TOOLS } from "../search-fixtures.js";
 export {
   createStubMcpUpstream,
   type StubMcpUpstream,
@@ -9,3 +10,4 @@ export {
   gatewayCallerAuthContract,
 } from "./gateway-caller-auth.contract.js";
 export { type McpUpstreamHarness, mcpUpstreamContract } from "./mcp-upstream.contract.js";
+export { type ToolSearchHarness, toolSearchContract } from "./tool-search.contract.js";
