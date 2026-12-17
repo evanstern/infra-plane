@@ -78,7 +78,9 @@ test.describe("investigator", () => {
     // The check's VM yields a plan the run waits on; only the operator approves it.
     await expect(page.locator("[data-slot=run-sentence]")).toContainText("waits for your approval");
     await expect(
-      page.locator("[data-slot=run-waiting]").getByRole("heading", { name: "It proposes this plan" }),
+      page
+        .locator("[data-slot=run-waiting]")
+        .getByRole("heading", { name: "It proposes this plan" }),
     ).toBeVisible();
 
     // The Automation page lists it with its kind.

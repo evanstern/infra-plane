@@ -4,4 +4,4 @@
 - [x] T002 Brief and the plan section
 - [x] T003 Tabs: What it did, What it thinks, About this run; tool call rows with formatted JSON
 - [x] T004 e2e walks and help note (SC4)
-- [ ] T005 Gate green; screenshots (SC4)
+- [x] T005 Gate green; screenshots (SC4)

@@ -38,9 +38,7 @@ test.describe("agent runs on Paperclip", () => {
 
     // About this run names the runtime and shows the issue's address as text, not a link.
     await page.getByRole("tab", { name: "About this run" }).click();
-    await expect(page.locator("[data-slot=run-runtime]")).toHaveText(
-      "· runtime of kind paperclip",
-    );
+    await expect(page.locator("[data-slot=run-runtime]")).toHaveText("· runtime of kind paperclip");
     const issueUrl = page.locator("[data-slot=run-issue-url]");
     await expect(issueUrl).toContainText("http://127.0.0.1:9509/issues/issue-");
     await expect(issueUrl.locator("a")).toHaveCount(0);
