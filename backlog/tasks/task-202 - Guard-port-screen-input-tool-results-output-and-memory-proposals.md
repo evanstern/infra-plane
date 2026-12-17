@@ -1,9 +1,11 @@
 ---
 id: TASK-202
 title: 'Guard port: screen input, tool results, output and memory proposals'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T23:29:34Z'
+updated_date: '2026-12-17T07:11:07Z'
 labels:
   - agent-gateway
   - stage-2
@@ -27,3 +29,9 @@ A guard port with check(stage, text, origin, tool) returning pass, flag or block
 - [ ] #3 A tainted turn's plan can't be approved without opening it
 - [ ] #4 Injection-rate and false-flag rate are reported by the eval harness per adapter
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 173 (specs/173-guard-port). Dispatch sonnet-implementer. Gate, PR, merge on green.
+<!-- SECTION:PLAN:END -->
