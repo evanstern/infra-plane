@@ -1,9 +1,11 @@
 ---
 id: TASK-230
 title: Write use cases and a manual test script
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-17T23:45:08Z'
+updated_date: '2026-12-17T23:51:20Z'
 labels:
   - docs
   - testing
@@ -24,3 +26,13 @@ Evan 2026-12-17 23:43Z: write complete use cases for infra-plane using actors an
 - [ ] #3 Manual test script: one test per use case scene, repeatable on the demo stack, with setup, steps, expected results and a notes slot
 - [ ] #4 Traceability: every test names its use case, help note and existing e2e spec
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Survey routes, help wiki, demo stack, e2e walk.
+2. Orchestrator authors docs/use-cases/ (actors, 13 area files, 97 use cases, ~400 scenes) as the spec.
+3. Orchestrator writes the script format (docs/use-cases/script/README.md, RESULTS-TEMPLATE.md).
+4. Dispatch the per-area script files to sonnet-implementer in 5 lanes (A+B+H, C+I+L+M, D+E, F+G, J+K); each grounds labels in apps/web and e2e, lists gaps.
+5. Orchestrator reviews, merges gaps into GAPS.md, commits; ask Evan before push/PR.
+<!-- SECTION:PLAN:END -->
