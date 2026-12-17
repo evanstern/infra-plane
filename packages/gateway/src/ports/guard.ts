@@ -1,27 +1,30 @@
-// Guard port (spec 175 D5): the one question the gateway asks of a content guard. The port is
-// declared here with the shape the guard task (TASK-202) declares, so the two merge to one
-// declaration. It is optional: without a port nothing is checked, as before. The gateway calls it
-// at stage `tool_result` for the text of each input request an upstream hands back to the caller;
-// a `block` replaces the reply with the `guard.blocked` refusal.
-
-export type GatewayGuardStage = string;
+// Gateway guard port (ADR-0127 decision 6, spec 173 D6): the one question the gateway asks of the
+// guard, declared structurally so the gateway never imports core code. The app passes it its guard
+// chain, which satisfies this shape. Without a port, nothing is screened and behaviour is as
+// before. The guard only raises the bar: a block refuses a relayed result, a flag marks it.
+import type {
+  GuardDecisionValue,
+  GuardOrigin,
+  GuardReason,
+  GuardSpan,
+  GuardStage,
+} from "@infra-plane/contracts";
 
 export interface GatewayGuardRequest {
-  readonly stage: GatewayGuardStage;
+  readonly stage: GuardStage;
   readonly text: string;
-  /** Where the text came from, e.g. `upstream:<name>`. */
-  readonly origin: string;
+  readonly origin: GuardOrigin;
   readonly tool?: string;
 }
 
-export interface GatewayGuardResult {
-  readonly decision: "pass" | "flag" | "block";
-  readonly reasons: readonly string[];
-  readonly spans: readonly unknown[];
+export interface GatewayGuardVerdict {
+  readonly decision: GuardDecisionValue;
+  readonly reasons: readonly GuardReason[];
+  readonly spans: readonly GuardSpan[];
   readonly adapter: string;
   readonly ms: number;
 }
 
 export interface GatewayGuardPort {
-  check(req: GatewayGuardRequest): Promise<GatewayGuardResult>;
+  check(req: GatewayGuardRequest): Promise<GatewayGuardVerdict>;
 }

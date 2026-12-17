@@ -92,6 +92,9 @@ export const createQaStreamEmitter = (): QaStreamEmitter => {
         case "ui-intent":
           // The part id is the call id; the browser applies it only if the view still declares it.
           return [{ type: "data-ui-intent", id: event.data.callId, data: event.data }];
+        case "guard":
+          // The turn was tainted by the guard (spec 173 D7): one part, shown as a note.
+          return [{ type: "data-guard", id: "guard", data: event.data }];
         case "done":
           return [finish(event.data.cutOff)];
       }

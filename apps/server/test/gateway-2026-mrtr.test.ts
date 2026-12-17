@@ -66,11 +66,12 @@ describe("T005: MRTR relay", () => {
     const t = await setup2026();
     askFirst(t);
     await t.call(modernRpc(2, "tools/call", { name: "echo", arguments: {} }));
-    expect(t.guard.seen.map((g) => [g.stage, g.origin, g.tool])).toEqual([
-      ["tool_result", "upstream:demo", "echo"],
-      ["tool_result", "upstream:demo", "echo"],
-      ["tool_result", "upstream:demo", "echo"],
-    ]);
+    const seen: [string, unknown, string | undefined] = [
+      "tool_result",
+      { kind: "tool", id: "ext.demo.echo" },
+      "ext.demo.echo",
+    ];
+    expect(t.guard.seen.map((g) => [g.stage, g.origin, g.tool])).toEqual([seen, seen, seen]);
     expect(t.guard.seen.map((g) => g.text)).toEqual([
       "Which demo-web account should be used?",
       "You are a helpful assistant.",

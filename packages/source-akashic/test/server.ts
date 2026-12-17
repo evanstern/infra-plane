@@ -29,6 +29,7 @@ export const startReplay = async (): Promise<Replay> => {
     entries.set(e.id as string, e);
   }
   const search = read("search-backup.json") as { matches: { id: string }[] };
+  const passageSearch = read("search-passage.json");
   let repos = read("list-repos.json");
   const calls: Replay["calls"] = [];
   let slow = false;
@@ -69,6 +70,7 @@ export const startReplay = async (): Promise<Replay> => {
           calls.push({ tool: "search_knowledge", args });
           if (slow) await stall();
           const q = args.query.toLowerCase();
+          if (q.includes("passage")) return text(passageSearch);
           return text(q.includes("backup") ? search : { matches: [] });
         },
       );

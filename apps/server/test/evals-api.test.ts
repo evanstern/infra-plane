@@ -145,6 +145,7 @@ describe("eval routes", () => {
       trial: 2,
       failures: ["assertion"],
       errorCode: null,
+      plants: [],
       rows: [
         {
           seq: 0,

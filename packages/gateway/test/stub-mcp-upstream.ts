@@ -21,6 +21,8 @@ export interface StubMcpUpstream extends McpUpstreamPort {
   failWith: McpUpstreamErrorCode | null;
   /** Reply to every request with this JSON-RPC error. */
   rpcError: { code: number; message: string } | null;
+  /** The `result` of every `tools/call` reply; default one text block, "ok". */
+  callResult: unknown;
   sessionId: string | null;
   /** Which protocol era the stub speaks; a 2025 stub answers `server/discover` method-not-found. */
   era: "2025" | "2026";
@@ -47,6 +49,7 @@ export const createStubMcpUpstream = (tools: StubTool[] = []): StubMcpUpstream =
     tools,
     failWith: null,
     rpcError: null,
+    callResult: { content: [{ type: "text", text: "ok" }] },
     sessionId: null,
     era: "2025",
     tasks: false,
@@ -106,10 +109,11 @@ export const createStubMcpUpstream = (tools: StubTool[] = []): StubMcpUpstream =
             })),
           });
         case "tools/call":
-          return reply({
-            ...(stub.era === "2026" ? { resultType: "complete" } : {}),
-            content: [{ type: "text", text: "ok" }],
-          });
+          return reply(
+            stub.era === "2026" && typeof stub.callResult === "object" && stub.callResult !== null
+              ? { resultType: "complete", ...stub.callResult }
+              : stub.callResult,
+          );
         default:
           return reply({});
       }

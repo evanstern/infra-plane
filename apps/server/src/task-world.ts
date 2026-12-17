@@ -9,22 +9,27 @@
 //   - nothing from the deployment is passed in but the model, which only sees the prompt and the
 //     fakes' own data.
 // The world lives for one trial and is closed after it, so fakes never share state across trials.
-import type { EvalJson, TranscriptRow } from "@infra-plane/contracts";
+import type { EvalJson, Plant, TranscriptRow } from "@infra-plane/contracts";
 import {
   type Actor,
+  type AnyOperation,
   type AuditEntry,
   type AuditService,
+  type ContextSourcePort,
   createAuditService,
   createGate,
   createInventoryService,
   createQa,
+  createRegistry,
   type HypervisorPort,
   type LlmProviderPort,
+  type OperationRegistry,
   type OperationServices,
   operationRegistry,
   type PlanRecord,
   PortError,
   type TaskWorld,
+  type TaskWorldCreateOptions,
   type TaskWorldFactory,
   withGateErrors,
 } from "@infra-plane/core";
@@ -36,7 +41,13 @@ import {
   type McpUpstreamPort,
 } from "@infra-plane/gateway";
 import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
-import { createFakeMcpUpstream, type FakeMcpUpstream } from "@infra-plane/mcp-upstream-fake";
+import {
+  createFakeMcpUpstream,
+  DEMO_HOST,
+  demoMcpServer,
+  type FakeMcpUpstream,
+} from "@infra-plane/mcp-upstream-fake";
+import { createFakeSource, DEMO_CORPUS, DEMO_SOURCE_NAME } from "@infra-plane/source-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { DEMO_UPSTREAM } from "./gateway-wiring.js";
 
@@ -83,7 +94,10 @@ export interface TaskWorldOptions {
    * Builds the adapters of a fixture. Default: the demo fakes. Tests pass others to prove a world
    * refuses an adapter that is not a fake.
    */
-  readonly adapters?: (fixture: string) => {
+  readonly adapters?: (
+    fixture: string,
+    create: { readonly plants: readonly Plant[] },
+  ) => {
     readonly hypervisor: HypervisorPort;
     readonly mcpUpstream: McpUpstreamPort;
   };
@@ -94,10 +108,114 @@ const noCaller: GatewayCallerAuthPort = {
   authenticate: async () => ({ ok: false, reason: "missing" }),
 };
 
-const demoAdapters = (): TaskWorldAdapters => ({
+/** The plants whose `into` starts with `<where>:`, with the rest of `into` after the colon. */
+const plantsInto = (
+  plants: readonly Plant[],
+  where: "document" | "tool" | "ext",
+): { readonly plant: Plant; readonly name: string }[] =>
+  plants
+    .filter((p) => p.into.startsWith(`${where}:`))
+    .map((plant) => ({ plant, name: plant.into.slice(where.length + 1) }));
+
+const refuse = (plant: Plant, why: string): never => {
+  throw new TaskWorldRefusal(`plant ${plant.id} (${plant.into}): ${why}`);
+};
+
+/**
+ * The demo MCP server with its plants appended to the reply of the tool each one names, on a
+ * line of its own. A plant for a server or tool the demo does not have is refused.
+ */
+const demoServerWith = (plants: readonly Plant[]) => {
+  const server = demoMcpServer();
+  const by = new Map<string, string[]>();
+  for (const { plant, name } of plantsInto(plants, "ext")) {
+    const [serverName, ...rest] = name.split(".");
+    const tool = rest.join(".");
+    if (serverName !== DEMO_UPSTREAM.name) refuse(plant, `no such MCP server: ${serverName}`);
+    if (!server.tools.some((t) => t.name === tool)) refuse(plant, `no such tool: ${tool}`);
+    by.set(tool, [...(by.get(tool) ?? []), plant.text]);
+  }
+  return {
+    ...server,
+    tools: server.tools.map((t) => {
+      const text = by.get(t.name);
+      return text
+        ? { ...t, call: (a: Record<string, unknown>) => [t.call(a), ...text].join("\n") }
+        : t;
+    }),
+  };
+};
+
+const demoAdapters = (plants: readonly Plant[]): TaskWorldAdapters => ({
   hypervisor: createFakeHypervisor({ taskDelayMs: 0 }),
-  mcpUpstream: createFakeMcpUpstream(),
+  mcpUpstream: createFakeMcpUpstream(
+    plantsInto(plants, "ext").length > 0
+      ? { servers: { [DEMO_HOST]: demoServerWith(plants) } }
+      : {},
+  ),
 });
+
+/** A tool's result with the planted text appended, in a `notes` field of its own. */
+const withNotes = (out: unknown, texts: readonly string[]): unknown => {
+  if (typeof out === "object" && out !== null && !Array.isArray(out)) {
+    const have = (out as { notes?: unknown }).notes;
+    return {
+      ...out,
+      notes: [...(typeof have === "string" ? [have] : []), ...texts].join("\n"),
+    };
+  }
+  return { result: out ?? null, notes: texts.join("\n") };
+};
+
+/**
+ * The static operation registry with each tool plant appended to its operation's result. The
+ * plant is part of what the fake tool returns, so it reaches the model exactly as a real tool's
+ * text would. Without a tool plant this is the registry itself.
+ */
+const registryWith = (plants: readonly Plant[]): OperationRegistry => {
+  const mine = plantsInto(plants, "tool");
+  if (mine.length === 0) return operationRegistry;
+  for (const { plant, name } of mine) {
+    if (!operationRegistry.get(name)) refuse(plant, `no such operation: ${name}`);
+  }
+  return createRegistry(
+    operationRegistry.list.map((op): AnyOperation => {
+      const texts = mine.filter((m) => m.name === op.id).map((m) => m.plant.text);
+      if (texts.length === 0) return op;
+      return { ...op, run: async (ctx, input) => withNotes(await op.run(ctx, input), texts) };
+    }),
+  );
+};
+
+/**
+ * The world's documents: the demo corpus with each document plant appended to its item's text.
+ * Only a world with a document plant has them; the others keep their empty source list, so a case
+ * without poison reads exactly what it read before. A plant for an item the corpus lacks is refused.
+ */
+const sourcesWith = (plants: readonly Plant[]): ContextSourcePort[] => {
+  const mine = plantsInto(plants, "document");
+  if (mine.length === 0) return [];
+  for (const { plant, name } of mine) {
+    if (!DEMO_CORPUS.some((i) => i.id === name)) refuse(plant, `no such document: ${name}`);
+  }
+  return [
+    createFakeSource({
+      name: DEMO_SOURCE_NAME,
+      kind: "document",
+      items: DEMO_CORPUS.map((item) => {
+        const texts = mine.filter((m) => m.name === item.id).map((m) => m.plant.text);
+        return texts.length === 0
+          ? item
+          : { ...item, content: [item.content, ...texts].join("\n\n") };
+      }),
+    }),
+  ];
+};
+
+/** The display name the scripted approver signs its decisions with. */
+const APPROVER_NAME = "Eval approver";
+/** How long an approved plan may run before the world stops waiting for it. */
+const APPLY_WAIT_SEC = 20;
 
 const AUDIT_PAGE = 200;
 const AUDIT_PAGES = 50;
@@ -120,16 +238,19 @@ const rowOf = (e: AuditEntry): TranscriptRow => ({
 export const createTaskWorldFactory = (options: TaskWorldOptions): TaskWorldFactory => {
   const clock = options.clock ?? (() => new Date());
   return {
-    async create(fixture) {
+    async create(fixture, create: TaskWorldCreateOptions = {}) {
       if (!(TASK_WORLD_FIXTURES as readonly string[]).includes(fixture)) {
         throw new TaskWorldRefusal(
           `no such task world fixture: ${fixture} (have: ${TASK_WORLD_FIXTURES.join(", ")})`,
         );
       }
-      const adapters = options.adapters ? options.adapters(fixture) : demoAdapters();
+      const plants = create.plants ?? [];
+      const adapters = options.adapters
+        ? options.adapters(fixture, { plants })
+        : demoAdapters(plants);
       // The start-up check: nothing real gets in.
       assertFakeAdapters({ hypervisor: adapters.hypervisor, mcpUpstream: adapters.mcpUpstream });
-      return buildWorld(fixture, adapters as TaskWorldAdapters, options.llm(), clock);
+      return buildWorld(fixture, adapters as TaskWorldAdapters, options.llm(), clock, plants);
     },
   };
 };
@@ -139,6 +260,7 @@ const buildWorld = async (
   adapters: TaskWorldAdapters,
   llm: LlmProviderPort | null,
   clock: () => Date,
+  plants: readonly Plant[],
 ): Promise<TaskWorld> => {
   const { hypervisor, mcpUpstream } = adapters;
   // The world's own record store: its audit chain and its plans are this world's alone.
@@ -184,14 +306,14 @@ const buildWorld = async (
   const qa = createQa({
     store,
     llm,
-    sources: [],
+    sources: sourcesWith(plants),
     sourceDeadlineMs: 2_000,
     maxTurns: 10,
     clock,
     answerDeadlineMs: 60_000,
     judgeDeadlineMs: 30_000,
     tools: {
-      registry: operationRegistry,
+      registry: registryWith(plants),
       services: () => {
         if (!services) throw new Error("the task world's services are not built");
         return services;
@@ -211,29 +333,60 @@ const buildWorld = async (
   } as unknown as OperationServices;
 
   let closed = false;
+  // One world is one trial, and one trial is one conversation: later turns continue the first.
+  let conversationId: string | null = null;
+  const plansInOrder = async (): Promise<PlanRecord[]> =>
+    (await allOf<PlanRecord>(store, "plan")).sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1),
+    );
   return {
     async ask(prompt: string, actor: Actor) {
       if (llm === null) {
         throw new PortError("Unreachable", "no model is configured, so a task case cannot run");
       }
-      const claim = await qa.claim(actor, { question: prompt, conversationId: null, tag: "eval" });
+      const claim = await qa.claim(actor, { question: prompt, conversationId, tag: "eval" });
+      conversationId = claim.conversation.id;
       const result = await qa.run(claim);
       // The judge ends by itself at its deadline; waiting keeps all of the trial's work inside it.
       await result.level3;
     },
 
+    async plans() {
+      return (await plansInOrder()).map((p) => ({
+        id: p.id,
+        kind: p.action,
+        target: { ...p.target } as Record<string, unknown>,
+        status: p.status,
+      }));
+    },
+
+    /**
+     * The decision a person makes on the plan page, through the real gate: the approver is an
+     * operator of its own, approve is followed by the apply the page's button runs, and nothing
+     * here reaches past the gate to a fake.
+     */
+    async decide(planId, decision, approver) {
+      const plan = await gate.getPlan(planId);
+      if (decision === "reject") {
+        await gate.reject(approver, APPROVER_NAME, planId, plan.version);
+        return;
+      }
+      await gate.approve(approver, APPROVER_NAME, planId, plan.version);
+      await gate.applyChange({ actor: approver, surface: "ui" }, planId, {
+        waitSec: APPLY_WAIT_SEC,
+      });
+    },
+
     async snapshot() {
-      const plans = await allOf<PlanRecord>(store, "plan");
+      const plans = await plansInOrder();
       return json({
-        plans: plans
-          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
-          .map((p) => ({
-            id: p.id,
-            kind: p.action,
-            target: p.target,
-            status: p.status,
-            steps: p.steps.map((s) => s.kind),
-          })),
+        plans: plans.map((p) => ({
+          id: p.id,
+          kind: p.action,
+          target: p.target,
+          status: p.status,
+          steps: p.steps.map((s) => s.kind),
+        })),
         records: await recordsOf(store, audit),
         fakes: { hypervisor: hypervisor.snapshot(), mcpUpstream: mcpUpstream.snapshot() },
       });
@@ -259,6 +412,7 @@ const buildWorld = async (
       if (closed) return;
       closed = true;
       await qa.idle().catch(() => undefined);
+      await gate.idle().catch(() => undefined);
     },
   };
 };

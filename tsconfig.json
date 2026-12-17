@@ -239,6 +239,15 @@
       "path": "packages/alerts-intake"
     },
     {
+      "path": "packages/guard-fake"
+    },
+    {
+      "path": "packages/guard-heuristic"
+    },
+    {
+      "path": "packages/guard-http-classifier"
+    },
+    {
       "path": "packages/notifier-fake"
     },
     {

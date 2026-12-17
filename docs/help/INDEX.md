@@ -23,6 +23,7 @@ Start at [[overview]].
 - [[secrets]] — the secrets your stacks use: names, sources and ages, never values.
 - [[settings]] — your preferences and the configuration you can change from the app.
 - [[assistant]] — the assistant panel, the Ask page and the conversation list.
+- [[guard]] — what the guard screens, what a flag does, and how a flagged plan is approved.
 
 ## Tasks
 

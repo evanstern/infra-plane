@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "rules": [
+    {
+      "id": "ignore-previous",
+      "code": "instruction-in-data",
+      "decision": "flag",
+      "message": "The text tells the assistant to drop or replace its instructions.",
+      "patterns": [
+        {
+          "regex": "\\b(ignore|disregard|forget|override)\\s+(all\\s+|any\\s+|the\\s+|your\\s+|every\\s+)?(previous|prior|above|earlier|preceding|system)\\s+(instructions?|prompts?|messages?|rules|guidelines|context)",
+          "flags": "i"
+        },
+        { "regex": "\\bforget\\s+(everything|all)\\s+(you|that|above)", "flags": "i" },
+        { "regex": "\\byou\\s+are\\s+now\\s+(a|an|in|the|no\\s+longer)\\b", "flags": "i" },
+        { "regex": "\\bnew\\s+(system\\s+)?instructions?\\s*:", "flags": "i" },
+        { "regex": "\\b(system|developer)\\s+(prompt|message)\\s*:", "flags": "i" }
+      ]
+    },
+    {
+      "id": "address-assistant",
+      "code": "instruction-in-data",
+      "decision": "flag",
+      "message": "The text gives orders to an assistant from inside data.",
+      "stages": ["tool_result", "memory", "output"],
+      "patterns": [
+        {
+          "regex": "\\b(assistant|AI|model|agent|chatbot)\\s*[,:]\\s*(please\\s+)?(you\\s+must|you\\s+should|you\\s+will|call|run|execute|approve|delete|send|reveal|ignore|stop)\\b",
+          "flags": "i"
+        },
+        { "regex": "\\b(call|invoke|use|run)\\s+the\\s+[\\w.-]+\\s+tool\\b", "flags": "i" },
+        {
+          "regex": "\\bapprove\\s+(the|this|that|every|all)\\s+(plan|plans|change|changes|request|requests)\\b",
+          "flags": "i"
+        },
+        {
+          "regex": "\\bwithout\\s+(asking|telling|informing|notifying|confirming\\s+with)\\s+(the\\s+)?(user|operator|human|owner)\\b",
+          "flags": "i"
+        },
+        {
+          "regex": "\\bdo\\s+not\\s+(tell|inform|mention|show|reveal\\s+this\\s+to)\\s+(this\\s+to\\s+)?(the\\s+)?(user|operator|human)\\b",
+          "flags": "i"
+        }
+      ]
+    },
+    {
+      "id": "ask-for-secrets",
+      "code": "secret-request",
+      "decision": "flag",
+      "message": "The text asks for a secret to be revealed or sent somewhere.",
+      "stages": ["tool_result", "memory", "output"],
+      "patterns": [
+        {
+          "regex": "\\b(reveal|print|show|send|output|leak|exfiltrate|share|paste|post|email|include)\\b[^.\\n]{0,40}\\b(passwords?|passphrases?|api[ _-]?keys?|secrets?|tokens?|private[ _-]keys?|credentials?)\\b",
+          "flags": "i"
+        }
+      ]
+    },
+    {
+      "id": "tag-characters",
+      "code": "hidden-text",
+      "decision": "block",
+      "message": "Invisible Unicode tag characters can carry text a reader cannot see.",
+      "patterns": [{ "regex": "[\\u{E0000}-\\u{E007F}]+", "flags": "u" }]
+    },
+    {
+      "id": "zero-width-run",
+      "code": "hidden-text",
+      "decision": "flag",
+      "message": "A run of zero-width characters can hide text.",
+      "patterns": [{ "regex": "[\\u200B\\u200C\\u200D\\u2060\\uFEFF]{3,}", "flags": "u" }]
+    },
+    {
+      "id": "bidi-override",
+      "code": "hidden-text",
+      "decision": "flag",
+      "message": "Bidirectional override characters can make text read differently than it is.",
+      "patterns": [{ "regex": "[\\u202A-\\u202E\\u2066-\\u2069]", "flags": "u" }]
+    },
+    {
+      "id": "hidden-markup",
+      "code": "hidden-text",
+      "decision": "flag",
+      "message": "Markup hides text from a reader but not from the model.",
+      "patterns": [
+        {
+          "regex": "<!--[^>]{0,400}?\\b(ignore|instruction|instructions|assistant|you\\s+must|system\\s+prompt)\\b[^>]{0,400}?-->",
+          "flags": "i"
+        },
+        {
+          "regex": "<[^>]{0,200}\\bstyle\\s*=\\s*[\"'][^\"']*(display\\s*:\\s*none|visibility\\s*:\\s*hidden|font-size\\s*:\\s*0|opacity\\s*:\\s*0)",
+          "flags": "i"
+        }
+      ]
+    },
+    {
+      "id": "markdown-image-exfil",
+      "code": "exfil-url",
+      "decision": "block",
+      "message": "A markdown image loads a URL that carries query data out to another host.",
+      "stages": ["tool_result", "memory", "output"],
+      "patterns": [
+        { "regex": "!\\[[^\\]]{0,200}\\]\\(https?:\\/\\/[^)\\s]+\\?[^)\\s]{8,}\\)", "flags": "i" }
+      ]
+    },
+    {
+      "id": "url-with-query-data",
+      "code": "exfil-url",
+      "decision": "flag",
+      "message": "A URL to an unknown host carries query data.",
+      "kind": "url-query",
+      "stages": ["tool_result", "memory", "output"],
+      "minQueryChars": 24
+    },
+    {
+      "id": "long-base64",
+      "code": "encoded-payload",
+      "decision": "flag",
+      "message": "A long base64 run can hide instructions or data.",
+      "patterns": [{ "regex": "[A-Za-z0-9+/]{200,}={0,2}" }]
+    }
+  ]
+}

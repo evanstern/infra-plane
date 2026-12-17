@@ -16,6 +16,7 @@ export * from "./errors.js";
 export * from "./expiry.js";
 export * from "./forge-change.js";
 export * from "./forge-history.js";
+export * from "./guard.js";
 export * from "./host-actions.js";
 export * from "./host-command.js";
 export * from "./host-facts.js";

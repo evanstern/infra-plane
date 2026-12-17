@@ -40,6 +40,34 @@ describe("source-akashic", () => {
     await replay.close();
   });
 
+  it("turns a passage hit into a page-locator citation that currentVersion resolves", async () => {
+    const { src, replay } = await make();
+    const [hit] = await src.search("passage", soon());
+    expect(hit).toMatchObject({
+      locator: `akashic:${ID(3)}#page=2`,
+      page: 2,
+      heading: "Retention",
+    });
+    const item = await src.fetch(hit?.id ?? "", soon());
+    expect(item?.ref.locator).toBe(`akashic:${ID(3)}#page=2`);
+    expect(item?.title).toBe("Backup convention (p. 2)");
+    const cur = await src.currentVersion(item?.ref as never, soon());
+    expect(cur).toEqual({ known: true, version: "2026-01-09T12:30:00Z" });
+    expect(replay.calls.at(-1)).toMatchObject({ tool: "get_knowledge", args: { id: ID(3) } });
+    await replay.close();
+  });
+
+  it("leaves entry hits without a locator and entry citations unchanged", async () => {
+    const { src, replay } = await make();
+    const hits = await src.search("backup", soon());
+    expect(hits[2]).not.toHaveProperty("locator");
+    expect(hits[2]?.id).toBe(ID(3));
+    const item = await src.fetch(ID(3), soon());
+    expect(item?.ref.locator).toBe(`akashic:${ID(3)}`);
+    expect(item?.title).toBe("Backup convention");
+    await replay.close();
+  });
+
   it("fetches a code entry with line locator, commit version and a web link", async () => {
     const { src, replay } = await make();
     const item = await src.fetch(ID(1), soon());

@@ -68,10 +68,10 @@ changelog, `basic/transports/streamable-http`, `basic/versioning`, `basic/patter
 14. **The guard fails closed (D5).** A `GatewayGuardPort` that throws blocks the reply as
     `guard.blocked`. `flag` passes the reply and is noted in the audit reason ("guard flagged an
     input request"). The same check also covers `inputRequests` in a `tasks/get` result, which
-    would otherwise be a way around it. `GatewayGuardPort` is declared in
-    `packages/gateway/src/ports/guard.ts` with the shape TASK-202 declares; `stage` and `origin`
-    are plain strings here (`origin` is `upstream:<name>`). `guard.blocked` is a new registry code
-    (403) added here; TASK-202 may add the same key.
+    would otherwise be a way around it. The gateway uses spec 173's
+    `GatewayGuardPort` (`packages/gateway/src/ports/guard.ts`): the check runs at stage
+    `tool_result` with origin `{ kind: "tool", id: "ext.<server>.<tool>" }`. `guard.blocked` is
+    spec 173's registry code.
 15. **Trace context continues the caller's trace through the audit row, and is forwarded as it came
     (D8).** ADR-0111 spans are a projection of audit rows with ids derived from the row hash, which
     exists only after the call. So the gateway and `/mcp` record the caller's `traceparent` and

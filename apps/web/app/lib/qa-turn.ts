@@ -12,10 +12,12 @@ import type {
   CitationView,
   ConfirmationView,
   DisplayPart,
+  GuardReason,
   Level3Reason,
   Level3Verdict,
   SentenceView,
   StreamErrorCode,
+  TaintRecord,
   ToolStepView,
   UiIntentPart,
 } from "@infra-plane/contracts";
@@ -51,7 +53,14 @@ export interface TurnState {
   timedOut: string[];
   failed: string[];
   sentences: SentenceView[];
-  abstain: { reason: AbstainReason; searched: string[] } | null;
+  abstain: {
+    reason: AbstainReason;
+    searched: string[];
+    /** Why the guard held the message or answer back (spec 173); set with a guard-held reason. */
+    guardReasons?: GuardReason[];
+  } | null;
+  /** The guard tainted this turn (spec 173 D7): what it flagged, in words. */
+  guard?: TaintRecord;
   /** How many released sentences a late abstention took back. */
   retracted: number;
   error: StreamError | null;
@@ -128,6 +137,7 @@ export function turnFromMessage(
   let failed: string[] = [];
   let sentences: SentenceView[] = [];
   let abstain: TurnState["abstain"] = null;
+  let guard: TaintRecord | undefined;
   let retracted = 0;
   const toolCalls: ToolStepView[] = [];
   let displays: DisplayPart[] = [];
@@ -147,13 +157,20 @@ export function turnFromMessage(
         );
         break;
       case "data-abstain":
-        abstain = { reason: part.data.reason, searched: part.data.searched };
+        abstain = {
+          reason: part.data.reason,
+          searched: part.data.searched,
+          ...(part.data.guardReasons ? { guardReasons: part.data.guardReasons } : {}),
+        };
         if (part.data.retract) {
           // A late abstention retracts every released sentence of the turn.
           retracted += sentences.length;
           sentences = [];
           displays = [];
         }
+        break;
+      case "data-guard":
+        guard = part.data;
         break;
       case "data-tool": {
         // One part per call id: the SDK replaces a running part with its settled one, and a
@@ -201,6 +218,7 @@ export function turnFromMessage(
     error: ctx.streamError,
     cutOff: message.metadata?.cutOff === true,
     status,
+    ...(guard ? { guard } : {}),
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
     ...(displays.length > 0 ? { displays } : {}),
     ...(confirmation ? { confirmation } : {}),

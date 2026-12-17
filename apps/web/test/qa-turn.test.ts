@@ -271,3 +271,27 @@ it("turnFromMessage is pure: the message is not changed", () => {
   turnFromMessage("k", "Q?", message, { streamError: null, live: false });
   expect(message).toEqual(before);
 });
+
+describe("the guard on a turn (spec 173)", () => {
+  const reason = { code: "instruction-in-data", message: "Orders to the assistant." };
+
+  it("reads data-guard as the turn's taint and leaves a clean turn without one", () => {
+    const tainted = turnOf([
+      ["guard", { taint: "tainted", reasons: [reason] }],
+      ["done", { answerId: "a1", cutOff: false }],
+    ]);
+    expect(tainted.guard).toEqual({ taint: "tainted", reasons: [reason] });
+    expect(turnOf([["done", { answerId: "a1", cutOff: false }]]).guard).toBeUndefined();
+  });
+
+  it("carries the guard's reasons on a held message or answer", () => {
+    const t = turnOf([
+      [
+        "abstain",
+        { reason: "guard-held-answer", searched: [], retract: true, guardReasons: [reason] },
+      ],
+    ]);
+    expect(t.abstain?.reason).toBe("guard-held-answer");
+    expect(t.abstain?.guardReasons).toEqual([reason]);
+  });
+});

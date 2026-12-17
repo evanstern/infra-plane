@@ -168,3 +168,58 @@ describe("records written before spec 072", () => {
     expect(answerRecordSchema.safeParse({ ...rec, confirmation: old }).success).toBe(true);
   });
 });
+
+describe("the guard's memory stage on a proposal (spec 173)", () => {
+  const guardOf = (decision: "block" | "flag") => ({
+    check: async () => ({
+      decision,
+      reasons: [{ code: "instruction-in-data", message: "The text gives orders." }],
+      spans: [],
+      adapter: "marker",
+      ms: 0,
+    }),
+  });
+
+  it("a block refuses the proposal and nothing is put on the answer", async () => {
+    const t = await setup();
+    const capture = createQaCapture({
+      store: t.h.store,
+      registry: operationRegistry,
+      services: () =>
+        ({
+          store: t.h.store,
+          audit: createAuditService(t.h.store, () => new Date()),
+          clock: () => new Date(),
+          knowledgeStore: t.knowledge,
+        }) as unknown as OperationServices,
+      clock: () => new Date(),
+      llm: t.h.llm,
+      guard: guardOf("block"),
+    });
+    await expect(capture.submit(operator, t.out.claim.conversation.id, { draft })).rejects.toThrow(
+      /The guard held this proposal back/,
+    );
+    expect((await readAnswer(t.h, t.out.claim.answer.id)).confirmation).toBeUndefined();
+  });
+
+  it("a flag still files the proposal for confirmation, with a note", async () => {
+    const t = await setup();
+    const capture = createQaCapture({
+      store: t.h.store,
+      registry: operationRegistry,
+      services: () =>
+        ({
+          store: t.h.store,
+          audit: createAuditService(t.h.store, () => new Date()),
+          clock: () => new Date(),
+          knowledgeStore: t.knowledge,
+        }) as unknown as OperationServices,
+      clock: () => new Date(),
+      llm: t.h.llm,
+      guard: guardOf("flag"),
+    });
+    const out = await capture.submit(operator, t.out.claim.conversation.id, { draft });
+    expect(out.confirmation.note).toContain("The guard flagged this text");
+    expect(out.confirmation.state).toBe("pending");
+  });
+});

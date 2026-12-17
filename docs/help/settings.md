@@ -72,6 +72,10 @@ on it shows its state and the command, changes the reason, and holds "Disable" a
 
 ## Check answer quality
 
+On the Assistant tab, "Answer quality" also has a "Guard" row. With the guard off it says so; with
+it on, "Run" scores the guard on a labelled corpus and "Details" shows the rates with their
+intervals. See [[guard]].
+
 On the Assistant tab open "Answer quality" and choose "Run" on a golden set. A run asks every
 question of the set through the same [[assistant]] you use and scores the answers. The set's
 "Details" open with the run and show its rates, the trend and "Cases", each question with its

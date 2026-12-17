@@ -28,6 +28,7 @@ import {
   isStoragePlanAction,
   isWorkloadPlanAction,
   type PlanWarning,
+  type TaintRecord,
 } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
 import { actorKeyOf } from "../domain/audit.js";
@@ -126,6 +127,11 @@ export interface DecisionOptions {
    */
   readonly overrideWarnings?: readonly string[];
   /**
+   * Spec 173 D8: the plan page says the operator reviewed the guard's reasons. A tainted plan is
+   * approved only with it; the chat block, Approve and run and a run approval never carry it.
+   */
+  readonly reviewedTaint?: boolean;
+  /**
    * ADR-0131: set with `via: "runbook-run"` by the run service. The gate re-checks it: the plan
    * is a non-destructive `host.command` plan of that run, and the run's approval is live, was
    * given by this operator and covers this step with this plan's fingerprint.
@@ -168,6 +174,8 @@ export interface GateCaller {
   readonly actor: Actor;
   /** `system` is the scheduler proposing a plan (spec 049); it can plan but never approve. */
   readonly surface: "ui" | "mcp" | "system";
+  /** The guard tainted the turn proposing this plan (spec 173 D7); the plan carries it. */
+  readonly taint?: TaintRecord;
 }
 
 export interface PlanChangeInput {
@@ -301,6 +309,11 @@ const mergeRadii = (views: readonly BlastRadiusView[]): BlastRadiusView | null =
 export interface Gate {
   planChange(caller: GateCaller, input: PlanChangeInput): Promise<PlanRecord>;
   getPlan(id: string): Promise<PlanRecord>;
+  /**
+   * Marks a plan the guard tainted after it was proposed (spec 173 D7): the turn's taint rose later
+   * in the same turn. Never lowers a taint; returns the plan as stored.
+   */
+  taintPlan(id: string, taint: TaintRecord): Promise<PlanRecord>;
   listPlans(
     filter: ListPlansFilter,
     page: { limit: number; cursor?: string },
@@ -1134,6 +1147,8 @@ export const createGate = (opts: GateOptions): Gate => {
       destructive,
       reversible: !destructive,
       proposedBySelf,
+      // A tainted plan's approval is decided with the taint too (spec 173 D7); a clean one adds nothing.
+      ...(plan.taint ? { taint: "tainted" as const } : {}),
     };
     // ADR-0100 decision 6: the second-person rule holds only while another approver exists.
     if (approving && destructive && proposedBySelf && opts.authz?.enforcing) {
@@ -1232,6 +1247,21 @@ export const createGate = (opts: GateOptions): Gate => {
     if (plan.status === "expired") throw new GateError("expired", "plan has expired");
     if (plan.status !== "pending") {
       throw new GateError("not-pending", `plan is ${plan.status}, not pending`);
+    }
+    // Spec 173 D8: a plan the guard tainted needs the full approval, on the plan page, by an
+    // operator who saw the reasons. Every other path (chat, Approve and run, a run approval) is
+    // refused here, because this is the one function every approval goes through.
+    if (
+      decision === "approve" &&
+      plan.taint !== undefined &&
+      (decisionOpts.via === "chat" ||
+        decisionOpts.via === "runbook-run" ||
+        decisionOpts.reviewedTaint !== true)
+    ) {
+      throw new GateError(
+        "plan.taint-not-reviewed",
+        "the guard flagged this plan; open the plan page to review and approve it",
+      );
     }
     if (plan.version !== planVersion) {
       throw new GateError("stale-version", "the plan changed since it was shown; reload it");
@@ -1734,6 +1764,8 @@ export const createGate = (opts: GateOptions): Gate => {
       await authorize(caller.actor, "plan.propose", resourceKeyOfInput(input), {
         effect: "change",
         reversible: true,
+        // The turn's taint is part of every decision in it (spec 173 D7).
+        ...(caller.taint ? { taint: "tainted" as const } : {}),
       });
       const id = newId("plan");
       const risky = risk[action] === true;
@@ -1767,9 +1799,18 @@ export const createGate = (opts: GateOptions): Gate => {
         ...(planned.backupDisks ? { backupDisks: planned.backupDisks } : {}),
         ...(planned.backupEstimate ? { backupEstimate: planned.backupEstimate } : {}),
         ...(planned.warnings && planned.warnings.length > 0 ? { warnings: planned.warnings } : {}),
+        ...(caller.taint ? { taint: caller.taint } : {}),
       };
       await store.put("plan", plan as PlanRecord & StoredRecord);
       return plan;
+    },
+
+    async taintPlan(id, taint) {
+      // Never lowered: a plan already tainted keeps its reasons and gains the new ones.
+      return update(id, (p) => {
+        if (p.taint !== undefined && p.taint.reasons.length >= taint.reasons.length) return null;
+        return { taint };
+      });
     },
 
     async getPlan(id) {

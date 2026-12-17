@@ -62,6 +62,7 @@ import {
 import { compilePattern } from "@infra-plane/desired-iac-dir";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+import { type GuardConfig, guardEnvShape, readGuardConfig } from "./guard-config.js";
 import { applyRealm } from "./realm-layer.js";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
@@ -557,6 +558,8 @@ export interface Config {
     readonly policies: readonly { readonly name: string; readonly text: string }[];
     readonly bindings: readonly AuthzBindingInput[];
   };
+  /** The guard (spec 173): adapters in order (empty is no guard), their keys, per-stage failure. */
+  readonly guard: GuardConfig;
   readonly planTtlMinutes: number;
   /** Seconds a successful read is written to the audit log once per key; 0 writes all (IP_AUDIT_READ_WINDOW_SEC). */
   readonly auditReadWindowSec: number;
@@ -1271,6 +1274,8 @@ const schema = z.object({
   IP_AUTHZ: z.enum(["legacy", "cedar"], { error: "must be legacy or cedar" }).default("legacy"),
   IP_AUTHZ_POLICY_FILE: optional,
   IP_AUTHZ_BINDINGS_FILE: optional,
+  // The guard (spec 173): adapters, their keys and the failure mode of each stage.
+  ...guardEnvShape,
   IP_BACKUP_FLEECING_STORAGE: z
     .string()
     .trim()
@@ -4399,6 +4404,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       }
     }
   }
+  const guard = readGuardConfig(e, read, problems);
   let runtime: RuntimeConfig | null = null;
   const runtimeFile = e.IP_RUNTIME_HOSTS_FILE;
   if (e.IP_RUNTIME !== undefined && runtimeFile !== undefined) {
@@ -5073,6 +5079,7 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
     authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
+    guard,
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
     auditReadWindowSec: e.IP_AUDIT_READ_WINDOW_SEC,
     auditExport: { file: auditExportFile, content: e.IP_AUDIT_EXPORT_CONTENT },

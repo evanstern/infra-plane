@@ -33,7 +33,10 @@ export interface GatewayWiringOptions {
   readonly agentKeys: AgentKeyService;
   /** Decides pass-through calls and filters lists for HTTP callers (spec 172); absent: allow. */
   readonly policy?: GatewayPolicyPort;
-  /** Checks the text of an upstream's input requests (spec 175 D5); absent until a guard is wired. */
+  /**
+   * Screens each relayed tool result (spec 173 D6) and the text of an upstream's input requests
+   * (spec 175 D5); absent: nothing is screened.
+   */
   readonly guard?: GatewayGuardPort;
   /** A demo upstream built by start-up (so its control port and the app share one); else built here. */
   readonly fake?: FakeMcpUpstream;

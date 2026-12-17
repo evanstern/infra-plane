@@ -3,6 +3,7 @@ import {
   type AuditAuthz,
   type AuditBody,
   type AuditEntry,
+  type AuditGuard,
   type AuditKind,
   type AuditOutcome,
   type AuditSurface,
@@ -38,6 +39,8 @@ export interface AuditInput {
   readonly turnId?: string;
   /** The decision and the policy ids behind it (ADR-0133); written, and hashed, only when present. */
   readonly authz?: AuditAuthz;
+  /** The turn's taint and guard verdicts (spec 173 D7); written, and hashed, only when present. */
+  readonly guard?: AuditGuard;
 }
 
 export interface AuditService {
@@ -137,6 +140,7 @@ export const createAuditService = (
         ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
         ...(input.turnId === undefined ? {} : { turnId: input.turnId }),
         ...(input.authz === undefined ? {} : { authz: input.authz }),
+        ...(input.guard === undefined ? {} : { guard: input.guard }),
       };
       return { ...base, hash: computeHash(base) };
     });
