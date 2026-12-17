@@ -1,9 +1,11 @@
 ---
 id: TASK-200
 title: MCP 2026-07-28 support on the server and the gateway
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-16T23:29:27Z'
+updated_date: '2026-12-17T07:10:58Z'
 labels:
   - agent-gateway
   - stage-2
@@ -27,3 +29,9 @@ Serve both MCP protocol eras: move our server to per-request handling with serve
 - [ ] #3 input_required requests are relayed and audited
 - [ ] #4 Task handles can't be used by another caller
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 175 (specs/175-mcp-2026-07-28). Dispatch sonnet-implementer. Gate, PR, merge on green.
+<!-- SECTION:PLAN:END -->
