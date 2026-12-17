@@ -4,7 +4,7 @@ title: Tool bundles, tool search and rate limits in the gateway
 status: Done
 assignee: []
 created_date: '2026-12-16T23:29:41Z'
-updated_date: '2026-12-17T12:43:16Z'
+updated_date: '2026-12-17T13:33:48Z'
 labels:
   - agent-gateway
   - stage-2
@@ -40,6 +40,8 @@ Spec 178 (specs/178-gateway-bundles-search-limits). Dispatch sonnet-implementer 
 <!-- SECTION:NOTES:BEGIN -->
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 served= from the implementer's report (transcript not readable here). Deviations: specs/178-gateway-bundles-search-limits/deviations.md (hooks on tools/call only; bundle calls open their own upstream session; per-process limits).
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
