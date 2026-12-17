@@ -16,22 +16,25 @@ import {
   type AuditService,
   createAuditService,
   createGate,
-  createGateway,
-  createGatewayUpstreams,
   createInventoryService,
   createQa,
-  type GatewayCallerAuthPort,
-  type GatewayService,
   type HypervisorPort,
   type LlmProviderPort,
-  type McpUpstreamPort,
   type OperationServices,
   operationRegistry,
   type PlanRecord,
   PortError,
   type TaskWorld,
   type TaskWorldFactory,
+  withGateErrors,
 } from "@infra-plane/core";
+import {
+  createGateway,
+  createGatewayUpstreams,
+  type GatewayCallerAuthPort,
+  type GatewayService,
+  type McpUpstreamPort,
+} from "@infra-plane/gateway";
 import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createFakeMcpUpstream, type FakeMcpUpstream } from "@infra-plane/mcp-upstream-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
@@ -204,6 +207,7 @@ const buildWorld = async (
     qaService: qa,
     gate,
     gateway,
+    gatewayAdmin: withGateErrors(gateway.upstreams),
   } as unknown as OperationServices;
 
   let closed = false;
