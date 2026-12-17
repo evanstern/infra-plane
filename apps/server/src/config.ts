@@ -50,6 +50,8 @@ import {
   type RealmView,
   type StorageConfigFile,
   storageConfigFileSchema,
+  TOOL_SEARCH_ADAPTERS,
+  type ToolSearchAdapterName,
   WIKIS_DOCS_PAGE,
   type WikiConfigEntry,
   wikiConfigEntrySchema,
@@ -527,6 +529,26 @@ export interface HousekeepingConfig {
 export const ROLES = ["all", "app", "gateway"] as const;
 export type Role = (typeof ROLES)[number];
 const ROLES_DOC = "docs/deploy.md#roles";
+const SEARCH_DOC = "docs/mcp-gateway.md#tool-search";
+const RATE_DOC = "docs/mcp-gateway.md#rate-limits";
+
+/** Tool search on the gateway (spec 178 D2): off, or an adapter with its settings. */
+export interface GatewaySearchConfig {
+  readonly enabled: boolean;
+  readonly adapter: ToolSearchAdapterName;
+  /** Set for adapter `embeddings`: the endpoint, the model and the key's variable NAME. */
+  readonly embed: {
+    readonly url: string;
+    readonly model: string;
+    readonly keyEnv: string | null;
+  } | null;
+}
+
+/** Default rate limits (spec 178 D4), in calls a minute; null: no limit. Burst equals the rate. */
+export interface GatewayLimitsConfig {
+  readonly perCaller: number | null;
+  readonly perUpstream: number | null;
+}
 
 /** How the app reaches the tool gateway and how the gateway checks a caller (spec 171 D6 to D8). */
 export interface GatewayRoleConfig {
@@ -545,6 +567,10 @@ export interface Config {
   readonly role: Role;
   /** The tool gateway's address, token and timeout (spec 171). */
   readonly gateway: GatewayRoleConfig;
+  /** Tool search on the gateway's endpoints (spec 178 D2). */
+  readonly gatewaySearch: GatewaySearchConfig;
+  /** The gateway's default rate limits (spec 178 D4). */
+  readonly gatewayLimits: GatewayLimitsConfig;
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
   readonly publicUrl: string;
@@ -1208,6 +1234,42 @@ const schema = z.object({
     .min(100, { error: "must be a whole number of milliseconds from 100 to 120000" })
     .max(120_000, { error: "must be a whole number of milliseconds from 100 to 120000" })
     .default(10_000),
+  // Tool search, rate limits (spec 178): nothing is on by assumption.
+  IP_GATEWAY_TOOL_SEARCH: z
+    .enum(["on", "off"], { error: `must be "on" or "off" (see ${SEARCH_DOC})` })
+    .default("off"),
+  IP_GATEWAY_TOOL_SEARCH_ADAPTER: z
+    .enum(TOOL_SEARCH_ADAPTERS, {
+      error: `must be "lexical", "embeddings" or "fake" (see ${SEARCH_DOC})`,
+    })
+    .optional(),
+  IP_GATEWAY_EMBED_URL: optional,
+  IP_GATEWAY_EMBED_MODEL: optional,
+  IP_GATEWAY_EMBED_KEY_ENV: optional,
+  IP_GATEWAY_RATE_PER_CALLER: z.coerce
+    .number({
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .int({ error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})` })
+    .min(1, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .max(100_000, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .optional(),
+  IP_GATEWAY_RATE_PER_UPSTREAM: z.coerce
+    .number({
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .int({ error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})` })
+    .min(1, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .max(100_000, {
+      error: `must be a whole number of calls a minute from 1 to 100000 (see ${RATE_DOC})`,
+    })
+    .optional(),
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
   IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
@@ -4681,6 +4743,73 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       `${e.IP_GATEWAY_TOKEN_ENV}: is required when IP_ROLE=${e.IP_ROLE} (see ${ROLES_DOC})`,
     );
   }
+  // Tool search (spec 178 D2): off unless asked; the adapter's own keys are checked here, and a
+  // problem names the adapter's docs page.
+  const searchAdapter = e.IP_GATEWAY_TOOL_SEARCH_ADAPTER ?? "lexical";
+  const searchOn = e.IP_GATEWAY_TOOL_SEARCH === "on";
+  const searchDoc = `docs/gateway/tool-search-${searchAdapter}.md`;
+  let gatewayEmbed: GatewaySearchConfig["embed"] = null;
+  if (!searchOn) {
+    for (const k of [
+      "IP_GATEWAY_TOOL_SEARCH_ADAPTER",
+      "IP_GATEWAY_EMBED_URL",
+      "IP_GATEWAY_EMBED_MODEL",
+      "IP_GATEWAY_EMBED_KEY_ENV",
+    ] as const) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is set but IP_GATEWAY_TOOL_SEARCH is not "on" (see ${SEARCH_DOC})`);
+      }
+    }
+  } else if (searchAdapter === "embeddings") {
+    if (e.IP_GATEWAY_EMBED_URL === undefined) {
+      problems.push(
+        `IP_GATEWAY_EMBED_URL: is required for the embeddings adapter (see ${searchDoc})`,
+      );
+    } else if (!isHttpUrl(e.IP_GATEWAY_EMBED_URL)) {
+      problems.push(`IP_GATEWAY_EMBED_URL: must be an http(s) URL (see ${searchDoc})`);
+    }
+    if (e.IP_GATEWAY_EMBED_MODEL === undefined) {
+      problems.push(
+        `IP_GATEWAY_EMBED_MODEL: is required for the embeddings adapter (see ${searchDoc})`,
+      );
+    }
+    const keyEnv = e.IP_GATEWAY_EMBED_KEY_ENV;
+    if (keyEnv !== undefined) {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(keyEnv)) {
+        problems.push(
+          `IP_GATEWAY_EMBED_KEY_ENV: must be the name of an environment variable (see ${searchDoc})`,
+        );
+      } else if ((values[keyEnv] ?? "") === "") {
+        problems.push(`IP_GATEWAY_EMBED_KEY_ENV: ${keyEnv} is not set (see ${searchDoc})`);
+      }
+    }
+    if (
+      e.IP_GATEWAY_EMBED_URL !== undefined &&
+      e.IP_GATEWAY_EMBED_MODEL !== undefined &&
+      isHttpUrl(e.IP_GATEWAY_EMBED_URL)
+    ) {
+      gatewayEmbed = {
+        url: e.IP_GATEWAY_EMBED_URL,
+        model: e.IP_GATEWAY_EMBED_MODEL,
+        keyEnv: keyEnv ?? null,
+      };
+    }
+  } else {
+    for (const k of [
+      "IP_GATEWAY_EMBED_URL",
+      "IP_GATEWAY_EMBED_MODEL",
+      "IP_GATEWAY_EMBED_KEY_ENV",
+    ] as const) {
+      if (e[k] !== undefined) {
+        problems.push(`${k}: is only used by the embeddings adapter (see ${searchDoc})`);
+      }
+    }
+    if (searchAdapter === "fake" && e.NODE_ENV === "production") {
+      problems.push(
+        `IP_GATEWAY_TOOL_SEARCH_ADAPTER: fake is not allowed when NODE_ENV=production (see ${searchDoc})`,
+      );
+    }
+  }
   let mcpUpstreams: McpUpstreamsConfig | null = null;
   const mcpUpstreamsFile = e.IP_MCP_UPSTREAMS_FILE;
   if (e.IP_MCP_UPSTREAMS !== undefined && mcpUpstreamsFile !== undefined) {
@@ -5208,6 +5337,11 @@ const loadBaseConfig = (env: Env, read: ReadSecretFile): Omit<Config, "realm"> =
       tokenEnv: e.IP_GATEWAY_TOKEN_ENV,
       token: gatewayToken === "" ? undefined : gatewayToken,
       timeoutMs: e.IP_GATEWAY_TIMEOUT_MS,
+    },
+    gatewaySearch: { enabled: searchOn, adapter: searchAdapter, embed: gatewayEmbed },
+    gatewayLimits: {
+      perCaller: e.IP_GATEWAY_RATE_PER_CALLER ?? null,
+      perUpstream: e.IP_GATEWAY_RATE_PER_UPSTREAM ?? null,
     },
     port: e.IP_PORT,
     publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),

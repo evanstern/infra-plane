@@ -5,6 +5,7 @@ export {
   type StubMcpUpstream,
   type StubTool,
 } from "../stub-mcp-upstream.js";
+export { type EmbedHarness, embedContract } from "./embed.contract.js";
 export {
   type GatewayCallerAuthHarness,
   gatewayCallerAuthContract,

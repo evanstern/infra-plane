@@ -167,3 +167,88 @@ bundles:
     ).toContain("duplicate name");
   });
 });
+
+describe("tool search configuration (spec 178 D2)", () => {
+  const cfg = (env: Env) => loadConfig({ ...base, ...env });
+  const problemsOf = (env: Env): string => {
+    try {
+      cfg(env);
+    } catch (err) {
+      if (err instanceof ConfigError) return err.problems.join("\n");
+      throw err;
+    }
+    throw new Error("expected ConfigError");
+  };
+
+  it("is off by default, and an adapter key without it is a problem", () => {
+    expect(cfg({}).gatewaySearch).toEqual({ enabled: false, adapter: "lexical", embed: null });
+    expect(problemsOf({ IP_GATEWAY_TOOL_SEARCH_ADAPTER: "lexical" })).toContain(
+      "IP_GATEWAY_TOOL_SEARCH_ADAPTER",
+    );
+  });
+
+  it("lexical needs nothing else", () => {
+    expect(cfg({ IP_GATEWAY_TOOL_SEARCH: "on" }).gatewaySearch).toMatchObject({
+      enabled: true,
+      adapter: "lexical",
+    });
+    expect(
+      problemsOf({
+        IP_GATEWAY_TOOL_SEARCH: "on",
+        IP_GATEWAY_EMBED_URL: "http://e.example.internal",
+      }),
+    ).toContain("docs/gateway/tool-search-lexical.md");
+  });
+
+  it("embeddings needs a URL and a model, and names its key by variable", () => {
+    const on = {
+      IP_GATEWAY_TOOL_SEARCH: "on",
+      IP_GATEWAY_TOOL_SEARCH_ADAPTER: "embeddings",
+    } as const;
+    const p = problemsOf(on);
+    expect(p).toContain("IP_GATEWAY_EMBED_URL");
+    expect(p).toContain("IP_GATEWAY_EMBED_MODEL");
+    expect(p).toContain("docs/gateway/tool-search-embeddings.md");
+    expect(
+      problemsOf({
+        ...on,
+        IP_GATEWAY_EMBED_URL: "http://e.example.internal",
+        IP_GATEWAY_EMBED_MODEL: "demo-embed",
+        IP_GATEWAY_EMBED_KEY_ENV: "IP_DEMO_EMBED_KEY",
+      }),
+    ).toContain("IP_DEMO_EMBED_KEY is not set");
+    const ok = cfg({
+      ...on,
+      IP_GATEWAY_EMBED_URL: "http://e.example.internal",
+      IP_GATEWAY_EMBED_MODEL: "demo-embed",
+      IP_GATEWAY_EMBED_KEY_ENV: "IP_DEMO_EMBED_KEY",
+      IP_DEMO_EMBED_KEY: "k",
+    });
+    expect(ok.gatewaySearch.embed).toEqual({
+      url: "http://e.example.internal",
+      model: "demo-embed",
+      keyEnv: "IP_DEMO_EMBED_KEY",
+    });
+    expect(JSON.stringify(ok.gatewaySearch)).not.toContain('"k"');
+  });
+
+  it("the fake adapter is refused in production", () => {
+    expect(
+      problemsOf({
+        IP_GATEWAY_TOOL_SEARCH: "on",
+        IP_GATEWAY_TOOL_SEARCH_ADAPTER: "fake",
+        NODE_ENV: "production",
+      }),
+    ).toContain("fake is not allowed");
+  });
+
+  it("rate defaults are whole calls a minute, or unset", () => {
+    expect(cfg({}).gatewayLimits).toEqual({ perCaller: null, perUpstream: null });
+    expect(
+      cfg({ IP_GATEWAY_RATE_PER_CALLER: "60", IP_GATEWAY_RATE_PER_UPSTREAM: "600" }).gatewayLimits,
+    ).toEqual({ perCaller: 60, perUpstream: 600 });
+    expect(problemsOf({ IP_GATEWAY_RATE_PER_CALLER: "0" })).toContain(
+      "docs/mcp-gateway.md#rate-limits",
+    );
+  });
+});

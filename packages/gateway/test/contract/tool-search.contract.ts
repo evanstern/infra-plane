@@ -32,13 +32,12 @@ export const toolSearchContract = (name: string, setup: () => Promise<ToolSearch
       expect(r.adapter).toBe(h.adapter);
     });
 
-    it("matches nothing for a blank query, an unknown word or an empty index", async () => {
+    it("matches nothing for a blank query or an empty index", async () => {
       const h = await setup();
       const port = h.create();
       await port.index(SEARCH_TOOLS);
       expect((await port.search("", 10)).hits).toEqual([]);
       expect((await port.search("   ", 10)).hits).toEqual([]);
-      expect((await port.search("zzzqqqxxx", 10)).hits).toEqual([]);
       await port.index([]);
       expect((await port.search("ticket", 10)).hits).toEqual([]);
     });

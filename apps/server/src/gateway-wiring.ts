@@ -7,16 +7,21 @@
 
 import type { McpBundleFileEntry, McpUpstreamFileEntry } from "@infra-plane/contracts";
 import type { AgentKeyService, RecordStorePort } from "@infra-plane/core";
+import { createOpenAiEmbed } from "@infra-plane/embed-openai";
 import {
+  createEmbeddingsSearch,
+  createFakeSearch,
   createGateway,
   createGatewayBundles,
   createGatewayUpstreams,
+  createLexicalSearch,
   createTaskBindings,
   type GatewayAuditPort,
   type GatewayGuardPort,
   type GatewayPolicyPort,
   type GatewayService,
   type McpUpstreamPort,
+  type ToolSearchProvider,
 } from "@infra-plane/gateway";
 import {
   createFakeMcpUpstream,
@@ -61,6 +66,27 @@ export const DEMO_UPSTREAM: McpUpstreamFileEntry = {
   ],
 };
 
+/** The tool-search adapter the config asks for; undefined when search is off (spec 178 D2). */
+export const buildToolSearch = (
+  config: Config,
+  readEnv: (name: string) => string | undefined,
+): ToolSearchProvider | undefined => {
+  const search = config.gatewaySearch;
+  if (!search.enabled) return undefined;
+  if (search.adapter === "fake") return createFakeSearch();
+  if (search.adapter === "embeddings" && search.embed) {
+    return createEmbeddingsSearch({
+      embed: createOpenAiEmbed({
+        url: search.embed.url,
+        model: search.embed.model,
+        ...(search.embed.keyEnv ? { keyEnv: search.embed.keyEnv } : {}),
+        readEnv,
+      }),
+    });
+  }
+  return createLexicalSearch();
+};
+
 export const buildGateway = (config: Config, options: GatewayWiringOptions): GatewayService => {
   const cfg = config.mcpUpstreams;
   const env = options.env ?? process.env;
@@ -93,8 +119,10 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     store: options.store,
     clock: options.clock,
     fileEntries: bundleEntries,
+    searchEnabled: config.gatewaySearch.enabled,
     upstreamExists: async (name) => (await upstreams.resolve(name)) !== null,
   });
+  const toolSearch = buildToolSearch(config, readEnv);
   return createGateway({
     callerAuth: createAgentKeyCallerAuth(options.agentKeys),
     upstreams,
@@ -103,6 +131,7 @@ export const buildGateway = (config: Config, options: GatewayWiringOptions): Gat
     audit: options.audit,
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.guard ? { guard: options.guard } : {}),
+    ...(toolSearch ? { toolSearch } : {}),
     tasks: createTaskBindings(options.store, options.clock),
     clock: options.clock,
     readEnv,
