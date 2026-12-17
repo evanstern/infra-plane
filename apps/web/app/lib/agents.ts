@@ -140,3 +140,63 @@ export const UNTRUSTED_TOOLS: readonly string[] = [
 ];
 
 export const isUntrustedTool = (name: string): boolean => UNTRUSTED_TOOLS.includes(name);
+
+/** The text of the newest agent message, or null when the run has none. */
+function latestMessage(run: Pick<RunView, "events">): string | null {
+  for (let i = run.events.length - 1; i >= 0; i--) {
+    const e = run.events[i];
+    if (e?.type === "message" && e.text.trim()) return e.text.trim();
+  }
+  return null;
+}
+
+/** The newest error event's text, or null. */
+function latestError(run: Pick<RunView, "events">): string | null {
+  for (let i = run.events.length - 1; i >= 0; i--) {
+    const e = run.events[i];
+    if (e?.type === "error" && e.message.trim()) return e.message.trim();
+  }
+  return null;
+}
+
+/** The brief's one sentence (spec 155): where the run stands, in words, from the run's own fields. */
+export function runSentence(
+  run: Pick<RunView, "state" | "waitingOnPlanId" | "result" | "events">,
+): string {
+  switch (run.state) {
+    case "input-required": {
+      if (!run.waitingOnPlanId) return "The run is paused and waits for input.";
+      const said = latestMessage(run);
+      return said
+        ? `${said} It waits for your approval.`
+        : "It proposes a plan and waits for your approval.";
+    }
+    case "completed":
+      return run.result?.trim() || "The run finished.";
+    case "failed": {
+      const why = latestError(run);
+      return why ? `The run failed. ${why}` : "The run failed.";
+    }
+    case "canceled":
+      return "The run was canceled.";
+    case "submitted":
+      return "The run is submitted and waits for the agent to start.";
+    default:
+      return "The agent is working.";
+  }
+}
+
+/** What the run found: its leading hypothesis, else the summary of its latest tool call, else null. */
+export function runFound(run: Pick<RunView, "hypotheses" | "events">): string | null {
+  const leading = run.hypotheses.find((h) => h.state === "supported");
+  if (leading) return leading.statement;
+  const items = runTimeline(run.events);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it?.kind === "tool" && it.call.summary) return it.call.summary;
+  }
+  return null;
+}
+
+/** "by operator", "by agent", for who started the run. */
+export const startedByText = (actor: { kind: string }): string => `by ${actor.kind}`;

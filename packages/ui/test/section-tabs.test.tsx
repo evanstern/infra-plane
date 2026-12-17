@@ -115,7 +115,13 @@ describe("SectionTabs", () => {
     render(
       <SectionTabs
         tabs={[
-          { id: "did", label: "What it did", count: 7, countLabel: "7 tool calls", content: <p>a</p> },
+          {
+            id: "did",
+            label: "What it did",
+            count: 7,
+            countLabel: "7 tool calls",
+            content: <p>a</p>,
+          },
           { id: "need", label: "Needs", count: 2, content: <p>b</p> },
         ]}
         label="Sections"

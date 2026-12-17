@@ -244,8 +244,9 @@ describe("the brief (SC1)", () => {
       "/agents",
     );
     expect(crumbs.textContent).toContain("Run");
-    expect(document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent)
-      .toBe("input required");
+    expect(
+      document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent,
+    ).toBe("input required");
     const sentence = document.querySelector("[data-slot=run-sentence]")?.textContent ?? "";
     expect(sentence).toContain("demo-web is short of memory.");
     expect(sentence).toMatch(/waits for your approval/);
@@ -256,8 +257,8 @@ describe("the brief (SC1)", () => {
     ]);
     expect(factOf("Agent")?.textContent).toContain("demo-agent");
     expect(factOf("Started")?.textContent).toMatch(/by operator/);
-    // No hypothesis: the fact says how many tool calls it made.
-    expect(factOf("Found")?.textContent).toContain("1 tool call");
+    // No hypothesis: the latest tool call's summary.
+    expect(factOf("Found")?.textContent).toBe("demo-web is running with 4 GB");
   });
 
   it("falls back to 'Agent run' when the run has no task, and to a plain sentence without messages", async () => {
@@ -267,6 +268,8 @@ describe("the brief (SC1)", () => {
     expect(document.querySelector("[data-slot=run-sentence]")?.textContent).toBe(
       "It proposes a plan and waits for your approval.",
     );
+    // Nothing found yet: the third fact counts the tool calls.
+    expect(factOf("Tool calls")?.textContent).toBe("0");
   });
 
   it("puts the leading hypothesis in Found for an investigation", async () => {
@@ -276,7 +279,13 @@ describe("the brief (SC1)", () => {
   });
 
   it("a finished run's sentence is its result, marked as the agent's own words, with Took and Changed", async () => {
-    mount("/agents/runs/run-done", fakeApi({ runs: [DONE], plan: planDetail({ status: "applied", outcome: "succeeded", approval: approval as never }) }));
+    mount(
+      "/agents/runs/run-done",
+      fakeApi({
+        runs: [DONE],
+        plan: planDetail({ status: "applied", outcome: "succeeded", approval: approval as never }),
+      }),
+    );
     await title();
     expect(document.querySelector("[data-slot=run-sentence]")?.textContent).toBe(DONE.result);
     expect(factOf("Agent")?.textContent).toContain("the sentence above is its own words");
@@ -343,8 +352,9 @@ describe("the plan in place (SC2)", () => {
     mount("/agents/runs/run-1", api);
     await user.click(await screen.findByRole("button", { name: /^Approve and run/ }));
     await waitFor(() =>
-      expect(document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent)
-        .toBe("completed"),
+      expect(
+        document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent,
+      ).toBe("completed"),
     );
     const posts = api.calls.filter((c) => c.method === "POST");
     expect(posts.map((c) => c.path)).toEqual([
@@ -386,7 +396,9 @@ describe("the plan in place (SC2)", () => {
     expect(within(section).queryByRole("button", { name: /Approve/ })).toBeNull();
     expect(within(section).queryByRole("button", { name: "Run now" })).toBeNull();
     expect(
-      within(section).getAllByRole("link", { name: /Open the plan page/ })[0]?.getAttribute("href"),
+      within(section)
+        .getAllByRole("link", { name: /Open the plan page/ })[0]
+        ?.getAttribute("href"),
     ).toBe("/plans/plan-demo-0041");
     expect(api.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
@@ -397,8 +409,9 @@ describe("the plan in place (SC2)", () => {
     mount("/agents/runs/run-1", api);
     await user.click(await screen.findByRole("button", { name: "Cancel run" }));
     await waitFor(() =>
-      expect(document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent)
-        .toBe("canceled"),
+      expect(
+        document.querySelector("[data-slot=run-brief] [data-slot=status-badge]")?.textContent,
+      ).toBe("canceled"),
     );
     expect(api.calls.some((c) => c.path === "/api/agents/runs/run-1/cancel")).toBe(true);
     expect(screen.queryByRole("heading", { name: "It proposes this plan" })).toBeNull();
@@ -464,8 +477,9 @@ describe("the tabs and the tool calls (SC1, SC3)", () => {
     const row = list.querySelector("[data-slot=run-call]") as HTMLElement;
     expect(row.querySelector("summary")?.textContent).toContain("demo-web is running with 4 GB");
     expect(row.querySelector("summary")?.textContent).not.toContain("get_vm");
-    expect(within(row).queryByRole("region", { name: "Asked with" })).toBeNull();
+    expect((row as HTMLDetailsElement).open).toBe(false);
     await user.click(row.querySelector("summary") as HTMLElement);
+    expect((row as HTMLDetailsElement).open).toBe(true);
     expect(row.querySelector("[data-slot=run-call-body]")?.textContent).toContain("get_vm");
     expect(within(row).getByRole("region", { name: "Asked with" }).textContent).toBe(
       '{\n  "vmid": 9001\n}',
