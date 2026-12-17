@@ -8,6 +8,8 @@
 // renders only as a table or text. Nothing in a result can add, remove or call a tool.
 import {
   EXT_TABLE_MAX_ROWS,
+  type ExtRendered,
+  type ExtToolEntry,
   extMcpName,
   extOperationId,
   type Scalar,
@@ -15,12 +17,7 @@ import {
 } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError } from "../../domain/plan.js";
-import {
-  type ExtRendered,
-  type ExtToolEntry,
-  offeredOf,
-  validateAgainstSchema,
-} from "../gateway/ext.js";
+import { offeredOf, validateAgainstSchema } from "../ext-arguments.js";
 import { planJson } from "../surface-views.js";
 import { flattenRow } from "./displays.js";
 import { defineOperation } from "./registry.js";

@@ -11,6 +11,7 @@ import {
 } from "@infra-plane/contracts";
 import { z } from "zod";
 import { GateError, isGateError } from "../../domain/plan.js";
+import { isGatewayRefusal } from "../../ports/tool-gateway.js";
 import { defineOperation } from "./registry.js";
 import {
   type OperationContext,
@@ -25,15 +26,17 @@ const WRITABLE = { port: "gateway", feature: "write" } as const;
 const name = mcpUpstreamNameSchema.describe("The upstream's name: a lower-case slug.");
 
 const serviceOf = (services: OperationServices) => {
-  if (!services.gateway) throw new GateError("unsupported", "The MCP gateway is not configured.");
-  return services.gateway.upstreams;
+  if (!services.gatewayAdmin) {
+    throw new GateError("unsupported", "The MCP gateway is not configured.");
+  }
+  return services.gatewayAdmin;
 };
 
 const gated = async <T>(fn: () => Promise<T>): Promise<T> => {
   try {
     return await fn();
   } catch (err) {
-    if (isGateError(err)) throw refusalOf(err);
+    if (isGateError(err) || isGatewayRefusal(err)) throw refusalOf(err);
     throw err;
   }
 };
