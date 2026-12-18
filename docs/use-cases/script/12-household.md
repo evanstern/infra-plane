@@ -117,7 +117,7 @@ nightly update runs."), "Web gateway" and "Network names". Gaps are in [gaps/lan
 | UC-L01 S6 | Household member; Owner | declare-an-incident | incidents.spec.ts | partly |
 
 **Start:** demo seed · Owner in one profile · Household member in another
-**Setup:** the "Web gateway" service has no note. As the monitor: `curl -s -o /dev/null -X POST localhost:8080/api/alerts/intake/demo -H 'Authorization: Bearer demo-token' -H 'Content-Type: application/json' -d '{"alerts":[{"id":"t-gw","name":"Gateway down","status":"firing","severity":"critical","entity":"stack:docker-example-01/proxy","summary":"The gateway does not answer"}]}'` and wait two minutes.
+**Setup:** the "Web gateway" service has no note. As the monitor: `curl -s -o /dev/null -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" -H 'Content-Type: application/json' -d '{"alerts":[{"id":"t-gw","name":"Gateway down","status":"firing","severity":"critical","entity":"stack:docker-example-01/proxy","summary":"The gateway does not answer"}]}'` and wait two minutes.
 
 | #   | Do                                                                                           | Expect                                                                 |
 | --- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ nightly update runs."), "Web gateway" and "Network names". Gaps are in [gaps/lan
 | 4   | As Owner, resolve the incident ("Resolve", "Resolution", "Resolve incident")                  | The incident badge reads "resolved"                                    |
 | 5   | As Household member, reload `/status`                                                        | The "Web gateway" row has no reason line                               |
 
-**Reset:** resolve the alert: `curl -s -o /dev/null -X POST localhost:8080/api/alerts/intake/demo -H 'Authorization: Bearer demo-token' -H 'Content-Type: application/json' -d '{"alerts":[{"id":"t-gw","name":"Gateway down","status":"resolved","severity":"critical","entity":"stack:docker-example-01/proxy"}]}'`
+**Reset:** resolve the alert: `curl -s -o /dev/null -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" -H 'Content-Type: application/json' -d '{"alerts":[{"id":"t-gw","name":"Gateway down","status":"resolved","severity":"critical","entity":"stack:docker-example-01/proxy"}]}'`
 **Notes:** The incident reaches the service through the stack the alert named. If the reason does not show, write down the incident's entities (Evidence tab, "Change what belongs to this incident").
 
 ---

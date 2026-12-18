@@ -239,7 +239,7 @@ where an exact count would be a lie.
 
 **Start:** demo seed · signed in as Owner · at `/inbox`
 **Setup:** The backup item has no control that changes its facts, so this test uses an alert group, whose facts change with its severity. In a shell:
-`curl -X POST localhost:8080/api/alerts/intake/demo -H 'Authorization: Bearer demo-token' -H 'content-type: application/json' -d '{"alerts":[{"id":"b03-test","name":"Disk almost full","status":"firing","severity":"warning","entity":"vm:9002","summary":"Disk almost full on the demo VM"}]}'`
+`curl -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" -H 'content-type: application/json' -d '{"alerts":[{"id":"b03-test","name":"Disk almost full","status":"firing","severity":"warning","entity":"vm:9002","summary":"Disk almost full on the demo VM"}]}'`
 
 | #   | Do                                                          | Expect                                                              |
 | --- | ----------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -481,7 +481,7 @@ where an exact count would be a lie.
 | UC-B06 S2 | Owner | declare-an-incident | incidents.spec.ts | partly |
 
 **Start:** demo seed · signed in as Owner · at `/inbox`
-**Setup:** `curl -X POST localhost:8080/api/alerts/intake/demo -H 'Authorization: Bearer demo-token' -H 'content-type: application/json' -d '{"alerts":[{"id":"b06-test","name":"Proxy down","status":"firing","severity":"critical","entity":"vm:9002","summary":"The proxy does not answer on the demo VM"}]}'` and wait one minute
+**Setup:** `curl -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" -H 'content-type: application/json' -d '{"alerts":[{"id":"b06-test","name":"Proxy down","status":"firing","severity":"critical","entity":"vm:9002","summary":"The proxy does not answer on the demo VM"}]}'` and wait one minute
 
 | #   | Do                                                        | Expect                                                              |
 | --- | --------------------------------------------------------- | ------------------------------------------------------------------- |

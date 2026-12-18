@@ -20,7 +20,7 @@ with the app process.
 
 **Start:** demo seed · signed in as Owner · at `/inbox`
 **Setup:** Make an incident the way e2e does. In a shell:
-`curl -X POST localhost:8080/api/alerts/intake/demo -H 'Authorization: Bearer demo-token' -H 'content-type: application/json' -d '{"alerts":[{"id":"h01-proxy","name":"Proxy down","status":"firing","severity":"critical","entity":"vm:9002","summary":"The proxy does not answer on the demo VM"}]}'`
+`curl -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" -H 'content-type: application/json' -d '{"alerts":[{"id":"h01-proxy","name":"Proxy down","status":"firing","severity":"critical","entity":"vm:9002","summary":"The proxy does not answer on the demo VM"}]}'`
 Wait one minute. Reload `/inbox`, choose the row "Proxy down", choose "Declare incident", fill "Title" with `Proxy down on the demo VM`, choose "Declare".
 
 | #   | Do                                                  | Expect                                                                           |
@@ -184,7 +184,7 @@ Wait one minute. Reload `/inbox`, choose the row "Proxy down", choose "Declare i
 | 4   | Open `/inbox`                                       | A row with the incident's title shows under "Cannot wait"           |
 
 **Reset:** Choose "Resolve", fill "Resolution" with `test`, choose "Resolve incident". Then post the alert as resolved:
-`curl -X POST localhost:8080/api/alerts/intake/demo -H 'Authorization: Bearer demo-token' -H 'content-type: application/json' -d '{"alerts":[{"id":"h01-proxy","name":"Proxy down","status":"resolved","severity":"critical","entity":"vm:9002","summary":"The proxy does not answer on the demo VM"}]}'`
+`curl -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" -H 'content-type: application/json' -d '{"alerts":[{"id":"h01-proxy","name":"Proxy down","status":"resolved","severity":"critical","entity":"vm:9002","summary":"The proxy does not answer on the demo VM"}]}'`
 
 ### H03-S1 Read
 

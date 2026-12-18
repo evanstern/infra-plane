@@ -15,7 +15,15 @@ suite, so each one is written as a starting state, single actions and one expect
 
 2. Open `http://localhost:8080` in a fresh browser profile. You are the demo **Owner**
    (`operator@example.internal`).
-3. Create a results file for the session: copy [RESULTS-TEMPLATE.md](RESULTS-TEMPLATE.md) to
+3. Set the demo monitor's header once per shell. The token is the demo sender's public token
+   (`docs/alerts.md`, "The demo"); it is not a secret, but keeping it in a variable keeps it out of
+   every command:
+
+   ```sh
+   export DEMO_AUTH='Authorization: Bearer demo-token'
+   ```
+
+4. Create a results file for the session: copy [RESULTS-TEMPLATE.md](RESULTS-TEMPLATE.md) to
    `results/<yyyy-mm-dd>-<area>.md` (results stay out of git unless the owner asks to keep them).
 
 ### Playing another person
@@ -45,7 +53,7 @@ ones:
 | Break the audit chain             | `pnpm demo:tamper`                                                               |
 | Lapse or ping the heartbeat       | `curl -X POST localhost:9503/heartbeats/demo-heartbeat/lapse` (or `/ping`)       |
 | Drop or restore learned baseline  | `curl -X POST localhost:9512/history/vm:9002/drop` (or `/restore`)               |
-| Send an alert as the monitor      | `curl -X POST localhost:8080/api/alerts/intake/demo -H 'Authorization: Bearer demo-token' ...` |
+| Send an alert as the monitor      | `curl -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" ...` |
 
 The other ports: runtime 9502, logs 9506, storage 9504, mounts 9505, forge merge 9510,
 discovery 9511, expiry 9507, MCP upstream 9508, knowledge source 9501. Their endpoints are in the
