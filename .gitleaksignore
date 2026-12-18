@@ -19,3 +19,11 @@ e5af2f596f458fa198652e8edf94c4ee86e6ca9e:apps/server/test/subject-tokens.test.ts
 e5af2f596f458fa198652e8edf94c4ee86e6ca9e:apps/server/test/subject-tokens.test.ts:generic-api-key:253
 624bfa2df2059d7212aae7f2edfeb2d19f6fd81d:apps/server/test/gateway-delegation-keycloak.test.ts:generic-api-key:102
 624bfa2df2059d7212aae7f2edfeb2d19f6fd81d:apps/server/test/gateway-delegation-keycloak.test.ts:generic-api-key:136
+# use-case test script: the demo alert sender's public token (deploy/compose.demo.yaml, docs/alerts.md) in curl examples (not a secret); the tree keeps it in $DEMO_AUTH since this fix; TASK-230
+2e2b825ff026463194acf5def86cb5e06c89abe0:docs/use-cases/script/README.md:curl-auth-header:45
+6ce1e5c8114691689830dc29c89ff9a0ff743cf6:docs/use-cases/script/12-household.md:curl-auth-header:120
+6ce1e5c8114691689830dc29c89ff9a0ff743cf6:docs/use-cases/script/12-household.md:curl-auth-header:130
+6ce1e5c8114691689830dc29c89ff9a0ff743cf6:docs/use-cases/script/08-incidents-timeline-audit.md:curl-auth-header:23
+6ce1e5c8114691689830dc29c89ff9a0ff743cf6:docs/use-cases/script/08-incidents-timeline-audit.md:curl-auth-header:187
+6ce1e5c8114691689830dc29c89ff9a0ff743cf6:docs/use-cases/script/02-inbox.md:curl-auth-header:242
+6ce1e5c8114691689830dc29c89ff9a0ff743cf6:docs/use-cases/script/02-inbox.md:curl-auth-header:484
