@@ -15,23 +15,23 @@ Task: TASK-230.
 
 ## How the files fit
 
-| File                                      | What it holds                                                    |
-| ----------------------------------------- | ---------------------------------------------------------------- |
-| [actors.md](actors.md)                    | Every actor: people, agents, the app's own jobs, outside systems |
-| [01-access-and-shell.md](01-access-and-shell.md) | Signing in, roles, the shell, the command bar             |
-| [02-inbox.md](02-inbox.md)                | Daily triage in the Inbox                                        |
-| [03-estate.md](03-estate.md)              | Browsing and understanding the estate                            |
-| [04-plans.md](04-plans.md)                | Changing anything: plans, approval, apply                        |
-| [05-reports-backups.md](05-reports-backups.md) | Reports, backups, restore drills                            |
-| [06-assistant.md](06-assistant.md)        | The assistant, Ask, capture, memory, the guard                   |
-| [07-automation.md](07-automation.md)      | Schedules, agent runs, runbooks, reports, pull requests          |
-| [08-incidents-timeline-audit.md](08-incidents-timeline-audit.md) | Incidents, Timeline, Audit, Secrets       |
-| [09-alerts.md](09-alerts.md)              | Alerts in, notifications out, detectors                          |
-| [10-settings.md](10-settings.md)          | Settings and configuration from the app                          |
-| [11-agents-and-gateway.md](11-agents-and-gateway.md) | Agents, agent keys, the MCP gateway, policy           |
-| [12-household.md](12-household.md)        | The household status page                                        |
-| [13-deploy-and-adopt.md](13-deploy-and-adopt.md) | Deploying, adopting, upgrading infra-plane                 |
-| [script/README.md](script/README.md)      | The manual test script: how to run it, then one file per area    |
+| File                                                             | What it holds                                                    |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [actors.md](actors.md)                                           | Every actor: people, agents, the app's own jobs, outside systems |
+| [01-access-and-shell.md](01-access-and-shell.md)                 | Signing in, roles, the shell, the command bar                    |
+| [02-inbox.md](02-inbox.md)                                       | Daily triage in the Inbox                                        |
+| [03-estate.md](03-estate.md)                                     | Browsing and understanding the estate                            |
+| [04-plans.md](04-plans.md)                                       | Changing anything: plans, approval, apply                        |
+| [05-reports-backups.md](05-reports-backups.md)                   | Reports, backups, restore drills                                 |
+| [06-assistant.md](06-assistant.md)                               | The assistant, Ask, capture, memory, the guard                   |
+| [07-automation.md](07-automation.md)                             | Schedules, agent runs, runbooks, reports, pull requests          |
+| [08-incidents-timeline-audit.md](08-incidents-timeline-audit.md) | Incidents, Timeline, Audit, Secrets                              |
+| [09-alerts.md](09-alerts.md)                                     | Alerts in, notifications out, detectors                          |
+| [10-settings.md](10-settings.md)                                 | Settings and configuration from the app                          |
+| [11-agents-and-gateway.md](11-agents-and-gateway.md)             | Agents, agent keys, the MCP gateway, policy                      |
+| [12-household.md](12-household.md)                               | The household status page                                        |
+| [13-deploy-and-adopt.md](13-deploy-and-adopt.md)                 | Deploying, adopting, upgrading infra-plane                       |
+| [script/README.md](script/README.md)                             | The manual test script: how to run it, then one file per area    |
 
 ## How a use case is written
 
@@ -56,21 +56,21 @@ scene's id: test `B03-S2` runs scene S2 of UC-B03.
 
 ## Ids
 
-| Letter | Area                                   |
-| ------ | -------------------------------------- |
-| A      | Access and shell                       |
-| B      | Inbox                                  |
-| C      | Estate                                 |
-| D      | Plans                                  |
-| E      | Reports, backups and drills            |
-| F      | Assistant                              |
-| G      | Automation                             |
-| H      | Incidents, Timeline, Audit, Secrets    |
-| I      | Alerts                                 |
-| J      | Settings                               |
-| K      | Agents and the gateway                 |
-| L      | Household                              |
-| M      | Deploy and adopt                       |
+| Letter | Area                                |
+| ------ | ----------------------------------- |
+| A      | Access and shell                    |
+| B      | Inbox                               |
+| C      | Estate                              |
+| D      | Plans                               |
+| E      | Reports, backups and drills         |
+| F      | Assistant                           |
+| G      | Automation                          |
+| H      | Incidents, Timeline, Audit, Secrets |
+| I      | Alerts                              |
+| J      | Settings                            |
+| K      | Agents and the gateway              |
+| L      | Household                           |
+| M      | Deploy and adopt                    |
 
 An id is never reused. A retired use case keeps its id with the line `Retired: <date>, <why>`.
 

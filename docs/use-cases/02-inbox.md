@@ -116,25 +116,25 @@ Continues in UC-H01. Grounding: `docs/help/declare-an-incident.md`; e2e `inciden
 Each kind below is one scene of the same use case: the item appears for the right reason, says
 what is wrong in words, and links to where it is acted on. The script tests each one.
 
-| Scene | Kind                                   | Filed by          | Acted on in            |
-| ----- | -------------------------------------- | ----------------- | ---------------------- |
-| S1    | Backup missing, overdue or failed      | Collectors        | VM Backups tab         |
-| S2    | Check down or flapping                 | Collectors        | entity Health tab      |
-| S3    | Heartbeat lapsed / workload idle       | Detectors         | alert group            |
-| S4    | Learned baseline dropped               | Detectors         | entity                 |
-| S5    | Drift detected on a stack              | Scheduler         | stack Changes tab      |
-| S6    | IaC workspace drifted                  | Scheduler         | Drift report           |
-| S7    | Image update available                 | Collectors        | `/updates`             |
-| S8    | Secret rotation overdue                | Collectors        | `/secrets`             |
-| S9    | Certificate, domain or VPN key expiring | Collectors       | Expiry report (Renew)  |
-| S10   | Store filling                          | Collectors        | Storage report         |
-| S11   | Network routes or DNS out of sync      | Collectors        | service Routes / DNS   |
-| S12   | Unknown device found                   | Discovery         | `/estate/devices`      |
-| S13   | Drill left something behind            | Drill             | VM Backups tab         |
-| S14   | Sandbox could not be closed            | Reaper            | Settings > Sandbox     |
-| S15   | Operator must sign in again (delegation) | Gateway         | sign out and in        |
-| S16   | Memory note pending or expiring        | Assistant         | `/memory`              |
-| S17   | Weekly retrospective (and "stopped")   | Retrospective     | `/retrospective/<id>`  |
-| S18   | Schedule's last run failed             | Scheduler         | Automation > Schedules |
-| S19   | Host security updates / reboot needed  | Collectors        | Hygiene report         |
-| S20   | Plan waiting / approved, not run       | Any proposer      | the plan block         |
+| Scene | Kind                                     | Filed by      | Acted on in            |
+| ----- | ---------------------------------------- | ------------- | ---------------------- |
+| S1    | Backup missing, overdue or failed        | Collectors    | VM Backups tab         |
+| S2    | Check down or flapping                   | Collectors    | entity Health tab      |
+| S3    | Heartbeat lapsed / workload idle         | Detectors     | alert group            |
+| S4    | Learned baseline dropped                 | Detectors     | entity                 |
+| S5    | Drift detected on a stack                | Scheduler     | stack Changes tab      |
+| S6    | IaC workspace drifted                    | Scheduler     | Drift report           |
+| S7    | Image update available                   | Collectors    | `/updates`             |
+| S8    | Secret rotation overdue                  | Collectors    | `/secrets`             |
+| S9    | Certificate, domain or VPN key expiring  | Collectors    | Expiry report (Renew)  |
+| S10   | Store filling                            | Collectors    | Storage report         |
+| S11   | Network routes or DNS out of sync        | Collectors    | service Routes / DNS   |
+| S12   | Unknown device found                     | Discovery     | `/estate/devices`      |
+| S13   | Drill left something behind              | Drill         | VM Backups tab         |
+| S14   | Sandbox could not be closed              | Reaper        | Settings > Sandbox     |
+| S15   | Operator must sign in again (delegation) | Gateway       | sign out and in        |
+| S16   | Memory note pending or expiring          | Assistant     | `/memory`              |
+| S17   | Weekly retrospective (and "stopped")     | Retrospective | `/retrospective/<id>`  |
+| S18   | Schedule's last run failed               | Scheduler     | Automation > Schedules |
+| S19   | Host security updates / reboot needed    | Collectors    | Hygiene report         |
+| S20   | Plan waiting / approved, not run         | Any proposer  | the plan block         |

@@ -3,9 +3,9 @@
 Ran by: <who> · with: <AI session, if any> · app version: <footer version or image tag> ·
 environment: demo stack | production
 
-| Test   | Result                   | Notes (one line; details below) |
-| ------ | ------------------------ | ------------------------------- |
-| B01-S1 | pass / fail / blocked / skip |                             |
+| Test   | Result                       | Notes (one line; details below) |
+| ------ | ---------------------------- | ------------------------------- |
+| B01-S1 | pass / fail / blocked / skip |                                 |
 
 ## Notes
 

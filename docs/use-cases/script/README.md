@@ -30,13 +30,13 @@ suite, so each one is written as a starting state, single actions and one expect
 
 The demo issuer signs in whoever `DEMO_USER` names. Switch, then sign out and in again:
 
-| Actor            | Command                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| Owner            | `docker compose -f deploy/compose.demo.yaml up -d fake-issuer` (default)                       |
-| Viewer           | `DEMO_USER=viewer@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer` |
-| Scoped operator  | `DEMO_USER=media@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer`  |
+| Actor            | Command                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| Owner            | `docker compose -f deploy/compose.demo.yaml up -d fake-issuer` (default)                            |
+| Viewer           | `DEMO_USER=viewer@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer`    |
+| Scoped operator  | `DEMO_USER=media@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer`     |
 | Household member | `DEMO_USER=household@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer` |
-| No binding       | `DEMO_USER=outsider@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer` |
+| No binding       | `DEMO_USER=outsider@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer`  |
 
 Switch back to the Owner at the end of any test that changes person.
 
@@ -45,15 +45,15 @@ Switch back to the Owner at the end of any test that changes person.
 Fakes have control ports on `127.0.0.1`. A test's **Setup** names the exact command. The common
 ones:
 
-| What                              | Command                                                                          |
-| --------------------------------- | -------------------------------------------------------------------------------- |
-| Stop or start a VM out of band    | `pnpm demo:fake stop demo-web` / `pnpm demo:fake start demo-web`                 |
-| Ask the scripted knowledge source | `pnpm demo:qa ...` (see `scripts/demo-qa.mjs`)                                   |
-| Act as an agent over MCP          | `pnpm demo:mcp ...` (see `scripts/demo-mcp.mjs`)                                 |
-| Break the audit chain             | `pnpm demo:tamper`                                                               |
-| Lapse or ping the heartbeat       | `curl -X POST localhost:9503/heartbeats/demo-heartbeat/lapse` (or `/ping`)       |
-| Drop or restore learned baseline  | `curl -X POST localhost:9512/history/vm:9002/drop` (or `/restore`)               |
-| Send an alert as the monitor      | `curl -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" ...` |
+| What                              | Command                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| Stop or start a VM out of band    | `pnpm demo:fake stop demo-web` / `pnpm demo:fake start demo-web`           |
+| Ask the scripted knowledge source | `pnpm demo:qa ...` (see `scripts/demo-qa.mjs`)                             |
+| Act as an agent over MCP          | `pnpm demo:mcp ...` (see `scripts/demo-mcp.mjs`)                           |
+| Break the audit chain             | `pnpm demo:tamper`                                                         |
+| Lapse or ping the heartbeat       | `curl -X POST localhost:9503/heartbeats/demo-heartbeat/lapse` (or `/ping`) |
+| Drop or restore learned baseline  | `curl -X POST localhost:9512/history/vm:9002/drop` (or `/restore`)         |
+| Send an alert as the monitor      | `curl -X POST localhost:8080/api/alerts/intake/demo -H "$DEMO_AUTH" ...`   |
 
 The other ports: runtime 9502, logs 9506, storage 9504, mounts 9505, forge merge 9510,
 discovery 9511, expiry 9507, MCP upstream 9508, knowledge source 9501. Their endpoints are in the
@@ -64,18 +64,18 @@ package named in the compose file's comment.
 ```markdown
 ### B03-S1 Snooze an item
 
-| Use case | Actor | Help note | e2e today | Automate |
-| -------- | ----- | --------- | --------- | -------- |
-| UC-B03 S1 | Owner | snooze-or-dismiss-an-inbox-item | inbox.spec.ts | yes |
+| Use case  | Actor | Help note                       | e2e today     | Automate |
+| --------- | ----- | ------------------------------- | ------------- | -------- |
+| UC-B03 S1 | Owner | snooze-or-dismiss-an-inbox-item | inbox.spec.ts | yes      |
 
 **Start:** demo seed · signed in as Owner · at `/inbox`
 **Setup:** none
 
-| #   | Do                                         | Expect                                              |
-| --- | ------------------------------------------ | --------------------------------------------------- |
-| 1   | Choose the item "demo-db: backup ..."      | Evidence opens beside the list                      |
-| 2   | Choose "Snooze"                            | "Snooze until" and "Reason" fields show             |
-| ... | ...                                        | ...                                                 |
+| #   | Do                                    | Expect                                  |
+| --- | ------------------------------------- | --------------------------------------- |
+| 1   | Choose the item "demo-db: backup ..." | Evidence opens beside the list          |
+| 2   | Choose "Snooze"                       | "Snooze until" and "Reason" fields show |
+| ... | ...                                   | ...                                     |
 
 **Reset:** "Snoozed and dismissed" > "Undo" on the item
 **Notes:**
@@ -100,22 +100,22 @@ A, B, C, D, E, F, G, H, I, J, K, L, M. Inside a file, tests run top to bottom.
 
 ## Files
 
-| File                                                              | Area                                  |
-| ----------------------------------------------------------------- | ------------------------------------- |
-| [01-access-and-shell.md](01-access-and-shell.md)                  | A. Access and shell                   |
-| [02-inbox.md](02-inbox.md)                                        | B. Inbox                              |
-| [03-estate.md](03-estate.md)                                      | C. Estate                             |
-| [04-plans.md](04-plans.md)                                        | D. Plans                              |
-| [05-reports-backups.md](05-reports-backups.md)                    | E. Reports, backups and drills        |
-| [06-assistant.md](06-assistant.md)                                | F. Assistant                          |
-| [07-automation.md](07-automation.md)                              | G. Automation                         |
-| [08-incidents-timeline-audit.md](08-incidents-timeline-audit.md)  | H. Incidents, Timeline, Audit, Secrets |
-| [09-alerts.md](09-alerts.md)                                      | I. Alerts                             |
-| [10-settings.md](10-settings.md)                                  | J. Settings                           |
-| [11-agents-and-gateway.md](11-agents-and-gateway.md)              | K. Agents and the gateway             |
-| [12-household.md](12-household.md)                                | L. Household                          |
-| [13-deploy-and-adopt.md](13-deploy-and-adopt.md)                  | M. Deploy and adopt                   |
-| [GAPS.md](GAPS.md)                                                | Where the app or the demo does not do what a use case says; detail in `gaps/` |
+| File                                                             | Area                                                                          |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [01-access-and-shell.md](01-access-and-shell.md)                 | A. Access and shell                                                           |
+| [02-inbox.md](02-inbox.md)                                       | B. Inbox                                                                      |
+| [03-estate.md](03-estate.md)                                     | C. Estate                                                                     |
+| [04-plans.md](04-plans.md)                                       | D. Plans                                                                      |
+| [05-reports-backups.md](05-reports-backups.md)                   | E. Reports, backups and drills                                                |
+| [06-assistant.md](06-assistant.md)                               | F. Assistant                                                                  |
+| [07-automation.md](07-automation.md)                             | G. Automation                                                                 |
+| [08-incidents-timeline-audit.md](08-incidents-timeline-audit.md) | H. Incidents, Timeline, Audit, Secrets                                        |
+| [09-alerts.md](09-alerts.md)                                     | I. Alerts                                                                     |
+| [10-settings.md](10-settings.md)                                 | J. Settings                                                                   |
+| [11-agents-and-gateway.md](11-agents-and-gateway.md)             | K. Agents and the gateway                                                     |
+| [12-household.md](12-household.md)                               | L. Household                                                                  |
+| [13-deploy-and-adopt.md](13-deploy-and-adopt.md)                 | M. Deploy and adopt                                                           |
+| [GAPS.md](GAPS.md)                                               | Where the app or the demo does not do what a use case says; detail in `gaps/` |
 
 ## Gaps
 
