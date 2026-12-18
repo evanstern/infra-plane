@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T23:45:08Z'
-updated_date: '2026-12-17T23:51:20Z'
+updated_date: '2026-12-18T00:06:02Z'
 labels:
   - docs
   - testing
@@ -21,10 +21,10 @@ Evan 2026-12-17 23:43Z: write complete use cases for infra-plane using actors an
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Actors catalogue covers every human, agent and system actor
-- [ ] #2 Use cases cover every route and operator task in the help wiki, written as actors and scenes
+- [x] #1 Actors catalogue covers every human, agent and system actor
+- [x] #2 Use cases cover every route and operator task in the help wiki, written as actors and scenes
 - [ ] #3 Manual test script: one test per use case scene, repeatable on the demo stack, with setup, steps, expected results and a notes slot
-- [ ] #4 Traceability: every test names its use case, help note and existing e2e spec
+- [x] #4 Traceability: every test names its use case, help note and existing e2e spec
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -36,3 +36,19 @@ Evan 2026-12-17 23:43Z: write complete use cases for infra-plane using actors an
 4. Dispatch the per-area script files to sonnet-implementer in 5 lanes (A+B+H, C+I+L+M, D+E, F+G, J+K); each grounds labels in apps/web and e2e, lists gaps.
 5. Orchestrator reviews, merges gaps into GAPS.md, commits; ask Evan before push/PR.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Use cases (docs/use-cases, 97 use cases, 407 scenes) authored by the orchestrator as the spec, as in earlier sweeps where the orchestrator writes specs. Script written by 5 sonnet lanes (A+B+H 91 tests, C+I+L+M 82, D+E 88, F+G 75, J+K 71 = 407). served= is each implementer's self-report in its hand-back; lanes were dispatched in parallel, not one first. 92 gaps found by code reading, indexed in docs/use-cases/script/GAPS.md. Nothing run on a live demo stack yet (the app cannot start in the cloud container); AC3 repeatability is proved by the first walk-through.
+<!-- SECTION:NOTES:END -->

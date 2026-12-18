@@ -12,7 +12,7 @@ person actor a sign-in, so a test can play them.
 | **Scoped operator**  | An operator over part of the estate only.              | As Operator, only on their scope; sees only what the scope covers.                       | `media@example.internal` (operator on the shop stack) |
 | **Viewer**           | Someone who may look and not touch.                    | Read only. Sees a Settings page that says owners manage it.                              | `viewer@example.internal`                        |
 | **Household member** | Someone who lives with the lab.                        | The household status page only. Every other address sends them back to `/status`.        | `household@example.internal` (binding `fake-household`) |
-| **Signed-out visitor** | Anyone on the tailnet without a session.             | Sees the Sign in card. Nothing else.                                                     | (a fresh browser)                                |
+| **Signed-out visitor** | Anyone on the network without a session.            | Sees the Sign in card. Nothing else.                                                     | (a fresh browser); `outsider@example.internal` has no binding |
 | **Deployer**         | The owner, deploying.                                  | Writes the realm manifest, environment and secrets; runs Compose and Ansible.            | (shell, not the app)                             |
 
 A person can hold several bindings. The **second-person rule** (ADR-0100) stops the proposer of a

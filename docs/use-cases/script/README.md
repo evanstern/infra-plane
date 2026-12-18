@@ -28,6 +28,7 @@ The demo issuer signs in whoever `DEMO_USER` names. Switch, then sign out and in
 | Viewer           | `DEMO_USER=viewer@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer` |
 | Scoped operator  | `DEMO_USER=media@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer`  |
 | Household member | `DEMO_USER=household@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer` |
+| No binding       | `DEMO_USER=outsider@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer` |
 
 Switch back to the Owner at the end of any test that changes person.
 
@@ -106,7 +107,7 @@ A, B, C, D, E, F, G, H, I, J, K, L, M. Inside a file, tests run top to bottom.
 | [11-agents-and-gateway.md](11-agents-and-gateway.md)              | K. Agents and the gateway             |
 | [12-household.md](12-household.md)                                | L. Household                          |
 | [13-deploy-and-adopt.md](13-deploy-and-adopt.md)                  | M. Deploy and adopt                   |
-| [GAPS.md](GAPS.md)                                                | Where the app does not do what a use case says |
+| [GAPS.md](GAPS.md)                                                | Where the app or the demo does not do what a use case says; detail in `gaps/` |
 
 ## Gaps
 
